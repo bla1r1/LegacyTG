@@ -69,8 +69,10 @@ static BOOL TGNotificationsWarning(void) {
 		case TGSettingsPageData:          return [self dataSections];
 		case TGSettingsPageNotifications: return [self notificationSections];
 		case TGSettingsPageNotificationSounds: return [self soundSections];
+#if TG_DEV
 		case TGSettingsPageActiveNotifications:
 			return [self activeNotificationSections];
+#endif
 		case TGSettingsPagePrivacy:       return [self privacySections];
 		case TGSettingsPagePasscode:      return [self passcodeSections];
 		case TGSettingsPageLanguage:      return [self languageSections];
@@ -98,8 +100,10 @@ static BOOL TGNotificationsWarning(void) {
 	switch (self.page){
 		case TGSettingsPageDownloads:
 			return @"No downloads yet. Files you download in chats will appear here.";
+#if TG_DEV
 		case TGSettingsPageActiveNotifications:
 			return @"None";
+#endif
 		default:
 			return nil;
 	}
@@ -215,12 +219,14 @@ static BOOL TGNotificationsWarning(void) {
 		TGIconRow(TGLocalized(@"Telegram Premium"), @"star", TGIconTilePurple(), ^{
 			[weakSelf showPremiumState];
 		}),
+#if TG_DEV
 		TGIconTapOpenRow(TGLocalized(@"Telegram Stars"), [NSString stringWithFormat:@"%lld",
 				(long long)[TGAccountStore shared].ownedStarCount], @"star", TGIconTileGold(), ^{
 			TGStarsGiftsViewController *stars = [[TGStarsGiftsViewController alloc] init];
 			stars.hidesBottomBarWhenPushed = YES;
 			[weakSelf.navigationController pushViewController:stars animated:YES];
 		}),
+#endif
 		[weakSelf tier2BusinessRow],
 	])];
 	[sections addObject:TGSection(nil, nil, @[
@@ -1023,6 +1029,7 @@ static NSString *TGCallDebugText(NSDictionary *call) {
 				TGLocalized(TGRecentCallKindKey(missed, outgoing)), missed, when,
 				duration > 0 ? TGUIFormatCallDuration(duration) : nil);
 		NSString *detail = text[@"subtitle"];
+#if TG_DEV
 		NSString *key = [NSString stringWithFormat:@"%lld:%lld",
 				(long long)[call[@"chatId"] longLongValue],
 				(long long)[call[@"messageId"] longLongValue]];
@@ -1037,6 +1044,7 @@ static NSString *TGCallDebugText(NSDictionary *call) {
 				detail = [NSString stringWithFormat:@"%@ · %@", detail,
 						[done componentsJoinedByString:@", "]];
 		}
+#endif
 
 		// The shared person row, as Blocked Users and every list of people:
 		// the photo, the name (red for a missed call), the call line under it.

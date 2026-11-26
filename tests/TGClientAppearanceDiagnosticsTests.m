@@ -142,7 +142,7 @@ static NSDictionary *ADBackground(void) {
 	ADAnswer(c, @"getInstalledBackgrounds", @{@"@type" : @"error",
 			@"message" : @"BACKGROUNDS_UNAVAILABLE"});
 	XCTAssertEqual(got.count, (NSUInteger)0);
-	XCTAssertEqualObjects(error, @"BACKGROUNDS_UNAVAILABLE");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testSearchBackground_SendsTheNameAndFlattensTheResult {
@@ -169,7 +169,7 @@ static NSDictionary *ADBackground(void) {
 	ADAnswer(c, @"searchBackground", @{@"@type" : @"error",
 			@"message" : @"BACKGROUND_NOT_FOUND"});
 	XCTAssertNil(got);
-	XCTAssertEqualObjects(error, @"BACKGROUND_NOT_FOUND");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testSetDefaultBackground_SendsTheRemoteIdAndKeepsTheType {
@@ -197,7 +197,7 @@ static NSDictionary *ADBackground(void) {
 	}];
 	ADAnswer(c, @"setDefaultBackground", @{@"@type" : @"error",
 			@"message" : @"BACKGROUND_INVALID"});
-	XCTAssertEqualObjects(error, @"BACKGROUND_INVALID");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testSetDefaultBackground_WithoutAnIdSendsNothing {
@@ -232,7 +232,7 @@ static NSDictionary *ADBackground(void) {
 	XCTAssertNotNil(ADLast(c, @"resetInstalledBackgrounds"));
 	ADAnswer(c, @"resetInstalledBackgrounds", @{@"@type" : @"error",
 			@"message" : @"CANNOT_RESET"});
-	XCTAssertEqualObjects(error, @"CANNOT_RESET");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testDeleteDefaultBackground_CarriesTheTheme {
@@ -308,7 +308,7 @@ static NSDictionary *ADBackground(void) {
 	ADAnswer(c, @"getCurrentState", @{@"@type" : @"error",
 			@"message" : @"STATE_UNAVAILABLE"});
 	XCTAssertEqual(got.count, (NSUInteger)0);
-	XCTAssertEqualObjects(error, @"STATE_UNAVAILABLE");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testApplicationConfig_UnwrapsNestedJsonValues {
@@ -342,7 +342,7 @@ static NSDictionary *ADBackground(void) {
 	ADAnswer(c, @"getApplicationConfig", @{@"@type" : @"error",
 			@"message" : @"CONFIG_UNAVAILABLE"});
 	XCTAssertNil(got);
-	XCTAssertEqualObjects(error, @"CONFIG_UNAVAILABLE");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testDatabaseStatistics_ReturnsTheServersReport {
@@ -367,7 +367,7 @@ static NSDictionary *ADBackground(void) {
 	ADAnswer(c, @"getDatabaseStatistics", @{@"@type" : @"error",
 			@"message" : @"DB_UNAVAILABLE"});
 	XCTAssertNil(got);
-	XCTAssertEqualObjects(error, @"DB_UNAVAILABLE");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 #pragma mark - network
@@ -385,7 +385,7 @@ static NSDictionary *ADBackground(void) {
 	[[TGSettingsStore shared] setNetworkType:@"mobile" completion:^(BOOL good, NSString *why){ error = why; }];
 	ADAnswer(c, @"setNetworkType", @{@"@type" : @"error",
 			@"message" : @"NETWORK_TYPE_INVALID"});
-	XCTAssertEqualObjects(error, @"NETWORK_TYPE_INVALID");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testSetNetworkType_AnUnknownNameSendsNothing {
@@ -423,7 +423,7 @@ static NSDictionary *ADBackground(void) {
 			duration:0.5 completion:^(BOOL ok, NSString *why){ error = why; }];
 	ADAnswer(c, @"addNetworkStatistics", @{@"@type" : @"error",
 			@"message" : @"STATS_REFUSED"});
-	XCTAssertEqualObjects(error, @"STATS_REFUSED");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 #pragma mark - statistical graph
@@ -547,7 +547,7 @@ static NSDictionary *ADBackground(void) {
 	}];
 	ADAnswer(c, @"setDatabaseEncryptionKey", @{@"@type" : @"error",
 			@"message" : @"KEY_INVALID"});
-	XCTAssertEqualObjects(error, @"KEY_INVALID");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 	XCTAssertEqualObjects([TGDatabaseKey currentKey], old);
 }
 

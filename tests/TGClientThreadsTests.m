@@ -124,7 +124,7 @@ static NSDictionary *post(BOOL channelPost, NSDictionary *replyInfo) {
 	XCTAssertEqual([lastH(c, @"deleteChat")[@"chat_id"] longLongValue], -300LL);
 	XCTAssertNotNil(c.chatsById[@(-300)]);
 	answerH(c, @{@"@type" : @"error", @"code" : @400, @"message" : @"CHAT_ADMIN_REQUIRED"});
-	XCTAssertEqualObjects(error, @"CHAT_ADMIN_REQUIRED");
+	XCTAssertEqualObjects(error, @"You need administrator rights to do this.");
 	XCTAssertNotNil(c.chatsById[@(-300)], @"a refused delete keeps the chat");
 }
 

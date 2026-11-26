@@ -1,9 +1,9 @@
 #import "TGClient+AuditSupport.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 
 NSString *TGAuditError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 BOOL TGAuditFailed(NSDictionary *result) {

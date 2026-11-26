@@ -126,7 +126,7 @@ static NSDictionary *plainF(NSDictionary *d) {
 				 completion:^(NSString *pattern, NSString *why){ error = why; }];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"EMAIL_NOT_ALLOWED"});
-	XCTAssertEqualObjects(error, @"EMAIL_NOT_ALLOWED");
+	XCTAssertEqualObjects(error, @"This email address is not allowed.");
 }
 
 - (void)testResendLoginEmailCode_AsksAndAnswersTheNewPattern {
@@ -171,7 +171,7 @@ static NSDictionary *plainF(NSDictionary *d) {
 	[[TGAccountStore shared] checkAuthenticationWebToken:@"bad" dcId:5 completion:^(NSString *why){ error = why; }];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"INVALID_TOKEN"});
-	XCTAssertEqualObjects(error, @"INVALID_TOKEN");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testDismissWebToken_SendsOnlyTheToken {
@@ -203,7 +203,7 @@ static NSDictionary *plainF(NSDictionary *d) {
 							completion:^(NSString *why){ error = why; }];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"LINK_EXPIRED"});
-	XCTAssertEqualObjects(error, @"LINK_EXPIRED");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testSearchUserByToken_FlattensTheUserForAChatRow {
@@ -341,7 +341,7 @@ static const char *FakeExec(void *client, const char *request) {
 	}];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"PHONE_NUMBER_INVALID"});
-	XCTAssertEqualObjects(error, @"PHONE_NUMBER_INVALID");
+	XCTAssertEqualObjects(error, @"Please enter a valid phone number.");
 }
 
 - (void)testCheckPhoneNumberCode_SendsOnlyTheCode {
@@ -421,7 +421,7 @@ static const char *FakeExec(void *client, const char *request) {
 	}];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"RECOVERY_EMAIL_NOT_SET"});
-	XCTAssertEqualObjects(error, @"RECOVERY_EMAIL_NOT_SET");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testCheckPasswordRecoveryCode_SendsTheCode {
@@ -549,7 +549,7 @@ static const char *FakeExec(void *client, const char *request) {
 					completion:^(BOOL has, NSInteger left, NSString *why){ error = why; }];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"PASSWORD_HASH_INVALID"});
-	XCTAssertEqualObjects(error, @"PASSWORD_HASH_INVALID");
+	XCTAssertEqualObjects(error, @"The password is incorrect.");
 }
 
 - (void)testDeleteSavedCredentials_SendsTheRequest {

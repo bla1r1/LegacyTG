@@ -864,4 +864,22 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 	}) == nil);
 }
 
+- (void)testSuggestProfilePhoto_ExtractsPhotoId {
+	NSDictionary *out = TGFlattenInteractiveContent(@{
+		@"@type": @"messageSuggestProfilePhoto",
+		@"photo": @{@"@type": @"chatPhoto", @"sizes": @[@{@"photo": @{@"id": @42}}]}
+	});
+	XCTAssertEqualObjects(out[@"suggestedPhotoFileId"], @42);
+}
+
+- (void)testSuggestBirthdate_ExtractsComponents {
+	NSDictionary *out = TGFlattenInteractiveContent(@{
+		@"@type": @"messageSuggestBirthdate",
+		@"birthdate": @{@"day": @15, @"month": @6, @"year": @1995}
+	});
+	XCTAssertEqualObjects(out[@"suggestedBirthdate"][@"day"], @15);
+	XCTAssertEqualObjects(out[@"suggestedBirthdate"][@"month"], @6);
+	XCTAssertEqualObjects(out[@"suggestedBirthdate"][@"year"], @1995);
+}
+
 @end

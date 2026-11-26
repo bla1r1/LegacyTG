@@ -205,8 +205,7 @@
 		return;
 	NSDictionary *sticker = self.stickers[(NSUInteger)index];
 	NSString *emoji = [sticker[@"emoji"] length] ? sticker[@"emoji"] : @"Sticker";
-	NSArray *choices = @[@"Add to Favorites", @"Remove from Favorites",
-						 @"Copy", @"Done"];
+	NSArray *choices = @[@"Add to Favorites", @"Remove from Favorites", @"Done"];
 	__weak typeof(self) weakSelf = self;
 	[TGPresent showMenuTitles:choices destructiveIndex:-1
 			fromView:tile onController:self onChoice:^(NSInteger choice){
@@ -222,8 +221,6 @@
 			[[TGStickerStore shared] setSticker:fileId.integerValue favourite:NO];
 			[TGAlertSheet showMessage:@"Sticker was removed from Favorites."
 								  title:@"Sticker" inView:me.view];
-		} else if (choice == 2 && [fileId isKindOfClass:NSNumber.class]){
-			[UIPasteboard generalPasteboard].string = [fileId stringValue];
 		}
 	}];
 }

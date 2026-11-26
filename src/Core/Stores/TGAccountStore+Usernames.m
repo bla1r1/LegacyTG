@@ -1,4 +1,5 @@
 #import "TGAccountStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+Usernames.m - account and supergroup usernames, the group profile
 // switches, and the two default administrator-rights presets.
@@ -39,8 +40,7 @@ NSDictionary *TGSettingsProfileTabObject(NSString *name) {
 }
 
 static NSString *TGRequestError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// Every rights boolean TDLib expects. A missing one is not a default; it is

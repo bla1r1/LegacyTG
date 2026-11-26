@@ -302,7 +302,7 @@ static NSDictionary *FTError(void) {
 	}];
 	FTAnswer(c, FTError());
 	XCTAssertNotNil(doneError);
-	XCTAssertEqualObjects(doneError.localizedDescription, @"NO_FILE");
+	XCTAssertEqualObjects(doneError.localizedDescription, @"Telegram refused that.");
 }
 
 - (void)testCancelPreliminaryUpload_SendsTheFileId {

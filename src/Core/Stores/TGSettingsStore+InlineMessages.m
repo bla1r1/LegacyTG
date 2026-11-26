@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 #import "TGDownloadStore.h"
 #import "TGClient+InlineMessages.h"
 #import "TGClient+MessagesInternal.h"
@@ -337,8 +338,7 @@
 		@"poll_option_id" : optionId,
 	} completion:^(NSDictionary *result){
 		if ([result[@"@type"] isEqualToString:@"error"]){
-			NSString *message = [result[@"message"] isKindOfClass:NSString.class]
-					? result[@"message"] : @"An error occurred.";
+			NSString *message = TGErrorTextFromTDError(result);
 			if (completion) completion(nil, message);
 			return;
 		}

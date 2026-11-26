@@ -689,10 +689,11 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 		TGForwardPicker *picker = [[TGForwardPicker alloc] init];
 		picker.sourceChatId = self.chatId;
 		__weak typeof(self) weakSelf = self;
-		picker.onPickedWithOptions = ^(int64_t targetChatId, BOOL hideSenderName, BOOL hideCaptions){
+		picker.onPickedWithOptionsAndTopic = ^(int64_t targetChatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions){
 			[[TGMessageStore shared] forwardMessages:@[@(messageId)]
 									  fromChat:weakSelf.chatId
 										toChat:targetChatId
+									   topicId:topicId
 									  sendCopy:hideSenderName
 								 removeCaption:hideCaptions];
 		};
@@ -1416,6 +1417,24 @@ static NSString *TGStatGraphLine(NSDictionary *graph, NSString *label) {
 		if (!me)
 			return;
 		NSMutableArray *lines = [NSMutableArray arrayWithObject:localLine];
+		NSString *authorSig = m[@"authorSignature"];
+		if ([authorSig isKindOfClass:NSString.class] && authorSig.length)
+			[lines addObject:[NSString stringWithFormat:@"Author: %@", authorSig]];
+		int64_t views = [m[@"viewCount"] longLongValue];
+		if (views > 0)
+			[lines addObject:[NSString stringWithFormat:@"Views: %lld", (long long)views]];
+		int64_t forwards = [m[@"forwardCount"] longLongValue];
+		if (forwards > 0)
+			[lines addObject:[NSString stringWithFormat:@"Forwards: %lld", (long long)forwards]];
+		NSString *viaBot = m[@"viaBot"];
+		if ([viaBot isKindOfClass:NSString.class] && viaBot.length)
+			[lines addObject:[NSString stringWithFormat:@"Via: @%@", viaBot]];
+		NSString *fwd = m[@"forward"];
+		if ([fwd isKindOfClass:NSString.class] && fwd.length)
+			[lines addObject:[NSString stringWithFormat:@"Forwarded from: %@", fwd]];
+		NSString *lpUrl = m[@"linkPreviewUrl"];
+		if ([lpUrl isKindOfClass:NSString.class] && lpUrl.length)
+			[lines addObject:[NSString stringWithFormat:@"Link: %@", lpUrl]];
 		if (position > 0)
 			[lines addObject:[NSString stringWithFormat:@"Position: %ld in this chat",
 					(long)position]];

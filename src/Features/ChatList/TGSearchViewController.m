@@ -6,6 +6,7 @@
 #import "TGLocalization.h"
 #import "TGChatViewController.h"
 #import "TGSearchStore.h"
+#import "TGChatListStore.h"
 #import "TGNameWithStatus.h"
 #import "TGCustomEmojiStore.h"
 #import "TGTheme.h"
@@ -23,6 +24,7 @@
 #import "TGEmptyView.h"
 #import "TGBarItem.h"
 #import "TGSegmentedControl.h"
+#import "TGControls.h"
 #import "TGPresent.h"
 #import "TGSettingsViewController.h"
 
@@ -67,6 +69,10 @@
 @property (nonatomic, copy) NSString *pendingPublicQuery;
 /// t.me links this account followed before it had a chat list.
 @property (nonatomic, strong) NSArray *recentLinks;
+@property (nonatomic, assign) BOOL tokenArchive;
+@property (nonatomic, assign) NSInteger tokenFolderId;
+@property (nonatomic, assign) int64_t tokenPeerId;
+@property (nonatomic, assign) NSInteger tokenDateDays;
 @end
 
 /// The bar in the navigation item, which is narrower than the screen so the
@@ -278,6 +284,12 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 	   forControlEvents:UIControlEventValueChanged];
 	[self.scopeStrip addSubview:segments];
 	self.scopeSegments = segments;
+
+	UIButton *filterBtn = TGTextButton(TGLocalized(@"Filters"), TGFontCaptionStrong(),
+			self, @selector(openSearchTokenFilters));
+	filterBtn.tag = 9001;
+	[self.scopeStrip addSubview:filterBtn];
+
 	[self styleScopeButtons];
 	[self layoutScopeButtons];
 }
@@ -306,7 +318,20 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 	}
 	segments.frame = CGRectMake(TGMetricPad, TGCenteredOrigin(TGMetricSearchScopeRow,
 			TGMetricSearchScopeHeight), total, TGMetricSearchScopeHeight);
-	self.scopeStrip.contentSize = CGSizeMake(total + TGDoubled(TGMetricPad),
+	UIView *filterBtn = [self.scopeStrip viewWithTag:9001];
+	CGFloat filterW = 0;
+	if ([filterBtn isKindOfClass:UIButton.class]) {
+		UIButton *btn = (UIButton *)filterBtn;
+		BOOL active = self.tokenArchive || self.tokenFolderId > 0 || self.tokenPeerId != 0 || self.tokenDateDays > 0;
+		[btn setTitleColor:(active ? [[TGTheme shared] accentColour] : [[TGTheme shared] barButtonColour])
+				  forState:UIControlStateNormal];
+		filterW = ceilf(TGTextSize(TGLocalized(@"Filters"), font, 0).width) + TGDoubled(TGMetricPadSmall);
+		btn.frame = CGRectMake(TGMetricPad + total + TGMetricPadSmall,
+				TGCenteredOrigin(TGMetricSearchScopeRow, TGMetricSearchScopeHeight),
+				filterW, TGMetricSearchScopeHeight);
+		filterW += TGMetricPadSmall;
+	}
+	self.scopeStrip.contentSize = CGSizeMake(total + filterW + TGDoubled(TGMetricPad),
 											 TGMetricSearchScopeRow);
 }
 
@@ -334,6 +359,68 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 	self.scope = picked;
 	[self reloadSearchRows];
 	[self.tableView scrollRectToVisible:CGRectMake(0, 0, 1, 1) animated:YES];
+}
+
+- (void)openSearchTokenFilters {
+	__weak typeof(self) weakSelf = self;
+	NSArray *options = @[
+		self.tokenArchive ? @"Archive: On" : @"Archive: Off",
+		self.tokenFolderId > 0 ? @"Folder: Selected" : @"Folder: Any",
+		self.tokenPeerId != 0 ? @"Peer: Selected" : @"Peer: Any",
+		self.tokenDateDays > 0 ? [NSString stringWithFormat:@"Date: %ldd", (long)self.tokenDateDays] : @"Date: Any",
+		@"Clear Filters",
+	];
+	[TGPresent showList:options title:TGLocalized(@"Search Filters") destructiveIndex:4
+			   fromView:nil onController:self onChoice:^(NSInteger idx){
+		TGSearchViewController *me = weakSelf;
+		if (!me) return;
+		if (idx == 0) {
+			me.tokenArchive = !me.tokenArchive;
+			[me layoutScopeButtons];
+			[me reloadSearchRows];
+		} else if (idx == 1) {
+			NSArray *folders = [[TGChatListStore shared] folders] ?: @[];
+			if (!folders.count) {
+				me.tokenFolderId = 0;
+				[me layoutScopeButtons];
+				[me reloadSearchRows];
+				return;
+			}
+			NSMutableArray *titles = [NSMutableArray array];
+			for (NSDictionary *f in folders) [titles addObject:(f[@"title"] ?: @"Folder")];
+			[TGPresent showList:titles title:TGLocalized(@"Folder") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger fIdx){
+				if (fIdx < 0 || fIdx >= (NSInteger)folders.count) return;
+				me.tokenFolderId = [folders[(NSUInteger)fIdx][@"id"] integerValue];
+				[me layoutScopeButtons];
+				[me reloadSearchRows];
+			}];
+		} else if (idx == 2) {
+			NSArray *chats = me.chatHits.count ? me.chatHits : (me.recent.count ? me.recent : @[]);
+			if (!chats.count) return;
+			NSMutableArray *titles = [NSMutableArray array];
+			for (NSDictionary *c in chats) [titles addObject:(c[@"title"] ?: @"Chat")];
+			[TGPresent showList:titles title:TGLocalized(@"Peer") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger pIdx){
+				if (pIdx < 0 || pIdx >= (NSInteger)chats.count) return;
+				me.tokenPeerId = [chats[(NSUInteger)pIdx][@"id"] longLongValue];
+				[me layoutScopeButtons];
+				[me reloadSearchRows];
+			}];
+		} else if (idx == 3) {
+			[TGPresent showList:@[@"Any Date", @"Today", @"Last 7 Days", @"Last 30 Days"]
+						  title:TGLocalized(@"Date") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger dIdx){
+				me.tokenDateDays = (dIdx == 1) ? 1 : (dIdx == 2) ? 7 : (dIdx == 3) ? 30 : 0;
+				[me layoutScopeButtons];
+				[me reloadSearchRows];
+			}];
+		} else if (idx == 4) {
+			me.tokenArchive = NO;
+			me.tokenFolderId = 0;
+			me.tokenPeerId = 0;
+			me.tokenDateDays = 0;
+			[me layoutScopeButtons];
+			[me reloadSearchRows];
+		}
+	}];
 }
 
 #pragma mark - recent query log
@@ -548,7 +635,21 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 /// The messages the current scope shows. All and Messages are the same list;
 /// the other scopes narrow it by what the message carries.
 - (NSArray *)scopedMessageHits {
-	return TGSearchScopedMessages(self.messageHits, self.scope);
+	NSArray *base = TGSearchScopedMessages(self.messageHits, self.scope);
+	if (!self.tokenArchive && !self.tokenFolderId && !self.tokenPeerId && !self.tokenDateDays)
+		return base;
+	NSTimeInterval cutoff = self.tokenDateDays > 0
+			? ([[NSDate date] timeIntervalSince1970] - self.tokenDateDays * 86400.0) : 0;
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSDictionary *m in base) {
+		int64_t cid = [m[@"chatId"] longLongValue];
+		if (self.tokenPeerId && cid != self.tokenPeerId)
+			continue;
+		if (cutoff > 0 && [m[@"date"] doubleValue] < cutoff)
+			continue;
+		[out addObject:m];
+	}
+	return out;
 }
 
 - (BOOL)scopeShowsChats {
@@ -968,16 +1069,27 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 		}
 
 	NSMutableArray *chatRows = [NSMutableArray array];
-	if (chats)
-		for (NSDictionary *chat in self.chatHits){
+	if (chats) {
+		NSArray *scopedChats = TGSearchScopedChats(self.chatHits, self.scope);
+		for (NSDictionary *chat in scopedChats){
+			int64_t chatId = [chat[@"id"] longLongValue];
+			if (self.tokenPeerId && chatId != self.tokenPeerId)
+				continue;
+			if (self.tokenArchive && ![chat[@"isArchived"] boolValue])
+				continue;
+			if (self.tokenFolderId > 0) {
+				NSArray *fids = chat[@"folderIds"];
+				if (![fids isKindOfClass:NSArray.class] || ![fids containsObject:@(self.tokenFolderId)])
+					continue;
+			}
 			NSMutableDictionary *row = [self peerRowForChat:chat
 					detail:chat[@"text"]];
-			int64_t chatId = [chat[@"id"] longLongValue];
 			row[TGRowTap] = ^{ [weakSelf openChatId:chatId
 					title:chat[@"title"] ?: @"" messageId:0
 					isGroup:[chat[@"isGroup"] boolValue]]; };
 			[chatRows addObject:row];
 		}
+	}
 
 	NSMutableArray *contactRows = [NSMutableArray array];
 	if (chats)

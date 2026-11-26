@@ -634,7 +634,7 @@ static void answerA(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(lastA(c, @"checkAuthenticationPasswordRecoveryCode")[@"recovery_code"], @"999");
 	answerA(c, @{@"@type" : @"error", @"code" : @400, @"message" : @"PASSWORD_RECOVERY_CODE_INVALID"});
 	XCTAssertTrue(done);
-	XCTAssertEqualObjects(error, @"PASSWORD_RECOVERY_CODE_INVALID");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 	XCTAssertEqual(countA(c, @"recoverAuthenticationPassword"), 0u);
 }
 
@@ -656,7 +656,7 @@ static void answerA(TGClient *c, NSDictionary *answer) {
 	[[TGAccountStore shared] requestPasswordRecoveryWithCompletion:^(NSString *e){ error = e; }];
 	XCTAssertNotNil(lastA(c, @"requestAuthenticationPasswordRecovery"));
 	answerA(c, @{@"@type" : @"error", @"code" : @400, @"message" : @"PASSWORD_RECOVERY_NA"});
-	XCTAssertEqualObjects(error, @"PASSWORD_RECOVERY_NA");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 - (void)testAuth_MissingCodeIsReported {
@@ -1008,7 +1008,7 @@ static void answerA(TGClient *c, NSDictionary *answer) {
 	answerA(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"FIRSTNAME_INVALID"});
 	XCTAssertFalse(ok);
-	XCTAssertEqualObjects(said, @"FIRSTNAME_INVALID");
+	XCTAssertEqualObjects(said, @"Please enter a valid first name.");
 }
 
 - (void)testSetBio_AnswersTheRefusalSoTheFormCanStay {

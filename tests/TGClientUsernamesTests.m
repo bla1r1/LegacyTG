@@ -148,7 +148,7 @@ static void resolveSupergroupUsernamesClient(TGClient *c, int64_t supergroupId) 
 			completion:^(BOOL ok, NSString *why){ error = why; }];
 	replyUsernamesClient(c, @"reorderActiveUsernames", @{@"@type" : @"error",
 			@"message" : @"USERNAMES_ACTIVE_TOO_MUCH"});
-	XCTAssertEqualObjects(error, @"USERNAMES_ACTIVE_TOO_MUCH");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 #pragma mark - the supergroup's record
@@ -292,7 +292,7 @@ static void resolveSupergroupUsernamesClient(TGClient *c, int64_t supergroupId) 
 	XCTAssertNil(r[@"is_broadcast_group"]);
 	replyUsernamesClient(c, @"toggleSupergroupIsBroadcastGroup", @{@"@type" : @"error",
 			@"message" : @"CHAT_NOT_MODIFIED"});
-	XCTAssertEqualObjects(error, @"CHAT_NOT_MODIFIED");
+	XCTAssertEqualObjects(error, @"No changes were made.");
 }
 
 - (void)testAutomaticTranslation_SendsTheFlag {

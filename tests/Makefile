@@ -96,6 +96,7 @@ OBJC_SRCS := \
     src/Core/Style/TGStyle.m \
     src/Core/Support/TGBase64.m \
     src/Core/Support/TGLocalization.m \
+    src/Core/Support/TGErrorText.m \
     src/Core/Support/TGEmojiPictures.m \
     src/Core/Platform/TGPerf.m \
     src/Core/Platform/TGDevice.m \
@@ -113,6 +114,7 @@ CLIENT_OBJC_SRCS := \
     src/Core/Platform/TGCrashGuard.c \
     src/Core/Support/TGBase64.m \
     src/Core/Support/TGLocalization.m \
+    src/Core/Support/TGErrorText.m \
     src/Core/Support/TGEmojiPictures.m \
     src/Core/Support/TGObservers.m \
     src/Core/Style/TGStyle.m \
@@ -435,6 +437,7 @@ CLIENT_TEST_SRCS := \
     $(TESTS)/TGClientChatsTests.m \
     $(TESTS)/TGClientFilesTests.m \
     $(TESTS)/TGStatusTextTests.m \
+    $(TESTS)/TGErrorTextTests.m \
     $(TESTS)/TGClientDraftsTests.m \
     $(TESTS)/TGClientReceiveLoopTests.m \
     $(TESTS)/TGPlaybackQueueTests.m \

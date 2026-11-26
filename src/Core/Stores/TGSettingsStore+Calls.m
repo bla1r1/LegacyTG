@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+Calls.m - sending a call's log and its debug record.
 //
@@ -6,8 +7,7 @@
 #import "TGClientInternal.h"
 
 static NSString *TGCallRequestError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 @implementation TGSettingsStore (Calls)

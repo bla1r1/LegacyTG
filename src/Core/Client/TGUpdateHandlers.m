@@ -2,6 +2,7 @@
 // TGUpdateHandlers.m - one place for every update* branch.
 //
 #import "TGUpdateHandlers.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGState.h"
@@ -102,7 +103,7 @@
 		return;
 
 	if ([type isEqualToString:@"error"]){
-		NSString *msg = obj[@"message"] ?: @"An error occurred.";
+		NSString *msg = TGErrorTextFromTDError(obj);
 #if TG_DEV
 		NSLog(@"TGClient: <<< ERROR code=%@ msg=%@ details: %@", obj[@"code"], msg, obj);
 #else

@@ -6,6 +6,7 @@
 // answer describes stays on it.
 //
 #import "TGSessionsStore.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 #import "TGLocalization.h"
 
@@ -101,8 +102,7 @@ NSString *TGSessionAppName(NSDictionary *session) {
 								 @"can_accept_calls" : @(canAccept)}
 					completion:^(NSDictionary *result){
 		BOOL failed = [result[@"@type"] isEqualToString:@"error"];
-		NSString *message = [result[@"message"] isKindOfClass:NSString.class]
-				? result[@"message"] : @"An error occurred.";
+		NSString *message = TGErrorTextFromTDError(result);
 		if (completion) completion(!failed, failed ? message : nil);
 	}];
 }
@@ -127,8 +127,7 @@ NSString *TGSessionAppName(NSDictionary *session) {
 								 @"inactive_session_ttl_days" : @((int32_t)days)}
 					completion:^(NSDictionary *result){
 		BOOL failed = [result[@"@type"] isEqualToString:@"error"];
-		NSString *message = [result[@"message"] isKindOfClass:NSString.class]
-				? result[@"message"] : @"An error occurred.";
+		NSString *message = TGErrorTextFromTDError(result);
 		if (completion) completion(!failed, failed ? message : nil);
 	}];
 }

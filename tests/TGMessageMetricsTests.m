@@ -3,6 +3,7 @@
 // loaded messages, pending votes, the font size) is an argument now.
 #import "TGTestRunner.h"
 #import "TGMessageMetrics.h"
+#import "TGMessageFlatten.h"
 
 @interface TGMessageMetricsTests : XCTestCase @end
 
@@ -193,6 +194,50 @@
 	CGFloat textStart = CGRectGetMaxX(p.text) - words;
 	XCTAssertTrue(fabs(textStart - CGRectGetMaxX(p.eye) - kStampEyePad) < 0.01, @"gap %f", textStart - CGRectGetMaxX(p.eye));
 	XCTAssertTrue(fabs(p.width - (300 - p.eye.origin.x)) < 0.01);
+}
+
+- (void)testStamp_AuthorSignatureShownWithoutViewCount {
+	NSDictionary *m = @{@"date": @1700000000, @"authorSignature": @"Alice"};
+	NSString *stamp = TGMessageStampText(m);
+	XCTAssertTrue([stamp hasPrefix:@"Alice, "]);
+}
+
+- (void)testStamp_ForwardCountShownWithViewCount {
+	NSDictionary *m = @{@"date": @1700000000, @"viewCount": @1200, @"forwardCount": @45};
+	NSString *stamp = TGMessageStampText(m);
+	XCTAssertTrue([stamp rangeOfString:@"\u219745"].location != NSNotFound);
+}
+
+- (void)testStamp_DeleteAtPrependsTimerCountdown {
+	NSTimeInterval future = [[NSDate date] timeIntervalSince1970] + 95;
+	NSDictionary *m = @{@"date": @1700000000, @"deleteAt": @(future)};
+	NSString *stamp = TGMessageStampText(m);
+	XCTAssertTrue([stamp hasPrefix:@"\u23F1 "]);
+}
+
+- (void)testRichMessageFlatten_ExtractsFormattingTableAndButtons {
+	NSDictionary *content = @{
+		@"@type": @"messageRichMessage",
+		@"blocks": @[
+			@{@"@type": @"pageBlockHeader", @"text": @{@"@type": @"richTextPlain", @"text": @"Title"}},
+			@{@"@type": @"pageBlockTable", @"rows": @[
+				@[@{@"text": @{@"@type": @"richTextPlain", @"text": @"A"}, @"is_header": @YES},
+				  @{@"text": @{@"@type": @"richTextPlain", @"text": @"B"}, @"is_header": @YES}],
+				@[@{@"text": @{@"@type": @"richTextPlain", @"text": @"1"}},
+				  @{@"text": @{@"@type": @"richTextPlain", @"text": @"2"}}],
+			]},
+			@{@"@type": @"pageBlockRelatedArticles", @"articles": @[
+				@{@"title": @"Read More", @"url": @"https://telegram.org"}
+			]},
+		],
+	};
+	NSDictionary *out = TGRichMessageFlatten(content);
+	NSString *text = out[@"text"];
+	XCTAssertTrue([text rangeOfString:@"Title"].location != NSNotFound);
+	XCTAssertTrue([text rangeOfString:@"A | B"].location != NSNotFound);
+	XCTAssertTrue([text rangeOfString:@"1 | 2"].location != NSNotFound);
+	XCTAssertTrue([out[@"entities"] count] >= 2);
+	XCTAssertEqual([out[@"inlineRows"] count], (NSUInteger)1);
 }
 
 @end

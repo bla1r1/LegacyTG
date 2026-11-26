@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 #import "TGStatusText.h"
 #import "TGLocalization.h"
@@ -214,7 +215,7 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 						   @"rules" : rules},
 		} completion:^(NSDictionary *result){
 			BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-			NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+			NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 			if (completion)
 				completion(ok, error);
 		}];
@@ -230,7 +231,7 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 		// Without the current list there is nothing safe to write.
 		if (![result[@"@type"] isEqualToString:@"userPrivacySettingRules"]){
 			if (completion)
-				completion(NO, result[@"message"] ?: @"An error occurred.");
+				completion(NO, TGErrorTextFromTDError(result));
 			return;
 		}
 		// Every exception kind stays (users, chat members, contacts, close
@@ -322,7 +323,7 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 					   @"rules" : rules},
 	} completion:^(NSDictionary *result){
 		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 		if (completion) completion(ok, error);
 	}];
 }

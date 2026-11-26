@@ -396,6 +396,14 @@ static NSString *TGOrderLines(NSDictionary *order) {
 			TGOpenRow(@"Invoice Tools", nil, ^{
 				[weakSelf openPage:TGSettingsPagePaymentDev];
 			}),
+			TGOpenRow(@"File Tools", nil, ^{
+				TGDevFileToolsViewController *files = [[TGDevFileToolsViewController alloc] init];
+				files.hidesBottomBarWhenPushed = YES;
+				[weakSelf.navigationController pushViewController:files animated:YES];
+			}),
+			TGOpenRow(@"Active Notifications", nil, ^{
+				[weakSelf openPage:TGSettingsPageActiveNotifications];
+			}),
 			TGOpenRow(@"Stories Menu", nil, ^{
 				TGStoriesMenuViewController *stories = [[TGStoriesMenuViewController alloc]
 						initWithChatId:[[TGChatListStore shared] savedMessagesChatId] title:@"Your Story"];

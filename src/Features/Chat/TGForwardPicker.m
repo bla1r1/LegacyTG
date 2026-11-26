@@ -2,6 +2,7 @@
 #import "TGForwardPicker.h"
 #import "TGLocalization.h"
 #import "TGMessageStore.h"
+#import "TGGroupStore.h"
 #import "TGIcons.h"
 #import "TGTheme.h"
 #import "TGUIFormat.h"
@@ -26,6 +27,8 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 @property (nonatomic, strong) NSMutableDictionary *avatars;   // fileId -> UIImage
 @property (nonatomic, strong) NSMutableSet *avatarsRequested;
 @property (nonatomic, strong) NSMutableSet *selectedChatIds;
+@property (nonatomic, strong) NSMutableDictionary *selectedTopicByChat;
+@property (nonatomic, strong) NSMutableDictionary *selectedTopicTitleByChat;
 @property (nonatomic, strong) UISearchBar *searchBar;
 @property (nonatomic, strong) UIButton *sendButton;
 @property (nonatomic, strong) UILabel *sendCountLabel;
@@ -52,6 +55,8 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 	self.avatars = [NSMutableDictionary dictionary];
 	self.avatarsRequested = [NSMutableSet set];
 	self.selectedChatIds = [NSMutableSet set];
+	self.selectedTopicByChat = [NSMutableDictionary dictionary];
+	self.selectedTopicTitleByChat = [NSMutableDictionary dictionary];
 	self.query = @"";
 
 	if ([self respondsToSelector:@selector(setEdgesForExtendedLayout:)])
@@ -258,7 +263,10 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 	BOOL hideName = self.hideSenderName;
 	BOOL hideCap = self.hideCaptions;
 	for (NSNumber *chatId in ids) {
-		if (self.onPickedWithOptions) {
+		int64_t topicId = [self.selectedTopicByChat[chatId] longLongValue];
+		if (self.onPickedWithOptionsAndTopic) {
+			self.onPickedWithOptionsAndTopic(chatId.longLongValue, topicId, hideName, hideCap);
+		} else if (self.onPickedWithOptions) {
 			self.onPickedWithOptions(chatId.longLongValue, hideName, hideCap);
 		} else if (self.onPicked) {
 			self.onPicked(chatId.longLongValue);
@@ -320,8 +328,14 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 	for (NSUInteger index = 0; index < matches.count; index++){
 		NSDictionary *c = matches[index];
 		NSString *title = c[@"title"] ?: @"";
-		NSMutableDictionary *row = TGPeerRow(c[@"id"], title,
-				c[@"text"] ?: @"",
+		NSNumber *chatId = c[@"id"];
+		NSString *topicName = [chatId isKindOfClass:NSNumber.class]
+				? self.selectedTopicTitleByChat[chatId] : nil;
+		NSString *detail = topicName.length
+				? [NSString stringWithFormat:@"Topic: %@", topicName]
+				: (c[@"text"] ?: @"");
+		NSMutableDictionary *row = TGPeerRow(chatId, title,
+				detail,
 				^{ [weakSelf toggleChatAtIndex:index]; });
 		row[TGRowHeight] = @(kPickerRowHeight);
 		if ([c[@"isVerified"] boolValue])
@@ -335,7 +349,6 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 		if (photo)
 			row[TGRowAvatarImage] = photo;
 
-		NSNumber *chatId = c[@"id"];
 		BOOL selected = [chatId isKindOfClass:NSNumber.class] &&
 				[self.selectedChatIds containsObject:chatId];
 		row[TGRowAccessory] = TGRowAccessoryCheck;
@@ -352,13 +365,48 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 	NSArray *matches = [self matchingChats];
 	if (index >= matches.count)
 		return;
-	NSNumber *chatId = matches[index][@"id"];
+	NSDictionary *chat = matches[index];
+	NSNumber *chatId = chat[@"id"];
 	if (![chatId isKindOfClass:NSNumber.class])
 		return;
-	if ([self.selectedChatIds containsObject:chatId])
+	if ([self.selectedChatIds containsObject:chatId]) {
 		[self.selectedChatIds removeObject:chatId];
-	else
-		[self.selectedChatIds addObject:chatId];
+		[self.selectedTopicByChat removeObjectForKey:chatId];
+		[self.selectedTopicTitleByChat removeObjectForKey:chatId];
+		[self updateSendItem];
+		[self rebuildSections];
+		return;
+	}
+	if ([chat[@"isForum"] boolValue]) {
+		__weak typeof(self) weakSelf = self;
+		[[TGGroupStore shared] topicsOfChat:chatId.longLongValue query:nil offsetDate:0 offsetMessageId:0 offsetTopicId:0 limit:40 completion:^(NSArray *topics, NSInteger total){
+			TGForwardPicker *me = weakSelf;
+			if (!me) return;
+			if (!topics.count) {
+				[me.selectedChatIds addObject:chatId];
+				[me updateSendItem];
+				[me rebuildSections];
+				return;
+			}
+			NSMutableArray *titles = [NSMutableArray array];
+			for (NSDictionary *t in topics)
+				[titles addObject:(t[@"name"] ?: @"Topic")];
+			[TGPresent showList:titles title:TGLocalized(@"Choose Topic") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger picked){
+				if (picked < 0 || picked >= (NSInteger)topics.count) return;
+				NSDictionary *topic = topics[(NSUInteger)picked];
+				int64_t topicId = [topic[@"id"] longLongValue];
+				if (topicId > 0) {
+					me.selectedTopicByChat[chatId] = @(topicId);
+					me.selectedTopicTitleByChat[chatId] = topic[@"name"] ?: @"Topic";
+				}
+				[me.selectedChatIds addObject:chatId];
+				[me updateSendItem];
+				[me rebuildSections];
+			}];
+		}];
+		return;
+	}
+	[self.selectedChatIds addObject:chatId];
 	[self updateSendItem];
 	[self rebuildSections];
 }

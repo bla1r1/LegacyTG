@@ -2,6 +2,7 @@
 // TGCallStore.m - group calls, video chats and their participants/messages.
 //
 #import "TGCallStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 
@@ -20,8 +21,7 @@
 /// ok or carries an error object, and nil message means Telegram's own words
 /// were empty rather than a success.
 static NSString *TGGCErrorText(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static BOOL TGGCSucceeded(NSDictionary *result) {

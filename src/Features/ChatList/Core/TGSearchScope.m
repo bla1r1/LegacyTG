@@ -2,8 +2,25 @@
 #import "TGLocalization.h"
 
 NSArray *TGSearchScopeTitles(void) {
-	return @[@"All", @"Chats", @"Messages", @"Media", @"Links",
-			 @"Files", @"Music", @"Voice", @"Downloads"];
+	return @[@"All", @"Chats", @"Channels", @"Apps", @"Posts", @"Messages",
+			 @"Media", @"Links", @"Files", @"Music", @"Voice", @"Downloads"];
+}
+
+NSArray *TGSearchScopedChats(NSArray *chats, TGSearchScope scope) {
+	if (scope == TGSearchScopeAll || scope == TGSearchScopeChats)
+		return chats ?: @[];
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSDictionary *chat in chats ?: @[]) {
+		if (![chat isKindOfClass:NSDictionary.class]) continue;
+		if (scope == TGSearchScopeChannels) {
+			if ([chat[@"isChannel"] boolValue])
+				[out addObject:chat];
+		} else if (scope == TGSearchScopeApps) {
+			if ([chat[@"isBot"] boolValue])
+				[out addObject:chat];
+		}
+	}
+	return out;
 }
 
 NSString *TGPublicPostText(NSDictionary *message) {
@@ -80,7 +97,8 @@ NSArray *TGSearchScopedMessages(NSArray *messages, TGSearchScope scope) {
 }
 
 BOOL TGSearchScopeShowsChats(TGSearchScope scope) {
-	return scope == TGSearchScopeAll || scope == TGSearchScopeChats;
+	return scope == TGSearchScopeAll || scope == TGSearchScopeChats ||
+		   scope == TGSearchScopeChannels || scope == TGSearchScopeApps;
 }
 
 BOOL TGSearchScopeShowsMessages(TGSearchScope scope) {
@@ -88,12 +106,12 @@ BOOL TGSearchScopeShowsMessages(TGSearchScope scope) {
 }
 
 BOOL TGSearchScopeShowsPublic(TGSearchScope scope) {
-	return scope == TGSearchScopeAll;
+	return scope == TGSearchScopeAll || scope == TGSearchScopePosts;
 }
 
 NSString *TGSearchPublicFooter(TGSearchScope scope, BOOL limitExceeded,
 		NSInteger nextFreeIn, NSInteger remainingFree) {
-	if (scope != TGSearchScopeAll)
+	if (scope != TGSearchScopeAll && scope != TGSearchScopePosts)
 		return nil;
 	if (limitExceeded){
 		if (nextFreeIn <= 0)

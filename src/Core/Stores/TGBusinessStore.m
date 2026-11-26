@@ -3,6 +3,7 @@
 // business message edit/send requests.
 //
 #import "TGBusinessStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGClient+Messages.h"
@@ -21,8 +22,7 @@
 #import "TGClientInternal.h"
 
 static NSString *TGBusinessError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static BOOL TGBusinessSucceeded(NSDictionary *result) {

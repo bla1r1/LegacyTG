@@ -1,4 +1,5 @@
 #import "TGAccountStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+Websites.m - connected websites.
 //
@@ -6,8 +7,7 @@
 #import "TGClientInternal.h"
 
 static NSString *TGWebsiteError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static NSString *TGWebsiteString(NSDictionary *site, NSString *key) {

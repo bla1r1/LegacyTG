@@ -1,4 +1,5 @@
 #import "TGTextStylesStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+TextStyles.m - the text composition styles wire.
 //
@@ -13,8 +14,7 @@
 static NSString *TGTextStyleError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// One textCompositionStyle, with the example made optional because the

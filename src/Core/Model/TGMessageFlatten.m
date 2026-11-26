@@ -339,74 +339,235 @@ NSString *TGPhraseFromTypeName(NSString *ctype) {
 	return out;
 }
 
-static NSString *TGRichTextPlain(id text) {
-	if (![text isKindOfClass:NSDictionary.class])
-		return [text isKindOfClass:NSString.class] ? text : @"";
-	NSString *type = text[@"@type"] ?: @"";
-	if ([type isEqualToString:@"richTextPlain"])
-		return text[@"text"] ?: @"";
-	if ([type isEqualToString:@"richTexts"]){
-		NSMutableString *s = [NSMutableString string];
-		for (id item in text[@"texts"])
-			[s appendString:TGRichTextPlain(item)];
-		return s;
+static void TGRichTextAppend(id text, NSMutableString *out, NSMutableArray *entities) {
+	if (![text isKindOfClass:NSDictionary.class]) {
+		if ([text isKindOfClass:NSString.class])
+			[out appendString:text];
+		return;
 	}
+	NSString *type = text[@"@type"] ?: @"";
+	if ([type isEqualToString:@"richTextPlain"]) {
+		NSString *s = text[@"text"];
+		if ([s isKindOfClass:NSString.class])
+			[out appendString:s];
+		return;
+	}
+	if ([type isEqualToString:@"richTexts"]) {
+		for (id item in text[@"texts"])
+			TGRichTextAppend(item, out, entities);
+		return;
+	}
+	NSUInteger start = out.length;
 	if (text[@"text"])
-		return TGRichTextPlain(text[@"text"]);
-	return @"";
+		TGRichTextAppend(text[@"text"], out, entities);
+	NSUInteger len = out.length - start;
+	if (len == 0)
+		return;
+	NSString *entityType = nil;
+	NSMutableDictionary *extra = nil;
+	if ([type isEqualToString:@"richTextBold"]) entityType = @"textEntityTypeBold";
+	else if ([type isEqualToString:@"richTextItalic"]) entityType = @"textEntityTypeItalic";
+	else if ([type isEqualToString:@"richTextUnderline"]) entityType = @"textEntityTypeUnderline";
+	else if ([type isEqualToString:@"richTextStrikethrough"]) entityType = @"textEntityTypeStrikethrough";
+	else if ([type isEqualToString:@"richTextFixed"]) entityType = @"textEntityTypeCode";
+	else if ([type isEqualToString:@"richTextSpoiler"]) entityType = @"textEntityTypeSpoiler";
+	else if ([type isEqualToString:@"richTextUrl"]) {
+		entityType = @"textEntityTypeTextUrl";
+		if ([text[@"url"] isKindOfClass:NSString.class])
+			extra = [@{@"url": text[@"url"]} mutableCopy];
+	} else if ([type isEqualToString:@"richTextEmailAddress"]) {
+		entityType = @"textEntityTypeEmailAddress";
+	} else if ([type isEqualToString:@"richTextPhoneNumber"]) {
+		entityType = @"textEntityTypePhoneNumber";
+	} else if ([type isEqualToString:@"richTextMention"]) {
+		entityType = @"textEntityTypeMentionName";
+		if ([text[@"user_id"] respondsToSelector:@selector(longLongValue)])
+			extra = [@{@"user_id": text[@"user_id"]} mutableCopy];
+	}
+	if (entityType) {
+		NSMutableDictionary *ent = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+				@(start), @"offset",
+				@(len), @"length",
+				@{@"@type": entityType}, @"type",
+				nil];
+		if (extra) {
+			NSMutableDictionary *t = [ent[@"type"] mutableCopy];
+			[t addEntriesFromDictionary:extra];
+			ent[@"type"] = t;
+		}
+		[entities addObject:ent];
+	}
 }
 
-static void TGFlattenRichBlocks(NSArray *blocks, NSMutableArray *lines) {
+static NSString *TGRichTextPlain(id text) {
+	NSMutableString *s = [NSMutableString string];
+	NSMutableArray *entities = [NSMutableArray array];
+	TGRichTextAppend(text, s, entities);
+	return s;
+}
+
+static void TGAppendRichLine(NSMutableString *out, NSMutableArray *entities, id richText, NSString *prefix, NSString *wrapEntityType) {
+	if (out.length > 0)
+		[out appendString:@"\n"];
+	if (prefix.length)
+		[out appendString:prefix];
+	NSUInteger start = out.length;
+	TGRichTextAppend(richText, out, entities);
+	NSUInteger len = out.length - start;
+	if (len > 0 && wrapEntityType.length) {
+		[entities addObject:@{
+			@"offset": @(start),
+			@"length": @(len),
+			@"type": @{@"@type": wrapEntityType},
+		}];
+	}
+}
+
+static void TGFlattenRichBlocksDetailed(NSArray *blocks, NSMutableString *out, NSMutableArray *entities, NSMutableDictionary *mediaOut, NSMutableArray *buttonsOut) {
 	if (![blocks isKindOfClass:NSArray.class])
 		return;
 	for (NSDictionary *block in blocks){
 		if (![block isKindOfClass:NSDictionary.class])
 			continue;
 		NSString *type = block[@"@type"] ?: @"";
-		if ([type isEqualToString:@"pageBlockParagraph"] ||
-			[type isEqualToString:@"pageBlockSectionHeading"] ||
-			[type isEqualToString:@"pageBlockHeader"] ||
+		if ([type isEqualToString:@"pageBlockHeader"] ||
 			[type isEqualToString:@"pageBlockSubheader"] ||
-			[type isEqualToString:@"pageBlockPreformatted"] ||
+			[type isEqualToString:@"pageBlockSectionHeading"]) {
+			if (block[@"text"])
+				TGAppendRichLine(out, entities, block[@"text"], nil, @"textEntityTypeBold");
+		} else if ([type isEqualToString:@"pageBlockPreformatted"]) {
+			if (block[@"text"])
+				TGAppendRichLine(out, entities, block[@"text"], nil, @"textEntityTypePre");
+		} else if ([type isEqualToString:@"pageBlockParagraph"] ||
 			[type isEqualToString:@"pageBlockFooter"] ||
 			[type isEqualToString:@"pageBlockThinking"] ||
 			(!type.length && block[@"text"])){
-			NSString *p = TGRichTextPlain(block[@"text"]);
-			if (p.length)
-				[lines addObject:p];
+			if (block[@"text"])
+				TGAppendRichLine(out, entities, block[@"text"], nil, nil);
 		} else if ([type isEqualToString:@"pageBlockList"]){
 			for (NSDictionary *item in block[@"items"]){
-				NSMutableArray *itemLines = [NSMutableArray array];
-				TGFlattenRichBlocks(item[@"blocks"], itemLines);
+				if (![item isKindOfClass:NSDictionary.class]) continue;
 				BOOL checked = [item[@"is_checked"] boolValue];
 				NSString *marker = [item[@"has_checkbox"] boolValue] ? (checked ? @"☑ " : @"☐ ") : @"• ";
-				NSString *body = [itemLines componentsJoinedByString:@"\n"];
-				if (body.length)
-					[lines addObject:[marker stringByAppendingString:body]];
+				NSMutableString *sub = [NSMutableString string];
+				NSMutableArray *subEnts = [NSMutableArray array];
+				TGFlattenRichBlocksDetailed(item[@"blocks"], sub, subEnts, mediaOut, buttonsOut);
+				if (sub.length) {
+					if (out.length > 0) [out appendString:@"\n"];
+					[out appendString:marker];
+					NSUInteger base = out.length;
+					[out appendString:sub];
+					for (NSDictionary *e in subEnts) {
+						NSMutableDictionary *copy = [e mutableCopy];
+						copy[@"offset"] = @([e[@"offset"] unsignedIntegerValue] + base);
+						[entities addObject:copy];
+					}
+				}
 			}
+		} else if ([type isEqualToString:@"pageBlockTable"]) {
+			NSArray *rows = [block[@"rows"] isKindOfClass:NSArray.class] ? block[@"rows"] : @[];
+			for (NSUInteger r = 0; r < rows.count; r++) {
+				NSArray *cells = [rows[r] isKindOfClass:NSArray.class] ? rows[r] : @[];
+				NSMutableArray *cellTexts = [NSMutableArray array];
+				BOOL isHeaderRow = NO;
+				for (NSDictionary *cell in cells) {
+					if (![cell isKindOfClass:NSDictionary.class]) continue;
+					if ([cell[@"is_header"] boolValue]) isHeaderRow = YES;
+					NSString *ct = TGRichTextPlain(cell[@"text"]);
+					[cellTexts addObject:ct.length ? ct : @" "];
+				}
+				if (cellTexts.count) {
+					if (out.length > 0) [out appendString:@"\n"];
+					NSUInteger rowStart = out.length;
+					[out appendString:[cellTexts componentsJoinedByString:@" | "]];
+					if (isHeaderRow && out.length > rowStart) {
+						[entities addObject:@{
+							@"offset": @(rowStart),
+							@"length": @(out.length - rowStart),
+							@"type": @{@"@type": @"textEntityTypeBold"},
+						}];
+						[out appendString:@"\n———"];
+					}
+				}
+			}
+		} else if ([type isEqualToString:@"pageBlockPhoto"] ||
+				   [type isEqualToString:@"pageBlockAnimation"] ||
+				   [type isEqualToString:@"pageBlockVideo"]) {
+			if (!mediaOut[@"photoFileId"]) {
+				NSDictionary *photo = [block[@"photo"] isKindOfClass:NSDictionary.class] ? block[@"photo"] : nil;
+				NSArray *sizes = [photo[@"sizes"] isKindOfClass:NSArray.class] ? photo[@"sizes"] : nil;
+				NSDictionary *chosen = sizes.lastObject;
+				NSNumber *fid = chosen[@"photo"][@"id"];
+				if (!fid && [block[@"video"] isKindOfClass:NSDictionary.class])
+					fid = block[@"video"][@"thumbnail"][@"file"][@"id"];
+				if (!fid && [block[@"animation"] isKindOfClass:NSDictionary.class])
+					fid = block[@"animation"][@"thumbnail"][@"file"][@"id"];
+				if ([fid isKindOfClass:NSNumber.class]) {
+					mediaOut[@"photoFileId"] = fid;
+					mediaOut[@"mediaWidth"] = @([chosen[@"width"] intValue] ?: 320);
+					mediaOut[@"mediaHeight"] = @([chosen[@"height"] intValue] ?: 200);
+				}
+			}
+			NSDictionary *cap = [block[@"caption"] isKindOfClass:NSDictionary.class] ? block[@"caption"] : nil;
+			if (cap[@"text"])
+				TGAppendRichLine(out, entities, cap[@"text"], nil, nil);
+		} else if ([type isEqualToString:@"pageBlockRelatedArticles"]) {
+			if (block[@"header"])
+				TGAppendRichLine(out, entities, block[@"header"], nil, @"textEntityTypeBold");
+			for (NSDictionary *art in block[@"articles"]) {
+				if (![art isKindOfClass:NSDictionary.class]) continue;
+				NSString *title = [art[@"title"] isKindOfClass:NSString.class] ? art[@"title"] : @"Open";
+				NSString *url = [art[@"url"] isKindOfClass:NSString.class] ? art[@"url"] : @"";
+				if (url.length)
+					[buttonsOut addObject:@[@{@"text": title, @"type": @"url", @"url": url}]];
+			}
+		} else if ([type isEqualToString:@"pageBlockDetails"]) {
+			if (block[@"header"])
+				TGAppendRichLine(out, entities, block[@"header"], nil, @"textEntityTypeBold");
+			TGFlattenRichBlocksDetailed(block[@"blocks"], out, entities, mediaOut, buttonsOut);
 		} else if ([type isEqualToString:@"pageBlockBlockQuote"] ||
 				   [type isEqualToString:@"pageBlockPullQuote"] ||
 				   [type isEqualToString:@"pageBlockExpandableBlockQuote"]){
-			NSString *q = TGRichTextPlain(block[@"text"]);
-			if (q.length)
-				[lines addObject:[@"> " stringByAppendingString:q]];
+			if (block[@"text"])
+				TGAppendRichLine(out, entities, block[@"text"], @"> ", nil);
 		} else if ([type isEqualToString:@"pageBlockDivider"]){
-			[lines addObject:@"—"];
+			if (out.length > 0) [out appendString:@"\n"];
+			[out appendString:@"—"];
 		} else if (block[@"blocks"]){
-			TGFlattenRichBlocks(block[@"blocks"], lines);
+			TGFlattenRichBlocksDetailed(block[@"blocks"], out, entities, mediaOut, buttonsOut);
 		}
 	}
 }
 
-NSString *TGRichMessageText(NSDictionary *content) {
+NSDictionary *TGRichMessageFlatten(NSDictionary *content) {
 	if (![content isKindOfClass:NSDictionary.class])
-		return @"";
+		return @{@"text": @"", @"entities": @[]};
+	NSMutableString *out = [NSMutableString string];
+	NSMutableArray *entities = [NSMutableArray array];
+	NSMutableDictionary *mediaOut = [NSMutableDictionary dictionary];
+	NSMutableArray *buttonsOut = [NSMutableArray array];
 	NSArray *blocks = content[@"blocks"] ?: content[@"rich_message"][@"blocks"];
-	if (!blocks.count && content[@"text"])
-		return TGRichTextPlain(content[@"text"]);
-	NSMutableArray *lines = [NSMutableArray array];
-	TGFlattenRichBlocks(blocks, lines);
-	return [lines componentsJoinedByString:@"\n"];
+	if (blocks.count) {
+		TGFlattenRichBlocksDetailed(blocks, out, entities, mediaOut, buttonsOut);
+	} else if (content[@"text"]) {
+		TGRichTextAppend(content[@"text"], out, entities);
+	}
+	NSMutableDictionary *res = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+			out, @"text",
+			entities, @"entities",
+			nil];
+	if (mediaOut[@"photoFileId"]) {
+		res[@"photoFileId"] = mediaOut[@"photoFileId"];
+		res[@"mediaWidth"] = mediaOut[@"mediaWidth"];
+		res[@"mediaHeight"] = mediaOut[@"mediaHeight"];
+	}
+	if (buttonsOut.count)
+		res[@"inlineRows"] = buttonsOut;
+	return res;
+}
+
+NSString *TGRichMessageText(NSDictionary *content) {
+	return TGRichMessageFlatten(content)[@"text"] ?: @"";
 }
 
 /// Flatten a TDLib message into what the UI needs.
@@ -534,6 +695,8 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 			? content[@"audio"][@"album_cover_minithumbnail"] : nil;
 	if ([mini isKindOfClass:NSDictionary.class] && [mini[@"data"] length])
 		TG_EXTRA(@"albumCoverMini", mini);
+	if ([content[@"@type"] isEqualToString:@"messagePhoto"] && [content[@"video"] isKindOfClass:NSDictionary.class])
+		TG_EXTRA(@"livePhoto", @YES);
 	if ([content[@"@type"] isEqualToString:@"messageVideo"] && [content[@"start_timestamp"] intValue] > 0)
 		TG_EXTRA(@"startSeconds", content[@"start_timestamp"]);
 	NSDictionary *quote = [m[@"reply_to"] isKindOfClass:NSDictionary.class] &&
@@ -599,6 +762,19 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 		if (!out) out = [NSMutableDictionary dictionary];
 		[out addEntriesFromDictionary:media];
 	}
+	int64_t fwdCount = [m[@"interaction_info"][@"forward_count"] longLongValue];
+	if (fwdCount > 0)
+		TG_EXTRA(@"forwardCount", @(fwdCount));
+	NSDictionary *fwdSource = [m[@"forward_info"] isKindOfClass:NSDictionary.class]
+			? m[@"forward_info"][@"source"] : nil;
+	if ([fwdSource isKindOfClass:NSDictionary.class]) {
+		int64_t srcChat = [fwdSource[@"chat_id"] longLongValue];
+		int64_t srcMsg = [fwdSource[@"message_id"] longLongValue];
+		if (srcChat)
+			TG_EXTRA(@"forwardSourceChatId", @(srcChat));
+		if (srcMsg)
+			TG_EXTRA(@"forwardSourceMessageId", @(srcMsg));
+	}
 #undef TG_EXTRA
 	return out;
 }
@@ -659,6 +835,8 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	int mediaWidth = 0, mediaHeight = 0;
 	NSArray *slotLayers = nil;
 	NSNumber *stickerEffectId = nil;
+	NSArray *richInlineRows = nil;
+	NSArray *richEntities = nil;
 	int docWidth = 0, docHeight = 0;
 	NSNumber *videoFallbackId = nil;
 	BOOL hasStickers = NO;   // media other stickers were attached to
@@ -691,6 +869,10 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 				mediaWidth = [[sizes lastObject][@"width"] intValue];
 				mediaHeight = [[sizes lastObject][@"height"] intValue];
 			}
+		}
+		if ([content[@"video"] isKindOfClass:NSDictionary.class]) {
+			docFileId = content[@"video"][@"video"][@"id"];
+			docName = content[@"video"][@"file_name"] ?: @"live.mp4";
 		}
 
 	} else if ([ctype isEqualToString:@"messageVideo"]){
@@ -1002,9 +1184,20 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 			: (content[@"product_info"][@"title"] ?: @"Invoice");
 
 	} else if ([ctype isEqualToString:@"messageRichMessage"]){
-		extra = TGRichMessageText(content);
+		NSDictionary *rich = TGRichMessageFlatten(content);
+		extra = rich[@"text"];
 		if (!extra.length)
 			extra = @"Rich message";
+		if ([rich[@"entities"] count])
+			richEntities = rich[@"entities"];
+		if (rich[@"photoFileId"] && !photoFileId) {
+			photoFileId = rich[@"photoFileId"];
+			bigPhotoFileId = rich[@"photoFileId"];
+			mediaWidth = [rich[@"mediaWidth"] intValue];
+			mediaHeight = [rich[@"mediaHeight"] intValue];
+		}
+		if ([rich[@"inlineRows"] count])
+			richInlineRows = rich[@"inlineRows"];
 		isService = NO;
 
 	} else if ([ctype isEqualToString:@"messageStory"]){
@@ -1139,11 +1332,21 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	else if ([originType isEqualToString:@"messageOriginHiddenUser"])
 		forwardFrom = origin[@"sender_name"];
 	else if ([originType isEqualToString:@"messageOriginChannel"]){
+		int64_t srcChatId = [origin[@"chat_id"] longLongValue]
+				?: [m[@"forward_info"][@"source"][@"chat_id"] longLongValue];
+		NSString *chatTitle = srcChatId ? [[TGClient shared] titleForChat:srcChatId] : nil;
 		NSString *signature = origin[@"author_signature"];
-		forwardFrom = signature.length ? signature : @"a channel";
+		if (chatTitle.length && signature.length)
+			forwardFrom = [NSString stringWithFormat:@"%@ (%@)", chatTitle, signature];
+		else
+			forwardFrom = chatTitle.length ? chatTitle : (signature.length ? signature : @"a channel");
 	}
-	else if ([originType isEqualToString:@"messageOriginChat"])
-		forwardFrom = origin[@"author_signature"] ?: @"a chat";
+	else if ([originType isEqualToString:@"messageOriginChat"]) {
+		int64_t srcChatId = [origin[@"sender_chat_id"] longLongValue]
+				?: [m[@"forward_info"][@"source"][@"chat_id"] longLongValue];
+		NSString *chatTitle = srcChatId ? [[TGClient shared] titleForChat:srcChatId] : nil;
+		forwardFrom = chatTitle.length ? chatTitle : (origin[@"author_signature"] ?: @"a chat");
+	}
 
 	// The one reactor the message menu can name for a report: the latest
 	// sender of the first reaction group that hands its senders over, user
@@ -1290,7 +1493,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		// Your own reaction, so the menu can offer to take it off.
 		@"myReaction" : TGMyReactionEmoji(m) ?: @"",
 		// Buttons a bot put under its message, and the keyboard it asked for.
-		@"inlineRows" : TGFlattenReplyMarkup(m[@"reply_markup"])[@"inlineRows"] ?: @[],
+		@"inlineRows" : (TGFlattenReplyMarkup(m[@"reply_markup"])[@"inlineRows"] ?: richInlineRows ?: @[]),
 		// A channel post with a discussion group under it: reply_info is set
 		// there (count 0 included) and the post can open its comments.
 		// Messages inside the discussion group carry reply_info too, and are
@@ -1368,7 +1571,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		@"entities"  : ([content[@"caption"] isKindOfClass:[NSDictionary class]] && content[@"caption"][@"entities"])
 							? content[@"caption"][@"entities"]
 							: (([content[@"text"] isKindOfClass:[NSDictionary class]] && content[@"text"][@"entities"])
-								? content[@"text"][@"entities"] : @[]),
+								? content[@"text"][@"entities"] : (richEntities ?: @[])),
 	};
 
 	// Paid media, invoices, giveaways, gifts, polls, pins, shared chats,

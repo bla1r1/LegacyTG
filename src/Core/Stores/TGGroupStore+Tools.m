@@ -2,6 +2,7 @@
 // TGGroupStore+Tools.m - copied from TGClient+SavedMessages.m for the group store.
 //
 #import "TGGroupStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGClient+Messages.h"
@@ -10,8 +11,7 @@
 static NSString *TGGGroupErrorText(NSDictionary *result) {
 	if ([result[@"@type"] isEqualToString:@"ok"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 @implementation TGGroupStore (Tools)

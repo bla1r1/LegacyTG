@@ -7,14 +7,14 @@
 // only thing a tap needs back is the id.
 //
 #import "TGProfileStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 
 static NSString *TGEmojiStatusError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// custom_emoji_ids is a list of int64 numbers, and TDLib writes a value too

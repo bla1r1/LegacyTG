@@ -201,7 +201,7 @@
 		me.lastEncrypted = encrypted;
 		[me setStatus:[NSString stringWithFormat:
 				@"Encrypted %lu bytes to %lu bytes on the main channel. "
-				@"Decrypt Last Payload sends them back through TDLib.",
+				@"Use Decrypt Last Payload to verify the encrypted payload.",
 				(unsigned long)me.sample.length, (unsigned long)encrypted.length]];
 	}];
 }

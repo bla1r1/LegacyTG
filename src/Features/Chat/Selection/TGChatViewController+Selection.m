@@ -398,10 +398,11 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 	TGForwardPicker *picker = [[TGForwardPicker alloc] init];
 	picker.sourceChatId = chatId;
 	__weak typeof(self) weakSelf = self;
-	picker.onPickedWithOptions = ^(int64_t targetChatId, BOOL hideSenderName, BOOL hideCaptions){
+	picker.onPickedWithOptionsAndTopic = ^(int64_t targetChatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions){
 		[[TGMessageStore shared] forwardMessages:ids
 								  fromChat:chatId
 									toChat:targetChatId
+								   topicId:topicId
 								  sendCopy:hideSenderName
 							 removeCaption:hideCaptions];
 		[weakSelf exitEditMode];

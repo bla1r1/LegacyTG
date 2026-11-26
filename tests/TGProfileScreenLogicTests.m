@@ -125,6 +125,17 @@
 	XCTAssertEqualObjects(ids(TGSearchScopeLinks), (@[@6]));
 	XCTAssertEqual(TGSearchScopedMessages(hits, TGSearchScopeMessages).count, hits.count);
 	XCTAssertEqual(TGSearchScopeTitles().count, (NSUInteger)(TGSearchScopeDownloads + 1));
+
+	NSArray *chats = @[
+		@{@"id": @1, @"title": @"News", @"isChannel": @YES},
+		@{@"id": @2, @"title": @"MiniAppBot", @"isBot": @YES},
+		@{@"id": @3, @"title": @"Alice"},
+	];
+	XCTAssertEqualObjects([TGSearchScopedChats(chats, TGSearchScopeChannels) valueForKey:@"id"], (@[@1]));
+	XCTAssertEqualObjects([TGSearchScopedChats(chats, TGSearchScopeApps) valueForKey:@"id"], (@[@2]));
+	XCTAssertTrue(TGSearchScopeShowsChats(TGSearchScopeChannels));
+	XCTAssertTrue(TGSearchScopeShowsChats(TGSearchScopeApps));
+	XCTAssertTrue(TGSearchScopeShowsPublic(TGSearchScopePosts));
 }
 
 - (void)testSearch_WhichListsAScopeShows {

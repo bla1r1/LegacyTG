@@ -9,6 +9,9 @@
 typedef NS_ENUM(NSInteger, TGSearchScope) {
 	TGSearchScopeAll = 0,
 	TGSearchScopeChats,
+	TGSearchScopeChannels,
+	TGSearchScopeApps,
+	TGSearchScopePosts,
 	TGSearchScopeMessages,
 	TGSearchScopeMedia,
 	TGSearchScopeLinks,
@@ -19,6 +22,9 @@ typedef NS_ENUM(NSInteger, TGSearchScope) {
 };
 
 FOUNDATION_EXPORT NSArray *TGSearchScopeTitles(void);
+
+/// Filters chatHits for Chats / Channels / Apps scopes.
+FOUNDATION_EXPORT NSArray *TGSearchScopedChats(NSArray *chats, TGSearchScope scope);
 
 /// A flattened message ("kind", "text") belongs to the scope: Media is photos,
 /// videos, GIFs and round videos; Links is text with an address in it.

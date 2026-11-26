@@ -2,6 +2,7 @@
 // TGProfileStore.m - explicit Profile boundary.
 //
 #import "TGProfileStore.h"
+#import "TGErrorText.h"
 #import "TGVideoAvatar.h"
 #import "TGUserRating.h"
 #import "TGStoryAreas.h"
@@ -567,7 +568,7 @@ return [[TGChatListStore shared] savedMessagesChatId];
 	   completion:^(NSDictionary *result){
 		BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 		if (completion)
-			completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+			completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 	}];
 }
 
@@ -577,7 +578,7 @@ if (day <= 0){
 		   completion:^(NSDictionary *result){
 			BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 			if (completion)
-				completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+				completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 		}];
 		return;
 	}
@@ -592,7 +593,7 @@ if (day <= 0){
 	   completion:^(NSDictionary *result){
 		BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 		if (completion)
-			completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+			completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 	}];
 }
 
@@ -633,7 +634,7 @@ if (day <= 0){
 	} completion:^(NSDictionary *result){
 		BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 		if (completion)
-			completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+			completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 	}];
 }
 
@@ -673,7 +674,7 @@ if (day <= 0){
 						   @"rules" : rules},
 		} completion:^(NSDictionary *result){
 			BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-			NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+			NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 			if (completion)
 				completion(ok, error);
 		}];
@@ -685,7 +686,7 @@ if (day <= 0){
 	} completion:^(NSDictionary *result){
 		if (![result[@"@type"] isEqualToString:@"userPrivacySettingRules"]){
 			if (completion)
-				completion(NO, result[@"message"] ?: @"An error occurred.");
+				completion(NO, TGErrorTextFromTDError(result));
 			return;
 		}
 		static NSSet *catchAll = nil;
@@ -764,7 +765,7 @@ __weak typeof(self) weakSelf = self;
 			   completion:^(NSDictionary *result){
 			BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 			if (completion)
-				completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+				completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 		}];
 	}];
 }

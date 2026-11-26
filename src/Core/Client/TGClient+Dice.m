@@ -2,13 +2,13 @@
 // TGClient+Dice.m - the stake state and the five ephemeral requests.
 //
 #import "TGClient+Dice.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 
 static NSString *TGDiceError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// The order of prize_per_mille is faces 1..6, so the array is kept whole and

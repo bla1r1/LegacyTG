@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 #import "TGStatusText.h"
 #import "TGGiftFlatten.h"
@@ -101,7 +102,7 @@
 		   completion:^(NSDictionary *result){
 			BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 			if (completion)
-				completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+				completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 		}];
 		return;
 	}
@@ -116,7 +117,7 @@
 	   completion:^(NSDictionary *result){
 		BOOL failed = [result[@"@type"] isEqualToString:@"error"];
 		if (completion)
-			completion(!failed, failed ? (result[@"message"] ?: @"An error occurred.") : nil);
+			completion(!failed, failed ? (TGErrorTextFromTDError(result)) : nil);
 	}];
 }
 

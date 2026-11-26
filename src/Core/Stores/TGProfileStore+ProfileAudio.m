@@ -2,14 +2,14 @@
 // TGClient+ProfileAudio.m - the list, its order, and the add/remove calls.
 //
 #import "TGProfileStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 
 static NSString *TGProfileAudioError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// One audio object flattened for a row. The player needs the file id and a

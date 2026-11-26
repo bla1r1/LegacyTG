@@ -1,4 +1,5 @@
 #import "TGAccountStore.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 #import <objc/runtime.h>
 
@@ -120,8 +121,7 @@
 static NSString *TGAuthError(NSDictionary *result) {
 	if ([result[@"@type"] isEqualToString:@"ok"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 - (void)requestPasswordRecoveryWithCompletion:(void (^)(NSString *))completion {
@@ -193,7 +193,7 @@ static NSString *TGAuthError(NSDictionary *result) {
 		if (!completion)
 			return;
 		BOOL ok = [result[@"@type"] isEqualToString:@"ok"];
-		completion(ok, ok ? nil : (result[@"message"] ?: @"An error occurred."));
+		completion(ok, ok ? nil : (TGErrorTextFromTDError(result)));
 	}];
 }
 

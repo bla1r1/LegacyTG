@@ -553,14 +553,27 @@ NSArray *TGBotCommandRows(NSArray *sets) {
                  toChat:(int64_t)toChatId
                sendCopy:(BOOL)sendCopy
           removeCaption:(BOOL)removeCaption {
-	[[TGClient shared] send:@{
+	[self forwardMessages:messageIds fromChat:fromChatId toChat:toChatId topicId:0 sendCopy:sendCopy removeCaption:removeCaption];
+}
+
+- (void)forwardMessages:(NSArray *)messageIds
+               fromChat:(int64_t)fromChatId
+                 toChat:(int64_t)toChatId
+                topicId:(int64_t)topicId
+               sendCopy:(BOOL)sendCopy
+          removeCaption:(BOOL)removeCaption {
+	NSMutableDictionary *req = [@{
 		@"@type"          : @"forwardMessages",
 		@"chat_id"        : @(toChatId),
 		@"from_chat_id"   : @(fromChatId),
 		@"message_ids"    : messageIds ?: @[],
 		@"send_copy"      : @(sendCopy),
 		@"remove_caption" : @(removeCaption),
-	}];
+	} mutableCopy];
+	if (topicId > 0) {
+		req[@"topic_id"] = @{@"@type" : @"messageTopicForum", @"forum_topic_id" : @(topicId)};
+	}
+	[[TGClient shared] send:req];
 }
 
 - (void)gameHighScoresForChat:(int64_t)chatId message:(int64_t)messageId user:(int64_t)userId completion:(void (^)(NSArray *scores,
@@ -1250,6 +1263,10 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (void)searchInChat:(int64_t)chatId query:(NSString *)query completion:(void (^)(NSArray *messages))completion {
 	[[TGClient shared] searchInChat:chatId query:query completion:completion];
+}
+
+- (void)searchInChat:(int64_t)chatId query:(NSString *)query filter:(NSString *)filterType senderUserId:(int64_t)senderUserId completion:(void (^)(NSArray *messages))completion {
+	[[TGClient shared] searchInChat:chatId query:query filter:filterType senderUserId:senderUserId completion:completion];
 }
 
 - (void)searchQuote:(NSString *)quote inText:(NSString *)text position:(NSInteger)position completion:(void (^)(NSInteger position, BOOL found))completion {

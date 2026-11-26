@@ -334,6 +334,21 @@ NSDictionary *TGFlattenInteractiveContent(NSDictionary *content) {
 	if ([type isEqualToString:@"messagePinMessage"])
 		return @{@"pinnedMessageId" : TGInteractiveInt64(content[@"message_id"])};
 
+	if ([type isEqualToString:@"messageSuggestProfilePhoto"]) {
+		NSNumber *fid = TGInteractivePhotoFileId(content[@"photo"], NO);
+		return @{@"suggestedPhotoFileId" : fid ?: @0};
+	}
+
+	if ([type isEqualToString:@"messageSuggestBirthdate"]) {
+		NSDictionary *bd = [content[@"birthdate"] isKindOfClass:NSDictionary.class]
+				? content[@"birthdate"] : @{};
+		return @{@"suggestedBirthdate" : @{
+			@"day" : @([bd[@"day"] integerValue]),
+			@"month" : @([bd[@"month"] integerValue]),
+			@"year" : @([bd[@"year"] integerValue]),
+		}};
+	}
+
 	// The service lines official opens the message they are about from
 	// (ChatController.swift, openMessage: .gameScore, .todoCompletions,
 	// .todoAppendTasks, .pollOptionAppended, .suggestedPost*,

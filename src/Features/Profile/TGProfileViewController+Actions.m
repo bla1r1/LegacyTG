@@ -1,4 +1,6 @@
 #import "TGProfileViewControllerInternal.h"
+#import "TGMessageStore.h"
+#import "TGChatParityModel.h"
 #import "TGProfileHeaderView.h"
 #import "TGLocalization.h"
 #import "TGCapabilities.h"
@@ -352,6 +354,8 @@
 		[items addObject:@{@"title" : @"Jump to Date", @"icon" : @"folder"}];
 	if (self.userId || !self.isChannel || self.canManage)
 		[items addObject:@{@"title" : @"Auto-Delete Messages", @"icon" : @"delete"}];
+	if (self.userId && self.chatId && self.chatId != self.userId)
+		[items addObject:@{@"title" : @"Encryption Key", @"icon" : @"lock"}];
 	if (self.userId || !self.isChannel)
 		[items addObject:@{@"title" : @"Clear history", @"icon" : @"delete"}];
 	[items addObject:@{@"title" : @"Report", @"icon" : @"privacy",
@@ -507,6 +511,38 @@
 		return;
 	}
 
+
+	if ([title isEqualToString:@"Encryption Key"]){
+		int64_t chatId = self.chatId;
+		NSString *who = self.name ?: @"";
+		__weak typeof(self) weakSelf = self;
+		[[TGMessageStore shared] secretChatIdForChat:chatId completion:^(NSInteger secretChatId, int64_t userId){
+			if (!secretChatId) return;
+			[[TGMessageStore shared] secretChatKeyHash:secretChatId completion:^(NSData *keyHash){
+				TGProfileViewController *me = weakSelf;
+				if (!me || !keyHash.length) return;
+				static const NSUInteger kKeyGrid = 12;
+				CGFloat side = TGMetricBotKeyboardHeight;
+				CGFloat cell = side / kKeyGrid;
+				UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), YES, 0);
+				NSArray *cells = TGSecretKeyCells(keyHash);
+				for (NSUInteger i = 0; i < cells.count; i++){
+					[TGColourSecretKey([cells[i] integerValue]) setFill];
+					UIRectFill(CGRectMake((i % kKeyGrid) * cell, (i / kKeyGrid) * cell, ceilf(cell), ceilf(cell)));
+				}
+				UIImage *picture = UIGraphicsGetImageFromCurrentImageContext();
+				UIGraphicsEndImageContext();
+				NSString *text = [NSString stringWithFormat:@"%@\n\n%@", TGSecretKeyHex(keyHash),
+						TGLocalizedFormat(@"This image and text were derived from the encryption key for this secret chat with %1$@.\n\n If they look the same on %2$@'s device, end-to-end encryption is guaranteed.\n\nLearn more at telegram.org", who, who)];
+				TGRowsViewController *page = [[TGRowsViewController alloc] init];
+				page.title = TGLocalized(@"Encryption Key");
+				page.sections = @[TGSection(nil, nil, @[TGPageHeaderRow(picture, nil, text)])];
+				page.hidesBottomBarWhenPushed = YES;
+				[me.navigationController pushViewController:page animated:YES];
+			}];
+		}];
+		return;
+	}
 
 	if ([title isEqualToString:@"Auto-Delete Messages"]){
 		int64_t chatId = self.chatId;

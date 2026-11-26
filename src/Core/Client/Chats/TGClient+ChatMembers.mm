@@ -1,4 +1,5 @@
 #import "TGClient+ChatMembers.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 #import "TGVideoAvatar.h"
 #ifndef typeof
@@ -112,7 +113,7 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			[self rebuildChats];
 		}
 		if (completion)
-			completion(ok ? nil : (result[@"message"] ?: @"An error occurred."));
+			completion(ok ? nil : (TGErrorTextFromTDError(result)));
 	}];
 }
 

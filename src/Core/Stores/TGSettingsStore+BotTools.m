@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+BotTools.m - prepared keyboard buttons.
 //
@@ -6,8 +7,7 @@
 #import "TGClientInternal.h"
 
 static NSString *TGBotToolError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// "keyboardButtonTypeRequestPoll" reads as "requestPoll" in the card, the

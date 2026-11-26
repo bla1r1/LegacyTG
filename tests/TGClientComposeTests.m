@@ -586,7 +586,7 @@ static void answerTyped(TGClient *c, NSString *type, NSDictionary *answer) {
 	c.onError = ^(NSString *msg){ seen = msg; };
 	[c handleUpdate:@{@"@type" : @"error", @"code" : @400, @"message" : @"PHONE_NUMBER_INVALID"}];
 	c.onError = saved;
-	XCTAssertEqualObjects(seen, @"PHONE_NUMBER_INVALID");
+	XCTAssertEqualObjects(seen, @"Please enter a valid phone number.");
 }
 
 /// The binary carries the keys masked; what setTdlibParameters gets has to

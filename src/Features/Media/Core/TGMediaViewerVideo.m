@@ -19,6 +19,11 @@
 #import "TGMessageLayout.h"
 #import "TGMediaViewerInternal.h"
 #import "TGUIFormat.h"
+#import <objc/runtime.h>
+
+static char kTGScrubPreviewKey;
+static char kTGScrubGenKey;
+static char kTGScrubLastStampKey;
 
 
 // The chrome sits over the picture rather than beside it, which is what makes
@@ -337,6 +342,59 @@ static const int kSoftVideoMaxLongSide = 720;
 	[self.player seekToTime:target
 			toleranceBefore:kCMTimeZero
 			 toleranceAfter:kCMTimeZero];
+
+	UIImageView *preview = objc_getAssociatedObject(self, &kTGScrubPreviewKey);
+	if (!self.scrubber.tracking) {
+		preview.hidden = YES;
+		return;
+	}
+	AVAsset *asset = self.player.currentItem.asset;
+	if (!asset) return;
+	if (!preview) {
+		CGFloat side = TGMetricAvatarLarge * 2;
+		preview = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
+		preview.contentMode = UIViewContentModeScaleAspectFill;
+		preview.clipsToBounds = YES;
+		preview.layer.cornerRadius = TGMetricCornerControl;
+		preview.layer.borderWidth = TGMetricHairline;
+		preview.layer.borderColor = [[TGTheme shared] separatorColour].CGColor;
+		preview.backgroundColor = [[TGTheme shared] surfaceColour];
+		[self.view addSubview:preview];
+		objc_setAssociatedObject(self, &kTGScrubPreviewKey, preview, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	CGRect barFrame = [self.bottomBar convertRect:self.scrubber.frame toView:self.view];
+	CGFloat thumbX = CGRectGetMinX(barFrame) + self.scrubber.value * CGRectGetWidth(barFrame);
+	CGFloat w = CGRectGetWidth(preview.frame);
+	CGFloat h = CGRectGetHeight(preview.frame);
+	CGFloat px = MAX(TGMetricPad, MIN(CGRectGetWidth(self.view.bounds) - w - TGMetricPad, thumbX - TGHalf(w)));
+	preview.frame = CGRectMake(px, CGRectGetMinY(barFrame) - h - TGMetricPadSmall, w, h);
+	preview.hidden = NO;
+
+	NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+	NSTimeInterval last = [objc_getAssociatedObject(self, &kTGScrubLastStampKey) doubleValue];
+	if (now - last < 0.12) return;
+	objc_setAssociatedObject(self, &kTGScrubLastStampKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+	AVAssetImageGenerator *gen = objc_getAssociatedObject(self, &kTGScrubGenKey);
+	if (!gen) {
+		gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
+		gen.appliesPreferredTrackTransform = YES;
+		CGFloat maxDim = TGDoubled(TGDoubled(TGMetricAvatarLarge));
+		gen.maximumSize = CGSizeMake(maxDim, maxDim);
+		objc_setAssociatedObject(self, &kTGScrubGenKey, gen, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	__weak typeof(self) weakSelf = self;
+	[gen generateCGImagesAsynchronouslyForTimes:@[[NSValue valueWithCMTime:target]]
+							  completionHandler:^(CMTime requestedTime, CGImageRef image, CMTime actualTime, AVAssetImageGeneratorResult result, NSError *error) {
+		if (result == AVAssetImageGeneratorSucceeded && image) {
+			UIImage *frameImg = [UIImage imageWithCGImage:image];
+			dispatch_async(dispatch_get_main_queue(), ^{
+				UIImageView *pv = objc_getAssociatedObject(weakSelf, &kTGScrubPreviewKey);
+				if (pv && weakSelf.scrubber.tracking)
+					pv.image = frameImg;
+			});
+		}
+	}];
 }
 
 - (void)movieFinished {

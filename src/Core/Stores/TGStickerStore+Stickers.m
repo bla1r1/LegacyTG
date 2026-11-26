@@ -3,6 +3,7 @@
 // for the emoji / sticker / GIF panel.
 //
 #import "TGStickerStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStickerPack.h"
@@ -519,7 +520,7 @@ static NSArray *TGSCustomEmojiStickerList(NSArray *stickers) {
 					@"underscores, starting with a letter.");
 			return;
 		}
-		completion(@"invalid", result[@"message"] ?: @"An error occurred.");
+		completion(@"invalid", TGErrorTextFromTDError(result));
 	}];
 }
 

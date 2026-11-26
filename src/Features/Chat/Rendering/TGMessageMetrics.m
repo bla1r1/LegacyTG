@@ -3,6 +3,7 @@
 #import "TGPollPresentation.h"
 #import "TGPinnedLine.h"
 #import "TGUIFormat.h"
+#import "TGOptions.h"
 
 CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth) {
 	CGFloat textW = rowWidth - kPollTextColumn - kPollShareWidth - TGMetricPadTiny;
@@ -29,14 +30,31 @@ NSString *TGMessageStampText(NSDictionary *m) {
 		time = [NSString stringWithFormat:@"%@, %@",
 				[rawBot length] > 16 ? [[rawBot substringToIndex:16] stringByAppendingString:@"..."] : rawBot,
 				time];
-	int64_t viewCount = TGMessageViewCount(m);
-	if (viewCount <= 0)
-		return time;
-	NSString *count = TGCompactCount(viewCount);
+	double deleteAt = [m[@"deleteAt"] doubleValue];
+	if (deleteAt > 0) {
+		NSInteger left = (NSInteger)ceil(deleteAt - TGOptionNow());
+		if (left > 0) {
+			NSString *timer = left >= 60
+					? [NSString stringWithFormat:@"%ld:%02ld", (long)(left / 60), (long)(left % 60)]
+					: [NSString stringWithFormat:@"%lds", (long)left];
+			time = [NSString stringWithFormat:@"\u23F1 %@ · %@", timer, time];
+		}
+	}
 	id rawSig = m[@"authorSignature"];
 	NSString *sig = [rawSig isKindOfClass:NSString.class] ? rawSig : @"";
 	if (sig.length > 16)
 		sig = [[sig substringToIndex:16] stringByAppendingString:@"..."];
+	int64_t viewCount = TGMessageViewCount(m);
+	int64_t forwardCount = [m[@"forwardCount"] respondsToSelector:@selector(longLongValue)]
+			? [m[@"forwardCount"] longLongValue] : 0;
+	if (viewCount <= 0) {
+		if (sig.length > 0)
+			return [NSString stringWithFormat:@"%@, %@", sig, time];
+		return time;
+	}
+	NSString *count = TGCompactCount(viewCount);
+	if (forwardCount > 0)
+		count = [NSString stringWithFormat:@"%@ \u2197%@", count, TGCompactCount(forwardCount)];
 	if (sig.length > 0)
 		return [NSString stringWithFormat:@"%@ %@, %@", count, sig, time];
 	return [NSString stringWithFormat:@"%@ %@", count, time];

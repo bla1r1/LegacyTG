@@ -2,6 +2,7 @@
 // TGDownloadStore.mm - the download queue, its waiters and its watchdog.
 //
 #import "TGDownloadStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGMediaSupport.h"
 #import "TGBase64.h"
@@ -509,7 +510,7 @@ static void TGGenerationProgress(NSMutableDictionary *pending, NSInteger fileId,
 				void (^done)(NSInteger, NSString *, NSError *) = pending[@"completion"];
 				if (done)
 					done(0, @"", TGGenerationError(
-							result[@"message"] ?: @"An error occurred."));
+							TGErrorTextFromTDError(result)));
 			}
 			return;
 		}

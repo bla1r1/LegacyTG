@@ -95,7 +95,7 @@ static NSDictionary *plainP(NSDictionary *d) {
 	answerP(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"USER_NOT_FOUND"});
 	XCTAssertFalse(ok);
-	XCTAssertEqualObjects(said, @"USER_NOT_FOUND");
+	XCTAssertEqualObjects(said, @"Telegram refused that.");
 }
 
 #pragma mark - close friends
@@ -127,7 +127,7 @@ static NSDictionary *plainP(NSDictionary *d) {
 	[[TGProfileStore shared] setCloseFriends:@[@11] completion:^(BOOL ok, NSString *error){ said = error; }];
 	answerP(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"USERS_TOO_FEW"});
-	XCTAssertEqualObjects(said, @"USERS_TOO_FEW");
+	XCTAssertEqualObjects(said, @"Telegram refused that.");
 }
 
 #pragma mark - read-date privacy
@@ -246,7 +246,7 @@ static NSDictionary *plainP(NSDictionary *d) {
 	answerP(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"SUPPORT_UNAVAILABLE"});
 	XCTAssertNil(user);
-	XCTAssertEqualObjects(error, @"SUPPORT_UNAVAILABLE");
+	XCTAssertEqualObjects(error, @"Telegram refused that.");
 }
 
 #pragma mark - accent colours
@@ -495,7 +495,7 @@ static void P_assertColour(UIColor *colour, int rgb) {
 	}];
 	answerP(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"BACKDROPS_UNAVAILABLE"});
-	XCTAssertEqualObjects(said, @"BACKDROPS_UNAVAILABLE");
+	XCTAssertEqualObjects(said, @"Telegram refused that.");
 }
 
 - (void)testShareTheme_WritesTheBackdropAndAnEmoji {

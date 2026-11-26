@@ -1,4 +1,5 @@
 #import "TGProfileStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStyle.h"
@@ -9,8 +10,7 @@
 static NSString *TGProfileError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static NSString *TGMainProfileTabName(NSDictionary *tab) {

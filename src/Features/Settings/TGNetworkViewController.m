@@ -100,6 +100,7 @@ static NSString *TGConfigValueText(id value) {
 		}),
 	];
 
+#if TG_DEV
 	NSArray *diagnostics = @[
 		TGNetOpenRow(@"TDLib State", stateDetail, ^{
 			[weakSelf showCurrentState];
@@ -130,6 +131,19 @@ static NSString *TGConfigValueText(id value) {
 		TGSection(@"DATA USAGE", nil, usage),
 		TGSection(@"STATISTICS", self.status, graph),
 	];
+#else
+	NSArray *usage = @[
+		TGNetRow(@"Data Usage",
+				[NSString stringWithFormat:@"%@ in, %@ out",
+						TGBytes(weakSelf.received), TGBytes(weakSelf.sent)],
+				^{ [weakSelf loadTotals]; }),
+	];
+
+	return @[
+		TGSection(@"CONNECTION", nil, connection),
+		TGSection(@"DATA USAGE", nil, usage),
+	];
+#endif
 }
 
 #pragma mark - network type

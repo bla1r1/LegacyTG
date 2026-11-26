@@ -1,4 +1,5 @@
 #import "TGClient+Messages.h"
+#import "TGErrorText.h"
 #import "TGClient+MessagesInternal.h"
 #import "TGClientInternal.h"
 
@@ -73,7 +74,7 @@
 		if (!completion)
 			return;
 		NSString *url = result[@"url"];
-		completion(url.length ? url : nil, url.length ? nil : (result[@"message"] ?: @"An error occurred."));
+		completion(url.length ? url : nil, url.length ? nil : (TGErrorTextFromTDError(result)));
 	}];
 }
 
@@ -148,20 +149,34 @@
 
 - (void)searchInChat:(int64_t)chatId query:(NSString *)query
           completion:(void (^)(NSArray *))completion {
+	[self searchInChat:chatId query:query filter:nil senderUserId:0 completion:completion];
+}
+
+- (void)searchInChat:(int64_t)chatId
+               query:(NSString *)query
+              filter:(NSString *)filterType
+        senderUserId:(int64_t)senderUserId
+          completion:(void (^)(NSArray *))completion {
 	// A secret chat answers its own spelling: searchChatMessages refuses
 	// a non-empty query there, searchSecretMessages is the one TDLib takes.
 	NSDictionary *info = self.chatsById[@(chatId)];
 	BOOL secret = [info[@"isSecret"] boolValue];
-	__weak typeof(self) weakSelf = self;
-	[self request:@{
+	NSMutableDictionary *req = [@{
 		@"@type"           : secret ? @"searchSecretMessages"
 									: @"searchChatMessages",
 		@"chat_id"         : @(chatId),
 		@"query"           : query ?: @"",
 		@"offset"          : secret ? @"" : @(0),
 		@"limit"           : @(50),
-	} completion:^(NSDictionary *result){
+	} mutableCopy];
+	if (filterType.length)
+		req[@"filter"] = @{@"@type" : filterType};
+	if (!secret && senderUserId != 0)
+		req[@"sender_id"] = @{@"@type" : @"messageSenderUser", @"user_id" : @(senderUserId)};
+	__weak typeof(self) weakSelf = self;
+	[self request:req completion:^(NSDictionary *result){
 		TGClient *me = weakSelf;
+		(void)me;
 		NSMutableArray *out = [NSMutableArray array];
 		for (NSDictionary *m in result[@"messages"]){
 			NSDictionary *flat = TGFlattenMessage(m);

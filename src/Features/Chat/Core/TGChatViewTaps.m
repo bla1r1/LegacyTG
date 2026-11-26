@@ -1,6 +1,8 @@
 #import "TGPerf.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
+#import "TGProfileStore.h"
+#import "TGMediaStore.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
 #import "TGForwardPicker.h"
@@ -271,6 +273,62 @@
 	if ([m[@"serviceTargetId"] isKindOfClass:[NSNumber class]] && [m[@"serviceTargetId"] longLongValue]){
 		[self jumpToReplyById:[m[@"serviceTargetId"] longLongValue]];
 		return;
+	}
+
+	if ([kind isEqualToString:@"messageSuggestProfilePhoto"]) {
+		int32_t fileId = [m[@"suggestedPhotoFileId"] intValue];
+		if (fileId > 0) {
+			__weak typeof(self) weakSelf = self;
+			[TGAlertSheet showConfirm:@"Do you want to set this suggested photo as your profile photo?"
+								title:@"Suggested Profile Photo"
+							   action:@"Set Photo"
+						  destructive:NO
+							   inView:self.view
+							onConfirm:^{
+				[[TGMediaStore shared] downloadFileWithId:fileId priority:16 completion:^(NSString *path){
+					if (!path.length) {
+						[TGAlertSheet showMessage:@"Could not download the photo."
+											title:@"Suggested Profile Photo"
+										   inView:weakSelf.view];
+						return;
+					}
+					[[TGProfileStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
+						[TGSnackbar showInView:weakSelf.view
+										  text:(ok ? @"Profile photo updated." : @"Telegram refused that.")
+									   seconds:2 onCommit:nil];
+					}];
+				}];
+			}];
+			return;
+		}
+	}
+
+	if ([kind isEqualToString:@"messageSuggestBirthdate"]) {
+		NSDictionary *bd = [m[@"suggestedBirthdate"] isKindOfClass:NSDictionary.class]
+				? m[@"suggestedBirthdate"] : nil;
+		NSInteger day = [bd[@"day"] integerValue];
+		NSInteger month = [bd[@"month"] integerValue];
+		NSInteger year = [bd[@"year"] integerValue];
+		if (day > 0 && month > 0) {
+			NSString *dateStr = year > 0
+					? [NSString stringWithFormat:@"%02ld.%02ld.%ld", (long)day, (long)month, (long)year]
+					: [NSString stringWithFormat:@"%02ld.%02ld", (long)day, (long)month];
+			__weak typeof(self) weakSelf = self;
+			[TGAlertSheet showConfirm:[NSString stringWithFormat:@"Set your birthdate to %@?", dateStr]
+								title:@"Suggested Birthdate"
+							   action:@"Accept"
+						  destructive:NO
+							   inView:self.view
+							onConfirm:^{
+				[[TGProfileStore shared] setBirthdayDay:day month:month year:year
+											 completion:^(BOOL ok, NSString *error){
+					[TGSnackbar showInView:weakSelf.view
+									  text:(ok ? @"Birthdate updated." : (error ?: @"Telegram refused that."))
+								   seconds:2 onCommit:nil];
+				}];
+			}];
+			return;
+		}
 	}
 
 	// Contact card tap

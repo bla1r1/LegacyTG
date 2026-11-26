@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+Notifications.m - saved sounds and TDLib's local notification list.
 //
@@ -13,8 +14,7 @@
 static NSString *TGAnswerError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// One notificationSound without the file tree. The screen needs the id to

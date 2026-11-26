@@ -2,6 +2,7 @@
 // TGGroupStore+Usernames.m - copied from TGClient+Usernames.m for the group store.
 //
 #import "TGGroupStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 
@@ -45,8 +46,7 @@ NSDictionary *TGGProfileTabObject(NSString *name) {
 }
 
 static NSString *TGGRequestError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// Every rights boolean TDLib expects. A missing one is not a default; it is

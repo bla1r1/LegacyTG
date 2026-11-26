@@ -6,13 +6,13 @@
 // the list, and a screen opened before load answers with what has arrived.
 //
 #import "TGClient+DirectMessages.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 
 static NSString *TGDirectMessagesError(NSDictionary *result) {
 	if (![result[@"@type"] isEqualToString:@"error"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// A messageSender is a user or a chat; the row only needs which and its id.

@@ -11,7 +11,9 @@
 #import "TGTheme.h"
 #import "TGThemeFile.h"
 #import "TGStorageViewController.h"
+#if TG_DEV
 #import "TGDevFileToolsViewController.h"
+#endif
 #import "TGSessionsViewController.h"
 #import "TGDeviceViewController.h"
 #import "TGDevice.h"

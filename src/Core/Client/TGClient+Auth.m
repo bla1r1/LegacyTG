@@ -1,4 +1,5 @@
 #import "TGClientInternal.h"
+#import "TGErrorText.h"
 #import <objc/runtime.h>
 
 @interface TGClient (AuthPrivate)
@@ -29,8 +30,7 @@
 static NSString *TGAuthError(NSDictionary *result) {
 	if ([result[@"@type"] isEqualToString:@"ok"])
 		return nil;
-	NSString *message = result[@"message"];
-	return message.length ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 /// passwordState has no "recovery_email_address_pattern": it carries a flag

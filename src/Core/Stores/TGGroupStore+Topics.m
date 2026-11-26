@@ -2,6 +2,7 @@
 // TGGroupStore+Topics.m - copied from TGClient+ChatMembers.mm for the group store.
 //
 #import "TGGroupStore.h"
+#import "TGErrorText.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 
@@ -146,7 +147,7 @@ NSDictionary *TGGMemberRowForMember(NSDictionary *member, NSString *name) {
 			[[TGClient shared] rebuildChats];
 		}
 		if (completion)
-			completion(ok ? nil : (result[@"message"] ?: @"An error occurred."));
+			completion(ok ? nil : (TGErrorTextFromTDError(result)));
 	}];
 }
 
@@ -371,7 +372,7 @@ static const NSInteger TGForumTopicPagesMax = 10;
 					@"forum_topic_id" : @(threadId)}
 	   completion:^(NSDictionary *result){
 		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 		if (!ok)
 			NSLog(@"readAllForumTopicMentions %lld/%lld: %@",
 				  (long long)chatId, (long long)threadId, error);
@@ -391,7 +392,7 @@ static const NSInteger TGForumTopicPagesMax = 10;
 					@"forum_topic_id" : @(threadId)}
 	   completion:^(NSDictionary *result){
 		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 		if (!ok)
 			NSLog(@"readAllForumTopicPollVotes %lld/%lld: %@",
 				  (long long)chatId, (long long)threadId, error);
@@ -415,7 +416,7 @@ static const NSInteger TGForumTopicPagesMax = 10;
 					@"notification_settings" : record}
 	   completion:^(NSDictionary *result){
 		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 		if (!ok)
 			NSLog(@"setForumTopicNotificationSettings %lld/%lld: %@",
 				  (long long)chatId, (long long)threadId, error);
@@ -439,7 +440,7 @@ static const NSInteger TGForumTopicPagesMax = 10;
 					@"forum_topic_ids" : ids}
 	   completion:^(NSDictionary *result){
 		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 		if (!ok)
 			NSLog(@"setPinnedForumTopics %lld: %@", (long long)chatId, error);
 		if (completion) completion(ok, error);
@@ -458,7 +459,7 @@ static const NSInteger TGForumTopicPagesMax = 10;
 					@"is_hidden" : @(hidden)}
 	   completion:^(NSDictionary *result){
 		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (result[@"message"] ?: @"An error occurred.");
+		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
 		if (!ok)
 			NSLog(@"toggleGeneralForumTopicIsHidden %lld: %@",
 				  (long long)chatId, error);

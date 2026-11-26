@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+Payments.m - the four payment reads and the offer write.
 //
@@ -11,8 +12,7 @@
 #import "TGClientInternal.h"
 
 static NSString *TGPaymentError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static NSString *TGPaymentString(NSDictionary *dictionary, NSString *key) {

@@ -310,6 +310,7 @@ APP_SRC_M := \
 	src/Core/Model/TGStatusText.m \
 	src/Core/Support/TGBase64.m \
 	src/Core/Support/TGLocalization.m \
+	src/Core/Support/TGErrorText.m \
 	src/Core/Support/TGEmojiPictures.m \
 	src/Core/Support/TGQRCode.m \
 	src/Core/Support/TGObservers.m \

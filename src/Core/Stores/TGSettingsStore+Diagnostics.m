@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 //
 // TGClient+Diagnostics.m - TDLib's own state, configuration and counters.
 //
@@ -21,8 +22,7 @@
 @end
 
 static NSString *TGDiagnosticsError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static NSDictionary *TGNetworkTypeObject(NSString *name) {
