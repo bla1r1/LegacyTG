@@ -77,6 +77,8 @@
 	- (void)setScope:(NSString *)scope muted:(BOOL)muted;
 	- (void)notificationPreviewForScope:(NSString *)scope completion:(void (^)(BOOL show))completion;
 	- (void)setScope:(NSString *)scope showPreview:(BOOL)show;
+	- (void)notificationSoundIdForScope:(NSString *)scope completion:(void (^)(int64_t soundId))completion;
+	- (void)setScope:(NSString *)scope soundId:(int64_t)soundId;
 	- (void)resetAllNotificationSettings;
 @end
 

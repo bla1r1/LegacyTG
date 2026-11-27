@@ -79,6 +79,40 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	[TGPresent openController:list from:self];
 }
 
+- (void)showAdministratorsList {
+	TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
+	list.chatId = self.chatId;
+	list.members = self.admins ?: @[];
+	list.canAddMembers = NO;
+	list.listTitle = TGLocalized(@"Administrators");
+	list.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:list from:self];
+}
+
+- (void)showRemovedUsersList {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] bannedMembersOfChat:self.chatId completion:^(NSArray *members){
+		TGGroupSettingsViewController *me = weakSelf;
+		if (!me) return;
+		TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
+		list.chatId = me.chatId;
+		list.members = members ?: @[];
+		list.canAddMembers = NO;
+		list.listTitle = TGLocalized(@"Removed Users");
+		list.hidesBottomBarWhenPushed = YES;
+		[TGPresent openController:list from:me];
+	}];
+}
+
+- (void)openLinkedChannel {
+	int64_t linkedChatId = [self.groupInfo[@"linked_chat_id"] longLongValue];
+	if (!linkedChatId) return;
+	TGProfileViewController *profile = [[TGProfileViewController alloc]
+			initWithChatId:linkedChatId userId:0 title:@""];
+	profile.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:profile from:self];
+}
+
 /// getChatMembers is a page, not a search; searchChatMembers answers the
 /// query server-side, which is the only way a group of a few thousand is
 /// usable from a phone at all.

@@ -56,24 +56,32 @@ static NSTimeInterval TGNetworkStatsSince;
 	[defaults setBool:wifi forKey:@"TGAutoDownloadWifi"];
 	[defaults synchronize];
 
-	// "Off" here means off in TDLib too, not merely hidden in the interface.
-	NSDictionary *(^settingsFor)(BOOL) = ^NSDictionary *(BOOL enabled){
-		return @{
-			@"@type"                    : @"autoDownloadSettings",
-			@"is_auto_download_enabled" : @(enabled),
-			@"max_photo_file_size"      : @(10 * 1024 * 1024),
-			@"max_video_file_size"      : @(10 * 1024 * 1024),
-			@"max_other_file_size"      : @(10 * 1024 * 1024),
-			@"video_upload_bitrate"     : @(0),
-			@"preload_large_videos"     : @NO,
-			@"preload_next_audio"       : @NO,
-			@"use_less_data_for_calls"  : @YES,
+	[[TGClient shared] request:@{@"@type" : @"getAutoDownloadSettingsPresets"}
+					completion:^(NSDictionary *result){
+		NSDictionary *medium = [result[@"medium"] isKindOfClass:NSDictionary.class] ? result[@"medium"] : nil;
+		NSDictionary *high = [result[@"high"] isKindOfClass:NSDictionary.class] ? result[@"high"] : nil;
+		NSDictionary *(^settingsFor)(BOOL, NSDictionary *) = ^NSDictionary *(BOOL enabled, NSDictionary *base){
+			NSMutableDictionary *s = base ? [base mutableCopy] : [@{
+				@"@type"                   : @"autoDownloadSettings",
+				@"max_photo_file_size"     : @(10 * 1024 * 1024),
+				@"max_video_file_size"     : @(10 * 1024 * 1024),
+				@"max_other_file_size"     : @(10 * 1024 * 1024),
+				@"video_upload_bitrate"    : @(0),
+				@"preload_large_videos"    : @NO,
+				@"preload_next_audio"      : @NO,
+				@"use_less_data_for_calls" : @YES,
+			} mutableCopy];
+			s[@"@type"] = @"autoDownloadSettings";
+			s[@"is_auto_download_enabled"] = @(enabled);
+			return s;
 		};
-	};
-	[[TGClient shared] send:@{@"@type" : @"setAutoDownloadSettings", @"settings" : settingsFor(mobile),
-				 @"type"  : @{@"@type" : @"networkTypeMobile"}}];
-	[[TGClient shared] send:@{@"@type" : @"setAutoDownloadSettings", @"settings" : settingsFor(wifi),
-				 @"type"  : @{@"@type" : @"networkTypeWiFi"}}];
+		[[TGClient shared] send:@{@"@type" : @"setAutoDownloadSettings",
+								  @"settings" : settingsFor(mobile, medium),
+								  @"type" : @{@"@type" : @"networkTypeMobile"}}];
+		[[TGClient shared] send:@{@"@type" : @"setAutoDownloadSettings",
+								  @"settings" : settingsFor(wifi, high),
+								  @"type" : @{@"@type" : @"networkTypeWiFi"}}];
+	}];
 }
 
 #pragma mark - storage

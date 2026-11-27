@@ -250,6 +250,24 @@
 				: TGLocalized(@"Members"))
 				detail:[NSString stringWithFormat:@"%ld", (long)self.memberCount]
 				action:@"members" opens:YES destructive:NO disabled:NO]];
+	if (supergroup && manager) {
+		[info addObject:[self valueRow:TGLocalized(@"Administrators")
+				detail:(self.admins.count ? [NSString stringWithFormat:@"%lu", (unsigned long)self.admins.count] : nil)
+				action:@"administrators" opens:YES destructive:NO disabled:NO]];
+		if (self.canRestrict)
+			[info addObject:[self valueRow:TGLocalized(@"Removed Users")
+					detail:nil action:@"removedUsers" opens:YES destructive:NO disabled:NO]];
+	}
+	int64_t linkedChatId = [self.groupInfo[@"linked_chat_id"] longLongValue];
+	if (linkedChatId > 0)
+		[info addObject:[self valueRow:(channel ? TGLocalized(@"Discussion") : TGLocalized(@"Linked Channel"))
+				detail:nil action:@"linkedChannel" opens:YES destructive:NO disabled:NO]];
+	if ([self.groupInfo[@"is_scam"] boolValue])
+		[info addObject:[self valueRow:TGLocalized(@"Warning")
+				detail:TGLocalized(@"Scam") action:nil opens:NO destructive:YES disabled:NO]];
+	else if ([self.groupInfo[@"is_fake"] boolValue])
+		[info addObject:[self valueRow:TGLocalized(@"Warning")
+				detail:TGLocalized(@"Fake") action:nil opens:NO destructive:YES disabled:NO]];
 	// Official's admin row for the event log, which a basic group has not.
 	if (!basic && manager)
 		[info addObject:[self valueRow:TGLocalized(@"Recent Actions")

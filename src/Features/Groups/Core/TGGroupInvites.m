@@ -21,6 +21,7 @@
 #import "TGProfileStore.h"
 #import "TGUIFormat.h"
 #import "TGPresent.h"
+#import "TGQRCode.h"
 
 
 
@@ -116,25 +117,46 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 								title:@"Invite Links" inView:me.view];
 			return;
 		}
+		NSMutableArray *activeLinks = [NSMutableArray array];
+		NSMutableArray *revokedLinks = [NSMutableArray array];
+		for (NSDictionary *link in links) {
+			if ([link[@"revoked"] boolValue])
+				[revokedLinks addObject:link];
+			else
+				[activeLinks addObject:link];
+		}
+		NSArray *ordered = [activeLinks arrayByAddingObjectsFromArray:revokedLinks];
 		NSMutableArray *rows = [NSMutableArray array];
-		for (NSDictionary *link in links)
-			[rows addObject:[NSString stringWithFormat:@"%@%@  ·  %@ joined",
+		for (NSDictionary *link in ordered) {
+			NSString *name = [link[@"name"] length] ? link[@"name"] : link[@"link"];
+			NSInteger members = [link[@"members"] integerValue];
+			NSInteger limit = [link[@"memberLimit"] integerValue];
+			NSString *usage = limit > 0
+					? [NSString stringWithFormat:@"%ld/%ld", (long)members, (long)limit]
+					: [NSString stringWithFormat:@"%ld joined", (long)members];
+			double exp = [link[@"expireDate"] doubleValue];
+			NSString *expStr = exp > 0
+					? [NSString stringWithFormat:@" · exp %@",
+						TGAppDate(exp, NSDateFormatterShortStyle, NSDateFormatterNoStyle)]
+					: @"";
+			[rows addObject:[NSString stringWithFormat:@"%@%@ · %@%@",
 					[link[@"revoked"] boolValue] ? @"(revoked) " : @"",
-					link[@"link"], link[@"members"] ?: @(0)]];
+					name, usage, expStr]];
+		}
 		[rows addObject:@"Invite Links"];
 		[rows addObject:@"Delete All Revoked Links"];
 
 		[TGPresent showList:rows title:@"Invite Links" destructiveIndex:(NSInteger)rows.count - 1
 			from:me onPick:^(NSInteger index){
-			if (index == (NSInteger)links.count){
+			if (index == (NSInteger)ordered.count){
 				[me showInviteLinkCounts];
 				return;
 			}
-			if (index == (NSInteger)links.count + 1){
+			if (index == (NSInteger)ordered.count + 1){
 				[me deleteAllRevokedLinks];
 				return;
 			}
-			[me showActionsForInviteLink:links[(NSUInteger)index] inChat:chatId];
+			[me showActionsForInviteLink:ordered[(NSUInteger)index] inChat:chatId];
 		}];
 	}];
 }
@@ -153,6 +175,8 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		BOOL subscription = subscriptionValue &&
 				subscriptionValue != [NSNull null];
 		NSMutableArray *choices = [NSMutableArray arrayWithObject:@"Copy Link"];
+		[choices addObject:@"Show QR Code"];
+		[choices addObject:@"Link Details"];
 		[choices addObject:@"Members"];
 		if (!revoked)
 			[choices addObject:subscription ? @"Rename Link"
@@ -165,6 +189,37 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			if ([action isEqualToString:@"Copy Link"]){
 				[UIPasteboard generalPasteboard].string = url;
 				[TGAlertSheet showMessage:@"Link copied." title:nil inView:me.view];
+				return;
+			}
+			if ([action isEqualToString:@"Show QR Code"]){
+				UIImage *qr = TGQRCodeImage(url, TGMetricLoginQRSize);
+				TGRowsViewController *qrPage = [[TGRowsViewController alloc] init];
+				qrPage.title = TGLocalized(@"QR Code");
+				qrPage.sections = @[TGSection(nil, url, @[TGPageHeaderRow(qr, nil, url)])];
+				qrPage.hidesBottomBarWhenPushed = YES;
+				[TGPresent openController:qrPage from:me];
+				return;
+			}
+			if ([action isEqualToString:@"Link Details"]){
+				NSMutableArray *lines = [NSMutableArray array];
+				if ([fresh[@"name"] length])
+					[lines addObject:[NSString stringWithFormat:@"Name: %@", fresh[@"name"]]];
+				[lines addObject:[NSString stringWithFormat:@"Link: %@", url]];
+				if ([fresh[@"date"] doubleValue] > 0)
+					[lines addObject:[NSString stringWithFormat:@"Created: %@",
+							TGAppDate([fresh[@"date"] doubleValue], NSDateFormatterMediumStyle, NSDateFormatterShortStyle)]];
+				if ([fresh[@"expireDate"] doubleValue] > 0)
+					[lines addObject:[NSString stringWithFormat:@"Expires: %@",
+							TGAppDate([fresh[@"expireDate"] doubleValue], NSDateFormatterMediumStyle, NSDateFormatterShortStyle)]];
+				NSInteger limit = [fresh[@"memberLimit"] integerValue];
+				[lines addObject:[NSString stringWithFormat:@"Joined: %ld%@",
+						(long)[fresh[@"members"] integerValue],
+						limit > 0 ? [NSString stringWithFormat:@" / %ld", (long)limit] : @""]];
+				if ([fresh[@"pendingJoinRequests"] integerValue] > 0)
+					[lines addObject:[NSString stringWithFormat:@"Pending Requests: %ld",
+							(long)[fresh[@"pendingJoinRequests"] integerValue]]];
+				[TGAlertSheet showMessage:[lines componentsJoinedByString:@"\n"]
+									title:TGLocalized(@"Invite Link") inView:me.view];
 				return;
 			}
 			if ([action isEqualToString:@"Members"]){

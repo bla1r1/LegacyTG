@@ -69,6 +69,9 @@
 - (void)addMembers;
 - (void)findMember;
 - (void)showMembersList;
+- (void)showAdministratorsList;
+- (void)showRemovedUsersList;
+- (void)openLinkedChannel;
 - (void)showRecentActions;
 - (void)choosePermissions;
 - (void)chooseSlowMode;

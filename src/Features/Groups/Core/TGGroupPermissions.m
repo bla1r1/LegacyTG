@@ -143,8 +143,19 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
-		for (NSDictionary *request in requests)
-			[rows addObject:request[@"name"] ?: @"?"];
+		for (NSDictionary *request in requests) {
+			NSString *name = request[@"name"] ?: @"?";
+			NSString *dateStr = [request[@"date"] doubleValue] > 0
+					? TGAppDate([request[@"date"] doubleValue], NSDateFormatterShortStyle, NSDateFormatterShortStyle)
+					: @"";
+			NSString *bio = [request[@"bio"] isKindOfClass:NSString.class] ? request[@"bio"] : @"";
+			NSMutableString *line = [name mutableCopy];
+			if (dateStr.length)
+				[line appendFormat:@" · %@", dateStr];
+			if (bio.length)
+				[line appendFormat:@" — %@", bio];
+			[rows addObject:line];
+		}
 		[rows addObject:@"Approve"];
 		[rows addObject:@"Decline All"];
 

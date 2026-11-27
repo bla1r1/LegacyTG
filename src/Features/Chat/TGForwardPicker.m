@@ -379,7 +379,7 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 	}
 	if ([chat[@"isForum"] boolValue]) {
 		__weak typeof(self) weakSelf = self;
-		[[TGGroupStore shared] topicsOfChat:chatId.longLongValue query:nil offsetDate:0 offsetMessageId:0 offsetTopicId:0 limit:40 completion:^(NSArray *topics, NSInteger total){
+		[[TGGroupStore shared] forumTopicsForChat:chatId.longLongValue completion:^(NSArray *topics){
 			TGForwardPicker *me = weakSelf;
 			if (!me) return;
 			if (!topics.count) {
@@ -391,7 +391,7 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 			NSMutableArray *titles = [NSMutableArray array];
 			for (NSDictionary *t in topics)
 				[titles addObject:(t[@"name"] ?: @"Topic")];
-			[TGPresent showList:titles title:TGLocalized(@"Choose Topic") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger picked){
+			[TGPresent showList:titles title:TGLocalized(@"Choose Topic") destructiveIndex:-1 from:me onPick:^(NSInteger picked){
 				if (picked < 0 || picked >= (NSInteger)topics.count) return;
 				NSDictionary *topic = topics[(NSUInteger)picked];
 				int64_t topicId = [topic[@"id"] longLongValue];

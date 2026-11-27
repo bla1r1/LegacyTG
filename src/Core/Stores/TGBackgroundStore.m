@@ -129,6 +129,16 @@ static NSNumber *TGBackgroundStorePatternFileId(NSDictionary *background) {
 	}];
 }
 
+- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
+							 completion:(void (^)(NSArray *,
+												  NSString *))completion {
+	[[TGClient shared] officialBackgroundsForDarkTheme:darkTheme
+			completion:^(NSArray *backgrounds, NSString *error){
+		if (completion)
+			completion(backgrounds ?: @[], error);
+	}];
+}
+
 - (void)setDefaultBackground:(NSDictionary *)background
 				forDarkTheme:(BOOL)darkTheme
 				  completion:(void (^)(NSDictionary *,

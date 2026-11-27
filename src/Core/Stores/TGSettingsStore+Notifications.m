@@ -89,6 +89,22 @@ static NSString *TGScopeType(NSString *scope) {
 	}];
 }
 
+- (void)notificationSoundIdForScope:(NSString *)scope
+						 completion:(void (^)(int64_t soundId))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"getScopeNotificationSettings",
+		@"scope" : @{@"@type" : TGScopeType(scope)},
+	} completion:^(NSDictionary *settings){
+		if (completion) completion([settings[@"sound_id"] longLongValue]);
+	}];
+}
+
+- (void)setScope:(NSString *)scope soundId:(int64_t)soundId {
+	[self updateScope:scope change:^NSDictionary *(NSDictionary *current){
+		return @{@"sound_id" : @(soundId)};
+	}];
+}
+
 static NSString *const TGBackgroundKeepAliveKey = @"TGBackgroundKeepAliveEnabled";
 
 - (BOOL)keepAliveEnabled {

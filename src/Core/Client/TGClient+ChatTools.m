@@ -360,15 +360,17 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 }
 
 - (void)setChatAccentColour:(int64_t)chatId colourId:(NSInteger)colourId {
+	int64_t emojiId = [self.chatsById[@(chatId)][@"backgroundCustomEmojiId"] longLongValue];
 	[self send:@{@"@type" : @"setChatAccentColor", @"chat_id" : @(chatId),
 				 @"accent_color_id" : @(colourId),
-				 @"background_custom_emoji_id" : @(0)}];
+				 @"background_custom_emoji_id" : @(emojiId)}];
 }
 
 - (void)setChatProfileAccentColour:(int64_t)chatId colourId:(NSInteger)colourId {
+	int64_t emojiId = [self.chatsById[@(chatId)][@"profileBackgroundCustomEmojiId"] longLongValue];
 	[self send:@{@"@type" : @"setChatProfileAccentColor", @"chat_id" : @(chatId),
 				 @"profile_accent_color_id" : @(colourId),
-				 @"profile_background_custom_emoji_id" : @(0)}];
+				 @"profile_background_custom_emoji_id" : @(emojiId)}];
 }
 
 - (void)setChatTheme:(int64_t)chatId name:(NSString *)name

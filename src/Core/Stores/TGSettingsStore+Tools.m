@@ -1,4 +1,5 @@
 #import "TGSettingsStore.h"
+#import "TGErrorText.h"
 #import "TGChatEventText.h"
 #import "TGStylePalette.h"
 //
@@ -740,7 +741,7 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 	   completion:^(NSDictionary *result){
 		if ([result[@"@type"] isEqualToString:@"error"]){
 			if (completion)
-				completion(NO, result[@"message"] ?: @"An error occurred.");
+				completion(NO, TGErrorTextFromTDError(result));
 			return;
 		}
 		if (completion)
@@ -1022,15 +1023,11 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 }
 
 - (void)setChatAccentColour:(int64_t)chatId colourId:(NSInteger)colourId {
-	[[TGClient shared] send:@{@"@type" : @"setChatAccentColor", @"chat_id" : @(chatId),
-				 @"accent_color_id" : @(colourId),
-				 @"background_custom_emoji_id" : @(0)}];
+	[[TGClient shared] setChatAccentColour:chatId colourId:colourId];
 }
 
 - (void)setChatProfileAccentColour:(int64_t)chatId colourId:(NSInteger)colourId {
-	[[TGClient shared] send:@{@"@type" : @"setChatProfileAccentColor", @"chat_id" : @(chatId),
-				 @"profile_accent_color_id" : @(colourId),
-				 @"profile_background_custom_emoji_id" : @(0)}];
+	[[TGClient shared] setChatProfileAccentColour:chatId colourId:colourId];
 }
 
 - (void)setChatTheme:(int64_t)chatId name:(NSString *)name

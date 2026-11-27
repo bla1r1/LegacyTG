@@ -955,7 +955,12 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	if ([TGPasscode hasPasscode]) {
 		local.alertBody = TGLocalized(@"New message");
 	} else {
-		local.alertBody = text.length ? [NSString stringWithFormat:@"%@: %@", title, text] : title;
+		BOOL showNames = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGNotificationShowNames"]
+				? [[NSUserDefaults standardUserDefaults] boolForKey:@"TGNotificationShowNames"] : YES;
+		if (!showNames)
+			local.alertBody = text.length ? text : TGLocalized(@"New message");
+		else
+			local.alertBody = text.length ? [NSString stringWithFormat:@"%@: %@", title, text] : title;
 	}
 	local.soundName = UILocalNotificationDefaultSoundName;
 	local.userInfo = @{

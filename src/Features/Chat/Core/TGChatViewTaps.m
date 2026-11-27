@@ -285,7 +285,7 @@
 						  destructive:NO
 							   inView:self.view
 							onConfirm:^{
-				[[TGMediaStore shared] downloadFileWithId:fileId priority:16 completion:^(NSString *path){
+				[[TGMediaStore shared] downloadFile:fileId priority:16 completion:^(NSString *path){
 					if (!path.length) {
 						[TGAlertSheet showMessage:@"Could not download the photo."
 											title:@"Suggested Profile Photo"

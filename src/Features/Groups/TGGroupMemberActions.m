@@ -7,6 +7,7 @@
 //
 #import "TGGroupMemberActions.h"
 #import "TGAlertSheet.h"
+#import "TGRows.h"
 #import "TGChatViewController.h"
 #import "TGProfileViewController.h"
 #import "TGLocalization.h"
@@ -87,8 +88,11 @@
 		if (iCanEdit){
 			[choices addObject:@"Add Member Tag"];
 			if (TGGroupMemberCanBePromoted(chatId, iAmOwner, theyAreAdmin,
-					[member[@"inviterId"] longLongValue], myId))
-				[choices addObject:theyAreAdmin ? @"Dismiss Admin" : @"Promote"];
+					[member[@"inviterId"] longLongValue], myId)) {
+				[choices addObject:theyAreAdmin ? @"Edit Admin Rights" : @"Promote"];
+				if (theyAreAdmin)
+					[choices addObject:@"Dismiss Admin"];
+			}
 			[choices addObject:@"Remove"];
 		}
 
@@ -162,9 +166,9 @@
 		return;
 
 	} else if ([action isEqualToString:@"Make Admin"] ||
-			   [action isEqualToString:@"Promote"]){
-		[[TGGroupStore shared] setMember:userId inChat:chatId status:@"administrator"
-						  completion:report];
+			   [action isEqualToString:@"Promote"] ||
+			   [action isEqualToString:@"Edit Admin Rights"]){
+		[self showAdminRightsEditorForUser:userId named:name inChat:chatId from:host onChanged:onChanged];
 
 	} else if ([action isEqualToString:@"Dismiss Admin"]){
 		[[TGGroupStore shared] setMember:userId inChat:chatId status:@"member"
@@ -334,6 +338,87 @@
 		[TGAlertSheet showMessage:[lines componentsJoinedByString:@"\n"]
 							 title:sheetTitle inView:me.view];
 	}];
+}
+
++ (void)showAdminRightsEditorForUser:(int64_t)userId
+							   named:(NSString *)name
+							  inChat:(int64_t)chatId
+								from:(UIViewController *)host
+						   onChanged:(void (^)(void))onChanged {
+	TGRowsViewController *editor = [[TGRowsViewController alloc] init];
+	editor.title = name.length ? name : TGLocalized(@"Admin Rights");
+	NSMutableDictionary *rights = [@{
+		@"can_manage_chat" : @YES,
+		@"can_change_info" : @YES,
+		@"can_post_messages" : @YES,
+		@"can_edit_messages" : @YES,
+		@"can_delete_messages" : @YES,
+		@"can_invite_users" : @YES,
+		@"can_restrict_members" : @YES,
+		@"can_pin_messages" : @YES,
+		@"can_manage_topics" : @NO,
+		@"can_promote_members" : @NO,
+		@"can_manage_video_chats" : @YES,
+		@"is_anonymous" : @NO,
+	} mutableCopy];
+	__block NSString *customTitle = @"";
+	NSArray *specs = @[
+		@[@"can_change_info", @"Change Info"],
+		@[@"can_delete_messages", @"Delete Messages"],
+		@[@"can_restrict_members", @"Ban Users"],
+		@[@"can_invite_users", @"Invite Users"],
+		@[@"can_pin_messages", @"Pin Messages"],
+		@[@"can_manage_topics", @"Manage Topics"],
+		@[@"can_manage_video_chats", @"Manage Video Chats"],
+		@[@"can_post_messages", @"Post Messages"],
+		@[@"can_edit_messages", @"Edit Messages"],
+		@[@"can_promote_members", @"Add New Admins"],
+		@[@"is_anonymous", @"Remain Anonymous"],
+	];
+	__weak TGRowsViewController *weakEditor = editor;
+	__weak UIViewController *weakHost = host;
+	void (^rebuild)(void) = ^{
+		NSMutableArray *rows = [NSMutableArray array];
+		for (NSArray *spec in specs) {
+			NSString *key = spec[0];
+			NSString *label = TGLocalized(spec[1]);
+			[rows addObject:TGSwitchRow(label, [rights[key] boolValue], ^(BOOL on){
+				rights[key] = @(on);
+			})];
+		}
+		NSArray *titleRows = @[
+			TGTapRow(TGLocalized(@"Custom Title"), customTitle.length ? customTitle : TGLocalized(@"Admin"), ^{
+				[TGAlertSheet showInput:TGLocalized(@"Custom Title") message:nil placeholder:TGLocalized(@"Admin")
+								   text:customTitle action:TGLocalized(@"Done") inView:weakEditor.view
+							   onSubmit:^(NSString *text){
+					customTitle = text ?: @"";
+					[weakEditor reloadRows];
+				}];
+			}),
+		];
+		NSArray *saveRows = @[
+			TGActionRow(TGLocalized(@"Save"), ^{
+				[[TGGroupStore shared] setAdminRights:rights customTitle:customTitle forUser:userId inChat:chatId completion:^(BOOL ok, NSString *error){
+					if (!ok) {
+						[TGAlertSheet showMessage:(error ?: @"Telegram refused that.")
+											title:TGLocalized(@"Admin Rights") inView:weakEditor.view];
+						return;
+					}
+					if (onChanged) onChanged();
+					[weakEditor.navigationController popViewControllerAnimated:YES];
+				}];
+			}),
+		];
+		weakEditor.sections = @[
+			TGSection(TGLocalized(@"WHAT CAN THIS ADMIN DO?"), nil, rows),
+			TGSection(nil, nil, titleRows),
+			TGSection(nil, nil, saveRows),
+		];
+		[weakEditor reloadRows];
+	};
+	rebuild();
+	editor.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:editor from:weakHost];
 }
 
 @end

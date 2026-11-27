@@ -16,6 +16,9 @@ extern NSString *const TGBackgroundStoreChangedNotification;
 - (void)installedBackgroundsForDarkTheme:(BOOL)darkTheme
 							  completion:(void (^)(NSArray *backgrounds,
 												   NSString *error))completion;
+- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
+							 completion:(void (^)(NSArray *backgrounds,
+												  NSString *error))completion;
 
 /// Make an installed background the default for chats.
 - (void)setDefaultBackground:(NSDictionary *)background

@@ -66,7 +66,7 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 		[sub removeFromSuperview];
 
 	TGTheme *theme = [TGTheme shared];
-	strip.backgroundColor = [theme surfaceColour];
+	strip.backgroundColor = [theme listBackgroundColour];
 	NSString *curFilter = [self activeSearchFilter];
 	int64_t senderId = [self activeSearchSenderId];
 	NSString *senderName = objc_getAssociatedObject(self, &kTGSearchSenderNameKey);
@@ -109,17 +109,17 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 			return;
 		}
 		__weak typeof(self) weakSelf = self;
-		[[TGGroupStore shared] membersOfChat:self.chatId query:nil offset:0 limit:40 completion:^(NSArray *members, NSInteger total){
+		[[TGGroupStore shared] searchMembersInChat:self.chatId query:@"" completion:^(NSArray *members){
 			TGChatViewController *me = weakSelf;
 			if (!me || !members.count) return;
 			NSMutableArray *names = [NSMutableArray array];
 			for (NSDictionary *m in members)
 				[names addObject:(m[@"name"] ?: @"User")];
 			[TGPresent showList:names title:TGLocalized(@"Filter by Sender") destructiveIndex:-1
-					   fromView:sender onController:me onChoice:^(NSInteger picked){
+					   from:me onPick:^(NSInteger picked){
 				if (picked < 0 || picked >= (NSInteger)members.count) return;
 				NSDictionary *member = members[(NSUInteger)picked];
-				[me setActiveSearchSenderId:[member[@"userId"] longLongValue] name:member[@"name"]];
+				[me setActiveSearchSenderId:[member[@"id"] longLongValue] name:member[@"name"]];
 				[me rebuildSearchChips];
 				[me runChatSearchWithQuery:me.chatSearchBar.text ?: @""];
 			}];
@@ -130,7 +130,7 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 		__weak typeof(self) weakSelf = self;
 		[TGPresent showList:@[@"Any Date", @"Today", @"Last 7 Days", @"Last 30 Days"]
 					  title:TGLocalized(@"Filter by Date")
-		   destructiveIndex:-1 fromView:sender onController:self onChoice:^(NSInteger picked){
+		   destructiveIndex:-1 from:self onPick:^(NSInteger picked){
 			if (picked < 0) return;
 			NSInteger days = (picked == 1) ? 1 : (picked == 2) ? 7 : (picked == 3) ? 30 : 0;
 			[weakSelf setActiveSearchDateDays:days];

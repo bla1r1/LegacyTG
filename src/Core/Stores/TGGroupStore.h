@@ -97,6 +97,13 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 		   inChat:(int64_t)chatId
 		   status:(NSString *)status
 	   completion:(void (^)(BOOL ok))completion;
+- (void)setAdminRights:(NSDictionary *)rights
+		   customTitle:(NSString *)customTitle
+			   forUser:(int64_t)userId
+				inChat:(int64_t)chatId
+			completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)bannedMembersOfChat:(int64_t)chatId
+				 completion:(void (^)(NSArray *members))completion;
 - (void)deleteChatMessagesBySender:(NSDictionary *)sender
 							inChat:(int64_t)chatId
 							revoke:(BOOL)revoke;

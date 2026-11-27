@@ -15,6 +15,9 @@
 - (void)installedBackgroundsForDarkTheme:(BOOL)darkTheme
 							  completion:(void (^)(NSArray *backgrounds,
 												   NSString *error))completion;
+- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
+							 completion:(void (^)(NSArray *backgrounds,
+												  NSString *error))completion;
 
 /// Telegram's catalogue by name. One background, or nil and the server's
 /// sentence.

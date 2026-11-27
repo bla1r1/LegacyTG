@@ -4,6 +4,7 @@
 #import "TGGroupStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
+#import "TGErrorText.h"
 
 //
 // TGClient+Groups.m - making a group, who is in it, and the links that let
@@ -16,6 +17,7 @@
 // chat id and work out the rest.
 //
 #import "TGClientInternal.h"
+#import "TGErrorText.h"
 
 /// A member as a MessageSender, which is the only way setChatMemberStatus and
 /// banChatMember will name one.
@@ -436,6 +438,57 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 	} completion:^(NSDictionary *result){
 		if (completion)
 			completion(![result[@"@type"] isEqualToString:@"error"]);
+	}];
+}
+
+- (void)setAdminRights:(NSDictionary *)rights
+		   customTitle:(NSString *)customTitle
+			   forUser:(int64_t)userId
+				inChat:(int64_t)chatId
+			completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSMutableDictionary *merged = [TGGAdminRights() mutableCopy];
+	if ([rights isKindOfClass:NSDictionary.class]) {
+		for (NSString *k in rights)
+			merged[k] = rights[k];
+	}
+	NSMutableDictionary *statusObject = [@{
+		@"@type" : @"chatMemberStatusAdministrator",
+		@"rights" : merged,
+		@"can_be_edited" : @YES,
+	} mutableCopy];
+	if (customTitle.length)
+		statusObject[@"custom_title"] = customTitle;
+	[[TGClient shared] request:@{
+		@"@type"     : @"setChatMemberStatus",
+		@"chat_id"   : @(chatId),
+		@"member_id" : TGGMemberSender(userId),
+		@"status"    : statusObject,
+	} completion:^(NSDictionary *result){
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		if (completion)
+			completion(ok, ok ? nil : TGErrorTextFromTDError(result));
+	}];
+}
+
+- (void)bannedMembersOfChat:(int64_t)chatId
+				 completion:(void (^)(NSArray *members))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"searchChatMembers",
+		@"chat_id" : @(chatId),
+		@"query" : @"",
+		@"limit" : @(100),
+		@"filter" : @{@"@type" : @"chatMembersFilterBanned"},
+	} completion:^(NSDictionary *result){
+		NSMutableArray *out = [NSMutableArray array];
+		for (NSDictionary *m in result[@"members"]) {
+			if (![m isKindOfClass:NSDictionary.class]) continue;
+			NSDictionary *sender = m[@"member_id"];
+			int64_t uid = [sender[@"user_id"] longLongValue];
+			if (!uid) continue;
+			NSString *name = [[TGClient shared] nameForUserId:uid] ?: @"User";
+			[out addObject:@{@"id": @(uid), @"name": name, @"status": m[@"status"] ?: @{}}];
+		}
+		if (completion) completion(out);
 	}];
 }
 

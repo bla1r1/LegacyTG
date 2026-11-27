@@ -69,6 +69,9 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	if ([action isEqualToString:@"addMembers"])   { [self addMembers]; return; }
 	if ([action isEqualToString:@"findMember"])   { [self findMember]; return; }
 	if ([action isEqualToString:@"members"])      { [self showMembersList]; return; }
+	if ([action isEqualToString:@"administrators"]){ [self showAdministratorsList]; return; }
+	if ([action isEqualToString:@"removedUsers"]) { [self showRemovedUsersList]; return; }
+	if ([action isEqualToString:@"linkedChannel"]){ [self openLinkedChannel]; return; }
 	if ([action isEqualToString:@"recentActions"]){ [self showRecentActions]; return; }
 	if ([action isEqualToString:@"permissions"])  { [self choosePermissions]; return; }
 	if ([action isEqualToString:@"slow"])         { [self chooseSlowMode]; return; }

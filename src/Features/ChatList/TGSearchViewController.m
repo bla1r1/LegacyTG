@@ -325,7 +325,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 		BOOL active = self.tokenArchive || self.tokenFolderId > 0 || self.tokenPeerId != 0 || self.tokenDateDays > 0;
 		[btn setTitleColor:(active ? [[TGTheme shared] accentColour] : [[TGTheme shared] barButtonColour])
 				  forState:UIControlStateNormal];
-		filterW = ceilf(TGTextSize(TGLocalized(@"Filters"), font, 0).width) + TGDoubled(TGMetricPadSmall);
+		filterW = ceilf([TGLocalized(@"Filters") sizeWithFont:font].width) + TGDoubled(TGMetricPadSmall);
 		btn.frame = CGRectMake(TGMetricPad + total + TGMetricPadSmall,
 				TGCenteredOrigin(TGMetricSearchScopeRow, TGMetricSearchScopeHeight),
 				filterW, TGMetricSearchScopeHeight);
@@ -371,7 +371,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 		@"Clear Filters",
 	];
 	[TGPresent showList:options title:TGLocalized(@"Search Filters") destructiveIndex:4
-			   fromView:nil onController:self onChoice:^(NSInteger idx){
+			   from:self onPick:^(NSInteger idx){
 		TGSearchViewController *me = weakSelf;
 		if (!me) return;
 		if (idx == 0) {
@@ -388,7 +388,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 			}
 			NSMutableArray *titles = [NSMutableArray array];
 			for (NSDictionary *f in folders) [titles addObject:(f[@"title"] ?: @"Folder")];
-			[TGPresent showList:titles title:TGLocalized(@"Folder") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger fIdx){
+			[TGPresent showList:titles title:TGLocalized(@"Folder") destructiveIndex:-1 from:me onPick:^(NSInteger fIdx){
 				if (fIdx < 0 || fIdx >= (NSInteger)folders.count) return;
 				me.tokenFolderId = [folders[(NSUInteger)fIdx][@"id"] integerValue];
 				[me layoutScopeButtons];
@@ -399,7 +399,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 			if (!chats.count) return;
 			NSMutableArray *titles = [NSMutableArray array];
 			for (NSDictionary *c in chats) [titles addObject:(c[@"title"] ?: @"Chat")];
-			[TGPresent showList:titles title:TGLocalized(@"Peer") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger pIdx){
+			[TGPresent showList:titles title:TGLocalized(@"Peer") destructiveIndex:-1 from:me onPick:^(NSInteger pIdx){
 				if (pIdx < 0 || pIdx >= (NSInteger)chats.count) return;
 				me.tokenPeerId = [chats[(NSUInteger)pIdx][@"id"] longLongValue];
 				[me layoutScopeButtons];
@@ -407,7 +407,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 			}];
 		} else if (idx == 3) {
 			[TGPresent showList:@[@"Any Date", @"Today", @"Last 7 Days", @"Last 30 Days"]
-						  title:TGLocalized(@"Date") destructiveIndex:-1 fromView:nil onController:me onChoice:^(NSInteger dIdx){
+						  title:TGLocalized(@"Date") destructiveIndex:-1 from:me onPick:^(NSInteger dIdx){
 				me.tokenDateDays = (dIdx == 1) ? 1 : (dIdx == 2) ? 7 : (dIdx == 3) ? 30 : 0;
 				[me layoutScopeButtons];
 				[me reloadSearchRows];

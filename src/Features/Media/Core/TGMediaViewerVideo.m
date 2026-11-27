@@ -350,23 +350,25 @@ static const int kSoftVideoMaxLongSide = 720;
 	}
 	AVAsset *asset = self.player.currentItem.asset;
 	if (!asset) return;
+	UIView *host = self.bottomBar.superview;
+	if (!host) return;
 	if (!preview) {
-		CGFloat side = TGMetricAvatarLarge * 2;
+		CGFloat side = TGDoubled(TGMetricListAvatar);
 		preview = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
 		preview.contentMode = UIViewContentModeScaleAspectFill;
 		preview.clipsToBounds = YES;
 		preview.layer.cornerRadius = TGMetricCornerControl;
 		preview.layer.borderWidth = TGMetricHairline;
 		preview.layer.borderColor = [[TGTheme shared] separatorColour].CGColor;
-		preview.backgroundColor = [[TGTheme shared] surfaceColour];
-		[self.view addSubview:preview];
+		preview.backgroundColor = [[TGTheme shared] listBackgroundColour];
+		[host addSubview:preview];
 		objc_setAssociatedObject(self, &kTGScrubPreviewKey, preview, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	}
-	CGRect barFrame = [self.bottomBar convertRect:self.scrubber.frame toView:self.view];
+	CGRect barFrame = [self.bottomBar convertRect:self.scrubber.frame toView:host];
 	CGFloat thumbX = CGRectGetMinX(barFrame) + self.scrubber.value * CGRectGetWidth(barFrame);
 	CGFloat w = CGRectGetWidth(preview.frame);
 	CGFloat h = CGRectGetHeight(preview.frame);
-	CGFloat px = MAX(TGMetricPad, MIN(CGRectGetWidth(self.view.bounds) - w - TGMetricPad, thumbX - TGHalf(w)));
+	CGFloat px = MAX(TGMetricPad, MIN(CGRectGetWidth(host.bounds) - w - TGMetricPad, thumbX - TGHalf(w)));
 	preview.frame = CGRectMake(px, CGRectGetMinY(barFrame) - h - TGMetricPadSmall, w, h);
 	preview.hidden = NO;
 
@@ -379,7 +381,7 @@ static const int kSoftVideoMaxLongSide = 720;
 	if (!gen) {
 		gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
 		gen.appliesPreferredTrackTransform = YES;
-		CGFloat maxDim = TGDoubled(TGDoubled(TGMetricAvatarLarge));
+		CGFloat maxDim = TGDoubled(TGDoubled(TGMetricListAvatar));
 		gen.maximumSize = CGSizeMake(maxDim, maxDim);
 		objc_setAssociatedObject(self, &kTGScrubGenKey, gen, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	}

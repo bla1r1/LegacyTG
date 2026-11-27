@@ -1,6 +1,7 @@
 #import "TGProfileViewControllerInternal.h"
 #import "TGMessageStore.h"
 #import "TGChatParityModel.h"
+#import "TGRows.h"
 #import "TGProfileHeaderView.h"
 #import "TGLocalization.h"
 #import "TGCapabilities.h"

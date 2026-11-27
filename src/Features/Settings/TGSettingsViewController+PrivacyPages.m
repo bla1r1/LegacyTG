@@ -64,12 +64,19 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 	BOOL preview = YES;
 	for (NSString *scope in scopes)
 		preview = preview && [weakSelf.previews[scope] boolValue];
+	BOOL showNames = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGNotificationShowNames"]
+			? [[NSUserDefaults standardUserDefaults] boolForKey:@"TGNotificationShowNames"] : YES;
 	NSArray *inAppRows = @[
 		TGSwitchRow(@"In-App Preview", preview, ^(BOOL on){
 			for (NSString *scope in scopes){
 				weakSelf.previews[scope] = @(on);
 				[[TGSettingsStore shared] setScope:scope showPreview:on];
 			}
+			[weakSelf rebuild];
+		}),
+		TGSwitchRow(@"Names on Lock Screen", showNames, ^(BOOL on){
+			[[NSUserDefaults standardUserDefaults] setBool:on forKey:@"TGNotificationShowNames"];
+			[[NSUserDefaults standardUserDefaults] synchronize];
 			[weakSelf rebuild];
 		}),
 	];
@@ -752,9 +759,8 @@ static NSInteger TGBlockedPersonIndex(NSIndexPath *indexPath) {
 	NSString *action = request[@"action"];
 	NSString *key = request[@"recaptcha_key_id"];
 	NSString *details = [NSString stringWithFormat:
-			@"Verification id: %lld\nAction: %@\nreCAPTCHA key: %@\n\n"
-			@"This client has no web view to solve it. Finish the check in an "
-			@"official client; the key above is what the server named.",
+			@"Verification is required to continue. Please complete this check in another Telegram app.\n\n"
+			@"Verification id: %lld\nAction: %@\nreCAPTCHA key: %@",
 			(long long)[request[@"verification_id"] longLongValue],
 			action.length ? action : @"—",
 			key.length ? key : @"—"];

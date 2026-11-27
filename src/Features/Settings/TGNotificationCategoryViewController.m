@@ -12,6 +12,7 @@
 #import "TGRows.h"
 #import "TGSettingsFormatting.h"
 #import "TGSettingsStore.h"
+#import "TGPresent.h"
 
 
 @interface TGNotificationCategoryViewController ()
@@ -19,6 +20,8 @@
 @property (nonatomic, copy) NSString *categoryTitle;
 @property (nonatomic, assign) BOOL enabled;
 @property (nonatomic, assign) BOOL preview;
+@property (nonatomic, assign) int64_t soundId;
+@property (nonatomic, strong) NSArray *savedSounds;
 @property (nonatomic, strong) NSArray *exceptions;
 @end
 
@@ -78,6 +81,19 @@
 		me.preview = show;
 		[me rebuildSections];
 	}];
+	[[TGSettingsStore shared] notificationSoundIdForScope:self.scope
+										completion:^(int64_t soundId){
+		TGNotificationCategoryViewController *me = weakSelf;
+		if (!me) return;
+		me.soundId = soundId;
+		[me rebuildSections];
+	}];
+	[[TGSettingsStore shared] savedNotificationSoundsWithCompletion:^(NSArray *sounds){
+		TGNotificationCategoryViewController *me = weakSelf;
+		if (!me) return;
+		me.savedSounds = sounds ?: @[];
+		[me rebuildSections];
+	}];
 	[[TGSettingsStore shared] notificationExceptionsWithCompletion:^(NSArray *chats){
 		TGNotificationCategoryViewController *me = weakSelf;
 		if (!me)
@@ -112,7 +128,9 @@
 			// The scope record's sound id is not exposed by the client's
 			// scope setters, so this row names Telegram's default and keeps
 			// the position official gives it.
-			TGTapRow(TGLocalized(@"Sound"), TGLocalized(@"Default"), nil),
+			TGTapRow(TGLocalized(@"Sound"), [self soundTitleForId:self.soundId], ^{
+				[weakSelf pickSound];
+			}),
 		])];
 	}
 
@@ -124,6 +142,37 @@
 	[sections addObject:TGSection(TGLocalized(@"EXCEPTIONS"), nil, exceptionRows)];
 	self.sections = sections;
 	[self reloadRows];
+}
+
+- (NSString *)soundTitleForId:(int64_t)soundId {
+	if (soundId == -1) return TGLocalized(@"None");
+	if (soundId == 0) return TGLocalized(@"Default");
+	for (NSDictionary *s in self.savedSounds ?: @[]) {
+		if ([s[@"id"] longLongValue] == soundId) {
+			NSString *title = s[@"title"];
+			return [title length] ? title : TGLocalized(@"Custom Sound");
+		}
+	}
+	return TGLocalized(@"Custom Sound");
+}
+
+- (void)pickSound {
+	NSMutableArray *titles = [NSMutableArray arrayWithObjects:TGLocalized(@"Default"), TGLocalized(@"None"), nil];
+	NSMutableArray *ids = [NSMutableArray arrayWithObjects:@(0), @(-1), nil];
+	for (NSDictionary *s in self.savedSounds ?: @[]) {
+		NSString *title = [s[@"title"] length] ? s[@"title"] : TGLocalized(@"Custom Sound");
+		[titles addObject:title];
+		[ids addObject:(s[@"id"] ?: @0)];
+	}
+	__weak typeof(self) weakSelf = self;
+	[TGPresent showList:titles title:TGLocalized(@"Sound") destructiveIndex:-1
+			   from:self onPick:^(NSInteger idx){
+		if (idx < 0 || idx >= (NSInteger)ids.count) return;
+		int64_t picked = [ids[(NSUInteger)idx] longLongValue];
+		weakSelf.soundId = picked;
+		[[TGSettingsStore shared] setScope:weakSelf.scope soundId:picked];
+		[weakSelf rebuildSections];
+	}];
 }
 
 @end

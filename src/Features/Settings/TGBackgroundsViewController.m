@@ -168,9 +168,23 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 	__weak typeof(self) weakSelf = self;
 	[[TGBackgroundStore shared] installedBackgroundsForDarkTheme:dark
 			completion:^(NSArray *backgrounds, NSString *error){
-		weakSelf.installed = TGSettingsBackgroundsForDarkTheme(backgrounds, dark);
-		weakSelf.errorText = error;
-		[weakSelf rebuild];
+		NSMutableArray *merged = [NSMutableArray arrayWithArray:backgrounds ?: @[]];
+		NSMutableSet *seenIds = [NSMutableSet set];
+		for (NSDictionary *bg in merged) {
+			if (bg[@"id"]) [seenIds addObject:bg[@"id"]];
+		}
+		[[TGBackgroundStore shared] officialBackgroundsForDarkTheme:dark
+				completion:^(NSArray *official, NSString *officialErr){
+			for (NSDictionary *bg in official ?: @[]) {
+				if (bg[@"id"] && ![seenIds containsObject:bg[@"id"]]) {
+					[seenIds addObject:bg[@"id"]];
+					[merged addObject:bg];
+				}
+			}
+			weakSelf.installed = TGSettingsBackgroundsForDarkTheme(merged, dark);
+			weakSelf.errorText = error ?: officialErr;
+			[weakSelf rebuild];
+		}];
 	}];
 }
 

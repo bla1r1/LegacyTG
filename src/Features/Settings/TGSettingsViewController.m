@@ -84,10 +84,12 @@
 	self.muted    = [NSMutableDictionary dictionary];
 	self.previews = [NSMutableDictionary dictionary];
 	self.suggestFrequent = YES;
+#if TG_DEV
 	NSDictionary *savedDiagnostics = [NSUserDefaults.standardUserDefaults
 			objectForKey:@"TGCallDiagnosticsSent"];
 	self.callDiagnostics = savedDiagnostics
 			? [savedDiagnostics mutableCopy] : [NSMutableDictionary dictionary];
+#endif
 
 	self.title = TGLocalized([self pageTitle]);
 
@@ -168,11 +170,13 @@
 	// The Active Notifications page is a view of the client's local list:
 	// removing one row, or TDLib replacing the list, must reach it without a
 	// reopen. The summary row on the page above reads the same count.
+#if TG_DEV
 	[TGObservers observe:TGActiveNotificationsChangedNotification owner:self usingBlock:^(NSNotification *note){
 		if (weakSelf.page == TGSettingsPageActiveNotifications ||
 			weakSelf.page == TGSettingsPageNotifications)
 			[weakSelf rebuild];
 	}];
+#endif
 	// Autosave and language state can change on another client while these
 	// pages are open. Both re-read their whole record rather than patching
 	// one row from an update that carries only one scope or one string.
@@ -208,7 +212,9 @@
 		case TGSettingsPageAutosave:      return @"Auto-Download";
 		case TGSettingsPageNotifications: return @"Notifications";
 		case TGSettingsPageNotificationSounds: return @"Sound";
+#if TG_DEV
 		case TGSettingsPageActiveNotifications: return @"Notifications";
+#endif
 		case TGSettingsPagePrivacy:       return @"Privacy and Security";
 		case TGSettingsPagePasscode:      return @"Passcode Lock";
 		case TGSettingsPageLanguage:      return @"Language";
@@ -653,12 +659,14 @@
 		return;
 	}
 
+#if TG_DEV
 	if (self.page == TGSettingsPageActiveNotifications){
 		// No request exists for this list: updateActiveNotifications is the
 		// only copy, and it is already on the client.
 		[self rebuild];
 		return;
 	}
+#endif
 
 	if (self.page == TGSettingsPagePrivacy){
 		// Official shows an activity item in the bar until the account answers.
@@ -818,8 +826,10 @@
 	static NSArray *settings = nil;
 	if (!settings)
 		settings = @[@"ShowStatus", @"ShowProfilePhoto", @"ShowPhoneNumber",
-					 @"ShowBirthdate", @"AllowCalls", @"AllowChatInvites",
-					 @"ShowLinkInForwardedMessages"];
+					 @"ShowBio", @"ShowBirthdate", @"AllowCalls",
+					 @"AllowPrivateVoiceAndVideoNoteMessages", @"AllowChatInvites",
+					 @"AllowFindingByPhoneNumber", @"ShowLinkInForwardedMessages",
+					 @"AutosaveGifts"];
 	return settings;
 }
 
@@ -827,8 +837,10 @@
 	static NSArray *titles = nil;
 	if (!titles)
 		titles = @[@"Last Seen & Online", @"Profile Photos", @"Phone Number",
-				   @"Birthday", @"Calls", @"Groups & Channels",
-				   @"Forwarded Messages"];
+				   @"Bio", @"Birthday", @"Calls",
+				   @"Voice Messages", @"Groups & Channels",
+				   @"Finding by Phone Number", @"Forwarded Messages",
+				   @"Gifts"];
 	return titles;
 }
 

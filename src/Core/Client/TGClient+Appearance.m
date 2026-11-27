@@ -7,11 +7,11 @@
 // once here rather than in two table cells that would drift.
 //
 #import "TGClient+Appearance.h"
+#import "TGErrorText.h"
 #import "TGClientInternal.h"
 
 static NSString *TGAppearanceError(NSDictionary *result) {
-	NSString *message = result[@"message"];
-	return [message isKindOfClass:NSString.class] ? message : @"An error occurred.";
+	return TGErrorTextFromTDError(result);
 }
 
 static NSString *TGBackgroundTypeName(NSDictionary *type) {
@@ -95,6 +95,30 @@ static NSDictionary *TGFlattenBackground(NSDictionary *background) {
 }
 
 @implementation TGClient (Appearance)
+
+- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
+							 completion:(void (^)(NSArray *backgrounds,
+												  NSString *error))completion {
+	[self request:@{@"@type" : @"getBackgrounds",
+					@"for_dark_theme" : @(darkTheme)}
+	   completion:^(NSDictionary *result){
+		if ([result[@"@type"] isEqualToString:@"error"]){
+			if (completion)
+				completion(@[], TGAppearanceError(result));
+			return;
+		}
+		NSArray *records = result[@"backgrounds"];
+		if (![records isKindOfClass:NSArray.class])
+			records = @[];
+		NSMutableArray *rows = [NSMutableArray arrayWithCapacity:records.count];
+		for (NSDictionary *record in records){
+			if ([record isKindOfClass:NSDictionary.class])
+				[rows addObject:record];
+		}
+		if (completion)
+			completion(rows, nil);
+	}];
+}
 
 - (void)installedBackgroundsForDarkTheme:(BOOL)darkTheme
 							  completion:(void (^)(NSArray *backgrounds,
