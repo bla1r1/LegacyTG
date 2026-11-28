@@ -32,6 +32,15 @@
 + (UIImage *)avatarForUserId:(int64_t)userId;
 + (UIImage *)trackArtwork;
 
++ (NSDictionary *)devGroupChatRecord;
++ (NSDictionary *)devGroupFullInfo;
++ (NSDictionary *)devSupergroupSettings;
++ (NSArray *)devGroupAdmins;
++ (NSArray *)devGroupMembers;
++ (NSArray *)devBannedMembers;
++ (NSArray *)devInviteLinks;
++ (NSArray *)devJoinRequests;
+
 @end
 
 #define TGIsDevChat(chatId) [TGDevShowcase isDevChatId:(chatId)]

@@ -19,6 +19,7 @@
 #import "TGGroupStore.h"
 #import "TGProfileStore.h"
 #import "TGMessageStore.h"
+#import "TGDevShowcase.h"
 
 
 
@@ -96,6 +97,34 @@ static NSDictionary *TGSection(NSString *header, NSString *footer, NSArray *rows
 }
 
 - (void)load {
+#if TG_DEV
+	if (TGIsDevChat(self.chatId)) {
+		self.chat = [TGDevShowcase devGroupChatRecord];
+		self.chatTitle = self.chat[@"title"];
+		self.title = self.chatTitle;
+		self.descriptionText = @"LegacyTG development & QA supergroup.";
+		self.memberCount = 128;
+		self.inviteLink = @"https://t.me/+DevShowcaseInvite";
+		self.settings = [TGDevShowcase devSupergroupSettings];
+		self.editable = @"legacytg_dev";
+		self.active = [@[@"legacytg_dev"] mutableCopy];
+		self.disabled = [@[] mutableCopy];
+		self.groupInfo = [TGDevShowcase devGroupFullInfo];
+		self.admins = [TGDevShowcase devGroupAdmins];
+		self.members = [TGDevShowcase devGroupMembers];
+		self.joinRequestCount = [TGDevShowcase devJoinRequests].count;
+		self.myStatus = @"owner";
+		self.isOwner = YES;
+		self.canManage = YES;
+		self.canChangeInfo = YES;
+		self.canInvite = YES;
+		self.canRestrict = YES;
+		self.canDeleteMessages = YES;
+		self.loaded = YES;
+		[self rebuild];
+		return;
+	}
+#endif
 	__weak typeof(self) weakSelf = self;
 	[[TGProfileStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
 		TGGroupSettingsViewController *me = weakSelf;
@@ -167,6 +196,13 @@ static NSDictionary *TGSection(NSString *header, NSString *footer, NSArray *rows
 		if (!me)
 			return;
 		me.members = members ?: @[];
+		[me rebuild];
+	}];
+	[[TGGroupStore shared] administratorsOfChat:self.chatId completion:^(NSArray *admins){
+		TGGroupSettingsViewController *me = weakSelf;
+		if (!me)
+			return;
+		me.admins = admins ?: @[];
 		[me rebuild];
 	}];
 	[[TGMessageStore shared] joinRequestsForChat:self.chatId

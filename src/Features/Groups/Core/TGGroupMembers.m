@@ -18,6 +18,7 @@
 #import "TGMemberListViewController.h"
 #import "TGGroupStore.h"
 #import "TGPresent.h"
+#import "TGDevShowcase.h"
 
 
 
@@ -90,6 +91,18 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 }
 
 - (void)showRemovedUsersList {
+#if TG_DEV
+	if (TGIsDevChat(self.chatId)) {
+		TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
+		list.chatId = self.chatId;
+		list.members = [TGDevShowcase devBannedMembers];
+		list.canAddMembers = NO;
+		list.listTitle = TGLocalized(@"Removed Users");
+		list.hidesBottomBarWhenPushed = YES;
+		[TGPresent openController:list from:self];
+		return;
+	}
+#endif
 	__weak typeof(self) weakSelf = self;
 	[[TGGroupStore shared] bannedMembersOfChat:self.chatId completion:^(NSArray *members){
 		TGGroupSettingsViewController *me = weakSelf;

@@ -36,6 +36,7 @@
 /// else. `myStatus` is "owner", "admin", "member" or nil until it arrives.
 @property (nonatomic, copy) NSString *myStatus;
 @property (nonatomic, strong) NSDictionary *myRights;
+@property (nonatomic, strong) NSArray *admins;
 @property (nonatomic, assign) BOOL canManage;
 /// The owner has every right; an administrator has only the boxes Telegram
 /// ticked. A row whose right is missing is drawn disabled instead of

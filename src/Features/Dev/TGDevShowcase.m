@@ -951,4 +951,80 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 	return [TGIcons synthwaveTrackArtwork];
 }
 
++ (NSDictionary *)devGroupChatRecord {
+	return @{
+		@"@type" : @"chat",
+		@"id" : @(kDevChatId),
+		@"title" : @"LegacyTG Dev Group",
+		@"type" : @{@"@type" : @"chatTypeSupergroup", @"supergroup_id" : @7777777, @"is_channel" : @NO},
+		@"permissions" : @{@"can_invite_users" : @YES, @"can_send_basic_messages" : @YES},
+	};
+}
+
++ (NSDictionary *)devGroupFullInfo {
+	return @{
+		@"@type" : @"supergroupFullInfo",
+		@"linked_chat_id" : @(kDevDurovChatId),
+		@"can_set_sticker_set" : @YES,
+		@"has_aggressive_anti_spam_enabled" : @YES,
+		@"can_toggle_aggressive_anti_spam" : @YES,
+		@"member_count" : @128,
+		@"administrator_count" : @3,
+		@"banned_count" : @2,
+	};
+}
+
++ (NSDictionary *)devSupergroupSettings {
+	return @{
+		@"isForum" : @YES,
+		@"isBroadcast" : @NO,
+		@"joinByRequest" : @YES,
+		@"hiddenMembers" : @NO,
+		@"canHideMembers" : @YES,
+		@"automaticTranslation" : @YES,
+		@"editable" : @"legacytg_dev",
+		@"active" : @[@"legacytg_dev"],
+		@"disabled" : @[],
+	};
+}
+
++ (NSArray *)devGroupAdmins {
+	return @[
+		@{@"id" : @10001, @"name" : @"Pavel Durov", @"tag" : @"Founder", @"owner" : @YES, @"editable" : @NO},
+		@{@"id" : @20002, @"name" : @"Alice", @"tag" : @"Moderator", @"owner" : @NO, @"editable" : @YES},
+		@{@"id" : @30003, @"name" : @"Bob", @"tag" : @"Support", @"owner" : @NO, @"editable" : @YES},
+	];
+}
+
++ (NSArray *)devGroupMembers {
+	return @[
+		@{@"id" : @10001, @"name" : @"Pavel Durov", @"status" : @"owner"},
+		@{@"id" : @20002, @"name" : @"Alice", @"status" : @"admin"},
+		@{@"id" : @30003, @"name" : @"Bob", @"status" : @"admin"},
+		@{@"id" : @40004, @"name" : @"Charlie", @"status" : @"member"},
+	];
+}
+
++ (NSArray *)devBannedMembers {
+	return @[
+		@{@"id" : @50005, @"name" : @"Spam Bot", @"status" : @"banned"},
+		@{@"id" : @60006, @"name" : @"Flood Account", @"status" : @"banned"},
+	];
+}
+
++ (NSArray *)devInviteLinks {
+	return @[
+		@{@"link" : @"https://t.me/+DevShowcasePrimary", @"name" : @"Main Invite", @"primary" : @YES, @"revoked" : @NO, @"members" : @42, @"memberLimit" : @100, @"date" : @1700000000, @"expireDate" : @1800000000},
+		@{@"link" : @"https://t.me/+DevShowcaseQA", @"name" : @"QA Testers", @"primary" : @NO, @"revoked" : @NO, @"members" : @7, @"memberLimit" : @20, @"date" : @1710000000, @"pendingJoinRequests" : @2},
+		@{@"link" : @"https://t.me/+DevShowcaseOld", @"name" : @"Old Beta", @"primary" : @NO, @"revoked" : @YES, @"members" : @15, @"memberLimit" : @0, @"date" : @1690000000},
+	];
+}
+
++ (NSArray *)devJoinRequests {
+	return @[
+		@{@"id" : @70007, @"name" : @"Elena", @"date" : @1732500000, @"bio" : @"iOS 6 tester on iPhone 4S"},
+		@{@"id" : @80008, @"name" : @"Dmitry", @"date" : @1732550000, @"bio" : @"armv7 contributor"},
+	];
+}
+
 @end

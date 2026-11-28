@@ -23,4 +23,10 @@
 /// every other user profile is: the user id stands in for the chat id.
 + (void)openProfileForMember:(NSDictionary *)member from:(UIViewController *)host;
 
++ (void)showAdminRightsEditorForUser:(int64_t)userId
+							   named:(NSString *)name
+							  inChat:(int64_t)chatId
+								from:(UIViewController *)host
+						   onChanged:(void (^)(void))onChanged;
+
 @end

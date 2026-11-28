@@ -142,11 +142,9 @@
 		NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:name];
 		BOOL written = [data writeToFile:path atomically:YES];
 		[me setStatus:[NSString stringWithFormat:
-				@"Segment: %lu bytes, %@ quality, %@. %@",
+				@"Segment saved (%lu bytes, %@ quality): %@. Group call stream playback isn't supported yet.",
 				(unsigned long)data.length, quality,
-				written ? path : @"could not be written to disk",
-				@"It is the modified OGG/MP4 Telegram generated; this client "
-				@"has no group-call media engine to decode it in-app."]];
+				written ? path : @"could not write to disk"]];
 	}];
 }
 

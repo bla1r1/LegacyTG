@@ -22,6 +22,9 @@
 #import "TGUIFormat.h"
 #import "TGPresent.h"
 #import "TGQRCode.h"
+#import "TGRows.h"
+#import "TGStyle.h"
+#import "TGDevShowcase.h"
 
 
 
@@ -110,9 +113,9 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 - (void)showAllInviteLinks {
 	int64_t chatId = self.chatId;
 	__weak typeof(self) weakSelf = self;
-	[[TGGroupStore shared] inviteLinksForChat:chatId completion:^(NSArray *links){
+	void (^presentLinks)(NSArray *) = ^(NSArray *links){
 		TGGroupSettingsViewController *me = weakSelf;
-		if (!links.count){
+		if (!me || !links.count){
 			[TGAlertSheet showMessage:@"An error occurred."
 								title:@"Invite Links" inView:me.view];
 			return;
@@ -158,7 +161,14 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			}
 			[me showActionsForInviteLink:ordered[(NSUInteger)index] inChat:chatId];
 		}];
-	}];
+	};
+#if TG_DEV
+	if (TGIsDevChat(chatId)) {
+		presentLinks([TGDevShowcase devInviteLinks]);
+		return;
+	}
+#endif
+	[[TGGroupStore shared] inviteLinksForChat:chatId completion:presentLinks];
 }
 
 - (void)showActionsForInviteLink:(NSDictionary *)link inChat:(int64_t)chatId {

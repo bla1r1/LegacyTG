@@ -7,6 +7,14 @@
 #import "TGPopupMenu.h"
 #import "TGSheet.h"
 #import "TGProfileStore.h"
+#import "TGDevShowcase.h"
+#import "TGGroupSettingsViewController.h"
+#import "TGGroupSettingsViewControllerInternal.h"
+#import "TGMemberListViewController.h"
+#import "TGGroupMemberActions.h"
+#import "TGQRCode.h"
+#import "TGStyle.h"
+#import "TGRows.h"
 
 /// AppDelegate+URL's: the tab bar the routes act on, dev mode's when it is up.
 @interface AppDelegate (WalkTabs)
@@ -25,8 +33,21 @@
 			[TGPopupMenu dismiss];
 			[TGSheet dismissOpen];
 			UIViewController *root = self.rootViewController ?: self.window.rootViewController;
-			if (root.presentedViewController)
-				[root dismissViewControllerAnimated:NO completion:nil];
+			if (root.presentedViewController) {
+				Class devCls = NSClassFromString(@"TGDevModeViewController");
+				if (devCls && [root.presentedViewController isKindOfClass:devCls]) {
+					UITabBarController *devTabs = (UITabBarController *)root.presentedViewController;
+					if (devTabs.presentedViewController)
+						[devTabs dismissViewControllerAnimated:NO completion:nil];
+					if (devTabs.selectedIndex < devTabs.viewControllers.count) {
+						UINavigationController *nc = devTabs.viewControllers[devTabs.selectedIndex];
+						if ([nc isKindOfClass:[UINavigationController class]])
+							[nc popToRootViewControllerAnimated:NO];
+					}
+				} else {
+					[root dismissViewControllerAnimated:NO completion:nil];
+				}
+			}
 		});
 		return YES;
 	}
@@ -94,6 +115,73 @@
 				[nc pushViewController:chat animated:NO];
 			}];
 		}];
+		return YES;
+	}
+	// itglegacy://devadmin/<settings|admins|banned|rights|invites|joinrequests|qr>
+	if ([host isEqualToString:@"devadmin"]) {
+		NSString *sub = [[url.path substringFromIndex:MIN(url.path.length, 1)] lowercaseString];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			UITabBarController *tabs = [self activeTabBarController];
+			if (![tabs isKindOfClass:UITabBarController.class]) {
+				UIViewController *root = self.rootViewController ?: self.window.rootViewController;
+				Class devCls = NSClassFromString(@"TGDevModeViewController");
+				if (devCls && [devCls respondsToSelector:@selector(presentFrom:)])
+					[devCls performSelector:@selector(presentFrom:) withObject:root];
+				tabs = [self activeTabBarController];
+			}
+			if (![tabs isKindOfClass:UITabBarController.class])
+				return;
+			if (tabs.presentedViewController)
+				[tabs dismissViewControllerAnimated:NO completion:nil];
+			UINavigationController *nc = tabs.viewControllers[tabs.selectedIndex];
+			[nc popToRootViewControllerAnimated:NO];
+			if ([sub isEqualToString:@"admins"]) {
+				TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
+				list.chatId = kDevChatId;
+				list.members = [TGDevShowcase devGroupAdmins];
+				list.canAddMembers = NO;
+				list.listTitle = @"Administrators";
+				list.hidesBottomBarWhenPushed = YES;
+				[nc pushViewController:list animated:NO];
+			} else if ([sub isEqualToString:@"banned"]) {
+				TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
+				list.chatId = kDevChatId;
+				list.members = [TGDevShowcase devBannedMembers];
+				list.canAddMembers = NO;
+				list.listTitle = @"Removed Users";
+				list.hidesBottomBarWhenPushed = YES;
+				[nc pushViewController:list animated:NO];
+			} else if ([sub isEqualToString:@"rights"]) {
+				[TGGroupMemberActions showAdminRightsEditorForUser:20002
+															 named:@"Alice"
+															inChat:kDevChatId
+															  from:nc.topViewController
+														 onChanged:nil];
+			} else if ([sub isEqualToString:@"qr"]) {
+				NSString *inviteUrl = @"https://t.me/+DevShowcasePrimary";
+				UIImage *qr = TGQRCodeImage(inviteUrl, TGMetricLoginQRSize);
+				TGRowsViewController *qrPage = [[TGRowsViewController alloc] init];
+				qrPage.title = @"QR Code";
+				qrPage.sections = @[TGSection(nil, nil, @[TGPageHeaderRow(qr, nil, inviteUrl)])];
+				qrPage.hidesBottomBarWhenPushed = YES;
+				[nc pushViewController:qrPage animated:NO];
+			} else {
+				TGGroupSettingsViewController *settings = [[TGGroupSettingsViewController alloc] init];
+				settings.chatId = kDevChatId;
+				settings.chatTitle = @"LegacyTG Dev Group";
+				settings.hidesBottomBarWhenPushed = YES;
+				[nc pushViewController:settings animated:NO];
+				if ([sub isEqualToString:@"invites"]) {
+					dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+						[settings showAllInviteLinks];
+					});
+				} else if ([sub isEqualToString:@"joinrequests"]) {
+					dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+						[settings showJoinRequests];
+					});
+				}
+			}
+		});
 		return YES;
 	}
 #endif

@@ -19,6 +19,8 @@
 #import "TGGroupStore.h"
 #import "TGMessageStore.h"
 #import "TGPresent.h"
+#import "TGUIFormat.h"
+#import "TGDevShowcase.h"
 
 
 
@@ -135,9 +137,9 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 
 - (void)showJoinRequests {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] joinRequestsForChat:self.chatId completion:^(NSArray *requests){
+	void (^presentRequests)(NSArray *) = ^(NSArray *requests){
 		TGGroupSettingsViewController *me = weakSelf;
-		if (!requests.count){
+		if (!me || !requests.count){
 			[TGAlertSheet showMessage:@"There are no pending join requests."
 								title:@"Join Requests" inView:me.view];
 			return;
@@ -186,7 +188,14 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				});
 			}];
 		}];
-	}];
+	};
+#if TG_DEV
+	if (TGIsDevChat(self.chatId)) {
+		presentRequests([TGDevShowcase devJoinRequests]);
+		return;
+	}
+#endif
+	[[TGMessageStore shared] joinRequestsForChat:self.chatId completion:presentRequests];
 }
 
 /// One sheet, everything a welcome-message family does: add, edit, delete
