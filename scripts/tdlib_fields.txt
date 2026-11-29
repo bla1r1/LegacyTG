@@ -90,7 +90,6 @@ skip  -         callStateReady.config  call engine internals: reflectors over IP
 skip  -         callStateReady.custom_parameters  call engine internals: reflectors over IPv4 UDP, no WebRTC, no debug log upload
 skip  -         callStateReady.is_group_call_supported  call engine internals: reflectors over IPv4 UDP, no WebRTC, no debug log upload
 todo  later     chat.upgraded_gift_colors  gift name colours
-todo  later     chatAdministrator.custom_title  the administrators list shows the title as the row label (PeerInfoUI ChannelAdminsController.swift, rank ?? Conversation.Owner), which is not built
 todo  later     chatBoostFeatures.min_automatic_translation_boost_level  boost screen: levels, features, giveaways, premium share
 todo  later     chatBoostFeatures.min_background_custom_emoji_boost_level  boost screen: what each level unlocks
 todo  later     chatBoostFeatures.min_chat_theme_background_boost_level  boost screen: what each level unlocks

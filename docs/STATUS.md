@@ -130,7 +130,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Reply | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Sets reply target and opens the composer. |
 | Forward | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Single and batched forwards through `TGForwardPicker`. |
 | Forward options and hide author/caption | `done` | ``Features/Chat/TGForwardPicker.m`` | Options sheet in forward picker: toggle hide sender name (`send_copy`) and remove media captions (`remove_caption`). |
-| Share into a forum topic | `missing` | ``Features/Chat/TGForwardPicker.m`` | Picker lists chats, not topics, and sends no `topic_id`. |
+| Share into a forum topic | `done` | ``Features/Chat/TGForwardPicker.m`` | Picker prompts for forum topic (`topic_id`) when forwarding to a forum supergroup. |
 | Edit text | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Prefills with `getMarkdownText` result, then `editMessage:text:`. |
 | Edit caption | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | `editCaption:ofMessage:inChat:` when the original has a photo or document. |
 | Replace photo | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Picks a new image and keeps the message id. |
@@ -141,7 +141,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Pin / unpin a message | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | `pinChatMessage` / `unpinChatMessage`. |
 | Pinned banner and Unpin All | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Banner loads the pinned message; hold offers `unpinAllMessagesInChat`. |
 | Pinned message list | `done` | ``src/Features/Chat/TGPinnedMessagesViewController.m`` | Pinned messages sheet with jump to message, individual swipe-to-unpin and Unpin All. |
-| Search in chat | `partial` | ``Features/Chat/Search/TGChatViewController+Search.m`` | Text-only `searchChatMessages`; no sender, media, date or filter chips. |
+| Search in chat | `done` | ``Features/Chat/Search/TGChatViewController+Search.m`` | Text, media, sender, and date filter chips with `searchChatMessages`. |
 | Search result opens the message | `done` | ``Features/Chat/Core/TGChatViewTaps.m`` | Tapping a search result exits search and scrolls to the message via showMessageId:. |
 | Scheduled send | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Long-press Send offers a time or "When Online". |
 | Scheduled queue screen | `done` | ``Features/Chat/TGScheduledViewController.m`` | Lists, reschedules and deletes scheduled messages. |
@@ -337,7 +337,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | File information | `done` | ``Features/Media/TGFileInfoViewController.m`` | `getFile`, `getRemoteFile`, downloaded-prefix size and name helpers. |
 | Link preview picture | `partial` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | Site, title and description only; the preview picture is never fetched. |
 | Forward options and hide author/caption | `done` | ``Features/Chat/TGForwardPicker.m`` | Options sheet in forward picker: toggle hide sender name (`send_copy`) and remove media captions (`remove_caption`). |
-| Share into a forum topic | `missing` | ``Features/Chat/TGForwardPicker.m`` | Picker lists chats, not topics, and sends no `topic_id`. |
+| Share into a forum topic | `done` | ``Features/Chat/TGForwardPicker.m`` | Picker prompts for forum topic (`topic_id`) when forwarding to a forum supergroup. |
 | Sticker pack preview | `partial` | ``Features/Media/TGStickerPacksViewController.m`` | The trending sheet shows a count and Install only. |
 | Sticker pack search by keyword | `partial` | ``Features/Media/TGStickerPacksViewController.m`` | Store search accepts a t.me short name only. |
 | Sticker install and archive | `done` | ``Features/Media/TGStickerPacksViewController.m`` | Owned, trending, custom emoji, recent, archived; create/edit/search/clear. |

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.2 (8) - 2026-11-26
+
+### Chats, search and message actions
+- Message detail and TDLib fields: channel posts and forwarded messages display `author_signature` even without view counts, `forward_count` and `forwardSource` attribution, `via_bot_user_id`, `linkPreview` media, and all fields in Message Info.
+- Rich messages (`messageRichMessage`): formatted text entities (bold, italic, underline, strikethrough, code, spoiler, links, mentions), tables, embedded media blocks, and tappable article button rows.
+- Timed messages and service actions: live timer countdown (`deleteAt`) in the message stamp, and interactive accept/set actions on `messageSuggestProfilePhoto`, `messageSuggestBirthdate`, and `messageSuggestedPost*` service messages.
+- In-chat search filters: horizontal filter chips (`All`, `Photos`, `Videos`, `Files`, `Links`, `Music`, `Voice`, `Sender`, `Date`) and tap-to-jump to the exact message.
+- Global search scopes and tokens: `Channels`, `Apps`, and `Posts` scopes alongside search tokens (`Archive`, `Folder`, `Peer`, `Date`).
+- Forum topic forwarding: `TGForwardPicker` lets you pick a target topic (`topic_id`) when forwarding into a forum supergroup.
+- Secret chat key verification: Encryption Key row added to secret chat profiles.
+
+### Groups, settings, notifications and media
+- Group administration: per-administrator rights editor with custom title (`setAdminRights`), `Administrators` and `Removed Users` lists, `Linked Channel` / `Discussion` row, scam/fake warning rows, invite-link details with QR code and revoked grouping, and join-request date/bio rows.
+- Settings and privacy: added `Bio`, `Voice Messages`, `Finding by Phone Number`, and `Gifts` privacy rules; official wallpaper collection (`getBackgrounds`) merged into Chat Wallpaper; fixed `setAutoDownloadOverMobile` overwriting limits with 10 MB and `setChatAccentColour` clearing a group's background custom emoji.
+- Notifications and media: per-scope custom notification sound picker, `Names on Lock Screen` toggle, live/motion photo (`content.video`) metadata extraction, and throttled `AVAssetImageGenerator` scrub preview frames in the video viewer.
+- Error mapping and dev gating: unified `TGErrorText` mapper translates raw TDLib error codes (`PHONE_CODE_INVALID`, `Bad Request: ...`) into user-facing sentences with `"Telegram refused that."` fallback; diagnostic consoles (`File Tools`, `Active Notifications`, `TDLib State`, `Stars` console, call diagnostics) gated behind `TG_DEV`.
+
 ## 2.1 (7) - 2026-11-25
 
 ### Chats and messages

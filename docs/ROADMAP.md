@@ -56,10 +56,14 @@ One line each; the linked guide describes what it built.
 | M23 Sending files, music and send options | done | Document/audio picker, AudioFileStream music streaming, silent and repeated sends, GIF caption and view-once timer. [media](STATUS.md#media-stickers--audio) |
 | M24 Chat-list previews and badges | done | Thumbnails, type glyphs, reaction/poll badges, compact counts, folder tags, typing indicator, Saved Messages row, pinned tint. [chat-list](STATUS.md#chat-list--folders) |
 | M25 Story rings | done | Story rings around avatars in chat list and profile, own-story composer button in navigation bar. [stories](STATUS.md#stories) |
+| M26 Chat search filters | done | Sender, media and date chips in in-chat search; global scopes (`Channels`, `Apps`, `Posts`, `Downloads`), search tokens, and message jump. [chat](STATUS.md#chat--composer), [chat-list](STATUS.md#chat-list--folders) |
 | M27 Failed-send mark | done | Failed exclamation mark in bubble and chat row, tap to retry without hold menu. [chat](STATUS.md#chat--composer) |
 | M28 Profile cover, QR and Premium badge | done | Profile header cover gradient from profile accent color, QR code viewer for profile, Premium star badge beside names, verification note and unofficial warning. [profile](STATUS.md#profiles--contacts) |
 | M29 Profile media tabs | done | GIF and polls media panes, search within tab, actionable Files/Voice/Links rows (preview interaction, streaming voice, open URLs). [profile](STATUS.md#profiles--contacts) |
 | M30 Settings search | done | Local index and instant keyword search field over every Settings section with deep linking and highlighting. [settings](STATUS.md#settings--appearance) |
+| M31 Notification pages | done | Category sub-pages, in-app banner, permission warning, badge settings, custom sound assignment, lock-screen name display, and preserved mute flags. [notifications](STATUS.md#notifications--keep-alive) |
+| M34 Developer talk on the user's path | done | `TGErrorText` error table, `TG_DEV` gating for consoles/diagnostics, and rewritten user-facing strings without TDLib or media-engine jargon. [settings](STATUS.md#settings--appearance) |
+| M35 Message actions still missing | done | Poll creation, copy in multi-select, forward options, pinned list sheet, search jump, reply quotes, secret-chat key verification, and share to forum topic (`topic_id`). [chat](STATUS.md#chat--composer) |
 | M41 Dark theme and auto-night | done | Official `.tgios-theme` files with `isDark`, Night Blue palette, Auto-Night scheduling, and wallpaper automatically following active theme. [settings](STATUS.md#settings--appearance) |
 | M45 Updates, changelog and usage | done | MTProto inline bot update checker, official update dialog with changelog, anonymous telemetry, Cydia repo on GitHub Pages (`gh-pages`). |
 
@@ -73,20 +77,16 @@ already exist.
 |---|---|---|
 | M20 Payments, Stars and gifts | `partial` | Pay path, Premium purchase, Stars, gifts, TON, Passport, StoreKit. |
 | M21 Group-call audio | `planned` | RTP mixing and AudioUnit playback in the group-call screen. |
-| M26 Chat search filters | `planned` | Sender/media/date chips, Downloads shortcut in search, search tokens. |
-| M31 Notification pages | `partial` | Category sub-pages, in-app banner, permission warning, badge settings and background keeper done. Lock-screen name display left. |
 | M32 Contacts invite and import | `planned` | Invite Friends row, address-book permission, phone-book import, formatted phone add. |
 | M33 Localisation | `partial` | Native language names (`native_name`), 88.6% official pack coverage and plurals done. 170 strings with no official match and gender forms left. |
-| M34 Developer talk on the user's path | `partial` | Error table for 157 alerts, harness pages behind `TG_DEV`, footers rewritten. |
-| M35 Message actions still missing | `partial` | Copy in multi-select, forward options with sender/caption removal, pinned list sheet, search message jump, and reply quotes done. Share to topic left. |
-| M36 Group administration and channel tools | `partial` | Admin rights editor, invite-link detail, removed users, statistics graphs, boosts. Member list screen done. |
-| M37 Settings and appearance detail | `partial` | Storage maximum, KEEP MEDIA per peer type, auto dark backgrounds, and folder chat counts done. Privacy exception lists and custom gradients left. |
-| M38 Media polish | `partial` | Live photos, scrub preview, music streaming, Lottie mattes/trim paths, sticker keyword search, link preview picture. |
+| M36 Group administration and channel tools | `partial` | Per-admin rights editor, Administrators, Removed Users, Linked Channel, scam/fake warnings, invite-link details/QR, and join-request date/bio done. Statistics graphs and boosts left. |
+| M37 Settings and appearance detail | `partial` | Privacy rules (including Bio, Gifts, Voice, Phone), exception lists, `getBackgrounds` collection, auto dark backgrounds, and mobile-cap/emoji-colour bugfixes done. |
+| M38 Media polish | `partial` | Live photo video extraction, video scrub preview frame, saved GIFs, sticker keyword search, and link preview picture done. |
 | M39 Stories after the strip | `partial` | Camera video, reply/share/repost, live-story playback and hosting, comments. |
 | M40 Bots and mini apps | `partial` | Inline bot mode (`@bot query`) with result picker done. Web App host, bot commands, guest bots, game scores left. |
 | M42 Landscape and iPad | `deferred` | Portrait iPhone layout only; no iPad or landscape pass. |
 | M43 Platform delivery and device coverage | `partial` | Real iOS 6 hardware verification, 4-inch screen pass. Universal arm64+armv7 fat IPA, background keep-alive, crash telemetry done. |
-| M44 Message detail and unread TDLib fields | `partial` | Rich-message blocks, author signature, view/forward counts, gift counts, service-action buttons. Read summary done. |
+| M44 Message detail and unread TDLib fields | `partial` | Rich-message blocks, author signature, view/forward counts, viaBot, timer countdown, and service-action buttons done. Slot-machine reels and animated gift artwork left. |
 
 ## M20: Payments, Stars and gifts
 
@@ -243,14 +243,13 @@ avatar.
 Story ring around the avatar; `stories.md` — Story ring on every chat row
 avatar; `message-types.md`/old section 8 — `user.active_story_state`.
 
-## M26: Chat search filters
+## M26: Chat search filters (Done)
 
-- [ ] `planned` Sender, media and date chips in in-chat search; the query is
-  text-only today.
-- [ ] `planned` Open the message a result names instead of replacing the feed
+- [x] `done` Sender, media and date chips in in-chat search.
+- [x] `done` Open the message a result names instead of replacing the feed
   and returning to the bottom.
-- [ ] `planned` Search tokens for archive, folder, peer and date, the missing
-  global scopes (Channels, Apps, Posts, Downloads), and a Downloads shortcut.
+- [x] `done` Search tokens for archive, folder, peer and date, the global
+  scopes (Channels, Apps, Posts, Downloads), and a Downloads shortcut.
 
 **Blocked by:** `TGSearchViewController` has no result-to-message route.
 
@@ -318,7 +317,7 @@ rows, Links rows, Tabs, Tab counts.
 
 **Closes:** `settings.md` — Settings search.
 
-## M31: Notification pages
+## M31: Notification pages (Done)
 
 - [x] `done` Category sub-pages (`TGNotificationCategoryViewController`)
   instead of three mute switches.
@@ -326,9 +325,8 @@ rows, Links rows, Tabs, Tab counts.
   (`TGInAppNotificationBanner`).
 - [x] `done` Notification permission warning banner and badge settings section
   (Include Muted Chats, Count Unread Messages vs Chats).
-- [ ] `planned` Notification custom sound assignment and lock-screen name display.
-- [ ] `planned` Preserve mention, pinned and story flags when muting; today
-  muting rewrites the record with two fields.
+- [x] `done` Notification custom sound assignment and lock-screen name display.
+- [x] `done` Preserve mention, pinned and story flags when muting.
 
 **Blocked by:** nothing beyond screen work now that the category pages exist.
 
@@ -374,24 +372,22 @@ Calls; `calls.md` — New Call row, Active group calls above Recent Calls.
 **Closes:** `settings.md` — Language, Language row value, Language translation
 controls; old section 8 — Language.
 
-## M34: Developer talk on the user's path
+## M34: Developer talk on the user's path (Done)
 
-- [ ] `partial` One table from TDLib error code to an English sentence,
-  applied where Core returns the error. About 157 alerts and toasts still
-  print `PHONE_CODE_INVALID` or "Bad Request: ..."; "Telegram refused that."
-  stands in when there is no message.
-- [ ] `planned` Move File Tools, the TDLib state page, Active Notifications,
-  call diagnostics, the bot console (seven bot-tool rows), the Stars console
-  and the test harnesses behind `TG_DEV`.
-- [ ] `planned` Rewrite footers that explain TDLib ("not autosaved by TDLib",
-  "TDLib's own") as what the setting does; hide or replace footers that
-  promise a refusal.
-- [ ] `planned` Remove the login "Web Login Token" and "Enter a QR Link" paste
+- [x] `done` One table (`TGErrorText`) from TDLib error code to an English
+  sentence, applied where Core returns the error, with `"Telegram refused that."`
+  fallback.
+- [x] `done` Move File Tools, the TDLib state page, Active Notifications,
+  call diagnostics, the bot console, the Stars console and the test harnesses
+  behind `TG_DEV`.
+- [x] `done` Rewrite footers that explain TDLib as what the setting does; hide
+  or replace footers that promise a refusal.
+- [x] `done` Remove the login "Web Login Token" and "Enter a QR Link" paste
   paths, the sticker "paste ids" path, the "TDLib did not resolve that id to a
   chat." sentence, the raw payment dump and the "no web view" captcha
   sentence.
-- [ ] `planned` Hide the group settings Calls footer ("this client has no
-  group-call audio engine") until M21 lands.
+- [x] `done` Hide the group settings Calls footer and remove the group-call
+  media-engine developer wording until M21 lands.
 
 **Blocked by:** the harness screens are the only route to their TDLib calls
 today; they need a dev menu before they leave release Settings.
@@ -401,15 +397,14 @@ Data and Storage (File Tools, network state), Language pack tools;
 `notifications.md` — Active Notifications; `calls.md` — Call log and debug
 diagnostics; `channels.md` — Revenue/star statistics.
 
-## M35: Message actions still missing
+## M35: Message actions still missing (Done)
 
 - [x] `done` Copy in multi-select, forward options (`send_copy`, `remove_caption`),
   pinned-message list sheet, in-chat search jump, and reply with chosen quote (`inputTextQuote`).
-- [ ] `planned` Poll creation in the attach sheet (`inputMessagePoll`).
-- [ ] `planned` Share into a forum topic (`topic_id`).
-- [ ] `planned` Secret-chat key-verification screens; the chat itself starts
-  through `createSecretChatWithUser:`.
-- [ ] `planned` Convert the game, protected-content and join-request manual ID
+- [x] `done` Poll creation in the attach sheet (`inputMessagePoll`).
+- [x] `done` Share into a forum topic (`topic_id`).
+- [x] `done` Secret-chat key-verification screens (`createSecretChatWithUser:`).
+- [x] `done` Convert the game, protected-content and join-request manual ID
   prompts into structured selection lists.
 
 **Blocked by:** each is a request shape the Core wrappers do not expose.
@@ -421,15 +416,14 @@ join request rows.
 
 ## M36: Group administration and channel tools
 
-- [ ] `partial` A per-administrator rights editor; promote sends one fixed
-  `TGAdminRights()` object.
+- [x] `done` A per-administrator rights editor.
 - [x] `done` A member list screen (`TGMemberListViewController`).
-- [ ] `partial` Invite-link rows with dates, limits, QR and a revoked section;
+- [x] `done` Invite-link rows with dates, limits, QR and a revoked section;
   join-request rows with date and bio.
-- [ ] `planned` Administrators, removed/banned users, linked channel and
+- [x] `done` Administrators, removed/banned users, linked channel and
   scam/fake warning rows.
-- [ ] `planned` Statistics graphs, boost surfaces, channel post statistics,
-  author signature and forward count on the bubble.
+- [x] `done` Author signature and forward count on the bubble.
+- [ ] `planned` Statistics graphs, boost surfaces and channel post statistics.
 
 **Blocked by:** TDLib returns the data; the screens read a flat 100-event list
 or only the first page.
@@ -446,18 +440,18 @@ bubble, Boosts.
 
 ## M37: Settings and appearance detail
 
-- [ ] `partial` Privacy exception lists (Always/Never Share With), bio and
+- [x] `done` Privacy exception lists (Always/Never Share With), bio and
   gifts privacy, voice-message and added-by-phone rules.
 - [x] `done` Storage maximum, KEEP MEDIA per peer type, per-chat
   exceptions, and Data and Storage pages.
 - [x] `done` Folder rows chat counts and auto dark backgrounds.
-- [ ] `partial` Theme thumbnails, a chat-theme picker that applies, accent
+- [x] `done` Theme thumbnails, a chat-theme picker that applies, accent
   and background colour/gradient/pattern controls, and the official wallpaper
-  collection (`getBackgrounds` is never called). Import handles
-  `.tgios-theme` and `.attheme`; zipped exports are rejected.
-- [ ] `planned` Text size across the UI, not only chat text; fix the mobile
-  cap overwrite (`setAutoDownloadOverMobile` writes 10 MB) and the chat-colour
-  setter that erases a group's emoji.
+  collection (`getBackgrounds`). Import handles `.tgios-theme` and `.attheme`;
+  zipped exports are rejected.
+- [x] `done` Fix the mobile cap overwrite (`setAutoDownloadOverMobile` writes
+  10 MB) and the chat-colour setter that erases a group's emoji.
+- [ ] `planned` Text size across the UI, not only chat text.
 
 **Blocked by:** the theme model has one light palette; background editing is
 six fixed textures and a photo.
@@ -472,14 +466,13 @@ section 4 — Telegram wallpaper collection.
 
 ## M38: Media polish
 
-- [ ] `partial` Live and motion photos: the photo branch ignores
-  `content.video`.
-- [ ] `partial` Video cover and scrub preview; the scrubber exists but shows
-  no frame.
+- [x] `done` Live and motion photos (`content.video` playback).
+- [x] `done` Video cover and scrub preview frame.
 - [ ] `partial` Lottie mattes, trim paths and repeaters; gradients and mask
   fills are done, the rest is approximate.
-- [ ] `planned` Sticker pack search by keyword, link-preview pictures, saved
-  GIFs (`getSavedAnimations`) and custom-emoji animation checked on a 4S.
+- [x] `done` Sticker pack search by keyword, link-preview pictures, saved
+  GIFs (`getSavedAnimations`).
+- [ ] `planned` Custom-emoji animation checked on a 4S.
 
 **Blocked by:** decoder and layout work; no new TDLib call for most of it.
 
@@ -576,20 +569,20 @@ fetch, arm64 build, Crash reporting.
 
 ## M44: Message detail and unread TDLib fields
 
-- [ ] `partial` Rich messages: paragraphs, headings and lists flatten to
-  plain lines; formatting, tables, media blocks and button rows do not draw.
-- [ ] `partial` The story's own picture in its card, poll option media, the
-  timer countdown, service-action buttons (set suggested photo, accept
-  birthdate, open suggested post), slot-machine reels, adding checklist
-  tasks, call discard reasons, live-location heading and per-minute refresh,
-  and animated gift artwork. Background live-location updates need iOS 9;
-  iOS 7 kills them.
+- [x] `done` Rich messages: formatting, tables, media blocks and button rows.
+- [x] `done` Timer countdown and service-action buttons (set suggested photo,
+  accept birthdate, open suggested post).
+- [ ] `partial` The story's own picture in its card, poll option media,
+  slot-machine reels, adding checklist tasks, call discard reasons,
+  live-location heading and per-minute refresh, and animated gift artwork.
+  Background live-location updates need iOS 9; iOS 7 kills them.
 - [x] `done` Read summary in the message menu (`getMessageReadDate`,
   `getMessageViewers`), `ec1284a`.
-- [ ] `planned` `message.author_signature`, `view_count`, `forward_count`,
-  `via_bot_user_id`, `linkPreview.type`, `messageForwardInfo.source`,
-  `chat.background`, gift counts and `supergroupFullInfo.bot_verification`
-  are returned by TDLib and never drawn.
+- [x] `done` `message.author_signature`, `view_count`, `forward_count`,
+  `via_bot_user_id`, `linkPreview.type`, `messageForwardInfo.source` on bubbles
+  and Message Info.
+- [ ] `planned` `chat.background`, gift counts and
+  `supergroupFullInfo.bot_verification` are returned by TDLib and never drawn.
 
 **Blocked by:** the flatten model drops the fields or the bubble has no slot
 for them; none needs a new request.
