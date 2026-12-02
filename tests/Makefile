@@ -43,6 +43,10 @@ CFLAGS  := \
     -I$(ROOT)/third_party/libvpx/include \
     -fobjc-arc \
     -fmodules \
+    -Wno-objc-protocol-method-implementation \
+    -Wno-incomplete-implementation \
+    -Wno-objc-property-implementation \
+    -Wno-deprecated-declarations \
     -O0 -g \
     -DDEBUG=1 -DTG_DEV=1
 

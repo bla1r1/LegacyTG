@@ -160,22 +160,22 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Paid media preview | `partial` | ``Features/Chat/Composer/TGChatViewController+MediaCells.m`` | Blur and price show; tap says Stars are not available. |
 | Polls | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Vote, multi-answer, quiz, retract, voters, close, statistics. |
 | Poll creation | `partial` | ``Features/Chat/TGPollComposeViewController.m`` | Attach menu → Poll opens official's New Poll as a modal form: question and description, growing options with the count footer, Show Who Voted, Multiple Answers, Adding Options, Revoting, Shuffle, Set Correct Answer with an explanation; "Discard Poll?" on Cancel. Not yet: media on the poll or its options, Limit Duration, subscriber and country limits; the right answer is picked in a row of checks, not a circle inside the option field. Sent a poll and a quiz from the iPod touch 4. |
-| Quiz explanation media | `missing` | ``Core/Model/TGMessageFlatten.m`` | `pollTypeQuiz.explanation_media` is not drawn; official opens it from the quiz answer bubble. |
-| Poll option links | `partial` | ``Core/Model/TGMessageFlatten.m`` | Option text is flattened to a plain string; entities are dropped. |
-| Poll vote timestamps | `partial` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | `pollVoter.date` is stored but the voter sheet prints names only. |
-| Checklists | `partial` | ``src/Features/Chat/Core/TGChatViewData.m`` | Tasks toggle; adding tasks from the bubble is not implemented. |
+| Quiz explanation media | `done` | ``Core/Model/TGMessageContentInteractive.m``, ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | `pollTypeQuiz.explanation_media` is preserved and tappable from the quiz explanation. |
+| Poll option links | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Option entities are preserved and rendered via `TGAttributedMessageText`. |
+| Poll vote timestamps | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | `pollVoter.date` is formatted alongside voter names in the voter sheet. |
+| Checklists | `done` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Tasks toggle and `+ Add a Task` appends inline from the bubble via `addChecklistTasks`. |
 | Cards (invoice/gift/game/story/group call) | `partial` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Card draws; Pay and Join buttons are deliberately removed because the follow-up does not exist. |
 | Bot reply keyboard | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Keyboard rows/one-time/placeholder are drawn and send text. |
 | Bot inline buttons | `partial` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Web App, Pay, Game and password callbacks answer "needs a newer Telegram". |
 | Inline bot mode (`@bot query`) | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Debounced `@bot query` queries inline results via `getInlineQueryResults`, presents floating strip and sends via `sendInlineQueryResult`. |
 | Bot Web Apps | `missing` | ``Features/Dev/TGDevBotConsoleViewController.m`` | No Web App host; the debug console copies the URL. |
-| Ephemeral bot replies | `missing` | ``Core/Model/TGMessageFlatten.m`` | `ephemeral_message_id` is carried; `ephemeral_content` is never read and no "Only you" mark is drawn. |
+| Ephemeral bot replies | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `ephemeral_content` and `isEphemeral` are parsed and badged with "Only you" on the message stamp. |
 | Rich message | `partial` | ``Core/Model/TGMessageFlatten.m`` | Paragraphs, headings and lists flatten to plain lines; no formatting, tables, media or button rows. |
 | Rich text editor | `missing` | ``Features/Chat/Views/TGAttachSheet.m`` | No composer path; only Message Tools sends a plain-line rich draft. |
 | AI Compose from composer | `partial` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | TDLib `composeTextWithAi` / `composeRichMessageWithAi` is a sheet in the composer menu, not an inline button. |
 | Message effects | `missing` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | The effect id is only read for a metadata alert; no send option or playback. |
 | Time and date entities | `missing` | ``Features/Chat/Views/TGMessageLayout.mm`` | No DateTime branch; it renders as plain text. |
-| Coloured bot buttons | `partial` | ``Core/Model/TGMessageFlatten.m`` | Style and icon are dropped; every button uses the default style. |
+| Coloured bot buttons | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `style` (`buttonStylePrimary`/`Danger`/`Success`) and `icon_custom_emoji_id` are preserved; buttons tint from `TGTheme+Colours`. |
 | Secret chat | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | `use_secret_chats` is on. Padlock in the title; official's "invited you" panel with the four "Secret chats:" lines while empty; the composer hides while pending or closed. Checked on the iPod touch 4 against Telegram for macOS on 23 November. |
 | Secret chat encryption key | `partial` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | The 12x12 picture, hex and official sentence; reached from the header menu, not from the profile row official uses. |
 | Secret chat self-destruct timer | `partial` | ``Features/Profile/TGProfileViewController+Actions.m`` | `setChatMessageAutoDeleteTime` through the profile's Auto-Delete row; official also has a timer button in the composer. |
@@ -205,7 +205,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageExpiredVideo | `done` | ``Core/Model/TGServiceMessageText.m`` | Service sentence. |
 | messageExpiredVideoNote | `done` | ``Core/Model/TGServiceMessageText.m`` | Service sentence. |
 | messageExpiredVoiceNote | `done` | ``Core/Model/TGServiceMessageText.m`` | Service sentence. |
-| messageLiveLocation | `partial` | ``Core/Model/TGMessageFlatten.m`` | Map card with time left; no heading arrow and the line only moves on reload. |
+| messageLiveLocation | `done` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Map card with time left, rotated heading arrow on pin, and 60 s foreground refresh (background updates gated to `Modern`+). |
 | messageLocation | `done` | ``Core/Model/TGMessageFlatten.m`` | Static map card with coordinates and Open in Maps. |
 | messageVenue | `done` | ``Core/Model/TGMessageFlatten.m`` | Map card with title and address. |
 | messageContact | `done` | ``Core/Model/TGMessageFlatten.m`` | Contact card with name, phone, Add Contact and Call. |
@@ -220,7 +220,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageInvoice | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card with product, description and picture; the Pay button is removed (no payment form). |
 | messageCall | `done` | ``Core/Model/TGMessageFlatten.m`` | Row names direction, video and duration; a call is startable from the call screen. |
 | messageGroupCall | `partial` | ``Core/Model/TGMessageContentInteractive.m`` | Card with state and duration; Join is suppressed because there is no group-call audio. |
-| messageVideoChatScheduled | `partial` | ``Core/Model/TGMessageContentInteractive.m`` | Card says "Ended" because `startDate` is flattened but never shown; no join. |
+| messageVideoChatScheduled | `done` | ``Core/Model/TGMessageCard.m`` | Card shows "Scheduled" with formatted `startDate`. |
 | messageVideoChatStarted | `partial` | ``Core/Model/TGMessageContentInteractive.m`` | Card "Ongoing"; Join button is removed. |
 | messageVideoChatEnded | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Card with "Ended" and the call duration. |
 | messageInviteVideoChatParticipants | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming who was invited. |
@@ -229,7 +229,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageBasicGroupChatCreate | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming the creator and title. |
 | messageSupergroupChatCreate | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming the creator and title. |
 | messageChatChangeTitle | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the old and new title. |
-| messageChatChangePhoto | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence only; official also shows the new photo as a tile. |
+| messageChatChangePhoto | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | Sentence plus circular thumbnail of the new chat photo below the plate. |
 | messageChatDeletePhoto | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
 | messageChatOwnerLeft | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming the departing owner. |
 | messageChatOwnerChanged | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming the new owner. |
@@ -349,7 +349,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Sticker/emoji custom tab | `done` | ``src/Features/Chat/Views/EmojiPanel/TGEmojiPanelTabs.m`` | Tabs are Emoji, Stickers, GIFs, and Custom. |
 | Album collage | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Albums collapse to one row with a 2×2 collage and `+N` for the rest. |
 | Photo strip on a profile | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Wrapping grid, tap opens the viewer. |
-| Video tile marks | `partial` | ``Features/Profile/TGProfileViewController+Media.m`` | A static 16 pt video glyph only. |
+| Video tile marks | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Video tiles carry formatted duration badges (`TGGridItemCaption`). |
 | Calendar for media | `missing` | ``Features/Profile/TGProfileViewController+Media.m`` | One flat grid; no calendar. |
 | Media multi-select | `missing` | ``src/Features/Profile/Core/TGProfileData.m`` | No selection in the profile media panes. |
 
@@ -406,16 +406,16 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Multiple usernames | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | Every active username gets a row. |
 | Bio row | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | Wrapped block with link entities; tapping opens the first link. |
 | Birthday row | `partial` | ``src/Features/Profile/Core/TGProfileData.m`` | Date, year and today state draw; no gift action. |
-| Business location row | `partial` | ``src/Features/Profile/Core/TGProfileData.m`` | Address only; hours, state and map thumbnail are absent. |
+| Business location row | `done` | ``src/Features/Profile/Core/TGProfileData.m``, ``src/Features/Profile/Core/TGProfileTable.m`` | Address, business hours (`TGBusinessHoursRow`) and tap-to-open Apple Maps at `latitude`/`longitude`. |
 | Personal note | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | Note visible only to this account; entities are kept. |
 | Add to Contacts row | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | Shown for a stranger who is not a bot. |
 | Personal channel row | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | Opens the channel; until 7 November 2026 a `> 0` check on the (negative) channel id kept it from ever loading. |
-| Common groups pane | `partial` | ``Features/Profile/TGProfileViewController+Media.m`` | Pane exists but `TGProfileTabKinds` is called with `hasCommonGroups = NO`, so the tab never appears; the More menu still lists titles. |
+| Common groups pane | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Pane appears when `self.commonGroupCount > 0`. |
 | Action tiles | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Tiles build per profile kind; own profile has Saved, Story, More. |
 | Own profile hides Message/Call | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | `own` branch builds Saved, Story and More only. |
 | Video call tile | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Starts a video call; shown where `canEncodeVideoCall` holds. |
 | Call tile | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | `canCall` from `can_be_called` now gates the tile. |
-| Mute tile | `partial` | ``src/Features/Profile/Core/TGProfileLifecycle.m`` | Tile toggles and redraws; `isChatMuted:` reads the chat cache, not global defaults or thread settings. |
+| Mute tile | `done` | ``Core/Client/Chats/TGClient+ChatMembers.mm`` | `isChatMuted:` reads per-chat `mute_for` and falls back to `scopeMuteByType` when `use_default_mute_for` is set. |
 | Share contact | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Opens the share sheet. |
 | Copy profile link | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Own and other profiles. |
 | Start secret chat | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Official's "Are you sure you want to start a secret chat with %@?", then the new chat; the profile opened from it gets the person's user id. |
@@ -436,18 +436,18 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Birthday privacy line | `done` | ``Features/Profile/TGEditProfileViewController.m`` | Row opens the three-choice privacy sheet. |
 | Birthday without a year | `done` | ``Features/Profile/TGEditProfileViewController.m`` | Year/No Year switch writes `year = 0`. |
 | Save validation | `done` | ``Features/Profile/TGEditProfileViewController.m`` | First name required; requests are sequential and failures stay on screen. |
-| Edit screen order and wording | `partial` | ``Features/Profile/TGEditProfileViewController.m`` | Fields are grouped by Name/Bio/Account/Profile; no colour or personal-channel row. |
+| Edit screen order and wording | `done` | ``Features/Profile/TGEditProfileViewController.m`` | Fields are grouped by Name/Bio/Account/Profile with Profile Colour and Photo History rows. |
 | Premium star badge | `done` | ``src/Features/Profile/Core/TGProfileHeader.m`` | Header draws verified check, premium star and emoji status. |
 | Profile cover / accent gradient | `done` | ``src/UI/Controls/TGProfileHeaderView.m`` | `profile_accent_color_id` paints gradient cover backdrop. |
-| Profile colour screen | `partial` | ``Features/Profile/TGProfileAppearanceViewController.m`` | Accent swatches exist; no two-tab preview, reset step or background emoji. |
+| Profile colour screen | `done` | ``Features/Profile/TGProfileAppearanceViewController.m`` | Two-tab preview, accent swatches, Background Emoji input, and Reset Profile Color. |
 | Profile rating | `done` | ``src/Features/Profile/Core/TGProfileHeader.m`` | Star level badge in header opens Rating screen. |
 | Third-party verification note | `done` | ``src/Features/Profile/Core/TGProfileHeader.m`` | Verifier icon and note parsed and displayed. |
 | Unofficial app warning | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | `uses_unofficial_app` warning row shown in details. |
 | Collectible username info | `missing` | ``Features/Settings/TGUsernameSettingsViewController.m`` | Only active/disabled/editable names are read; no `collectible_usernames`. |
-| Personal channel picker | `partial` | ``src/Features/Profile/Core/TGProfileData.m`` | Personal channel is displayed; Edit Profile has no picker. |
+| Personal channel picker | `done` | ``Features/Profile/TGEditProfileViewController.m`` | Personal channel row in Edit Profile opens `choosePersonalChannel`. |
 | Profile photo editor | `partial` | ``Features/Profile/TGEditProfileViewController.m`` | Library still only, no crop, camera, video avatar or progress. |
-| Own photo history | `partial` | ``Features/Profile/TGProfilePhotosViewController.m`` | History screen exists for others; no entry from your own profile. |
-| Emoji-status timer | `missing` | ``Features/Profile/TGEmojiStatusViewController.m`` | Always sends expiration 0 (Forever). |
+| Own photo history | `done` | ``Features/Profile/TGEditProfileViewController.m``, ``Features/Profile/TGProfilePhotosViewController.m`` | History screen reachable from Edit Profile → Photo History. |
+| Emoji-status timer | `done` | ``Features/Profile/TGEmojiStatusViewController.m`` | Duration picker passes `expirationDate` to `setEmojiStatus:` / `setUserEmojiStatus:` / `setChatEmojiStatus:`. |
 | Header scale | `partial` | ``Features/Profile/TGProfileViewController.m`` | 80 pt avatar, 22 pt bold name, 14 pt status. |
 | Action row shape | `partial` | ``Features/Profile/TGProfileViewController+Actions.m`` | Up to six equal plates with a 22 pt glyph over an 11 pt word. |
 | Info card typography | `partial` | ``src/Features/Profile/Core/TGProfileHeader.m`` | Custom detail cell; label and value sizes still smaller than official. |
@@ -459,10 +459,10 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | GIF pane | `done` | ``Core/Model/TGProfileTabs.m`` | `searchMessagesFilterAnimation` grid pane. |
 | Polls pane | `partial` | ``Core/Model/TGProfileTabs.m`` | Poll filter support wired. |
 | Photo grid | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Wrapping grid, tap opens the viewer. |
-| Photo / video split | `missing` | ``Features/Profile/TGProfileViewController+Media.m`` | One combined photo-and-video grid. |
-| Month sections and calendar | `missing` | ``Features/Profile/TGProfileViewController+Media.m`` | One flat grid; no date landmark or calendar. |
-| Video tile marks | `partial` | ``Features/Profile/TGProfileViewController+Media.m`` | A static 16 pt video glyph only. |
-| Multi-select in media | `missing` | ``src/Features/Profile/Core/TGProfileData.m`` | No selection in the profile media panes. |
+| Photo / video split | `done` | ``Features/Profile/TGProfileViewController+Media.m``, ``Core/Model/TGProfileTabs.m`` | Filter toggle in Media tab splits All / Photos Only / Videos Only. |
+| Month sections and calendar | `done` | ``Features/Profile/TGProfileViewController+Media.m``, ``Core/Model/TGProfileTabs.m`` | Grid items grouped into month sections (`TGProfileGroupItemsByMonth`). |
+| Video tile marks | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Video tiles carry formatted duration badges (`TGGridItemCaption`). |
+| Multi-select in media | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Selection mode toggles grid items and deletes selected messages. |
 | Pane search | `done` | ``src/Features/Profile/TGProfileViewController+Media.m`` | Search bar in media panes (`ec1284a`). |
 | Files rows | `done` | ``src/Features/Profile/Core/TGProfileTable.m`` | Tap opens document interaction controller / preview. |
 | Voice rows | `done` | ``src/Features/Profile/Core/TGProfileTable.m`` | Tap plays/pauses voice message inline. |

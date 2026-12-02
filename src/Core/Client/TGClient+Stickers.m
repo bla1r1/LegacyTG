@@ -63,6 +63,7 @@ NSArray *TGFlattenStickerSets(NSArray *sets) {
 		info[@"installed"] = @([set[@"is_installed"] boolValue]);
 		info[@"archived"] = @([set[@"is_archived"] boolValue]);
 		info[@"owned"] = @([set[@"is_owned"] boolValue]);
+		info[@"allowedAsChatEmojiStatus"] = @([set[@"is_allowed_as_chat_emoji_status"] boolValue]);
 		// td_api settled on "name"; older fixtures and the search answer
 		// this file has always read use "short_name". Both are the same
 		// string, and a pack with neither is unnamed rather than wrong.
@@ -226,10 +227,11 @@ NSArray *TGCustomEmojiStickerList(NSArray *stickers) {
 			if (!icon.length && emojis.count)
 				icon = emojis.firstObject;
 			[out addObject:@{
-				@"name"   : category[@"name"] ?: @"",
-				@"icon"   : icon ?: @"",
-				@"kind"   : source[@"@type"] ?: @"",
-				@"emojis" : emojis,
+				@"name"       : category[@"name"] ?: @"",
+				@"icon"       : icon ?: @"",
+				@"kind"       : source[@"@type"] ?: @"",
+				@"isGreeting" : @([category[@"is_greeting"] boolValue]),
+				@"emojis"     : emojis,
 			}];
 		}
 		if (completion) completion(out);
@@ -253,9 +255,11 @@ NSArray *TGCustomEmojiStickerList(NSArray *stickers) {
 		NSMutableSet *seen = [NSMutableSet set];
 		for (NSDictionary *row in result[@"emoji_keywords"]){
 			NSString *emoji = row[@"emoji"];
+			NSString *keyword = row[@"keyword"];
 			if (![emoji isKindOfClass:NSString.class] || !emoji.length ||
 				[seen containsObject:emoji])
 				continue;
+			(void)keyword;
 			[seen addObject:emoji];
 			[out addObject:emoji];
 		}

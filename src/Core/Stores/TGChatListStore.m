@@ -358,4 +358,9 @@ NSString *const TGChatListPreviewImageLoadedNotification = @"TGChatListPreviewIm
 	[[TGMessageStore shared] setUpdatesHeld:held];
 }
 
+- (NSDictionary *)chatBackgroundForChat:(int64_t)chatId {
+	NSDictionary *bg = [TGClient shared].chatsById[@(chatId)][@"chatBackground"];
+	return [bg isKindOfClass:NSDictionary.class] ? bg : nil;
+}
+
 @end

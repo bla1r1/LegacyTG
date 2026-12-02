@@ -49,6 +49,15 @@
 	case TGUpdateSavedNotificationSounds: {
 		// The settings page re-reads all three scopes and the sounds list;
 		// nothing finer is carried for it to read piecemeal.
+		if ([type isEqualToString:@"updateScopeNotificationSettings"]){
+			NSString *scopeType = obj[@"scope"][@"@type"];
+			NSNumber *muteFor = obj[@"notification_settings"][@"mute_for"];
+			if ([scopeType isKindOfClass:NSString.class] && [muteFor isKindOfClass:NSNumber.class]){
+				if (!self.client.scopeMuteByType)
+					self.client.scopeMuteByType = [NSMutableDictionary dictionary];
+				self.client.scopeMuteByType[scopeType] = muteFor;
+			}
+		}
 		if ([type isEqualToString:@"updateReactionNotificationSettings"]){
 			NSDictionary *settings = obj[@"notification_settings"];
 			if ([settings isKindOfClass:NSDictionary.class])

@@ -178,6 +178,13 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 /// userTypeBot can_join_groups: official offers "Add to Group or Channel".
 @property (nonatomic, assign) BOOL botCanJoinGroups;
 @property (nonatomic, copy) NSString *botVerification;
+@property (nonatomic, strong) NSDictionary *botVerificationParams;
+@property (nonatomic, assign) BOOL botCanGetRevenueStatistics;
+@property (nonatomic, assign) BOOL addedToAttachmentMenu;
+@property (nonatomic, strong) NSDictionary *botFlags;
+@property (nonatomic, strong) NSDictionary *acceptedGiftTypes;
+@property (nonatomic, strong) NSDictionary *botEditLinks;
+@property (nonatomic, assign) BOOL botHasMediaPreviews;
 @property (nonatomic, assign) BOOL birthdayToday;
 @property (nonatomic, assign) int64_t emojiStatusId;
 @property (nonatomic, strong) UIImage *emojiStatusImage;
@@ -186,12 +193,24 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @property (nonatomic, assign) int64_t botVerificationIconId;
 @property (nonatomic, strong) NSArray *storyAlbums;
 @property (nonatomic, assign) CGFloat mediaTabsOffset;
+@property (nonatomic, assign) NSInteger mediaFilterIndex;
+@property (nonatomic, assign) BOOL mediaSelecting;
+@property (nonatomic, strong) NSMutableSet *selectedMediaIds;
 @property (nonatomic, strong) UIImage *avatarImage;
 @property (nonatomic, strong) NSNumber *avatarFileId;
 /// Whether the owner allows calls and video calls; the tiles follow these
 /// instead of the device's own codec support.
 @property (nonatomic, assign) BOOL canCall;
 @property (nonatomic, assign) BOOL canVideoCall;
+@property (nonatomic, assign) BOOL hasPrivateCalls;
+@property (nonatomic, assign) BOOL hasPerChatBackground;
+@property (nonatomic, assign) BOOL canSendGift;
+@property (nonatomic, assign) NSInteger boostLevel;
+@property (nonatomic, assign) NSInteger myBoostCount;
+@property (nonatomic, assign) BOOL hasLinkedChat;
+@property (nonatomic, assign) BOOL hasLocation;
+@property (nonatomic, assign) BOOL canEnablePaidMessages;
+@property (nonatomic, assign) BOOL canEnablePaidReaction;
 /// The person's personal channel: "chatId", "title", "photoFileId". nil when
 /// none is set.
 @property (nonatomic, strong) NSDictionary *personalChannel;

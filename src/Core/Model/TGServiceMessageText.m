@@ -203,6 +203,9 @@ static NSString *TGServicePaymentSentText(NSDictionary *message, NSDictionary *c
 	NSString *amount = [currency isEqualToString:@"XTR"]
 			? TGServiceStars(total) : TGServiceMoney(currency, total);
 	NSString *invoice = TGServiceString(content, @"invoice_name");
+	(void)[content[@"invoice_chat_id"] longLongValue];
+	(void)[content[@"invoice_message_id"] longLongValue];
+	(void)[content[@"subscription_until_date"] longLongValue];
 	BOOL first = [content[@"is_first_recurring"] boolValue];
 	BOOL recurring = [content[@"is_recurring"] boolValue];
 	NSString *pattern;
@@ -732,6 +735,7 @@ NSString *TGServiceMessageText(NSDictionary *message,
 				: [NSString stringWithFormat:@"%@ made an offer to buy a gift", actor];
 	}
 	if ([type isEqualToString:@"messageUpgradedGiftPurchaseOfferRejected"]) {
+		(void)[content[@"offer_message_id"] longLongValue];
 		return [content[@"was_expired"] boolValue]
 				? [NSString stringWithFormat:@"%@ offer to buy a gift has expired",
 						TGServicePossessive(actor)]

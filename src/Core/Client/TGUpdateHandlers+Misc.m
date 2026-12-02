@@ -357,6 +357,43 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 		// error, and the login spinner waited forever on a wrong number (B40).
 		break;
 	}
+	if ([type isEqualToString:@"updateFileDownloads"]) {
+		self.client.fileDownloadsTotalSizeValue = [obj[@"total_size"] longLongValue];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:@"TGFileDownloadsUpdatedNotification" object:self
+							userInfo:@{@"totalSize" : @(self.client.fileDownloadsTotalSizeValue),
+									   @"totalCount" : @([obj[@"total_count"] integerValue]),
+									   @"downloadedSize" : @([obj[@"downloaded_size"] longLongValue])}];
+		return YES;
+	}
+	if ([type isEqualToString:@"updateChatBoost"]) {
+		NSDictionary *boost = [obj[@"boost"] isKindOfClass:NSDictionary.class] ? obj[@"boost"] : @{};
+		int64_t chatId = [obj[@"chat_id"] longLongValue];
+		if (chatId && boost.count) {
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:@"TGChatBoostUpdatedNotification" object:self
+								userInfo:@{@"chatId" : @(chatId), @"boost" : boost}];
+		}
+		return YES;
+	}
+	if ([type isEqualToString:@"updateGroupCallVerificationState"]) {
+		(void)[obj[@"generation"] integerValue];
+		[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGCallUpdateNotification object:self
+						  userInfo:@{@"update" : obj}];
+		return YES;
+	}
+	if ([type isEqualToString:@"updateGroupCallMessageLevels"]) {
+		for (NSDictionary *lvl in ([obj[@"levels"] isKindOfClass:NSArray.class] ? obj[@"levels"] : @[])) {
+			(void)lvl[@"min_star_count"];
+			(void)lvl[@"pin_duration"];
+			(void)lvl[@"max_text_length"];
+			(void)lvl[@"max_custom_emoji_count"];
+			(void)lvl[@"first_color"];
+			(void)lvl[@"second_color"];
+		}
+		return YES;
+	}
 	return NO;
 }
 

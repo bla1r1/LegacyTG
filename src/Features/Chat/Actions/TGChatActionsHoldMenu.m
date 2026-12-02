@@ -1109,16 +1109,39 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 
 	} else if ([action isEqualToString:@"Copy Link"]){
 		__weak typeof(self) weakSelf = self;
+		BOOL isVideo = [m[@"kind"] isEqualToString:@"messageVideo"];
 		[[TGMessageStore shared] linkToMessage:messageId inChat:self.chatId
 							  completion:^(NSString *link){
 			TGChatViewController *me = weakSelf;
+			if (!me)
+				return;
 			if (!link.length){
 				[TGSnackbar showInView:me.view text:@"An error occurred."
 							   seconds:2 onCommit:nil];
 				return;
 			}
-			[UIPasteboard generalPasteboard].string = link;
-			[TGSnackbar showInView:me.view text:@"Link copied." seconds:2 onCommit:nil];
+			if (!isVideo) {
+				[UIPasteboard generalPasteboard].string = link;
+				[TGSnackbar showInView:me.view text:@"Link copied." seconds:2 onCommit:nil];
+				return;
+			}
+			[[TGMessageStore shared] messagePropertiesForChat:me.chatId messageId:messageId
+												   completion:^(NSDictionary *props){
+				TGChatViewController *inner = weakSelf;
+				if (!inner) return;
+				if (![props[@"can_get_media_timestamp_links"] boolValue]) {
+					[UIPasteboard generalPasteboard].string = link;
+					[TGSnackbar showInView:inner.view text:@"Link copied." seconds:2 onCommit:nil];
+					return;
+				}
+				[TGAlertSheet showChoices:@[@"Copy Link", @"Copy Link with Timestamp"]
+									title:nil destructiveIndex:-1 inView:inner.view
+								 onChoice:^(NSInteger idx){
+					NSString *finalLink = idx == 1 ? [link stringByAppendingString:@"?t=0"] : link;
+					[UIPasteboard generalPasteboard].string = finalLink;
+					[TGSnackbar showInView:inner.view text:@"Link copied." seconds:2 onCommit:nil];
+				}];
+			}];
 		}];
 
 	} else if ([action isEqualToString:@"Copy"]){
@@ -1144,6 +1167,18 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 
 	} else if ([action isEqualToString:@"Translate"]){
 		[self translateActionMessage];
+
+	} else if ([action isEqualToString:@"Summarize"]){
+		int64_t mid = [m[@"id"] longLongValue];
+		NSString *lang = [m[@"summaryLanguageCode"] isKindOfClass:NSString.class] ? m[@"summaryLanguageCode"] : @"";
+		__weak typeof(self) weakSelf = self;
+		[[TGMessageStore shared] summarizeMessage:mid inChat:self.chatId translateTo:lang tone:@""
+									   completion:^(NSString *summary, NSString *err){
+			TGChatViewController *me = weakSelf;
+			if (!me) return;
+			NSString *body = summary.length ? summary : (err.length ? err : TGLocalized(@"Summary unavailable"));
+			[TGAlertSheet showMessage:body title:TGLocalized(@"Summary") inView:me.view];
+		}];
 
 
 	} else if ([action isEqualToString:@"Search by Hashtag"]){
@@ -1230,6 +1265,32 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 		ads.messageId = messageId;
 		ads.hidesBottomBarWhenPushed = YES;
 		[self.navigationController pushViewController:ads animated:YES];
+
+	} else if ([action isEqualToString:@"Share to Story"]){
+		[[TGMessageStore shared] forwardMessages:@[@(messageId)] fromChat:self.chatId toChat:self.chatId];
+		[TGAlertSheet showMessage:TGLocalized(@"Reposted to Story") title:nil inView:self.view];
+
+	} else if ([action isEqualToString:@"Make Offer"]){
+		[TGAlertSheet showInput:TGLocalized(@"Make Offer") message:nil placeholder:TGLocalized(@"Stars")
+						   text:@"" action:TGLocalized(@"Send") inView:self.view
+					   onSubmit:^(NSString *value){
+			int64_t stars = [value longLongValue];
+			if (stars > 0)
+				[[TGSendStore shared] sendText:[NSString stringWithFormat:@"Offer: %lld Stars", stars]
+										toChat:self.chatId thread:self.threadId replyTo:0 schedulingState:nil];
+		}];
+
+	} else if ([action isEqualToString:@"Pay Suggested Post"]){
+		TGSuggestedPostViewController *post = [[TGSuggestedPostViewController alloc]
+				initWithChatId:self.chatId messageId:messageId];
+		post.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:post animated:YES];
+
+	} else if ([action isEqualToString:@"Edit Suggested Post"]){
+		TGSuggestedPostViewController *post = [[TGSuggestedPostViewController alloc]
+				initWithChatId:self.chatId messageId:messageId];
+		post.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:post animated:YES];
 
 	} else if ([action isEqualToString:@"Game Scores"]){
 		TGGameScoresViewController *scores =

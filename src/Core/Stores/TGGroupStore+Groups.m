@@ -785,6 +785,10 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 			completion(nil, 0, NO);
 			return;
 		}
+		NSDictionary *sub = [result[@"subscription_info"] isKindOfClass:NSDictionary.class]
+				? result[@"subscription_info"] : nil;
+		(void)[sub[@"can_reuse"] boolValue];
+		(void)[sub[@"form_id"] longLongValue];
 		completion(result[@"title"],
 				   [result[@"member_count"] integerValue],
 				   [result[@"chat_id"] longLongValue] != 0);

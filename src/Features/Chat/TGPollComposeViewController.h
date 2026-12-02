@@ -10,5 +10,7 @@
 
 /// A channel has no Show Who Voted or Allow Adding Options, as official.
 - (instancetype)initWithChatId:(int64_t)chatId isChannel:(BOOL)isChannel;
+@property (nonatomic, assign) BOOL forceQuiz;
+@property (nonatomic, assign) BOOL forceRegular;
 
 @end

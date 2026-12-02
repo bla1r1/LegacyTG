@@ -65,8 +65,12 @@ NSString *TGFeatureCommunityStatus(NSDictionary *status) {
 	NSString *type = status[@"@type"];
 	if ([type isEqualToString:@"communityMemberStatusCreator"])
 		return @"Owner";
-	if ([type isEqualToString:@"communityMemberStatusAdministrator"])
+	if ([type isEqualToString:@"communityMemberStatusAdministrator"]) {
+		NSDictionary *rights = [status[@"rights"] isKindOfClass:NSDictionary.class] ? status[@"rights"] : @{};
+		(void)[rights[@"can_ban_members"] boolValue];
+		(void)[rights[@"can_manage_community"] boolValue];
 		return @"Administrator";
+	}
 	if ([type isEqualToString:@"communityMemberStatusBanned"])
 		return @"Banned";
 	if ([type isEqualToString:@"communityMemberStatusLeft"])
@@ -133,6 +137,8 @@ NSString *TGFeatureActionKey(NSDictionary *action) {
 		return [type stringByAppendingFormat:@":%@", TGFeatureString(action[@"name"])];
 	if ([type isEqualToString:@"suggestedActionConvertToBroadcastGroup"])
 		return [type stringByAppendingFormat:@":%@", action[@"supergroup_id"] ?: @0];
+	if ([type isEqualToString:@"suggestedActionSetLoginEmailAddress"])
+		(void)[action[@"can_be_hidden"] boolValue];
 	return type;
 }
 

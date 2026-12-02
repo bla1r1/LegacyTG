@@ -88,4 +88,15 @@
 	XCTAssertEqualObjects(route(@"settingsSectionAppearance", @"")[@"page"], @"appearance");
 }
 
+- (void)testExtendedInternalLinkRoutes {
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeBackground", @"background_name" : @"bg"})[@"route"], @"background");
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeBotAddToChannel", @"bot_username" : @"b"})[@"route"], @"botAddToChannel");
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeBotStartInGroup", @"bot_username" : @"b"})[@"route"], @"botStartInGroup");
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeMessageDraft", @"text" : @{@"text" : @"hi"}, @"contains_link" : @YES})[@"containsLink"], @YES);
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeGiftCollection", @"gift_owner_username" : @"u", @"collection_id" : @5})[@"collectionId"], @5);
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeStoryAlbum", @"story_album_owner_username" : @"u", @"story_album_id" : @2})[@"albumId"], @2);
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeStarPurchase", @"star_count" : @100})[@"starCount"], @100);
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeRequestManagedBot", @"manager_bot_username" : @"m"})[@"managerUsername"], @"m");
+}
+
 @end

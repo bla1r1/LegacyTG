@@ -28,7 +28,8 @@ NSArray *TGProfileTabKinds(BOOL hasStories, BOOL hasGifts, BOOL hasCommonGroups,
 
 NSArray *TGProfileMediaTabs(NSArray *kinds, BOOL similarChannels) {
 	NSDictionary *titles = @{@"stories" : @"Stories", @"gifts" : @"Gifts",
-			@"media" : @"Media", @"files" : @"Files", @"music" : @"Music",
+			@"media" : @"Media", @"photos" : @"Photos", @"videos" : @"Videos",
+			@"files" : @"Files", @"music" : @"Music",
 			@"voice" : @"Voice", @"links" : @"Links", @"gifs" : @"GIFs",
 			@"groups" : @"Groups",
 			@"archive" : @"Archive", @"similar" : @"Similar Channels"};
@@ -57,6 +58,55 @@ BOOL TGProfileTabIsStories(NSString *kind) {
 }
 
 BOOL TGProfileTabIsGrid(NSString *kind) {
-	return [kind isEqualToString:@"media"] || TGProfileTabIsStories(kind) ||
+	return [kind isEqualToString:@"media"] || [kind isEqualToString:@"photos"] ||
+			[kind isEqualToString:@"videos"] || TGProfileTabIsStories(kind) ||
 			[kind isEqualToString:@"gifts"] || [kind isEqualToString:@"gifs"];
+}
+
+NSArray *TGProfileMediaSplitFilter(NSArray *items, NSInteger filterIndex) {
+	if (![items isKindOfClass:NSArray.class] || filterIndex <= 0)
+		return items ?: @[];
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSDictionary *item in items) {
+		if (![item isKindOfClass:NSDictionary.class])
+			continue;
+		BOOL isVideo = [item[@"kind"] isEqualToString:@"messageVideo"];
+		if (filterIndex == 1 && !isVideo)
+			[out addObject:item];
+		else if (filterIndex == 2 && isVideo)
+			[out addObject:item];
+	}
+	return out;
+}
+
+NSArray *TGProfileGroupItemsByMonth(NSArray *items) {
+	if (![items isKindOfClass:NSArray.class] || !items.count)
+		return @[];
+	static NSDateFormatter *fmt = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		fmt = [[NSDateFormatter alloc] init];
+		fmt.dateFormat = @"MMMM yyyy";
+	});
+	NSMutableArray *groups = [NSMutableArray array];
+	NSMutableDictionary *byTitle = [NSMutableDictionary dictionary];
+	for (NSDictionary *item in items) {
+		if (![item isKindOfClass:NSDictionary.class])
+			continue;
+		double ts = [item[@"date"] doubleValue];
+		NSString *title = @"";
+		if (ts > 0) {
+			@synchronized (fmt) {
+				title = [fmt stringFromDate:[NSDate dateWithTimeIntervalSince1970:ts]] ?: @"";
+			}
+		}
+		NSMutableArray *bucket = byTitle[title];
+		if (!bucket) {
+			bucket = [NSMutableArray array];
+			byTitle[title] = bucket;
+			[groups addObject:@{@"title" : title, @"items" : bucket}];
+		}
+		[bucket addObject:item];
+	}
+	return groups;
 }

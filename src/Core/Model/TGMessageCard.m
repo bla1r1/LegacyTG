@@ -3,6 +3,7 @@
 //
 #import "TGMessageCard.h"
 #import "TGLocalization.h"
+#import "TGUIFormat.h"
 
 FOUNDATION_EXPORT NSString *TGMessageCardPrice(NSString *currency, int64_t amount);
 
@@ -416,18 +417,25 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 		TGMessageCard *card = [[TGMessageCard alloc] init];
 		card.kicker = TGMCBool(call[@"isVideo"]) ? @"Video chat" : @"Voice chat";
 		BOOL isActive = TGMCBool(call[@"isActive"]);
+		int64_t startDate = TGMCInt64(call[@"startDate"]);
 		if (isActive)
 			card.title = @"Ongoing";
 		else if (TGMCBool(call[@"wasMissed"]))
 			card.title = @"Missed";
+		else if (startDate > 0)
+			card.title = @"Scheduled";
 		else
 			card.title = @"Ended";
 
 		int64_t duration = TGMCInt64(call[@"duration"]);
-		if (duration > 0)
+		if (duration > 0) {
 			card.lines = @[TGMCDurationString(duration)];
-		else
+		} else if (!isActive && startDate > 0) {
+			NSString *when = TGUIFormatScheduledWhen((NSTimeInterval)startDate, [[NSDate date] timeIntervalSince1970]);
+			card.lines = when.length ? @[when] : @[];
+		} else {
 			card.lines = @[];
+		}
 
 		if (isActive) {
 			card.buttonTitle = @"Join";

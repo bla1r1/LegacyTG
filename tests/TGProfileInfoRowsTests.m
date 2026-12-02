@@ -132,6 +132,31 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	XCTAssertEqualObjects(RowOfKind(rows, @"verification")[@"value"], @"Verified by X");
 }
 
+- (void)testGroup_BotVerificationRow {
+	NSArray *rows = TGProfileGroupInfoRows(@{
+		@"username" : @"chan",
+		@"description" : @"News",
+		@"botVerification" : @"Verified by OfficialOrg",
+	});
+	XCTAssertEqualObjects(RowOfKind(rows, @"verification")[@"value"], @"Verified by OfficialOrg");
+}
+
+- (void)testGroup_BoostLevelRow {
+	NSArray *rows = TGProfileGroupInfoRows(@{
+		@"username" : @"chan",
+		@"boostLevel" : @3,
+	});
+	XCTAssertEqualObjects(RowOfKind(rows, @"boosts")[@"value"], @"Level 3");
+}
+
+- (void)testBot_EditBotRow {
+	NSArray *rows = TGProfileUserInfoRows(@{
+		@"isBot" : @YES,
+		@"botEditLinks" : @{@"settings" : @"https://t.me/BotFather?start=cfg"},
+	});
+	XCTAssertNotNil(RowOfKind(rows, @"editBot"));
+}
+
 
 // PeerInfoScreenBusinessHoursItem: status, today's hours or when it opens,
 // and the week for the tap.
@@ -192,6 +217,25 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	NSDictionary *blind = TGProfileMemberRowModel(@{ @"id" : @2, @"name" : @"Bot", @"botAccess" : @"noReads" }, 0);
 	XCTAssertEqualObjects(blind[TGRowDetail], @"has no access to messages");
 	XCTAssertNil(TGProfileMemberRowModel(@{ @"id" : @3, @"name" : @"Ann" }, 0)[TGRowDetail]);
+}
+
+- (void)testBotAndGroupExtendedRows {
+	NSArray *rows = TGProfileUserInfoRows(@{
+		@"isBot" : @YES,
+		@"botVerificationParams" : @{@"organization_name" : @"Org"},
+		@"botCanGetRevenueStatistics" : @YES,
+		@"botFlags" : @{@"canBeAddedToAttachmentMenu" : @YES},
+		@"addedToAttachmentMenu" : @NO,
+		@"canSendGift" : @YES,
+		@"acceptedGiftTypes" : @{@"unlimitedGifts" : @YES, @"upgradedGifts" : @YES},
+	});
+	XCTAssertEqualObjects(RowOfKind(rows, @"verifyAccounts")[@"value"], @"Org");
+	XCTAssertNotNil(RowOfKind(rows, @"botRevenue"));
+	XCTAssertNotNil(RowOfKind(rows, @"attachmentMenu"));
+	XCTAssertEqualObjects(RowOfKind(rows, @"acceptedGifts")[@"value"], @"Unlimited, Upgraded");
+
+	NSArray *groupRows = TGProfileGroupInfoRows(@{@"canGetRevenueStatistics" : @YES});
+	XCTAssertNotNil(RowOfKind(groupRows, @"botRevenue"));
 }
 
 @end

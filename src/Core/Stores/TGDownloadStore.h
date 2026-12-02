@@ -32,5 +32,6 @@ extern double TGFileWaiterTimeoutSeconds;
 - (NSUInteger)fileWaiterCount:(NSInteger)fileId;
 - (BOOL)hasFileWaiterRecord:(NSInteger)fileId;
 - (NSInteger)fileWaiterPriority:(NSInteger)fileId;
+- (int64_t)totalDownloadSize;
 
 @end

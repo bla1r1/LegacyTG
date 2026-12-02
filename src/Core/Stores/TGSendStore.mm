@@ -964,4 +964,63 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 						userInfo:info];
 }
 
+- (NSArray *)attachmentMenuBots {
+	return [TGClient shared].attachmentMenuBotsValue ?: @[];
+}
+
+- (void)toggleBotAddedToAttachmentMenu:(int64_t)botUserId
+								   add:(BOOL)add
+							completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"toggleBotIsAddedToAttachmentMenu",
+		@"bot_user_id" : @(botUserId),
+		@"is_added" : @(add),
+		@"allow_write_access" : @(add),
+	} completion:^(NSDictionary *res) {
+		BOOL ok = res && ![res[@"@type"] isEqualToString:@"error"];
+		if (completion)
+			completion(ok, ok ? nil : (res[@"message"] ?: @"An error occurred."));
+	}];
+}
+
+- (void)shareChatWithBotInChat:(int64_t)chatId
+					 messageId:(int64_t)messageId
+					  buttonId:(int32_t)buttonId
+				  sharedChatId:(int64_t)sharedChatId
+					 onlyCheck:(BOOL)onlyCheck
+					completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"shareChatWithBot",
+		@"chat_id" : @(chatId),
+		@"message_id" : @(messageId),
+		@"button_id" : @(buttonId),
+		@"shared_chat_id" : @(sharedChatId),
+		@"only_check" : @(onlyCheck),
+	} completion:^(NSDictionary *res) {
+		BOOL ok = res && ![res[@"@type"] isEqualToString:@"error"];
+		if (completion)
+			completion(ok, ok ? nil : (res[@"message"] ?: @"An error occurred."));
+	}];
+}
+
+- (void)shareUsersWithBotInChat:(int64_t)chatId
+					  messageId:(int64_t)messageId
+					   buttonId:(int32_t)buttonId
+				  sharedUserIds:(NSArray *)sharedUserIds
+					  onlyCheck:(BOOL)onlyCheck
+					 completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"shareUsersWithBot",
+		@"chat_id" : @(chatId),
+		@"message_id" : @(messageId),
+		@"button_id" : @(buttonId),
+		@"shared_user_ids" : sharedUserIds ?: @[],
+		@"only_check" : @(onlyCheck),
+	} completion:^(NSDictionary *res) {
+		BOOL ok = res && ![res[@"@type"] isEqualToString:@"error"];
+		if (completion)
+			completion(ok, ok ? nil : (res[@"message"] ?: @"An error occurred."));
+	}];
+}
+
 @end

@@ -105,4 +105,8 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 /// Pauses TDLib update dispatching to the main queue during scrolling.
 - (void)setUpdatesHeld:(BOOL)held;
 
+/// Per-chat background object from TDLib (`chat.background`), or nil when the
+/// chat uses the account default wallpaper.
+- (NSDictionary *)chatBackgroundForChat:(int64_t)chatId;
+
 @end

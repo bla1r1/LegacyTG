@@ -35,6 +35,8 @@ typedef NS_ENUM(NSInteger, TGAttachChoice) {
 @property (nonatomic, copy) void (^onChoice)(TGAttachChoice choice);
 /// A secret chat cannot carry a poll; official leaves the row out there.
 @property (nonatomic, assign) BOOL hidesPoll;
+@property (nonatomic, copy) NSArray *attachmentBots;
+@property (nonatomic, copy) void (^onAttachmentBot)(NSDictionary *bot);
 
 /// Covers `view` with a dimmed backdrop and slides the sheet up from the
 /// bottom, both TGSheet's. The photos are read once the slide is over, so

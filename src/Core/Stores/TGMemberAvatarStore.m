@@ -28,7 +28,7 @@
 
 - (void)loadAvatarForUser:(int64_t)userId
 					 side:(CGFloat)side
-			   completion:(void (^)(UIImage *))completion {
+			   completion:(void (^)(id))completion {
 	[[TGPeerStore shared] loadAvatarForPeer:userId side:side completion:completion];
 }
 

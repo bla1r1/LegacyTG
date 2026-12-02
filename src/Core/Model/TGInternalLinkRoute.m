@@ -109,5 +109,49 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 				 @"section" : TGLinkString(type, @"section")};
 	if ([kind isEqualToString:@"internalLinkTypeMyProfilePage"])
 		return @{@"route" : @"tab", @"name" : @"profile"};
+	if ([kind isEqualToString:@"internalLinkTypeBackground"]) {
+		NSString *name = TGLinkString(type, @"background_name");
+		return name.length ? @{@"route" : @"background", @"backgroundName" : name} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeBotAddToChannel"]) {
+		NSString *bot = TGLinkString(type, @"bot_username");
+		return bot.length ? @{@"route" : @"botAddToChannel", @"botUsername" : bot,
+							  @"rights" : [type[@"administrator_rights"] isKindOfClass:NSDictionary.class]
+									  ? type[@"administrator_rights"] : @{}} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeBotStartInGroup"]) {
+		NSString *bot = TGLinkString(type, @"bot_username");
+		return bot.length ? @{@"route" : @"botStartInGroup", @"botUsername" : bot,
+							  @"startParameter" : TGLinkString(type, @"start_parameter"),
+							  @"rights" : [type[@"administrator_rights"] isKindOfClass:NSDictionary.class]
+									  ? type[@"administrator_rights"] : @{}} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeMessageDraft"]) {
+		NSDictionary *ft = [type[@"text"] isKindOfClass:NSDictionary.class] ? type[@"text"] : @{};
+		NSString *text = TGLinkString(ft, @"text");
+		return @{@"route" : @"messageDraft", @"text" : text,
+				 @"containsLink" : @([type[@"contains_link"] boolValue])};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeGiftCollection"]) {
+		NSString *user = TGLinkString(type, @"gift_owner_username");
+		return user.length ? @{@"route" : @"giftCollection", @"username" : user,
+							   @"collectionId" : @([type[@"collection_id"] integerValue])} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeStoryAlbum"]) {
+		NSString *user = TGLinkString(type, @"story_album_owner_username");
+		return user.length ? @{@"route" : @"storyAlbum", @"username" : user,
+							   @"albumId" : @([type[@"story_album_id"] integerValue])} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeStarPurchase"]) {
+		return @{@"route" : @"starPurchase",
+				 @"starCount" : @([type[@"star_count"] longLongValue]),
+				 @"purpose" : [type[@"purpose"] isKindOfClass:NSDictionary.class] ? type[@"purpose"] : @{}};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeRequestManagedBot"]) {
+		return @{@"route" : @"requestManagedBot",
+				 @"managerUsername" : TGLinkString(type, @"manager_bot_username"),
+				 @"suggestedName" : TGLinkString(type, @"suggested_bot_name"),
+				 @"suggestedUsername" : TGLinkString(type, @"suggested_bot_username")};
+	}
 	return nil;
 }

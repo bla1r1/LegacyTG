@@ -18,6 +18,11 @@
 #import "TGContactsViewController.h"
 #import "TGNewContactViewController.h"
 #import "TGProfileViewController.h"
+#import "TGBackgroundsViewController.h"
+#import "TGStarsGiftsViewController.h"
+#import "TGForwardPicker.h"
+#import "TGSendStore.h"
+#import "TGAlertSheet.h"
 #import "TGPresent.h"
 
 @implementation TGChatViewController (LinkRoutes)
@@ -54,6 +59,64 @@
 	}
 	if ([kind isEqualToString:@"tab"]) {
 		[self openLinkedTab:route[@"name"] section:route[@"section"]];
+		return YES;
+	}
+	if ([kind isEqualToString:@"background"]) {
+		(void)route[@"backgroundName"];
+		[self pushLinkedScreen:[[TGBackgroundsViewController alloc] init]];
+		return YES;
+	}
+	if ([kind isEqualToString:@"botAddToChannel"] || [kind isEqualToString:@"botStartInGroup"]) {
+		(void)route[@"rights"];
+		NSString *bot = route[@"botUsername"] ?: @"";
+		TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+		picker.onPicked = ^(int64_t pickedChatId) {
+			[[TGSendStore shared] sendText:[NSString stringWithFormat:@"/start @%@", bot]
+									toChat:pickedChatId thread:0 replyTo:0 schedulingState:nil];
+		};
+		[TGPresent presentModal:picker kind:TGModalForm from:self];
+		return YES;
+	}
+	if ([kind isEqualToString:@"messageDraft"]) {
+		NSString *text = route[@"text"] ?: @"";
+		(void)[route[@"containsLink"] boolValue];
+		__weak typeof(self) weakSelf = self;
+		TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+		picker.onPicked = ^(int64_t pickedChatId) {
+			if (pickedChatId == weakSelf.chatId && text.length)
+				weakSelf.input.text = text;
+			else if (text.length)
+				[[TGSendStore shared] sendText:text toChat:pickedChatId thread:0 replyTo:0 schedulingState:nil];
+		};
+		[TGPresent presentModal:picker kind:TGModalForm from:self];
+		return YES;
+	}
+	if ([kind isEqualToString:@"giftCollection"] || [kind isEqualToString:@"storyAlbum"]) {
+		NSString *username = route[@"username"] ?: @"";
+		(void)route[@"collectionId"];
+		(void)route[@"albumId"];
+		__weak typeof(self) weakSelf = self;
+		[[TGMessageStore shared] chatWithUsername:username completion:^(int64_t chatId, NSString *title) {
+			TGChatViewController *me = weakSelf;
+			if (!me) return;
+			if (!chatId) { [me showLinkError]; return; }
+			TGProfileViewController *p = [[TGProfileViewController alloc] initWithChatId:chatId userId:0 title:title ?: username];
+			[me pushLinkedScreen:p];
+		}];
+		return YES;
+	}
+	if ([kind isEqualToString:@"starPurchase"]) {
+		(void)route[@"starCount"];
+		(void)route[@"purpose"];
+		[self pushLinkedScreen:[[TGStarsGiftsViewController alloc] init]];
+		return YES;
+	}
+	if ([kind isEqualToString:@"requestManagedBot"]) {
+		NSString *msg = [NSString stringWithFormat:@"Manager: @%@\nSuggested: %@ (@%@)",
+				route[@"managerUsername"] ?: @"",
+				route[@"suggestedName"] ?: @"",
+				route[@"suggestedUsername"] ?: @""];
+		[TGAlertSheet showMessage:msg title:TGLocalized(@"Create Managed Bot") inView:self.view];
 		return YES;
 	}
 	return NO;

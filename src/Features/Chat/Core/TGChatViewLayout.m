@@ -1,6 +1,8 @@
 #import "TGPerf.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
+#import "TGChatListStore.h"
+#import "TGChatThemeStore.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
@@ -163,20 +165,7 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 	self.wallpaperView.autoresizingMask = UIViewAutoresizingFlexibleWidth |
 										  UIViewAutoresizingFlexibleHeight;
 	self.wallpaperView.backgroundColor = [[TGTheme shared] chatBackgroundColour];
-	if ([TGCapabilities canShowWallpaper]) {
-		// The pattern takes about a frame to render on the A4, and the chat
-		// open paid for it inside the push: the tint shows at once, the
-		// texture lands when the background thread finishes.
-		__weak UIImageView *weakWallpaper = self.wallpaperView;
-		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
-			UIImage *image = [[TGTheme shared] wallpaper];
-			dispatch_async(dispatch_get_main_queue(), ^{
-				weakWallpaper.image = image;
-			});
-		});
-	} else {
-		self.wallpaperView.image = nil;
-	}
+	[self applyChatWallpaper];
 	[self.view addSubview:self.wallpaperView];
 
 	// Hold a message for the things a chat needs and a tap cannot carry.
@@ -418,6 +407,41 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 
 FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 
+- (void)applyChatWallpaper {
+	TGTheme *theme = [TGTheme shared];
+	NSDictionary *chatBg = [[TGChatListStore shared] chatBackgroundForChat:self.chatId];
+	if (chatBg) {
+		UIColor *bgColour = [[TGChatThemeStore shared] colourForChatBackground:chatBg];
+		self.wallpaperView.backgroundColor = bgColour ?: [theme chatBackgroundColour];
+		if ([TGCapabilities canShowWallpaper]) {
+			CGSize size = self.view.bounds.size;
+			BOOL dark = [theme isDark];
+			__weak UIImageView *weakWallpaper = self.wallpaperView;
+			dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+				UIImage *image = [[TGChatThemeStore shared] wallpaperForChatBackground:chatBg dark:dark size:size];
+				dispatch_async(dispatch_get_main_queue(), ^{
+					weakWallpaper.image = image;
+				});
+			});
+		} else {
+			self.wallpaperView.image = nil;
+		}
+		return;
+	}
+	self.wallpaperView.backgroundColor = [theme chatBackgroundColour];
+	if ([TGCapabilities canShowWallpaper]) {
+		__weak UIImageView *weakWallpaper = self.wallpaperView;
+		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+			UIImage *image = [[TGTheme shared] wallpaper];
+			dispatch_async(dispatch_get_main_queue(), ^{
+				weakWallpaper.image = image;
+			});
+		});
+	} else {
+		self.wallpaperView.image = nil;
+	}
+}
+
 - (void)themeChanged:(NSNotification *)note {
 	TGBubbleFlushCache();
 	[TGIcons flush];
@@ -436,8 +460,7 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 	// Repaint the composer plate and its placeholder in the new theme.
 	[self updateComposerHeightAnimated:NO];
 	self.sendButton.backgroundColor = [theme accentColour];
-	self.wallpaperView.backgroundColor = [theme chatBackgroundColour];
-	self.wallpaperView.image = [TGCapabilities canShowWallpaper] ? [theme wallpaper] : nil;
+	[self applyChatWallpaper];
 	self.titleNameLabel.textColor = [theme barTitleColour];
 	self.titleSubtitleLabel.textColor = [theme barSubtitleColour];
 	if (self.pinnedBannerView) {
@@ -682,6 +705,8 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 	self.playbackTimer = nil;
 	[self.recordTimer invalidate];
 	self.recordTimer = nil;
+	[self.liveLocationRefreshTimer invalidate];
+	self.liveLocationRefreshTimer = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	// A screen thrown away with its window (an account switch) never gets
 	// viewWillDisappear; the client must not keep its listener.

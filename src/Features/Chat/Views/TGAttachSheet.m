@@ -256,11 +256,28 @@ static NSString *const kTileIdentifier = @"tile";
 		[titles removeObjectAtIndex:2];
 		[rest removeObjectAtIndex:2];
 	}
+	NSMutableArray *bots = [NSMutableArray array];
+	for (NSDictionary *bot in self.attachmentBots) {
+		if (![bot[@"showInAttachmentMenu"] boolValue])
+			continue;
+		NSString *name = bot[@"name"];
+		if ([name isKindOfClass:NSString.class] && name.length) {
+			[titles addObject:name];
+			[bots addObject:bot];
+		}
+	}
+	NSInteger restCount = (NSInteger)rest.count;
+	void (^onBot)(NSDictionary *) = [self.onAttachmentBot copy];
 	[self dismiss];
 	[TGAlertSheet showChoices:titles
 						title:nil destructiveIndex:-1 inView:host onChoice:^(NSInteger choice){
-		if (onChoice && choice >= 0 && choice < (NSInteger)rest.count)
-			onChoice((TGAttachChoice)[rest[(NSUInteger)choice] integerValue]);
+		if (choice >= 0 && choice < restCount) {
+			if (onChoice)
+				onChoice((TGAttachChoice)[rest[(NSUInteger)choice] integerValue]);
+		} else if (choice >= restCount && choice - restCount < (NSInteger)bots.count) {
+			if (onBot)
+				onBot(bots[(NSUInteger)(choice - restCount)]);
+		}
 	}];
 }
 

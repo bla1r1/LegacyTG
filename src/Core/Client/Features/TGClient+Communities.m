@@ -79,6 +79,7 @@
 		@"date"           : community[@"date"] ?: @(0),
 		@"status"         : TGFeatureCommunityStatus(TGFeatureDict(community[@"status"])),
 		@"photoFileId"    : TGFeaturePhotoFileId(community[@"photo"]) ?: @(0),
+		@"areChatsCollapsed" : community[@"are_chats_collapsed"] ?: @NO,
 		@"canEditChatList": TGFeatureDict(community[@"permissions"])[@"can_edit_chat_list"] ?: @NO,
 	};
 	self.communitiesById[ident] = [row mutableCopy];

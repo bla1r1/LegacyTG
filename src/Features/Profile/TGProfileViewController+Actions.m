@@ -315,6 +315,11 @@
 		if (self.hasPersonalPhoto)
 			[items addObject:@{@"title" : @"Remove Photo", @"icon" : @"delete",
 							   @"destructive" : @YES}];
+		if (self.hasPerChatBackground && self.chatId)
+			[items addObject:@{@"title" : @"Reset Wallpaper", @"icon" : @"delete",
+							   @"destructive" : @YES}];
+		if (self.canSendGift)
+			[items addObject:@{@"title" : @"Send a Gift", @"icon" : @"star"}];
 		[items addObject:@{@"title" : @"Share", @"icon" : @"folder"}];
 	}
 	// A group's own management lives on one screen now. The menu keeps the
@@ -494,6 +499,19 @@
 
 	if ([title isEqualToString:@"Story Archive"]){
 		[self mediaTabSelected:@"archive"];
+		return;
+	}
+
+	if ([title isEqualToString:@"Reset Wallpaper"]){
+		[[TGMessageStore shared] deleteChatBackground:self.chatId restorePrevious:YES];
+		self.hasPerChatBackground = NO;
+		[TGSnackbar showInView:self.view text:TGLocalized(@"Wallpaper reset.") seconds:2 onCommit:nil];
+		return;
+	}
+
+	if ([title isEqualToString:@"Send a Gift"]){
+		[TGAlertSheet showMessage:TGLocalized(@"Telegram Stars purchases are not available on this device.")
+							title:TGLocalized(@"Send a Gift") inView:self.view];
 		return;
 	}
 

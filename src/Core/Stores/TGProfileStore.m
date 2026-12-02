@@ -326,6 +326,7 @@ NSMutableDictionary *query = [NSMutableDictionary dictionaryWithDictionary:@{
 				? result[@"next_offset"] : @"";
 		NSInteger totalCount = [result[@"total_count"] respondsToSelector:@selector(integerValue)]
 				? [result[@"total_count"] integerValue] : (NSInteger)out.count;
+		(void)[result[@"are_notifications_enabled"] boolValue];
 		if (completion)
 			completion(out, nextOffset, totalCount);
 	}];
@@ -888,11 +889,14 @@ __weak typeof(self) weakSelf = self;
 						? usernames[@"active_usernames"] : @[];
 				NSArray *disabled = [usernames[@"disabled_usernames"] isKindOfClass:NSArray.class]
 						? usernames[@"disabled_usernames"] : @[];
+				NSArray *collectible = [usernames[@"collectible_usernames"] isKindOfClass:NSArray.class]
+						? usernames[@"collectible_usernames"] : @[];
 				if (completion)
 					completion(@{
 						@"supergroupId"   : @(supergroupId),
 						@"active"         : active,
 						@"disabled"       : disabled,
+						@"collectible"    : collectible,
 						@"editable"       : usernames[@"editable_username"] ?: @"",
 						@"canSetUsername" : fullOK ? (full[@"can_set_username"] ?: @NO) : @NO,
 						@"canHideMembers" : fullOK ? (full[@"can_hide_members"] ?: @NO) : @NO,
@@ -987,6 +991,19 @@ NSDictionary *raw = [TGClient shared].rawUsersById[@(userId)];
 			// A user who has calls turned off should not be offered one.
 			@"canCall"      : full[@"can_be_called"] ?: @NO,
 			@"canVideoCall" : full[@"supports_video_calls"] ?: @NO,
+			@"hasPrivateCalls" : full[@"has_private_calls"] ?: @NO,
+			@"setChatBackground" : [full[@"set_chat_background"] isKindOfClass:NSDictionary.class]
+					? full[@"set_chat_background"] : (id)[NSNull null],
+			@"canSendGift"  : @([full[@"gift_settings"] isKindOfClass:NSDictionary.class]
+					? [full[@"gift_settings"][@"show_gift_button"] boolValue] : NO),
+			@"acceptedGiftTypes" : ([full[@"gift_settings"][@"accepted_gift_types"] isKindOfClass:NSDictionary.class]
+					? @{
+						@"unlimitedGifts" : full[@"gift_settings"][@"accepted_gift_types"][@"unlimited_gifts"] ?: @NO,
+						@"limitedGifts" : full[@"gift_settings"][@"accepted_gift_types"][@"limited_gifts"] ?: @NO,
+						@"upgradedGifts" : full[@"gift_settings"][@"accepted_gift_types"][@"upgraded_gifts"] ?: @NO,
+						@"premiumSubscription" : full[@"gift_settings"][@"accepted_gift_types"][@"premium_subscription"] ?: @NO,
+						@"giftsFromChannels" : full[@"gift_settings"][@"accepted_gift_types"][@"gifts_from_channels"] ?: @NO,
+					} : @{}),
 			// Whether this account has them blocked, read from the same
 			// full-info answer the card already waited for, so opening a
 			// profile is one round trip instead of two.
@@ -1004,6 +1021,29 @@ NSDictionary *raw = [TGClient shared].rawUsersById[@(userId)];
 			@"botVerification"  : [full[@"bot_verification"] isKindOfClass:NSDictionary.class]
 					? (full[@"bot_verification"][@"custom_description"][@"text"] ?: @"") : @"",
 			@"botDescription"   : full[@"bot_info"][@"short_description"] ?: (full[@"bot_info"][@"description"] ?: @""),
+			@"botEditLinks"     : ([full[@"bot_info"] isKindOfClass:NSDictionary.class] ? @{
+				@"settings"    : full[@"bot_info"][@"edit_settings_link"] ?: @"",
+				@"description" : full[@"bot_info"][@"edit_description_link"] ?: @"",
+				@"commands"    : full[@"bot_info"][@"edit_commands_link"] ?: @"",
+				@"media"       : full[@"bot_info"][@"edit_description_media_link"] ?: @"",
+			} : @{}),
+			@"botHasMediaPreviews" : full[@"bot_info"][@"has_media_previews"] ?: @NO,
+			@"botCanGetRevenueStatistics" : full[@"bot_info"][@"can_get_revenue_statistics"] ?: @NO,
+			@"botVerificationParams" : [full[@"bot_info"][@"verification_parameters"] isKindOfClass:NSDictionary.class]
+					? full[@"bot_info"][@"verification_parameters"] : (id)[NSNull null],
+			@"addedToAttachmentMenu" : [TGClient shared].rawUsersById[@(userId)][@"added_to_attachment_menu"] ?: @NO,
+			@"botFlags" : ([TGClient shared].rawUsersById[@(userId)][@"type"][@"@type"] &&
+						   [[TGClient shared].rawUsersById[@(userId)][@"type"][@"@type"] isEqualToString:@"userTypeBot"])
+					? @{
+						@"hasTopics" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"has_topics"] ?: @NO,
+						@"hasTopicSidebar" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"has_topic_sidebar"] ?: @NO,
+						@"allowsUsersToCreateTopics" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"allows_users_to_create_topics"] ?: @NO,
+						@"canBeAddedToAttachmentMenu" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"can_be_added_to_attachment_menu"] ?: @NO,
+						@"isGuard" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"is_guard"] ?: @NO,
+						@"canConnectToBusiness" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"can_connect_to_business"] ?: @NO,
+						@"canManageBots" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"can_manage_bots"] ?: @NO,
+						@"supportsGuestQueries" : [TGClient shared].rawUsersById[@(userId)][@"type"][@"supports_guest_queries"] ?: @NO,
+					} : @{},
 			@"voiceRestricted"  : full[@"has_restricted_voice_and_video_note_messages"] ?: @NO,
 			@"unofficialApp"    : full[@"uses_unofficial_app"] ?: @NO,
 			// The star rating's level badge and the Rating screen behind it

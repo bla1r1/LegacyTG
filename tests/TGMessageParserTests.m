@@ -601,6 +601,7 @@ static NSDictionary *fxTextContent(NSString *text) {
 	};
 	NSDictionary *flat = TGFlattenMessage(fxMsg(content, @{@"ephemeral_content" : @YES}));
 	XCTAssertEqualObjects(flat[@"text"], @"(Only you) Secret note");
+	XCTAssertEqualObjects(flat[@"isEphemeral"], @YES);
 }
 
 - (void)testFlatten_SenderTagExtracted {
@@ -1319,9 +1320,39 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 	XCTAssertEqualObjects(bot[@"paused"], @YES);
 	XCTAssertEqual(TGBusinessBotBarFields(nil).count, (NSUInteger)0);
 	NSDictionary *kb = TGFlattenReplyMarkup(@{@"@type" : @"replyMarkupInlineKeyboard", @"rows" : @[@[
-		@{@"text" : @"Share", @"type" : @{@"@type" : @"inlineKeyboardButtonTypeSwitchInline", @"query" : @"q",
+		@{@"text" : @"Share",
+		  @"style" : @{@"@type" : @"buttonStylePrimary"},
+		  @"icon_custom_emoji_id" : @999,
+		  @"type" : @{@"@type" : @"inlineKeyboardButtonTypeSwitchInline", @"query" : @"q",
 			@"target_chat" : @{@"@type" : @"targetChatChosen"}}}]]});
 	XCTAssertEqualObjects(kb[@"inlineRows"][0][0][@"chooseChat"], @YES);
+	XCTAssertEqualObjects(kb[@"inlineRows"][0][0][@"style"], @"buttonStylePrimary");
+	XCTAssertEqualObjects(kb[@"inlineRows"][0][0][@"iconEmojiId"], @999);
+}
+
+- (void)testFlatten_ChatChangePhotoExtractsPhotoFileId {
+	NSDictionary *msg = fxMsg(@{
+		@"@type" : @"messageChatChangePhoto",
+		@"photo" : @{
+			@"sizes" : @[
+				@{@"width" : @160, @"height" : @160, @"photo" : @{@"id" : @401}},
+				@{@"width" : @640, @"height" : @640, @"photo" : @{@"id" : @402}},
+			],
+		},
+	}, nil);
+	NSDictionary *flat = TGFlattenMessage(msg);
+	XCTAssertEqualObjects(flat[@"service"], @YES);
+	XCTAssertEqualObjects(flat[@"photoId"], @401);
+	XCTAssertEqualObjects(flat[@"bigPhotoId"], @402);
+}
+
+- (void)testFlatten_SummaryLanguageCodePreserved {
+	NSDictionary *msg = fxMsg(@{
+		@"@type" : @"messageText",
+		@"text" : @{@"@type" : @"formattedText", @"text" : @"Long post"},
+	}, @{@"summary_language_code" : @"en"});
+	NSDictionary *flat = TGFlattenMessage(msg);
+	XCTAssertEqualObjects(flat[@"summaryLanguageCode"], @"en");
 }
 
 
@@ -1427,6 +1458,26 @@ static NSString *evName(int64_t uid) { return uid == 7 ? @"Bob" : @"Eve"; }
 		@"new_message" : @{@"content" : @{@"caption" : @{@"text" : @"b"}}}}, @"Ann", NO, nil);
 	XCTAssertEqualObjects(line[@"title"], @"Ann edited caption:");
 	XCTAssertEqualObjects(line[@"detail"], @"b\nOriginal caption: a");
+}
+
+- (void)testReplyMarkupShowKeyboard_PreservesRequestButtonSpecs {
+	NSDictionary *markup = @{
+		@"@type" : @"replyMarkupShowKeyboard",
+		@"rows" : @[@[
+			@{@"text" : @"Quiz", @"type" : @{@"@type" : @"keyboardButtonTypeRequestPoll", @"force_quiz" : @YES}},
+			@{@"text" : @"Chat", @"type" : @{@"@type" : @"keyboardButtonTypeRequestChat", @"id" : @42, @"chat_is_channel" : @YES}},
+			@{@"text" : @"Users", @"type" : @{@"@type" : @"keyboardButtonTypeRequestUsers", @"id" : @7, @"max_quantity" : @3}},
+			@{@"text" : @"Bot", @"type" : @{@"@type" : @"keyboardButtonTypeRequestManagedBot", @"id" : @9, @"suggested_name" : @"Helper"}},
+		]],
+	};
+	NSDictionary *kb = TGFlattenReplyMarkup(markup)[@"replyKeyboard"];
+	NSArray *specs = kb[@"buttonSpecs"][0];
+	XCTAssertEqual(specs.count, 4U);
+	XCTAssertEqualObjects(specs[0][@"forceQuiz"], @YES);
+	XCTAssertEqualObjects(specs[1][@"buttonId"], @42);
+	XCTAssertEqualObjects(specs[1][@"chatIsChannel"], @YES);
+	XCTAssertEqualObjects(specs[2][@"maxQuantity"], @3);
+	XCTAssertEqualObjects(specs[3][@"suggestedName"], @"Helper");
 }
 
 @end

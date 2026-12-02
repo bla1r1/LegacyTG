@@ -33,6 +33,7 @@
 						 @"balanceAmount" : TGAuditNumber(result[@"revenue_amount"], @"balance_amount"),
 						 @"availableAmount" : TGAuditNumber(result[@"revenue_amount"], @"available_amount"),
 						 @"withdrawalEnabled" : @([result[@"revenue_amount"][@"withdrawal_enabled"] boolValue]),
+						 @"hourlyGraph" : TGAuditString(result[@"revenue_by_hour_graph"], @"@type"),
 						 @"graph" : TGAuditString(result[@"revenue_graph"], @"@type")}, nil);
 	}];
 }
@@ -61,6 +62,8 @@
 			[rows addObject:@{
 				@"currency" : TGAuditString(transaction, @"cryptocurrency"),
 				@"amount" : TGAuditNumber(transaction, @"cryptocurrency_amount"),
+				@"refundDate" : TGAuditNumber(transaction[@"type"], @"refund_date"),
+				@"withdrawalDate" : TGAuditNumber(transaction[@"type"], @"withdrawal_date"),
 				@"type" : TGAuditShortType(transaction[@"type"][@"@type"]),
 			}];
 		}

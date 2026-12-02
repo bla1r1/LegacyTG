@@ -22,3 +22,9 @@ FOUNDATION_EXPORT BOOL TGProfileTabIsStories(NSString *kind);
 
 /// Media, stories, the archive and gifts draw as a grid, the rest as a list.
 FOUNDATION_EXPORT BOOL TGProfileTabIsGrid(NSString *kind);
+
+/// Filter media grid items: 0 = All, 1 = Photos only, 2 = Videos only.
+FOUNDATION_EXPORT NSArray *TGProfileMediaSplitFilter(NSArray *items, NSInteger filterIndex);
+
+/// Group dated items into @{@"title" : @"December 2026", @"items" : @[...]} sections.
+FOUNDATION_EXPORT NSArray *TGProfileGroupItemsByMonth(NSArray *items);

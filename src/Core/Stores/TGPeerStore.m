@@ -500,7 +500,7 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 
 - (void)loadAvatarForPeer:(int64_t)peerId
                      side:(CGFloat)side
-               completion:(void (^)(UIImage *))completion {
+               completion:(void (^)(id))completion {
 	if (!peerId || side <= 0){
 		if (completion) completion(nil);
 		return;

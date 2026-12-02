@@ -258,6 +258,7 @@ NSDictionary *TGStoryFlatten(NSDictionary *story) {
 		@"canGetStatistics" : story[@"can_get_statistics"] ?: @NO,
 		@"canGetInteractions" : story[@"can_get_interactions"] ?: @NO,
 		@"hasExpiredViewers" : story[@"has_expired_viewers"] ?: @NO,
+		@"visibleOnlyForSelf" : story[@"is_visible_only_for_self"] ?: @NO,
 		@"privacy"       : TGStoryPrivacyName(TGStoryDict(story[@"privacy_settings"])),
 		@"albumIds"      : TGStoryArray(story[@"album_ids"]),
 		@"areas"         : TGStoryAreasFromTD(story[@"areas"]),

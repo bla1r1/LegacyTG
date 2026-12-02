@@ -47,6 +47,10 @@
 @property (nonatomic, readonly) BOOL reachedStart;
 @property (nonatomic, readonly) BOOL loadingNewer;
 @property (nonatomic, readonly) BOOL reachedEnd;
+/// Pre-upgrade basic group migration metadata (supergroupFullInfo). When set,
+/// loadOlderInChat continues into the old basic group once the supergroup hits start.
+@property (nonatomic, assign) int64_t upgradedFromBasicGroupId;
+@property (nonatomic, assign) int64_t upgradedFromMaxMessageId;
 
 /// Fetches the page before `oldestMessageId`, prepends it and answers whether
 /// the stream grew. Runs the completion on the main queue.

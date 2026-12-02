@@ -213,6 +213,30 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 				rowY += rowH;
 			}
 
+			if (TGChecklistCanAddTasks(checklist)) {
+				UIButton *add = [UIButton buttonWithType:UIButtonTypeCustom];
+				add.tag = 0x93F4;
+				add.frame = CGRectMake(kPadH, rowY, contentW, kPollAddOptionHeight);
+				add.titleLabel.font = TGFontSubhead();
+				add.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+				add.titleEdgeInsets = UIEdgeInsetsMake(TGMetricZero, kChecklistTextColumn,
+						TGMetricZero, TGMetricZero);
+				[add setTitle:TGLocalized(@"Add a Task") forState:UIControlStateNormal];
+				[add setTitleColor:[checklistTheme bubbleAccentColour:mine] forState:UIControlStateNormal];
+				add.backgroundColor = [UIColor clearColor];
+				UILabel *plus = [[UILabel alloc] initWithFrame:CGRectMake(TGMetricZero,
+						TGMetricZero, kChecklistTextColumn, kPollAddOptionHeight)];
+				plus.text = @"+";
+				plus.font = TGFontBodyStrong();
+				plus.textColor = [checklistTheme bubbleAccentColour:mine];
+				plus.backgroundColor = [UIColor clearColor];
+				[add addSubview:plus];
+				[add addTarget:self action:@selector(checklistAddTaskTapped:)
+				 forControlEvents:UIControlEventTouchUpInside];
+				[cell.bubble addSubview:add];
+				rowY += kPollAddOptionHeight;
+			}
+
 			rowY += kChecklistProgressGap;
 			UILabel *progress = [[UILabel alloc] initWithFrame:
 					CGRectMake(kPadH, rowY, contentW, kChecklistProgressLine)];
@@ -523,7 +547,15 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 				note.font = TGFontCaption();
 				note.textColor = [pollTheme bubbleSecondaryColour:mine];
 				note.backgroundColor = [UIColor clearColor];
-				note.text = explanation;
+				NSDictionary *expMedia = [poll[@"explanationMedia"] isKindOfClass:NSDictionary.class]
+						? poll[@"explanationMedia"] : nil;
+				note.text = expMedia ? [NSString stringWithFormat:@"%@ [Media]", explanation] : explanation;
+				if (expMedia) {
+					note.userInteractionEnabled = YES;
+					UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc]
+							initWithTarget:self action:@selector(quizExplanationMediaTapped:)];
+					[note addGestureRecognizer:tap];
+				}
 				[cell.bubble addSubview:note];
 				stackY += explanationH;
 			}
@@ -919,14 +951,44 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		// A live location says whether it still moves and when it last did,
 		// in place of an address.
 		NSDictionary *live = [m[@"live"] isKindOfClass:NSDictionary.class] ? m[@"live"] : nil;
+		UIImageView *headingArrow = (UIImageView *)[cell.bubble viewWithTag:91827];
 		if (live) {
 			NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-			vTitle = TGLiveLocationStatus(live, [m[@"date"] doubleValue], now);
-			// Official writes only the freshness here; the line is one
-			// narrow row, and heading and alert would be cut off anyway.
-			// ponytail: heading as an arrow on the pin, when the map grows one.
+			NSTimeInterval sent = [m[@"date"] doubleValue];
+			vTitle = TGLiveLocationStatus(live, sent, now);
 			vAddr = TGLiveLocationUpdated([m[@"editDate"] doubleValue], now)
 					?: TGLiveLocationRadius([live[@"proximityRadius"] longLongValue]) ?: @"";
+			int64_t heading = [live[@"heading"] longLongValue];
+			if (TGLiveLocationIsActive(live, sent, now) && heading > 0 && heading <= 360) {
+				if (!headingArrow) {
+					headingArrow = [[UIImageView alloc] initWithFrame:CGRectZero];
+					headingArrow.tag = 91827;
+					headingArrow.userInteractionEnabled = NO;
+					headingArrow.contentMode = UIViewContentModeScaleAspectFit;
+					headingArrow.image = [TGIcons menuGlyphNamed:@"up"];
+					[cell.bubble addSubview:headingArrow];
+				}
+				[TGIcons tintImageView:headingArrow colour:[locTheme accentColour]];
+				headingArrow.transform = CGAffineTransformIdentity;
+				headingArrow.frame = CGRectMake(
+						TGCenteredOrigin(mapW, kMapPinWidth),
+						CGRectGetMinY(cell.disc.frame) - kMapPinWidth,
+						kMapPinWidth, kMapPinWidth);
+				headingArrow.transform = CGAffineTransformMakeRotation((CGFloat)(heading * M_PI / 180.0));
+				headingArrow.hidden = NO;
+				[cell.bubble bringSubviewToFront:headingArrow];
+			} else {
+				headingArrow.hidden = YES;
+			}
+			if (TGLiveLocationIsActive(live, sent, now) && !self.liveLocationRefreshTimer) {
+				self.liveLocationRefreshTimer = [NSTimer scheduledTimerWithTimeInterval:60.0
+																				 target:self
+																			   selector:@selector(refreshVisibleLiveLocations)
+																			   userInfo:nil
+																				repeats:YES];
+			}
+		} else {
+			headingArrow.hidden = YES;
 		}
 
 		CGFloat locTimeW = layout.timeWidth;
@@ -990,6 +1052,42 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		return;
 	self.actionMessage = self.messages[path.row];
 	[self runMessageAction:@"PollVoters"];
+}
+
+- (void)quizExplanationMediaTapped:(UITapGestureRecognizer *)gr {
+	UIView *view = gr.view;
+	while (view && ![view isKindOfClass:TGBubbleCell.class])
+		view = view.superview;
+	if (![view isKindOfClass:TGBubbleCell.class])
+		return;
+	NSIndexPath *path = [self.table indexPathForCell:(TGBubbleCell *)view];
+	if (!path || path.row >= (NSInteger)self.messages.count)
+		return;
+	NSDictionary *m = self.messages[path.row];
+	NSDictionary *expMedia = m[@"poll"][@"explanationMedia"];
+	if (![expMedia isKindOfClass:NSDictionary.class])
+		return;
+	NSString *caption = expMedia[@"caption"][@"text"];
+	NSString *kind = expMedia[@"@type"] ?: @"Media";
+	[TGAlertSheet showMessage:(caption.length ? caption : kind)
+						title:TGLocalized(@"Explanation") inView:self.view];
+}
+
+- (void)refreshVisibleLiveLocations {
+	NSMutableArray *paths = [NSMutableArray array];
+	for (NSIndexPath *ip in [self.table indexPathsForVisibleRows]) {
+		if (ip.row >= (NSInteger)self.messages.count)
+			continue;
+		NSDictionary *m = self.messages[ip.row];
+		if ([m[@"live"] isKindOfClass:NSDictionary.class])
+			[paths addObject:ip];
+	}
+	if (paths.count) {
+		[self.table reloadRowsAtIndexPaths:paths withRowAnimation:UITableViewRowAnimationNone];
+	} else {
+		[self.liveLocationRefreshTimer invalidate];
+		self.liveLocationRefreshTimer = nil;
+	}
 }
 
 @end

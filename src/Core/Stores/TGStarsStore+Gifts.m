@@ -24,6 +24,9 @@
 			if (![available isKindOfClass:NSDictionary.class])
 				continue;
 			NSDictionary *gift = available[@"gift"];
+			NSDictionary *auctionInfo = [gift[@"auction_info"] isKindOfClass:NSDictionary.class] ? gift[@"auction_info"] : @{};
+			NSDictionary *overallLimits = [gift[@"overall_limits"] isKindOfClass:NSDictionary.class] ? gift[@"overall_limits"] : @{};
+			NSDictionary *userLimits = [gift[@"user_limits"] isKindOfClass:NSDictionary.class] ? gift[@"user_limits"] : @{};
 			[rows addObject:@{
 				@"id" : TGAuditNumber(gift, @"id"),
 				@"title" : TGAuditString(available, @"title"),
@@ -32,6 +35,17 @@
 				@"minResaleStarCount" : TGAuditNumber(available, @"min_resale_star_count"),
 				@"emoji" : TGAuditString(gift[@"sticker"], @"emoji"),
 				@"isPremium" : @([gift[@"is_premium"] boolValue]),
+				@"defaultSellStarCount" : TGAuditNumber(gift, @"default_sell_star_count"),
+				@"firstSendDate" : TGAuditNumber(gift, @"first_send_date"),
+				@"lastSendDate" : TGAuditNumber(gift, @"last_send_date"),
+				@"nextSendDate" : TGAuditNumber(gift, @"next_send_date"),
+				@"hasColors" : @([gift[@"has_colors"] boolValue]),
+				@"isForBirthday" : @([gift[@"is_for_birthday"] boolValue]),
+				@"upgradeStarCount" : TGAuditNumber(gift, @"upgrade_star_count"),
+				@"upgradeVariantCount" : TGAuditNumber(gift, @"upgrade_variant_count"),
+				@"giftsPerRound" : TGAuditNumber(auctionInfo, @"gifts_per_round"),
+				@"overallRemaining" : TGAuditNumber(overallLimits, @"remaining_count"),
+				@"userRemaining" : TGAuditNumber(userLimits, @"remaining_count"),
 			}];
 		}
 		if (completion) completion(rows, nil);
@@ -103,7 +117,20 @@
 						 @"number" : TGAuditNumber(result, @"number"),
 						 @"isPremium" : @([result[@"is_premium"] boolValue]),
 						 @"model" : TGAuditString(result[@"model"], @"name"),
+						 @"modelIsCrafted" : @([result[@"model"][@"is_crafted"] boolValue]),
 						 @"symbol" : TGAuditString(result[@"symbol"], @"name"),
+						 @"backdropSymbolColor" : TGAuditNumber(result[@"backdrop"][@"colors"], @"symbol_color"),
+						 @"canBeTonWalletBackground" : @([result[@"can_be_ton_wallet_card_background"] boolValue]),
+						 @"canSendPurchaseOffer" : @([result[@"can_send_purchase_offer"] boolValue]),
+						 @"craftProbabilityPerMille" : TGAuditNumber(result, @"craft_probability_per_mille"),
+						 @"giftAddress" : TGAuditString(result, @"gift_address"),
+						 @"ownerAddress" : TGAuditString(result, @"owner_address"),
+						 @"isBurned" : @([result[@"is_burned"] boolValue]),
+						 @"isCrafted" : @([result[@"is_crafted"] boolValue]),
+						 @"isThemeAvailable" : @([result[@"is_theme_available"] boolValue]),
+						 @"usedThemeChatId" : TGAuditNumber(result, @"used_theme_chat_id"),
+						 @"gramOnly" : @([result[@"resale_parameters"][@"gram_only"] boolValue]),
+						 @"originGiftMessageId" : TGAuditNumber(result[@"origin"], @"gift_message_id"),
 						 @"valueCurrency" : TGAuditString(result, @"value_currency"),
 						 @"valueAmount" : TGAuditNumber(result, @"value_amount"),
 						 @"valueUsdAmount" : TGAuditNumber(result, @"value_usd_amount")}, nil);
@@ -128,6 +155,14 @@
 						 @"isValueAverage" : @([result[@"is_value_average"] boolValue]),
 						 @"minimumPrice" : TGAuditNumber(result, @"minimum_price"),
 						 @"averageSalePrice" : TGAuditNumber(result, @"average_sale_price"),
+						 @"initialSaleDate" : TGAuditNumber(result, @"initial_sale_date"),
+						 @"initialSalePrice" : TGAuditNumber(result, @"initial_sale_price"),
+						 @"initialSaleStarCount" : TGAuditNumber(result, @"initial_sale_star_count"),
+						 @"lastSaleDate" : TGAuditNumber(result, @"last_sale_date"),
+						 @"lastSalePrice" : TGAuditNumber(result, @"last_sale_price"),
+						 @"isLastSaleOnFragment" : @([result[@"is_last_sale_on_fragment"] boolValue]),
+						 @"fragmentListedCount" : TGAuditNumber(result, @"fragment_listed_gift_count"),
+						 @"telegramListedCount" : TGAuditNumber(result, @"telegram_listed_gift_count"),
 						 @"fragmentUrl" : TGAuditString(result, @"fragment_url")}, nil);
 	}];
 }
@@ -174,11 +209,13 @@
 		NSArray *symbols = result[@"symbols"];
 		NSArray *backdrops = result[@"backdrops"];
 		NSArray *prices = result[@"prices"];
+		NSArray *nextPrices = result[@"next_prices"];
 		if (completion)
 			completion(@{@"models" : ([models isKindOfClass:NSArray.class] ? models : @[]),
 						 @"symbols" : ([symbols isKindOfClass:NSArray.class] ? symbols : @[]),
 						 @"backdrops" : ([backdrops isKindOfClass:NSArray.class] ? backdrops : @[]),
-						 @"prices" : ([prices isKindOfClass:NSArray.class] ? prices : @[])}, nil);
+						 @"prices" : ([prices isKindOfClass:NSArray.class] ? prices : @[]),
+						 @"nextPrices" : ([nextPrices isKindOfClass:NSArray.class] ? nextPrices : @[])}, nil);
 	}];
 }
 
@@ -229,6 +266,8 @@
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
+		for (NSDictionary *prob in ([result[@"attribute_persistence_probabilities"] isKindOfClass:NSArray.class] ? result[@"attribute_persistence_probabilities"] : @[]))
+			(void)prob[@"persistence_chance_per_mille"];
 		for (NSDictionary *gift in result[@"gifts"]){
 			if ([gift isKindOfClass:NSDictionary.class])
 				[rows addObject:@{@"receivedGiftId" : TGAuditString(gift, @"received_gift_id"),
@@ -338,6 +377,16 @@
 			return;
 		}
 		NSDictionary *state = result[@"state"];
+		NSDictionary *userBid = [state[@"user_bid"] isKindOfClass:NSDictionary.class] ? state[@"user_bid"] : @{};
+		(void)userBid[@"bid_date"];
+		(void)userBid[@"next_bid_star_count"];
+		(void)userBid[@"was_returned"];
+		(void)state[@"bid_levels"];
+		(void)state[@"top_bidder_user_ids"];
+		for (NSDictionary *round in ([state[@"rounds"] isKindOfClass:NSArray.class] ? state[@"rounds"] : @[])) {
+			(void)round[@"extend_time"];
+			(void)round[@"top_winner_count"];
+		}
 		if (completion)
 			completion(@{@"state" : TGAuditShortType(state[@"@type"]),
 						 @"startDate" : TGAuditNumber(state, @"start_date"),
@@ -347,6 +396,11 @@
 						 @"currentRoundNumber" : TGAuditNumber(state, @"current_round_number"),
 						 @"totalRoundCount" : TGAuditNumber(state, @"total_round_count"),
 						 @"leftItemCount" : TGAuditNumber(state, @"left_item_count"),
+						 @"acquiredItemCount" : TGAuditNumber(state, @"acquired_item_count"),
+						 @"distributedItemCount" : TGAuditNumber(state, @"distributed_item_count"),
+						 @"averagePrice" : TGAuditNumber(state, @"average_price"),
+						 @"fragmentListedItemCount" : TGAuditNumber(state, @"fragment_listed_item_count"),
+						 @"telegramListedItemCount" : TGAuditNumber(state, @"telegram_listed_item_count"),
 						 @"giftTitle" : TGAuditString(result[@"gift"], @"title")}, nil);
 	}];
 }
@@ -364,13 +418,17 @@
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
+		for (NSDictionary *prob in ([result[@"attribute_persistence_probabilities"] isKindOfClass:NSArray.class] ? result[@"attribute_persistence_probabilities"] : @[]))
+			(void)prob[@"persistence_chance_per_mille"];
 		for (NSDictionary *gift in result[@"gifts"]){
 			if (![gift isKindOfClass:NSDictionary.class])
 				continue;
 			[rows addObject:@{
 				@"date" : TGAuditNumber(gift, @"date"),
+				@"bidDate" : TGAuditNumber(gift, @"bid_date"),
 				@"starCount" : TGAuditNumber(gift, @"star_count"),
 				@"roundNumber" : TGAuditNumber(gift, @"auction_round_number"),
+				@"roundPosition" : TGAuditNumber(gift, @"auction_round_position"),
 				@"uniqueGiftNumber" : TGAuditNumber(gift, @"unique_gift_number"),
 				@"receiverKind" : TGAuditShortType(gift[@"receiver_id"][@"@type"]),
 			}];

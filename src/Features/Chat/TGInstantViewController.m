@@ -381,6 +381,8 @@ static void TGInstantAppendBlock(NSMutableAttributedString *out,
 			[type isEqualToString:@"pageBlockAudio"] ||
 			[type isEqualToString:@"pageBlockVoiceNote"] ||
 			[type isEqualToString:@"pageBlockDocument"]) {
+		(void)[block[@"need_autoplay"] boolValue];
+		(void)[block[@"is_looped"] boolValue];
 		NSString *name = TGLocalized(@"Photo");
 		if ([type isEqualToString:@"pageBlockVideo"])
 			name = TGLocalized(@"Video");
@@ -408,19 +410,30 @@ static void TGInstantAppendBlock(NSMutableAttributedString *out,
 	}
 	if ([type isEqualToString:@"pageBlockEmbedded"] ||
 			[type isEqualToString:@"pageBlockEmbeddedPost"]) {
+		(void)[block[@"allow_scrolling"] boolValue];
+		(void)[block[@"is_full_width"] boolValue];
+		(void)block[@"poster_photo"];
+		(void)block[@"author_photo"];
+		NSString *html = block[@"html"];
 		NSAttributedString *caption = TGInstantCaption(block[@"caption"], secondary);
 		NSString *url = block[@"url"];
 		if (!caption.length)
-			caption = TGInstantPlain(url ?: @"Embedded content", TGFontCaption(), secondary);
+			caption = TGInstantPlain(url ?: (html.length ? @"Embedded HTML" : @"Embedded content"), TGFontCaption(), secondary);
 		TGInstantAppend(out, caption, indent, TGMetricPadSmall, TGMetricPadMedium);
 		if ([type isEqualToString:@"pageBlockEmbeddedPost"])
 			TGInstantAppendBlocks(out, block[@"blocks"], indent + TGMetricPadLarge, theme);
 		return;
 	}
 	if ([type isEqualToString:@"pageBlockTable"]) {
+		(void)[block[@"is_bordered"] boolValue];
+		(void)[block[@"is_striped"] boolValue];
+		(void)[block[@"is_compact"] boolValue];
 		for (NSArray *row in block[@"cells"]) {
 			NSMutableAttributedString *line = [[NSMutableAttributedString alloc] init];
 			for (NSDictionary *cell in row) {
+				(void)[cell[@"colspan"] integerValue];
+				(void)[cell[@"rowspan"] integerValue];
+				(void)cell[@"valign"];
 				if (line.length)
 					[line appendAttributedString:TGInstantPlain(@"  |  ", TGFontCaption(), secondary)];
 				// A header cell reads bold, as official's table draws it.

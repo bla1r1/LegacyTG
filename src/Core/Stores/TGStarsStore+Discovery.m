@@ -138,11 +138,26 @@
 		}
 		NSDictionary *product = result[@"product_info"];
 		NSDictionary *type = result[@"type"];
+		NSDictionary *invoice = [result[@"invoice"] isKindOfClass:NSDictionary.class] ? result[@"invoice"] : @{};
 		if (completion)
 			completion(@{@"kind" : TGAuditShortType(type[@"@type"]),
 						 @"title" : TGAuditString(product, @"title"),
 						 @"description" : TGAuditString(product, @"description"),
 						 @"date" : TGAuditNumber(result, @"date"),
+						 @"sellerBotUserId" : TGAuditNumber(result, @"seller_bot_user_id"),
+						 @"paymentProviderUserId" : TGAuditNumber(type, @"payment_provider_user_id"),
+						 @"shippingOption" : type[@"shipping_option"] ?: @{},
+						 @"tipAmount" : TGAuditNumber(type, @"tip_amount"),
+						 @"isFlexible" : @([invoice[@"is_flexible"] boolValue]),
+						 @"maxTipAmount" : @([invoice[@"max_tip_amount"] longLongValue]),
+						 @"suggestedTipAmounts" : ([invoice[@"suggested_tip_amounts"] isKindOfClass:NSArray.class] ? invoice[@"suggested_tip_amounts"] : @[]),
+						 @"needName" : @([invoice[@"need_name"] boolValue]),
+						 @"needPhoneNumber" : @([invoice[@"need_phone_number"] boolValue]),
+						 @"needEmailAddress" : @([invoice[@"need_email_address"] boolValue]),
+						 @"sendPhoneNumberToProvider" : @([invoice[@"send_phone_number_to_provider"] boolValue]),
+						 @"sendEmailAddressToProvider" : @([invoice[@"send_email_address_to_provider"] boolValue]),
+						 @"termsOfServiceUrl" : invoice[@"terms_of_service_url"] ?: @"",
+						 @"recurringTermsUrl" : invoice[@"recurring_payment_terms_of_service_url"] ?: @"",
 						 @"starCount" : TGAuditNumber(type, @"star_count"),
 						 @"transactionId" : TGAuditString(type, @"transaction_id"),
 						 @"credentialsTitle" : TGAuditString(type, @"credentials_title")}, nil);

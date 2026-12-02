@@ -475,9 +475,9 @@ static BOOL TGTestOldFonts(UTF32Char c) {
 	TGMessageLayoutCache *cache = [[TGMessageLayoutCache alloc] initWithCapacity:3];
 	XCTAssertEqual(cache.count, (NSUInteger)0);
 
-	cache[@1] = @"one";
-	cache[@2] = @"two";
-	cache[@3] = @"three";
+	cache[@1] = (id)@"one";
+	cache[@2] = (id)@"two";
+	cache[@3] = (id)@"three";
 	XCTAssertEqual(cache.count, (NSUInteger)3);
 	XCTAssertEqualObjects(cache[@1], @"one");
 	XCTAssertEqualObjects(cache[@2], @"two");
@@ -488,7 +488,7 @@ static BOOL TGTestOldFonts(UTF32Char c) {
 	XCTAssertEqualObjects(val1, @"one");
 
 	// Inserting 4th item must evict LRU (@2)
-	cache[@4] = @"four";
+	cache[@4] = (id)@"four";
 	XCTAssertEqual(cache.count, (NSUInteger)3);
 	XCTAssertNil(cache[@2]); // @2 evicted!
 	XCTAssertEqualObjects(cache[@1], @"one");
@@ -734,7 +734,7 @@ static BOOL tlOnlyRussia(UTF32Char a, UTF32Char b) {
 	// On host test environments without bundled UIAppFonts it may be nil,
 	// but when present or system-fallback it must have the requested size.
 	if (font) {
-		XCTAssertTrue(fabsf(font.pointSize - 16.0f) < 0.5f);
+		XCTAssertTrue(fabs(font.pointSize - 16.0) < 0.5);
 	}
 }
 

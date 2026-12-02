@@ -79,6 +79,17 @@ NSString *TGStatusTextFromTDStatus(NSDictionary *status){
 	return text;
 }
 
+BOOL TGStatusHiddenByMyPrivacy(NSDictionary *status) {
+	if (![status isKindOfClass:NSDictionary.class])
+		return NO;
+	NSString *kind = status[@"@type"];
+	if ([kind isEqualToString:@"userStatusRecently"] ||
+		[kind isEqualToString:@"userStatusLastWeek"] ||
+		[kind isEqualToString:@"userStatusLastMonth"])
+		return [status[@"by_my_privacy_settings"] boolValue];
+	return NO;
+}
+
 NSString *TGNetworkSubtitleForState(NSInteger state, NSString *text){
 	// These mirror the phrases TGClient.m maps out of updateConnectionState;
 	// the mapping lives here so every subtitle owner shows the same words.

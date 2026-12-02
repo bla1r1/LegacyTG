@@ -21,6 +21,9 @@ BOOL TGChecklistTaskDone(NSDictionary *task);
 /// Whether this account may tick and untick the checklist's tasks.
 BOOL TGChecklistCanToggle(NSDictionary *checklist);
 
+/// Whether this account may append new tasks to the checklist.
+BOOL TGChecklistCanAddTasks(NSDictionary *checklist);
+
 #ifdef __cplusplus
 }
 #endif

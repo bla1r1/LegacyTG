@@ -63,6 +63,8 @@ static NSString *TGStarsWithdrawalState(NSDictionary *state) {
 				// a Bot API charge's message count, a withdrawal's state.
 				@"isSubscription" : @([transaction[@"type"][@"subscription_period"] longLongValue] > 0),
 				@"requestCount" : @([transaction[@"type"][@"request_count"] longLongValue]),
+				@"commissionStarAmount" : TGAuditNumber(transaction[@"type"], @"commission_star_amount"),
+				@"viaOffer" : @([transaction[@"type"][@"via_offer"] boolValue]),
 				@"withdrawal" : TGStarsWithdrawalState(transaction[@"type"][@"withdrawal_state"]),
 			}];
 		}
@@ -96,6 +98,9 @@ static NSString *TGStarsWithdrawalState(NSDictionary *state) {
 				@"isExpiring" : @([subscription[@"is_expiring"] boolValue]),
 				@"period" : TGAuditNumber(subscription[@"pricing"], @"period"),
 				@"starCount" : TGAuditNumber(subscription[@"pricing"], @"star_count"),
+				@"invoiceLink" : TGAuditString(subscription[@"type"], @"invoice_link"),
+				@"isCanceledByBot" : @([subscription[@"type"][@"is_canceled_by_bot"] boolValue]),
+				@"canReuse" : @([subscription[@"type"][@"can_reuse"] boolValue]),
 				@"type" : TGAuditShortType(subscription[@"type"][@"@type"]),
 			}];
 		}

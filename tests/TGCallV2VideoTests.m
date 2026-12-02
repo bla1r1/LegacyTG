@@ -629,10 +629,10 @@ static TGVideoReorderResult reorderPush(TGVideoReorder *r, TGReorderLog *log, ui
 }
 
 - (void)testSendRateFollowsReportedLoss {
-    XCTAssertEqual(TGRateAfterLoss(300, 80, 350, 0), 325, @"under 2%: grow 8%");
+    XCTAssertEqual(TGRateAfterLoss(300, 80, 350, 0), 325, @"under 2%%: grow 8%%");
     XCTAssertEqual(TGRateAfterLoss(340, 80, 350, 0), 350, @"never past the ceiling");
-    XCTAssertEqual(TGRateAfterLoss(300, 80, 350, 20), 300, @"2-10%: hold");
-    XCTAssertEqual(TGRateAfterLoss(300, 80, 350, 64), 262, @"25% lost: down 12.5%");
+    XCTAssertEqual(TGRateAfterLoss(300, 80, 350, 20), 300, @"2-10%%: hold");
+    XCTAssertEqual(TGRateAfterLoss(300, 80, 350, 64), 262, @"25%% lost: down 12.5%%");
     XCTAssertEqual(TGRateAfterLoss(90, 80, 350, 255), 80, @"never under the floor");
 }
 

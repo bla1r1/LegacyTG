@@ -159,16 +159,18 @@ static const NSUInteger kPollOptionLength = 100;
 			TGLocalized(@"Answers appear in random order for each voter"), @"flip", TGIconTileCoral(), self.shuffle, ^(BOOL on){
 		weakSelf.shuffle = on;
 	})];
-	[settings addObject:TGSwitchInfoRow(TGLocalized(@"Set Correct Answer"),
-			TGLocalized(self.multiple ? @"Mark one or more options as the right answer"
-									  : @"Mark one option as the right answer"), @"poll", TGIconTileGold(), self.quiz, ^(BOOL on){
-		weakSelf.quiz = on;
-		if (on){
-			weakSelf.addingOptions = NO;
-			weakSelf.revoting = NO;
-		}
-		[weakSelf rebuild];
-	})];
+	if (!self.forceQuiz && !self.forceRegular){
+		[settings addObject:TGSwitchInfoRow(TGLocalized(@"Set Correct Answer"),
+				TGLocalized(self.multiple ? @"Mark one or more options as the right answer"
+										  : @"Mark one option as the right answer"), @"poll", TGIconTileGold(), self.quiz, ^(BOOL on){
+			weakSelf.quiz = on;
+			if (on){
+				weakSelf.addingOptions = NO;
+				weakSelf.revoting = NO;
+			}
+			[weakSelf rebuild];
+		})];
+	}
 	[sections addObject:TGSection(TGLocalized(@"SETTINGS"), nil, settings)];
 
 	if (self.quiz){
@@ -202,6 +204,21 @@ static const NSUInteger kPollOptionLength = 100;
 	else if (!isFilled && count > 1 && index + 2 == count && ![self.options.lastObject length])
 		[self.options removeLastObject];
 	[self rebuild];
+}
+
+- (void)setForceQuiz:(BOOL)forceQuiz {
+	_forceQuiz = forceQuiz;
+	if (forceQuiz){
+		_quiz = YES;
+		_addingOptions = NO;
+		_revoting = NO;
+	}
+}
+
+- (void)setForceRegular:(BOOL)forceRegular {
+	_forceRegular = forceRegular;
+	if (forceRegular)
+		_quiz = NO;
 }
 
 - (void)toggleCorrect:(NSUInteger)index {

@@ -49,12 +49,23 @@
 			return;
 		}
 		NSArray *slots = result[@"applied_slot_ids"];
+		NSArray *rawGiveaways = [result[@"prepaid_giveaways"] isKindOfClass:NSArray.class] ? result[@"prepaid_giveaways"] : @[];
+		NSMutableArray *giveaways = [NSMutableArray arrayWithCapacity:rawGiveaways.count];
+		for (NSDictionary *g in rawGiveaways) {
+			if (![g isKindOfClass:NSDictionary.class]) continue;
+			NSMutableDictionary *entry = [g mutableCopy];
+			entry[@"paymentDate"] = @([g[@"payment_date"] longLongValue]);
+			[giveaways addObject:entry];
+		}
 		if (completion)
 			completion(@{@"level" : TGAuditNumber(result, @"level"),
 						 @"boostCount" : TGAuditNumber(result, @"boost_count"),
 						 @"currentLevelBoostCount" : TGAuditNumber(result, @"current_level_boost_count"),
 						 @"nextLevelBoostCount" : TGAuditNumber(result, @"next_level_boost_count"),
 						 @"premiumMemberCount" : TGAuditNumber(result, @"premium_member_count"),
+						 @"premiumMemberPercentage" : TGAuditNumber(result, @"premium_member_percentage"),
+						 @"giftCodeBoostCount" : TGAuditNumber(result, @"gift_code_boost_count"),
+						 @"prepaidGiveaways" : giveaways,
 						 @"boostUrl" : TGAuditString(result, @"boost_url"),
 						 @"appliedSlotIds" : ([slots isKindOfClass:NSArray.class] ? slots : @[])}, nil);
 	}];
@@ -74,7 +85,12 @@
 						 @"minEmojiStatusBoostLevel" : TGAuditNumber(result, @"min_emoji_status_boost_level"),
 						 @"minCustomBackgroundBoostLevel" : TGAuditNumber(result, @"min_custom_background_boost_level"),
 						 @"minSpeechRecognitionBoostLevel" : TGAuditNumber(result, @"min_speech_recognition_boost_level"),
-						 @"minSponsoredMessageDisableBoostLevel" : TGAuditNumber(result, @"min_sponsored_message_disable_boost_level")}, nil);
+						 @"minSponsoredMessageDisableBoostLevel" : TGAuditNumber(result, @"min_sponsored_message_disable_boost_level"),
+						 @"minAutomaticTranslationBoostLevel" : TGAuditNumber(result, @"min_automatic_translation_boost_level"),
+						 @"minBackgroundCustomEmojiBoostLevel" : TGAuditNumber(result, @"min_background_custom_emoji_boost_level"),
+						 @"minChatThemeBackgroundBoostLevel" : TGAuditNumber(result, @"min_chat_theme_background_boost_level"),
+						 @"minCustomEmojiStickerSetBoostLevel" : TGAuditNumber(result, @"min_custom_emoji_sticker_set_boost_level"),
+						 @"minProfileBackgroundCustomEmojiBoostLevel" : TGAuditNumber(result, @"min_profile_background_custom_emoji_boost_level")}, nil);
 	}];
 }
 
@@ -96,9 +112,18 @@
 			completion(@{@"level" : TGAuditNumber(result, @"level"),
 						 @"storyPerDay" : TGAuditNumber(result, @"story_per_day_count"),
 						 @"customEmojiReactionCount" : TGAuditNumber(result, @"custom_emoji_reaction_count"),
+						 @"accentColorCount" : TGAuditNumber(result, @"accent_color_count"),
+						 @"profileAccentColorCount" : TGAuditNumber(result, @"profile_accent_color_count"),
+						 @"titleColorCount" : TGAuditNumber(result, @"title_color_count"),
+						 @"chatThemeBackgroundCount" : TGAuditNumber(result, @"chat_theme_background_count"),
 						 @"canSetEmojiStatus" : @([result[@"can_set_emoji_status"] boolValue]),
 						 @"canRecognizeSpeech" : @([result[@"can_recognize_speech"] boolValue]),
-						 @"canDisableSponsoredMessages" : @([result[@"can_disable_sponsored_messages"] boolValue])}, nil);
+						 @"canDisableSponsoredMessages" : @([result[@"can_disable_sponsored_messages"] boolValue]),
+						 @"canEnableAutomaticTranslation" : @([result[@"can_enable_automatic_translation"] boolValue]),
+						 @"canSetBackgroundCustomEmoji" : @([result[@"can_set_background_custom_emoji"] boolValue]),
+						 @"canSetCustomBackground" : @([result[@"can_set_custom_background"] boolValue]),
+						 @"canSetCustomEmojiStickerSet" : @([result[@"can_set_custom_emoji_sticker_set"] boolValue]),
+						 @"canSetProfileBackgroundCustomEmoji" : @([result[@"can_set_profile_background_custom_emoji"] boolValue])}, nil);
 	}];
 }
 

@@ -721,6 +721,87 @@ static BOOL TGStoreDataIsTGPattern(NSData *data) {
 	[self postChangedSoon];
 }
 
+- (id)colourForChatBackground:(NSDictionary *)chatBackground {
+	if (![chatBackground isKindOfClass:NSDictionary.class])
+		return nil;
+	NSDictionary *bg = [chatBackground[@"background"] isKindOfClass:NSDictionary.class]
+			? chatBackground[@"background"] : chatBackground;
+	NSDictionary *type = [bg[@"type"] isKindOfClass:NSDictionary.class] ? bg[@"type"] : nil;
+	if ([type[@"@type"] isEqualToString:@"backgroundTypeChatTheme"]) {
+		NSString *name = type[@"theme_name"];
+		if ([name isKindOfClass:NSString.class] && name.length)
+			return [self paletteForThemeNamed:name dark:NO][@"wallpaper"];
+	}
+	NSDictionary *fill = TGStoreFill(type[@"fill"]);
+	return [fill[@"colors"] firstObject];
+}
+
+- (id)wallpaperForChatBackground:(NSDictionary *)chatBackground
+							dark:(BOOL)dark
+							size:(CGSize)size {
+	if (![chatBackground isKindOfClass:NSDictionary.class] ||
+		size.width <= 0 || size.height <= 0)
+		return nil;
+	NSDictionary *bg = [chatBackground[@"background"] isKindOfClass:NSDictionary.class]
+			? chatBackground[@"background"] : chatBackground;
+	NSDictionary *type = [bg[@"type"] isKindOfClass:NSDictionary.class] ? bg[@"type"] : nil;
+	NSString *typeName = type[@"@type"];
+	if ([typeName isEqualToString:@"backgroundTypeChatTheme"]) {
+		NSString *name = type[@"theme_name"];
+		if ([name isKindOfClass:NSString.class] && name.length)
+			return [self wallpaperForThemeNamed:name dark:dark size:size];
+		return nil;
+	}
+	if ([typeName isEqualToString:@"backgroundTypeWallpaper"]) {
+		NSNumber *fileId = TGStoreFileIdFromDocument(bg[@"document"]);
+		if (!fileId)
+			return nil;
+		UIImage *cached = [_patternCache objectForKey:fileId];
+		if (cached)
+			return cached;
+		if (![_pendingWallpapers containsObject:fileId]) {
+			[_pendingWallpapers addObject:fileId];
+			__weak typeof(self) weakSelf = self;
+			[[TGDownloadStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+				dispatch_async(dispatch_get_main_queue(), ^{
+					TGChatThemeStore *me = weakSelf;
+					if (!me) return;
+					[me->_pendingWallpapers removeObject:fileId];
+					UIImage *img = path.length ? [[UIImage alloc] initWithContentsOfFile:path] : nil;
+					if (img) {
+						NSUInteger cost = (NSUInteger)(img.size.width * img.size.height * 4);
+						[me->_patternCache setObject:img forKey:fileId cost:cost];
+						[me postChangedSoon];
+					}
+				});
+			}];
+		}
+		return nil;
+	}
+	NSDictionary *fill = TGStoreFill(type[@"fill"]);
+	NSArray *colours = fill[@"colors"];
+	if (!colours.count)
+		return nil;
+	CGFloat screenScale = [UIScreen mainScreen].scale;
+	CGSize pixels = CGSizeMake(size.width * screenScale, size.height * screenScale);
+	NSString *key = [NSString stringWithFormat:@"chatbg|%@|%.0fx%.0f",
+			bg[@"id"] ?: @"", pixels.width, pixels.height];
+	UIImage *cached = [_wallpaperCache objectForKey:key];
+	if (cached)
+		return cached;
+	CGImageRef fillImage = TGPatternCreateFill(pixels, colours, fill[@"kind"],
+			[fill[@"angle"] doubleValue]);
+	UIImage *image = fillImage ? [UIImage imageWithCGImage:fillImage
+			scale:screenScale orientation:UIImageOrientationUp] : nil;
+	if (fillImage)
+		CGImageRelease(fillImage);
+	if (image) {
+		NSUInteger cost = (NSUInteger)(pixels.width * pixels.height * 4);
+		[_wallpaperCache setObject:image forKey:key cost:cost];
+	}
+	return image;
+}
+
 #else
 
 - (void)decodePatternAtPath:(NSString *)path fileId:(NSNumber *)fileId {
@@ -741,6 +822,20 @@ static BOOL TGStoreDataIsTGPattern(NSData *data) {
 								   dark:(BOOL)dark
 								   size:(CGSize)size {
 	(void)name;
+	(void)dark;
+	(void)size;
+	return nil;
+}
+
+- (id)colourForChatBackground:(NSDictionary *)chatBackground {
+	(void)chatBackground;
+	return nil;
+}
+
+- (id)wallpaperForChatBackground:(NSDictionary *)chatBackground
+							dark:(BOOL)dark
+							size:(CGSize)size {
+	(void)chatBackground;
 	(void)dark;
 	(void)size;
 	return nil;

@@ -1150,6 +1150,25 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)0);
 }
 
+- (void)testGroupCall_ScheduledVideoCall {
+	NSDictionary *row = mcRow(@609, @"groupCall", @{
+		@"groupCallId": @131,
+		@"isActive": @NO,
+		@"isVideo": @YES,
+		@"wasMissed": @NO,
+		@"duration": @0,
+		@"startDate": @1764684000,
+	});
+	TGMessageCard *card = TGMessageCardForRow(row);
+	XCTAssertTrue(card != nil);
+	XCTAssertEqualObjects(card.kicker, @"Video chat");
+	XCTAssertEqualObjects(card.title, @"Scheduled");
+	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)1);
+	XCTAssertTrue([card.lines[0] length] > 0);
+	XCTAssertTrue(card.buttonTitle == nil);
+	XCTAssertEqual(card.action, TGMessageCardActionNone);
+}
+
 #pragma mark - Story
 
 - (void)testStory_StandardStory {

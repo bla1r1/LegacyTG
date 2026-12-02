@@ -847,17 +847,23 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 
 		[me applyPostingRightsForGroup:isGroup channel:isChannel member:isMember];
 
-		if (isChannel){
+		if (isGroup || isChannel){
 			[[TGMessageStore shared] chatProfile:me.chatId completion:^(NSDictionary *info){
 				TGChatViewController *again = weakSelf;
 				if (!again || !info) return;
 				TGChatProfileMemo()[@(again.chatId)] = info;
-				int64_t linked = [info[@"linkedChatId"] longLongValue];
-				again.linkedChatId = linked;
-				again.directMessagesChatId = [info[@"directMessagesChatId"] longLongValue];
-				again.hasDirectMessages = [info[@"hasDirectMessages"] boolValue];
-				again.canManageDirectMessages = [info[@"canManageDirectMessages"] boolValue];
-				[again applyPostingRightsForGroup:YES channel:YES member:isMember];
+				again.streamStore.upgradedFromBasicGroupId = [info[@"upgradedFromBasicGroupId"] longLongValue];
+				(void)[info[@"hasPaidMediaAllowed"] boolValue];
+				(void)[info[@"hasForumSidebar"] boolValue];
+				again.streamStore.upgradedFromMaxMessageId = [info[@"upgradedFromMaxMessageId"] longLongValue];
+				if (isChannel) {
+					int64_t linked = [info[@"linkedChatId"] longLongValue];
+					again.linkedChatId = linked;
+					again.directMessagesChatId = [info[@"directMessagesChatId"] longLongValue];
+					again.hasDirectMessages = [info[@"hasDirectMessages"] boolValue];
+					again.canManageDirectMessages = [info[@"canManageDirectMessages"] boolValue];
+					[again applyPostingRightsForGroup:YES channel:YES member:isMember];
+				}
 			}];
 		}
 	}];
@@ -1718,6 +1724,38 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 				if (host)
 					[TGAlertSheet showMessage:@"An error occurred." title:@"Add an Option"
 									   inView:host];
+			});
+		}];
+	}];
+}
+
+- (void)checklistAddTaskTapped:(UIButton *)button {
+	UIView *view = button;
+	while (view && ![view isKindOfClass:TGBubbleCell.class])
+		view = view.superview;
+	TGBubbleCell *cell = (TGBubbleCell *)view;
+	NSIndexPath *path = cell ? [self.table indexPathForCell:cell] : nil;
+	if (!path || path.row >= (NSInteger)self.messages.count)
+		return;
+	int64_t messageId = [self.messages[path.row][@"id"] longLongValue];
+	if (!messageId)
+		return;
+	int64_t chatId = self.chatId;
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showInput:TGLocalized(@"Add a Task") message:nil placeholder:TGLocalized(@"Task")
+					   text:nil action:TGLocalized(@"Add") inView:self.view onSubmit:^(NSString *typed){
+		NSString *text = [typed stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+		if (!text.length)
+			return;
+		[[TGMessageStore shared] addChecklistTasks:@[text] toMessage:messageId inChat:chatId
+										completion:^(BOOL ok, NSString *error){
+			if (ok)
+				return;
+			dispatch_async(dispatch_get_main_queue(), ^{
+				UIView *host = weakSelf.view;
+				if (host)
+					[TGAlertSheet showMessage:(error.length ? error : @"An error occurred.")
+										title:TGLocalized(@"Add a Task") inView:host];
 			});
 		}];
 	}];

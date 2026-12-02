@@ -79,7 +79,7 @@ CGImageRef TGMediaVeilBlurCreate(CGImageRef image, CGFloat radius) {
 	                                         8,
 	                                         bytesPerRow,
 	                                         colorSpace,
-	                                         kCGImageAlphaPremultipliedLast);
+	                                         (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
 	CGColorSpaceRelease(colorSpace);
 
 	if (!ctx) {

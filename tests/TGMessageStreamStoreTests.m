@@ -133,4 +133,12 @@
 	XCTAssertFalse(store.reachedStart);
 }
 
+- (void)testUpgradedFromBasicGroupMetadataStored {
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	store.upgradedFromBasicGroupId = -100123;
+	store.upgradedFromMaxMessageId = 500;
+	XCTAssertEqual(store.upgradedFromBasicGroupId, (int64_t)-100123);
+	XCTAssertEqual(store.upgradedFromMaxMessageId, (int64_t)500);
+}
+
 @end

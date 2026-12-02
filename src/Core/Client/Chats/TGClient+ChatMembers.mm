@@ -199,18 +199,40 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 	   completion:^(NSDictionary *chat){
 		NSString *kind = chat[@"type"][@"@type"];
 		__block BOOL verified = NO;
+		__block int64_t botVerificationIconId = 0;
 		__block BOOL hasDM = NO;
 		__block BOOL adminDM = NO;
+		__block NSInteger boostLevel = 0;
+		__block BOOL hasLinkedChat = NO;
+		__block BOOL hasLocation = NO;
+		__block BOOL hasForumSidebar = NO;
 		__block NSString *username = @"";
 		void (^answer)(NSDictionary *) = ^(NSDictionary *full){
 			int64_t dmId = [full[@"direct_messages_chat_id"] longLongValue];
 			int64_t commId = [full[@"community_id"] longLongValue];
+			NSString *botVerification = [full[@"bot_verification"] isKindOfClass:NSDictionary.class]
+					? (full[@"bot_verification"][@"custom_description"][@"text"] ?: @"") : @"";
 			if (completion) completion(@{
 				@"description" : full[@"description"] ?: @"",
 				@"members"     : full[@"member_count"] ?: @0,
 				@"inviteLink"  : full[@"invite_link"][@"invite_link"] ?: @"",
 				@"online"      : online ?: @0,
 				@"verified"    : @(verified),
+				@"botVerification" : botVerification,
+				@"botVerificationIconId" : @(botVerificationIconId),
+				@"canSendGift" : full[@"can_send_gift"] ?: @NO,
+				@"boostLevel"  : @(boostLevel),
+				@"myBoostCount": full[@"my_boost_count"] ?: @0,
+				@"hasLinkedChat" : @(hasLinkedChat),
+				@"hasLocation" : @(hasLocation),
+				@"hasForumSidebar" : @(hasForumSidebar),
+				@"hasPaidMediaAllowed" : full[@"has_paid_media_allowed"] ?: @NO,
+				@"canGetRevenueStatistics" : full[@"can_get_revenue_statistics"] ?: @NO,
+				@"canGetStarRevenueStatistics" : full[@"can_get_star_revenue_statistics"] ?: @NO,
+				@"canEnablePaidMessages" : full[@"can_enable_paid_messages"] ?: @NO,
+				@"canEnablePaidReaction" : full[@"can_enable_paid_reaction"] ?: @NO,
+				@"upgradedFromBasicGroupId" : full[@"upgraded_from_basic_group_id"] ?: @0,
+				@"upgradedFromMaxMessageId" : full[@"upgraded_from_max_message_id"] ?: @0,
 				@"linkedChatId": full[@"linked_chat_id"] ?: @0,
 				@"directMessagesChatId": @(dmId),
 				@"communityId" : @(commId),
@@ -231,8 +253,13 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			[weakSelf request:@{@"@type" : @"getSupergroup", @"supergroup_id" : supergroupId}
 				   completion:^(NSDictionary *group){
 				verified = [group[@"verification_status"][@"is_verified"] boolValue];
+				botVerificationIconId = [group[@"verification_status"][@"bot_verification_icon_custom_emoji_id"] longLongValue];
 				hasDM = [group[@"has_direct_messages_group"] boolValue];
 				adminDM = [group[@"is_administered_direct_messages_group"] boolValue];
+				boostLevel = [group[@"boost_level"] integerValue];
+				hasLinkedChat = [group[@"has_linked_chat"] boolValue];
+				hasLocation = [group[@"has_location"] boolValue];
+				hasForumSidebar = [group[@"has_forum_sidebar"] boolValue];
 				NSArray *active = group[@"usernames"][@"active_usernames"];
 				if ([active isKindOfClass:NSArray.class] && [active.firstObject isKindOfClass:NSString.class])
 					username = active.firstObject;
@@ -251,7 +278,23 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 }
 
 - (BOOL)isChatMuted:(int64_t)chatId {
-	return [self.chatsById[@(chatId)][@"isMuted"] boolValue];
+	NSDictionary *info = self.chatsById[@(chatId)];
+	NSDictionary *ns = [info[@"notificationSettings"] isKindOfClass:NSDictionary.class]
+			? info[@"notificationSettings"] : nil;
+	if (ns) {
+		if ([ns[@"use_default_mute_for"] boolValue]) {
+			NSString *scope = [info[@"isGroup"] boolValue]
+					? ([info[@"isChannel"] boolValue]
+					   ? @"notificationSettingsScopeChannelChats"
+					   : @"notificationSettingsScopeGroupChats")
+					: @"notificationSettingsScopePrivateChats";
+			NSNumber *scopeMute = self.scopeMuteByType[scope];
+			if (scopeMute)
+				return [scopeMute integerValue] > 0;
+		}
+		return [ns[@"mute_for"] integerValue] > 0;
+	}
+	return [info[@"isMuted"] boolValue];
 }
 
 - (BOOL)chatIsSavedMessages:(int64_t)chatId {

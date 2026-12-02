@@ -52,6 +52,7 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 				@"@type"             : @"pollTypeQuiz",
 				@"correct_option_ids": @[@1],
 				@"explanation"       : @{@"@type" : @"formattedText", @"text" : @"Swift is newer."},
+				@"explanation_media" : @{@"@type" : @"messagePhoto", @"photo" : @{@"id" : @77}},
 			},
 			@"recent_voter_ids"      : @[
 				@{@"@type" : @"messageSenderUser", @"user_id" : @"42"},
@@ -73,6 +74,7 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 	XCTAssertTrue([poll[@"isQuiz"] boolValue]);
 	XCTAssertFalse([poll[@"allowsMultiple"] boolValue]);
 	XCTAssertEqual([poll[@"correctOption"] integerValue], (NSInteger)1);
+	XCTAssertEqualObjects(poll[@"explanationMedia"][@"@type"], @"messagePhoto");
 	XCTAssertEqualObjects(poll[@"explanation"], @"Swift is newer.");
 	XCTAssertEqual([poll[@"recentVoterIds"] count], (NSUInteger)1);
 	XCTAssertEqual([poll[@"recentVoterIds"][0] longLongValue], 42LL);

@@ -53,4 +53,17 @@ static NSDictionary *TPSLastRequest(NSString *type) {
 						  (@[ @1, @2 ]));
 }
 
+- (void)testNameColourUsesUpgradedGiftColors {
+	[TGClient shared].rawUsersById[@(888)] = @{
+		@"id" : @888,
+		@"upgraded_gift_colors" : @{
+			@"light_theme_accent_color" : @(0x123456),
+			@"dark_theme_accent_color" : @(0xABCDEF),
+		},
+	};
+	id colour = [[TGClient shared] nameColourForUser:888];
+	XCTAssertNotNil(colour);
+	[[TGClient shared].rawUsersById removeObjectForKey:@(888)];
+}
+
 @end

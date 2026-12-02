@@ -270,12 +270,14 @@ fetch, arm64 build, Crash reporting.
 
 - [x] `done` Animated gift artwork (`messageGift` / `messageUpgradedGift`)
   via `TGLottieView` in `TGMessageCardView`.
-- [ ] `partial` The story's own picture in its card, poll option media,
-  slot-machine reels, adding checklist tasks, call discard reasons, and
-  live-location heading and per-minute refresh.
-  Background live-location updates need iOS 9; iOS 7 kills them.
-- [ ] `planned` `chat.background`, gift counts and
-  `supergroupFullInfo.bot_verification` are returned by TDLib and never drawn.
+- [x] `done` The story's own picture in its card, poll option media /
+  `explanation_media`, slot-machine reels, adding checklist tasks inline,
+  call discard reasons, `messageVideoChatScheduled` start date, and
+  live-location heading arrow and per-minute foreground refresh.
+  Background live-location updates are gated to `Modern`+ (iOS 9+); iOS 7 kills them.
+- [x] `done` `chat.background` per-chat wallpaper and
+  `supergroupFullInfo.bot_verification` are parsed and rendered.
+  Gift counts on profile tabs remain gated by StoreKit/Stars.
 
 **Blocked by:** the flatten model drops the fields or the bubble has no slot
 for them; none needs a new request.

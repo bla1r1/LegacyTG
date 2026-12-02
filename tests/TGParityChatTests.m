@@ -762,4 +762,20 @@ static NSDictionary *TGProps(NSDictionary *extra) {
 	XCTAssertEqualObjects(TGChatDayTitle(now, now), @"Today");
 }
 
+- (void)testActionMenuProperties_ShareStoryOfferPaidAndEditSuggestedPost {
+	TGChatActionMenuContext ctx = TGMenuContext(NO, NO, NO);
+	TGChatActionMenuApplyProperties(&ctx, @{
+		@"@type" : @"messageProperties",
+		@"can_be_shared_in_story" : @YES,
+		@"can_add_offer" : @YES,
+		@"can_be_paid" : @YES,
+		@"can_edit_suggested_post_info" : @YES,
+	});
+	NSArray *actions = TGMenuActions(@{@"text" : @"Hello", @"service" : @NO}, ctx);
+	XCTAssertTrue([actions containsObject:@"Share to Story"]);
+	XCTAssertTrue([actions containsObject:@"Make Offer"]);
+	XCTAssertTrue([actions containsObject:@"Pay Suggested Post"]);
+	XCTAssertTrue([actions containsObject:@"Edit Suggested Post"]);
+}
+
 @end

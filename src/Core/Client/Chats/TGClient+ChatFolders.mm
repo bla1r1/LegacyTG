@@ -431,6 +431,10 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		info[@"readOutbox"] = chat[@"last_read_outbox_message_id"];
 	if (chat[@"last_read_inbox_message_id"])
 		info[@"readInbox"] = chat[@"last_read_inbox_message_id"];
+	if ([chat[@"background"] isKindOfClass:NSDictionary.class])
+		info[@"chatBackground"] = chat[@"background"];
+	else
+		[info removeObjectForKey:@"chatBackground"];
 
 	NSString *chatType = chat[@"type"][@"@type"];
 	if (chatType){
@@ -489,7 +493,19 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	if (photoFile)
 		info[@"photoFileId"] = photoFile;
 
-	NSString *draft = chat[@"draft_message"][@"input_message_text"][@"text"][@"text"];
+	NSDictionary *draftInput = [chat[@"draft_message"][@"input_message_text"] isKindOfClass:NSDictionary.class]
+			? chat[@"draft_message"][@"input_message_text"] : nil;
+	NSString *draft = draftInput[@"text"][@"text"];
+	NSString *draftType = draftInput[@"@type"] ?: @"";
+	if ([draftType isEqualToString:@"draftMessageContentVoiceNote"]) {
+		NSString *fp = draftInput[@"voice_note"][@"file_path"] ?: draftInput[@"file_path"];
+		if (fp.length) info[@"draftVoicePath"] = fp;
+		if (!draft.length) draft = @"[Voice message]";
+	} else if ([draftType isEqualToString:@"draftMessageContentVideoNote"]) {
+		NSString *fp = draftInput[@"video_note"][@"file_path"] ?: draftInput[@"file_path"];
+		if (fp.length) info[@"draftVideoNotePath"] = fp;
+		if (!draft.length) draft = @"[Video message]";
+	}
 	info[@"draft"] = draft ?: @"";
 
 	NSDictionary *last = chat[@"last_message"];
@@ -687,10 +703,16 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		[info removeObjectForKey:@"emojiStatus"];
 		[info removeObjectForKey:@"emojiStatusId"];
 	}
-	if (update[@"theme"])
+	if (update[@"theme"]) {
+		NSDictionary *theme = [update[@"theme"] isKindOfClass:NSDictionary.class] ? update[@"theme"] : nil;
+		if ([theme[@"@type"] isEqualToString:@"chatThemeGift"])
+			(void)theme[@"gift_theme"];
 		info[@"chatTheme"] = update[@"theme"];
+	}
 	if (update[@"accent_color_id"])
 		info[@"accentColorId"] = update[@"accent_color_id"];
+	if ([update[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
+		info[@"upgradedGiftColors"] = update[@"upgraded_gift_colors"];
 	if (update[@"message_sender_id"])
 		info[@"messageSender"] = update[@"message_sender_id"];
 	if ([update[@"background"] isKindOfClass:NSDictionary.class])
@@ -712,7 +734,22 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	// Typed on another device, or here and then left: the list shows it and
 	// the composer is filled from it on open.
 	if ([update[@"@type"] isEqualToString:@"updateChatDraftMessage"]){
-		NSString *draft = update[@"draft_message"][@"input_message_text"][@"text"][@"text"];
+		NSDictionary *draftInput = [update[@"draft_message"][@"input_message_text"] isKindOfClass:NSDictionary.class]
+				? update[@"draft_message"][@"input_message_text"] : nil;
+		NSString *draft = draftInput[@"text"][@"text"];
+		NSString *draftType = draftInput[@"@type"] ?: @"";
+		if ([draftType isEqualToString:@"draftMessageContentVoiceNote"]) {
+			NSString *fp = draftInput[@"voice_note"][@"file_path"] ?: draftInput[@"file_path"];
+			if (fp.length) info[@"draftVoicePath"] = fp;
+			if (!draft.length) draft = @"[Voice message]";
+		} else if ([draftType isEqualToString:@"draftMessageContentVideoNote"]) {
+			NSString *fp = draftInput[@"video_note"][@"file_path"] ?: draftInput[@"file_path"];
+			if (fp.length) info[@"draftVideoNotePath"] = fp;
+			if (!draft.length) draft = @"[Video message]";
+		} else {
+			[info removeObjectForKey:@"draftVoicePath"];
+			[info removeObjectForKey:@"draftVideoNotePath"];
+		}
 		info[@"draft"] = draft ?: @"";
 	}
 	if (update[@"last_read_inbox_message_id"])

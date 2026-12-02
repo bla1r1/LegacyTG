@@ -270,34 +270,46 @@ static const NSInteger kTGHistoryFromLastOffset = -1;
 	}];
 }
 
+NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user) {
+	if (![user isKindOfClass:NSDictionary.class])
+		return nil;
+	NSArray *active = [user[@"usernames"][@"active_usernames"] isKindOfClass:NSArray.class]
+			? user[@"usernames"][@"active_usernames"] : nil;
+	NSString *username = active.count ? active[0]
+			: ([user[@"username"] isKindOfClass:NSString.class] ? user[@"username"] : nil);
+	if (!username.length)
+		return nil;
+	NSString *first = [user[@"first_name"] isKindOfClass:NSString.class] ? user[@"first_name"] : @"";
+	NSString *last = [user[@"last_name"] isKindOfClass:NSString.class] ? user[@"last_name"] : @"";
+	NSString *name = [[NSString stringWithFormat:@"%@ %@", first, last]
+			stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+	if (!name.length)
+		name = username;
+	NSNumber *photoId = user[@"profile_photo"][@"small"][@"id"];
+	NSDictionary *type = [user[@"type"] isKindOfClass:NSDictionary.class] ? user[@"type"] : nil;
+	NSString *placeholder = [type[@"inline_query_placeholder"] isKindOfClass:NSString.class]
+			? type[@"inline_query_placeholder"] : @"";
+	NSMutableDictionary *entry = [NSMutableDictionary dictionaryWithDictionary:@{
+		@"id"                : user[@"id"] ?: @0,
+		@"username"          : username,
+		@"name"              : name,
+		@"inlinePlaceholder" : placeholder,
+		@"isInline"          : @([type[@"is_inline"] boolValue]),
+		@"needLocation"      : @([type[@"need_location"] boolValue]),
+	}];
+	if ([photoId isKindOfClass:NSNumber.class] && [photoId integerValue] > 0)
+		entry[@"photoFileId"] = photoId;
+	return entry;
+}
+
 - (void)recentInlineBots:(void (^)(NSArray *bots))completion {
 	[[TGClient shared] request:@{@"@type" : @"getRecentInlineBots"} completion:^(NSDictionary *result){
 		NSMutableArray *out = [NSMutableArray array];
 		NSArray *users = [result[@"users"] isKindOfClass:NSArray.class] ? result[@"users"] : nil;
 		for (NSDictionary *user in users) {
-			if (![user isKindOfClass:NSDictionary.class])
-				continue;
-			NSArray *active = [user[@"usernames"][@"active_usernames"] isKindOfClass:NSArray.class]
-					? user[@"usernames"][@"active_usernames"] : nil;
-			NSString *username = active.count ? active[0]
-					: ([user[@"username"] isKindOfClass:NSString.class] ? user[@"username"] : nil);
-			if (!username.length)
-				continue;
-			NSString *first = [user[@"first_name"] isKindOfClass:NSString.class] ? user[@"first_name"] : @"";
-			NSString *last = [user[@"last_name"] isKindOfClass:NSString.class] ? user[@"last_name"] : @"";
-			NSString *name = [[NSString stringWithFormat:@"%@ %@", first, last]
-					stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-			if (!name.length)
-				name = username;
-			NSNumber *photoId = user[@"profile_photo"][@"small"][@"id"];
-			NSMutableDictionary *entry = [NSMutableDictionary dictionaryWithDictionary:@{
-				@"id"       : user[@"id"] ?: @0,
-				@"username" : username,
-				@"name"     : name,
-			}];
-			if ([photoId isKindOfClass:NSNumber.class] && [photoId integerValue] > 0)
-				entry[@"photoFileId"] = photoId;
-			[out addObject:entry];
+			NSDictionary *entry = TGInlineBotEntryFromUser(user);
+			if (entry)
+				[out addObject:entry];
 		}
 		if (completion)
 			completion(out);

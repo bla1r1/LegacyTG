@@ -305,7 +305,7 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 			return;
 		}
 		NSDictionary *call = TGGCFlattenCall(result);
-		TGGCCalls(self)[@(groupCallId)] = call;
+		TGGCCalls([TGClient shared])[@(groupCallId)] = call;
 		if (completion) completion(call, nil);
 	}];
 }
@@ -1163,12 +1163,12 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 #pragma mark - state the screens read
 
 - (NSDictionary *)groupCallSnapshot:(int32_t)groupCallId {
-	NSDictionary *call = TGGCCalls(self)[@(groupCallId)];
+	NSDictionary *call = TGGCCalls([TGClient shared])[@(groupCallId)];
 	return [call isKindOfClass:NSDictionary.class] ? call : nil;
 }
 
 - (NSArray *)groupCallParticipantSnapshot:(int32_t)groupCallId {
-	NSMutableDictionary *rows = TGGCState(self)[@"participants"][@(groupCallId)];
+	NSMutableDictionary *rows = TGGCState([TGClient shared])[@"participants"][@(groupCallId)];
 	if (![rows isKindOfClass:NSDictionary.class] || !rows.count)
 		return @[];
 	NSArray *sorted = [[rows allValues] sortedArrayUsingComparator:
@@ -1179,7 +1179,7 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 }
 
 - (NSArray *)groupCallMessageSnapshot:(int32_t)groupCallId {
-	NSMutableArray *rows = TGGCState(self)[@"messages"][@(groupCallId)];
+	NSMutableArray *rows = TGGCState([TGClient shared])[@"messages"][@(groupCallId)];
 	return [rows isKindOfClass:NSArray.class] ? [rows copy] : @[];
 }
 
@@ -1198,7 +1198,7 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 	if (!callId)
 		return;
 	NSDictionary *flat = TGGCFlattenCall(call);
-	TGGCCalls(self)[@(callId)] = flat;
+	TGGCCalls([TGClient shared])[@(callId)] = flat;
 	[[NSNotificationCenter defaultCenter] postNotificationName:TGGroupCallChangedNotification
 			object:self userInfo:@{TGGroupCallIdKey : @(callId), TGGroupCallValueKey : flat}];
 }
@@ -1208,7 +1208,7 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 	NSDictionary *raw = TGGCDict(update[@"participant"]);
 	if (!callId || !raw.count)
 		return;
-	NSMutableDictionary *rows = TGGCParticipants(self, callId);
+	NSMutableDictionary *rows = TGGCParticipants([TGClient shared], callId);
 	NSDictionary *flat = TGGCFlattenParticipant([TGClient shared], raw);
 	NSString *key = flat[@"senderKey"];
 	BOOL removed = ![(NSString *)flat[@"order"] length];
@@ -1227,13 +1227,13 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 	NSArray *ids = TGGCArray(update[@"message_ids"]);
 	if (!callId || !ids.count)
 		return;
-	NSMutableArray *rows = TGGCMessages(self, callId);
+	NSMutableArray *rows = TGGCMessages([TGClient shared], callId);
 	NSSet *deleted = [NSSet setWithArray:ids];
 	NSMutableArray *kept = [NSMutableArray arrayWithCapacity:rows.count];
 	for (NSDictionary *row in rows)
 		if (![deleted containsObject:row[@"messageId"]])
 			[kept addObject:row];
-	[TGGCState(self)[@"messages"] setObject:kept forKey:@(callId)];
+	[TGGCState([TGClient shared])[@"messages"] setObject:kept forKey:@(callId)];
 	[[NSNotificationCenter defaultCenter] postNotificationName:
 			TGGroupCallMessagesChangedNotification object:self
 			userInfo:@{TGGroupCallIdKey : @(callId), TGGroupCallValueKey : ids}];
@@ -1259,7 +1259,7 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 	NSDictionary *message = TGGCDict(update[@"message"]);
 	if (!callId || !message.count)
 		return;
-	NSMutableArray *rows = TGGCMessages(self, callId);
+	NSMutableArray *rows = TGGCMessages([TGClient shared], callId);
 	NSDictionary *flat = TGGCFlattenMessage([TGClient shared], message);
 	int32_t messageId = [flat[@"messageId"] intValue];
 	if (!messageId)

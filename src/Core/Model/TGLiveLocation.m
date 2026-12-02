@@ -143,3 +143,18 @@ NSString *TGLiveLocationRadius(int64_t meters) {
 		return [NSString stringWithFormat:@"Alert within %lld km", tenths / 10];
 	return [NSString stringWithFormat:@"Alert within %lld.%lld km", tenths / 10, tenths % 10];
 }
+
+BOOL TGLiveLocationIsActive(NSDictionary *live, NSTimeInterval sentDate, NSTimeInterval now) {
+	NSDictionary *info = [live isKindOfClass:NSDictionary.class] ? live : nil;
+	if (!info)
+		return NO;
+	if ([info[@"isForever"] boolValue])
+		return YES;
+	double expiresIn = [info[@"expiresIn"] doubleValue];
+	if (expiresIn <= 0)
+		return NO;
+	double livePeriod = [info[@"livePeriod"] doubleValue];
+	if (livePeriod > 0 && sentDate + livePeriod - now <= 0)
+		return NO;
+	return YES;
+}

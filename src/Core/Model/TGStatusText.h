@@ -11,6 +11,10 @@
 /// Returns nil when the receiver's text should keep whatever it has.
 FOUNDATION_EXPORT NSString *TGStatusTextFromTDStatus(NSDictionary *status);
 
+/// YES when TDLib hid exact last-seen because of the viewer's own privacy
+/// (`by_my_privacy_settings` on userStatusRecently / LastWeek / LastMonth).
+FOUNDATION_EXPORT BOOL TGStatusHiddenByMyPrivacy(NSDictionary *status);
+
 /// userStatusOnline counts only until its `expires`; TDLib sends no update
 /// when that passes, so every reader asks with the clock.
 FOUNDATION_EXPORT BOOL TGUserStatusOnlineAt(NSDictionary *status, NSTimeInterval now);

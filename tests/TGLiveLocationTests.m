@@ -386,4 +386,14 @@ static NSString *llStatusWithLeft(double period, double left) {
 	XCTAssertEqualObjects(TGLiveLocationRadius(1050), @"Alert within 1.1 km");
 }
 
+#pragma mark - active
+
+- (void)testIsActive_RespectsPeriodAndForever {
+	XCTAssertFalse(TGLiveLocationIsActive(nil, 1000, 1010));
+	XCTAssertTrue(TGLiveLocationIsActive(@{@"isForever" : @YES}, 1000, 99999));
+	XCTAssertTrue(TGLiveLocationIsActive(@{@"expiresIn" : @300, @"livePeriod" : @900}, 1000, 1100));
+	XCTAssertFalse(TGLiveLocationIsActive(@{@"expiresIn" : @300, @"livePeriod" : @900}, 1000, 1900));
+	XCTAssertFalse(TGLiveLocationIsActive(@{@"expiresIn" : @0, @"livePeriod" : @900}, 1000, 1100));
+}
+
 @end

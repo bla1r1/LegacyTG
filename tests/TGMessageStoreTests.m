@@ -5,6 +5,8 @@
 // properties and callbacks the chat hands back.
 #import "TGTestRunner.h"
 #import "TGClient.h"
+
+FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 #import "TGClientInternal.h"
 #import "TGMessageStore.h"
 
@@ -200,6 +202,24 @@
 	XCTAssertNotNil(quote);
 	XCTAssertEqualObjects(quote[@"@type"], @"inputTextQuote");
 	XCTAssertEqualObjects(quote[@"text"][@"text"], @"quoted excerpt");
+}
+
+- (void)testInlineBotEntryReadsPlaceholderAndFlags {
+	NSDictionary *entry = TGInlineBotEntryFromUser(@{
+		@"id" : @901,
+		@"username" : @"gif",
+		@"first_name" : @"Tenor",
+		@"type" : @{
+			@"@type" : @"userTypeBot",
+			@"is_inline" : @YES,
+			@"need_location" : @YES,
+			@"inline_query_placeholder" : @"Search GIFs",
+		},
+	});
+	XCTAssertEqualObjects(entry[@"username"], @"gif");
+	XCTAssertEqualObjects(entry[@"inlinePlaceholder"], @"Search GIFs");
+	XCTAssertEqualObjects(entry[@"isInline"], @YES);
+	XCTAssertEqualObjects(entry[@"needLocation"], @YES);
 }
 
 @end

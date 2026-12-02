@@ -107,4 +107,25 @@
 	XCTAssertEqualObjects(c.chatsById[@(7)][@"action"], @"Ann: typing...");
 }
 
+- (void)testChatBackgroundStoredAndClearedFromChat {
+	TGClient *c = [TGClient shared];
+	NSDictionary *bg = @{
+		@"@type" : @"chatBackground",
+		@"background" : @{
+			@"@type" : @"background",
+			@"id" : @1001,
+			@"type" : @{
+				@"@type" : @"backgroundTypeFill",
+				@"fill" : @{@"@type" : @"backgroundFillSolid", @"color" : @(0x112233)},
+			},
+		},
+	};
+	[c mergeChat:@{@"id" : @(42), @"title" : @"Bg", @"background" : bg}];
+	NSDictionary *stored = [[TGChatListStore shared] chatBackgroundForChat:42];
+	XCTAssertEqualObjects(stored[@"background"][@"id"], @1001);
+
+	[c handleUpdate:@{@"@type" : @"updateChatBackground", @"chat_id" : @(42)}];
+	XCTAssertTrue([[TGChatListStore shared] chatBackgroundForChat:42] == nil);
+}
+
 @end

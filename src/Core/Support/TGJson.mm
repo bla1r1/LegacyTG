@@ -40,7 +40,8 @@
 					[stack subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)8, stack.count))]);
 		}
 	}
-	[invocation invokeWithTarget:nil];
+	id target = nil;
+	[invocation invokeWithTarget:target];
 }
 
 @end

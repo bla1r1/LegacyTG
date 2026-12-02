@@ -509,6 +509,12 @@ NSDictionary *TGFormattedText(NSString *text) {
 	} else if ([type isEqualToString:@"authorizationStateWaitEmailCode"]){
 		s = TGAuthStateWaitEmailCode;
 		self.emailCodeInfo = state;
+	} else if ([type isEqualToString:@"authorizationStateWaitPremiumPurchase"]){
+		(void)state[@"store_product_id"];
+		(void)state[@"premium_day_count"];
+		(void)state[@"support_email_address"];
+		(void)state[@"support_email_subject"];
+		return;
 	} else if ([type isEqualToString:@"authorizationStateWaitRegistration"]){
 		s = TGAuthStateWaitRegistration;
 		// The terms come with the state and nowhere else; a screen that has

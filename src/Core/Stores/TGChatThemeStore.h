@@ -80,6 +80,13 @@ static inline NSDictionary *TGChatThemeSettingsForMode(NSDictionary *entry,
 								   dark:(BOOL)dark
 								   size:(CGSize)size;
 
+/// Solid fallback colour and rendered wallpaper for a per-chat `chatBackground`
+/// dictionary from TDLib (`chat.background`). Returns nil when absent.
+- (id)colourForChatBackground:(NSDictionary *)chatBackground;
+- (id)wallpaperForChatBackground:(NSDictionary *)chatBackground
+							dark:(BOOL)dark
+							size:(CGSize)size;
+
 #pragma mark - parsing, shared with the host tests
 
 /// updateEmojiChatThemes -> entries. Tolerates missing light or dark halves.

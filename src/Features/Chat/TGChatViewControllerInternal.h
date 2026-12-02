@@ -219,6 +219,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, assign) NSTimeInterval liveLocationSince;
 @property (nonatomic, assign) BOOL liveLocationInFlight;
 @property (nonatomic, assign) NSInteger liveLocationRestarts;
+@property (nonatomic, strong) NSTimer *liveLocationRefreshTimer;
 @property (nonatomic, strong) UIImage *fullScreenImage;
 @property (nonatomic, strong) UIImageView *wallpaperView;
 @property (nonatomic, strong) UIButton *stickerButton;
@@ -657,6 +658,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)checklistTaskTapped:(UIButton *)taskRow;
 - (void)pollVoteTapped:(UIButton *)button;
 - (void)pollAddOptionTapped:(UIButton *)button;
+- (void)checklistAddTaskTapped:(UIButton *)button;
 - (void)pollFooterTapped:(UIButton *)button;
 /// The card button of a message row: open the person, chat, gift, story, game or giveaway.
 - (void)openCard:(TGMessageCard *)card ofMessage:(int64_t)messageId;

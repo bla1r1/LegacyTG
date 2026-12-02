@@ -161,5 +161,21 @@ extern NSString *const TGSendStoreCanRetryKey;
 				error:(NSString *)error
 			canRetry:(BOOL)canRetry
 			  chatId:(int64_t)chatId;
+- (NSArray *)attachmentMenuBots;
+- (void)toggleBotAddedToAttachmentMenu:(int64_t)botUserId
+								   add:(BOOL)add
+							completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)shareChatWithBotInChat:(int64_t)chatId
+					 messageId:(int64_t)messageId
+					  buttonId:(int32_t)buttonId
+				  sharedChatId:(int64_t)sharedChatId
+					 onlyCheck:(BOOL)onlyCheck
+					completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)shareUsersWithBotInChat:(int64_t)chatId
+					  messageId:(int64_t)messageId
+					   buttonId:(int32_t)buttonId
+				  sharedUserIds:(NSArray *)sharedUserIds
+					  onlyCheck:(BOOL)onlyCheck
+					 completion:(void (^)(BOOL ok, NSString *error))completion;
 
 @end

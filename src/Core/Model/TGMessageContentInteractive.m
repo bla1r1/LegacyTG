@@ -128,6 +128,7 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 	BOOL isQuiz = [type[@"@type"] isEqualToString:@"pollTypeQuiz"];
 	NSNumber *correctOption = @(-1);
 	NSString *explanation = @"";
+	NSDictionary *explanationMedia = nil;
 	if (isQuiz) {
 		// This schema lists correct answers as a vector; the first one is the
 		// option the quiz screen highlights. -1 stays for an unanswered poll.
@@ -135,6 +136,8 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 		if ([correctIds isKindOfClass:NSArray.class] && correctIds.count)
 			correctOption = TGInteractiveInt64([correctIds objectAtIndex:0]);
 		explanation = TGInteractiveText(type[@"explanation"]);
+		if ([type[@"explanation_media"] isKindOfClass:NSDictionary.class])
+			explanationMedia = type[@"explanation_media"];
 	}
 
 	// The order TDLib shuffled the options into for this account, the
@@ -171,6 +174,7 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 		@"description"    : TGInteractiveText(rawDescription),
 		@"correctOption"  : correctOption,
 		@"explanation"    : explanation,
+		@"explanationMedia": explanationMedia ?: [NSNull null],
 		@"recentVoterIds" : TGInteractiveUserIds(poll[@"recent_voter_ids"]),
 		@"openPeriod"     : TGInteractiveInt64(poll[@"open_period"]),
 		@"closeDate"      : TGInteractiveInt64(poll[@"close_date"]),

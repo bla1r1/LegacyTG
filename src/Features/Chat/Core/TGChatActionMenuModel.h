@@ -52,6 +52,10 @@ typedef struct {
 	BOOL canGetReadDate;
 	BOOL protectedByMe;
 	BOOL protectedByOther;
+	BOOL canShareInStory;
+	BOOL canAddOffer;
+	BOOL canBePaid;
+	BOOL canEditSuggestedPostInfo;
 } TGChatActionMenuContext;
 
 /// Where a held bubble of `bubble`'s size sits while its menu is open, as

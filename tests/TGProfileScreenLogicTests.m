@@ -39,8 +39,21 @@
 	XCTAssertNil(TGProfileSelectedTabKind(@"media", @[]));
 }
 
+- (void)testMediaSplitFilterAndMonthGrouping {
+	NSArray *items = @[
+		@{@"id" : @1, @"kind" : @"messagePhoto", @"date" : @1764684000},
+		@{@"id" : @2, @"kind" : @"messageVideo", @"date" : @1764684000},
+		@{@"id" : @3, @"kind" : @"messagePhoto", @"date" : @1700000000},
+	];
+	XCTAssertEqual(TGProfileMediaSplitFilter(items, 0).count, (NSUInteger)3);
+	XCTAssertEqual(TGProfileMediaSplitFilter(items, 1).count, (NSUInteger)2);
+	XCTAssertEqual(TGProfileMediaSplitFilter(items, 2).count, (NSUInteger)1);
+	NSArray *months = TGProfileGroupItemsByMonth(items);
+	XCTAssertEqual(months.count, (NSUInteger)2);
+}
+
 - (void)testTabs_GridOrList {
-	for (NSString *kind in @[@"media", @"stories", @"archive", @"gifts", @"gifs"])
+	for (NSString *kind in @[@"media", @"photos", @"videos", @"stories", @"archive", @"gifts", @"gifs"])
 		XCTAssertTrue(TGProfileTabIsGrid(kind), @"%@", kind);
 	for (NSString *kind in @[@"files", @"music", @"voice", @"links", @"groups", @"similar"])
 		XCTAssertFalse(TGProfileTabIsGrid(kind), @"%@", kind);

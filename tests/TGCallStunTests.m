@@ -236,7 +236,7 @@ static BOOL findAttr(NSData *msg, uint16_t wantType,
 
 - (void)testBindingResponse_TypeIs0101 {
     NSData *req  = [self makeFakeRequest];
-    NSData *addr = [self fakeSockaddrWithIP:@"1.2.3.4" port:54321];
+    NSData *addr = [self fakeSockaddrWithIP:"1.2.3.4" port:54321];
     NSData *resp = [TGCallStun bindingResponseTo:req password:@"ourpwd" fromAddress:addr];
     XCTAssertNotNil(resp);
     XCTAssertGreaterThanOrEqual(resp.length, 20u);
@@ -246,14 +246,14 @@ static BOOL findAttr(NSData *msg, uint16_t wantType,
 
 - (void)testBindingResponse_MagicCookie {
     NSData *req  = [self makeFakeRequest];
-    NSData *addr = [self fakeSockaddrWithIP:@"127.0.0.1" port:9999];
+    NSData *addr = [self fakeSockaddrWithIP:"127.0.0.1" port:9999];
     NSData *resp = [TGCallStun bindingResponseTo:req password:@"pw" fromAddress:addr];
     XCTAssertEqual(readU32BE((const uint8_t *)resp.bytes + 4), (uint32_t)0x2112A442);
 }
 
 - (void)testBindingResponse_SameTransactionId {
     NSData *req  = [self makeFakeRequest];
-    NSData *addr = [self fakeSockaddrWithIP:@"10.0.0.1" port:1234];
+    NSData *addr = [self fakeSockaddrWithIP:"10.0.0.1" port:1234];
     NSData *resp = [TGCallStun bindingResponseTo:req password:@"pw" fromAddress:addr];
     // Transaction ID is bytes [8..19] of the STUN header.
     XCTAssertEqual(memcmp((const uint8_t *)req.bytes + 8,
@@ -263,7 +263,7 @@ static BOOL findAttr(NSData *msg, uint16_t wantType,
 
 - (void)testBindingResponse_ContainsXorMappedAddress {
     NSData *req  = [self makeFakeRequest];
-    NSData *addr = [self fakeSockaddrWithIP:@"192.168.1.2" port:5000];
+    NSData *addr = [self fakeSockaddrWithIP:"192.168.1.2" port:5000];
     NSData *resp = [TGCallStun bindingResponseTo:req password:@"pw" fromAddress:addr];
 
     const uint8_t *val; uint16_t vlen;
@@ -274,7 +274,7 @@ static BOOL findAttr(NSData *msg, uint16_t wantType,
 
 - (void)testBindingResponse_ContainsMessageIntegrity {
     NSData *req  = [self makeFakeRequest];
-    NSData *addr = [self fakeSockaddrWithIP:@"1.1.1.1" port:80];
+    NSData *addr = [self fakeSockaddrWithIP:"1.1.1.1" port:80];
     NSData *resp = [TGCallStun bindingResponseTo:req password:@"mypwd" fromAddress:addr];
 
     const uint8_t *val; uint16_t vlen;
@@ -285,14 +285,14 @@ static BOOL findAttr(NSData *msg, uint16_t wantType,
 
 - (void)testBindingResponse_RecognisedByMessageTypeOf {
     NSData *req  = [self makeFakeRequest];
-    NSData *addr = [self fakeSockaddrWithIP:@"10.0.0.1" port:4444];
+    NSData *addr = [self fakeSockaddrWithIP:"10.0.0.1" port:4444];
     NSData *resp = [TGCallStun bindingResponseTo:req password:@"pw" fromAddress:addr];
     XCTAssertEqual([TGCallStun messageTypeOf:resp], 0x0101);
 }
 
 - (void)testBindingResponse_NilForTooShortRequest {
     NSData *tooShort = [NSData dataWithBytes:@"\x00\x01\x00\x00" length:4];
-    NSData *addr = [self fakeSockaddrWithIP:@"1.1.1.1" port:80];
+    NSData *addr = [self fakeSockaddrWithIP:"1.1.1.1" port:80];
     NSData *resp = [TGCallStun bindingResponseTo:tooShort password:@"pw" fromAddress:addr];
     XCTAssertNil(resp, @"must return nil for undersized request");
 }

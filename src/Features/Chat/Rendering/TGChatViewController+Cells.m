@@ -109,6 +109,29 @@ static char kTGReactionChipsShownKey;
 															 message:m
 															  layout:layout];
 	if (kind != TGMessageCellKindBubble) {
+		if (kind == TGMessageCellKindService) {
+			UIImageView *changeAvatar = (UIImageView *)[ready.contentView viewWithTag:0x9015];
+			if ([m[@"kind"] isEqualToString:@"messageChatChangePhoto"] &&
+				[m[@"photoId"] isKindOfClass:NSNumber.class]) {
+				if (!changeAvatar) {
+					changeAvatar = [[UIImageView alloc] initWithFrame:CGRectZero];
+					changeAvatar.tag = 0x9015;
+					changeAvatar.contentMode = UIViewContentModeScaleAspectFill;
+					changeAvatar.clipsToBounds = YES;
+					changeAvatar.layer.cornerRadius = TGHalf(TGMetricListAvatar);
+					[ready.contentView addSubview:changeAvatar];
+				}
+				CGFloat side = TGMetricListAvatar;
+				changeAvatar.frame = CGRectMake(
+						TGCenteredOrigin(ready.contentView.bounds.size.width, side),
+						CGRectGetMaxY(layout.bubbleFrame) + TGMetricPadSmall,
+						side, side);
+				changeAvatar.image = [self imageFor:m];
+				changeAvatar.hidden = NO;
+			} else {
+				changeAvatar.hidden = YES;
+			}
+		}
 		TGPerfReport("cell", [m[@"kind"] UTF8String], cellStart, 33.0);
 		return ready;
 	}
@@ -468,16 +491,28 @@ static char kTGReactionChipsShownKey;
 				key.frame = CGRectMake(c * (w + TGMetricBotButtonGap),
 						r * (TGMetricBotButtonHeight + TGMetricBotButtonGap), w, TGMetricBotButtonHeight);
 				key.tag = (NSInteger)(r * 16 + c);
-				key.backgroundColor = [theme cardBackgroundColour];
+				BOOL works = ![b[@"kind"] isEqualToString:@"unsupported"];
+				NSString *btnStyle = [b[@"style"] isKindOfClass:NSString.class] ? b[@"style"] : @"";
+				UIColor *bgColour = [theme cardBackgroundColour];
+				UIColor *fgColour = works ? [theme accentColour] : [theme secondaryTextColour];
+				if ([btnStyle isEqualToString:@"buttonStylePrimary"]) {
+					bgColour = [theme accentColour];
+					fgColour = [theme onAccentColour];
+				} else if ([btnStyle isEqualToString:@"buttonStyleDanger"]) {
+					bgColour = [theme destructiveColour];
+					fgColour = [theme onAccentColour];
+				} else if ([btnStyle isEqualToString:@"buttonStyleSuccess"]) {
+					bgColour = [theme onlineColour];
+					fgColour = [theme onAccentColour];
+				}
+				key.backgroundColor = bgColour;
 				key.layer.cornerRadius = TGMetricCornerSmall;
 				key.layer.borderWidth = TGMetricBorderWidth;
 				key.layer.borderColor = [theme separatorColour].CGColor;
 				key.titleLabel.font = TGFontCaptionStrong();
 				key.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-				BOOL works = ![b[@"kind"] isEqualToString:@"unsupported"];
 				[key setTitle:b[@"text"] forState:UIControlStateNormal];
-				[key setTitleColor:(works ? [theme accentColour] : [theme secondaryTextColour])
-						  forState:UIControlStateNormal];
+				[key setTitleColor:fgColour forState:UIControlStateNormal];
 				[key addTarget:self action:@selector(botButtonTapped:)
 			  forControlEvents:UIControlEventTouchUpInside];
 				[keys addSubview:key];
@@ -524,7 +559,9 @@ static char kTGReactionChipsShownKey;
 		[cell.bubble bringSubviewToFront:cell.viewsEye];
 	}
 
-	cell.time.text = hideStamp ? @"" : layout.stamp;
+	cell.time.text = hideStamp ? @"" : ([m[@"isEphemeral"] boolValue]
+			? [NSString stringWithFormat:@"%@ · %@", TGLocalized(@"Only you"), layout.stamp]
+			: layout.stamp);
 	cell.time.textColor = stampColour;
 	cell.time.textAlignment = NSTextAlignmentRight;
 	cell.time.frame = layout.timeFrame;

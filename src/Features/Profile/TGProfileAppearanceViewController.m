@@ -261,9 +261,27 @@ static const NSInteger kSwatchButtonTag = 8100;
 			swatchRows)];
 	if (self.tab == kTabProfile){
 		__weak typeof(self) weakSelf = self;
+		int64_t currentBgEmoji = self.profileBackgroundEmojiId;
+		NSString *bgEmojiText = currentBgEmoji > 0
+				? [NSString stringWithFormat:@"#%lld", currentBgEmoji] : TGLocalized(@"None");
 		[sections addObject:TGSection(nil, nil, @[
+			TGTapRow(TGLocalized(@"Background Emoji"), bgEmojiText, ^{
+				[TGAlertSheet showInput:TGLocalized(@"Background Emoji")
+								message:TGLocalized(@"Enter custom emoji ID or 0 to clear")
+							placeholder:@"0"
+								   text:(currentBgEmoji > 0 ? [NSString stringWithFormat:@"%lld", currentBgEmoji] : @"")
+								 action:TGLocalized(@"Set")
+								 inView:weakSelf.view
+							   onSubmit:^(NSString *typed){
+					int64_t eid = [typed longLongValue];
+					weakSelf.profileBackgroundEmojiId = eid;
+					weakSelf.profileChanged = YES;
+					[weakSelf rebuildSections];
+				}];
+			}),
 			TGCentredDestructiveRow(TGLocalized(@"Reset Profile Color"), ^{
 				weakSelf.pendingProfileId = -1;
+				weakSelf.profileBackgroundEmojiId = 0;
 				weakSelf.profileChanged = YES;
 				[weakSelf rebuildSections];
 			}),

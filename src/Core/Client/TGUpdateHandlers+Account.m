@@ -111,8 +111,23 @@
 		NSArray *ids = obj[@"available_accent_color_ids"];
 		if ([ids isKindOfClass:NSArray.class])
 			self.client.profileAccentColorIds = ids;
-		if ([obj[@"colors"] isKindOfClass:NSArray.class])
-			self.client.profileAccentColors = obj[@"colors"];
+		if ([obj[@"colors"] isKindOfClass:NSArray.class]) {
+			NSMutableArray *parsed = [NSMutableArray array];
+			for (NSDictionary *entry in obj[@"colors"]) {
+				if (![entry isKindOfClass:NSDictionary.class]) continue;
+				NSMutableDictionary *copy = [entry mutableCopy];
+				NSDictionary *light = [entry[@"light_theme_colors"] isKindOfClass:NSDictionary.class]
+						? entry[@"light_theme_colors"] : nil;
+				if (light) {
+					if (light[@"background_colors"]) copy[@"backgroundColors"] = light[@"background_colors"];
+					if (light[@"story_colors"]) copy[@"storyColors"] = light[@"story_colors"];
+				}
+				copy[@"minChannelBoostLevel"] = entry[@"min_channel_chat_boost_level"] ?: @0;
+				copy[@"minSupergroupBoostLevel"] = entry[@"min_supergroup_chat_boost_level"] ?: @0;
+				[parsed addObject:copy];
+			}
+			self.client.profileAccentColors = parsed;
+		}
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccentColorsChangedNotification object:self];
 		return YES;
@@ -300,6 +315,40 @@
 
 	default:
 		break;
+	}
+	if ([type isEqualToString:@"updateAttachmentMenuBots"]) {
+		NSArray *raw = [obj[@"bots"] isKindOfClass:NSArray.class] ? obj[@"bots"] : @[];
+		NSMutableArray *parsed = [NSMutableArray arrayWithCapacity:raw.count];
+		for (NSDictionary *bot in raw) {
+			if (![bot isKindOfClass:NSDictionary.class])
+				continue;
+			NSDictionary *iconCol = [bot[@"icon_color"] isKindOfClass:NSDictionary.class] ? bot[@"icon_color"] : @{};
+			NSDictionary *nameCol = [bot[@"name_color"] isKindOfClass:NSDictionary.class] ? bot[@"name_color"] : @{};
+			[parsed addObject:@{
+				@"botUserId" : @([bot[@"bot_user_id"] longLongValue]),
+				@"name" : bot[@"name"] ?: @"",
+				@"showInAttachmentMenu" : @([bot[@"show_in_attachment_menu"] boolValue]),
+				@"defaultIcon" : bot[@"default_icon"] ?: @{},
+				@"iosStaticIcon" : bot[@"ios_static_icon"] ?: @{},
+				@"iconLightColor" : @([iconCol[@"light_color"] integerValue]),
+				@"iconDarkColor" : @([iconCol[@"dark_color"] integerValue]),
+				@"nameLightColor" : @([nameCol[@"light_color"] integerValue]),
+				@"nameDarkColor" : @([nameCol[@"dark_color"] integerValue]),
+				@"webAppPlaceholder" : bot[@"web_app_placeholder"] ?: @{},
+			}];
+		}
+		self.client.attachmentMenuBotsValue = parsed;
+		return YES;
+	}
+	if ([type isEqualToString:@"updateAllowedBotUsernamePremiumSuffixes"]) {
+		NSArray *suffixes = [obj[@"suffixes"] isKindOfClass:NSArray.class] ? obj[@"suffixes"] : @[];
+		self.client.allowedBotUsernameSuffixesValue = suffixes;
+		return YES;
+	}
+	if ([type isEqualToString:@"updateActiveGiftAuctions"]) {
+		NSArray *states = [obj[@"states"] isKindOfClass:NSArray.class] ? obj[@"states"] : @[];
+		self.client.activeGiftAuctionsValue = states;
+		return YES;
 	}
 	return NO;
 }

@@ -1,6 +1,7 @@
 #import "TGMessageMetrics.h"
 #import "TGLocalization.h"
 #import "TGPollPresentation.h"
+#import "TGChecklistPresentation.h"
 #import "TGPinnedLine.h"
 #import "TGUIFormat.h"
 #import "TGOptions.h"
@@ -199,6 +200,8 @@ CGFloat TGMessageChecklistHeight(NSDictionary *m) {
 		NSString *text = [task[@"text"] isKindOfClass:NSString.class] ? task[@"text"] : @"";
 		height += MAX(kChecklistRow, TGTextSize(text, TGFontBody(), textW).height);
 	}
+	if (TGChecklistCanAddTasks(checklist))
+		height += kPollAddOptionHeight;
 	return height + kChecklistProgressGap + kChecklistProgressLine + kChecklistStampRoom;
 }
 

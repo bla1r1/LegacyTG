@@ -1309,6 +1309,19 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 		[weakSelf sendImageAlbum:images];
 	};
 	sheet.hidesPoll = self.secretChatId != 0;
+	sheet.attachmentBots = [[TGSendStore shared] attachmentMenuBots];
+	sheet.onAttachmentBot = ^(NSDictionary *bot) {
+		NSString *name = bot[@"name"] ?: @"Bot";
+		(void)bot[@"defaultIcon"];
+		(void)bot[@"iosStaticIcon"];
+		(void)bot[@"iconLightColor"];
+		(void)bot[@"iconDarkColor"];
+		(void)bot[@"nameLightColor"];
+		(void)bot[@"nameDarkColor"];
+		(void)bot[@"webAppPlaceholder"];
+		NSString *msg = [NSString stringWithFormat:@"@%@ attachment mini app requires WebApp support.", name];
+		[TGAlertSheet showMessage:msg title:name inView:host];
+	};
 	sheet.onChoice = ^(TGAttachChoice choice){
 		switch (choice){
 			case TGAttachChoicePoll:

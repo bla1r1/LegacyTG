@@ -41,6 +41,8 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 	BOOL _reachedStart;
 	BOOL _loadingNewer;
 	BOOL _reachedEnd;
+	BOOL _migratingToBasicGroup;
+	int64_t _oldestMigratedMessageId;
 }
 @end
 
@@ -260,24 +262,46 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 		if (completion) completion(NO);
 		return;
 	}
-	int64_t from = self.oldestMessageId;
+	int64_t targetChat = _migratingToBasicGroup ? self.upgradedFromBasicGroupId : chatId;
+	int64_t from = _migratingToBasicGroup ? _oldestMigratedMessageId : self.oldestMessageId;
 	if (!from){
 		_reachedStart = YES;
 		if (completion) completion(NO);
 		return;
 	}
 	_loadingOlder = YES;
-	[[TGMessageStore shared] historyForChat:chatId fromMessageId:from limit:limit
+	[[TGMessageStore shared] historyForChat:targetChat fromMessageId:from limit:limit
 								 completion:^(NSArray *older){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			_loadingOlder = NO;
 			if (!older.count){
+				if (!_migratingToBasicGroup && self.upgradedFromBasicGroupId != 0 &&
+					self.upgradedFromMaxMessageId > 0) {
+					_migratingToBasicGroup = YES;
+					_oldestMigratedMessageId = self.upgradedFromMaxMessageId + 1;
+					[self loadOlderInChat:chatId limit:limit completion:completion];
+					return;
+				}
 				_reachedStart = YES;
 				if (completion) completion(NO);
 				return;
 			}
+			if (_migratingToBasicGroup) {
+				int64_t minId = [older.firstObject[@"id"] longLongValue];
+				if (minId > 0) _oldestMigratedMessageId = minId;
+			}
 			NSUInteger added = [self prependOlderMessages:older];
-			if (!added) _reachedStart = YES;
+			if (!added && !_migratingToBasicGroup) {
+				if (self.upgradedFromBasicGroupId != 0 && self.upgradedFromMaxMessageId > 0) {
+					_migratingToBasicGroup = YES;
+					_oldestMigratedMessageId = self.upgradedFromMaxMessageId + 1;
+					[self loadOlderInChat:chatId limit:limit completion:completion];
+					return;
+				}
+				_reachedStart = YES;
+			} else if (!added) {
+				_reachedStart = YES;
+			}
 			if (completion) completion(added > 0);
 		});
 	}];

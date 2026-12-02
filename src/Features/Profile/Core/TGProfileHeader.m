@@ -21,7 +21,7 @@
 		if (!self.onSearchTapped)
 			[tiles addObject:@{@"glyph" : @"chat", @"title" : @"Message",
 					@"key" : @"message"}];
-		if (self.canCall && !self.isBot)
+		if ((self.canCall || self.hasPrivateCalls) && !self.isBot)
 			[tiles addObject:@{@"glyph" : @"call", @"title" : @"call",
 					@"key" : @"call"}];
 		if (self.canCall && self.canVideoCall && !self.isBot &&

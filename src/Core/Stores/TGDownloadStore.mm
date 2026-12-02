@@ -614,4 +614,8 @@ static void TGGenerationProgress(NSMutableDictionary *pending, NSInteger fileId,
 		[self handleFileGenerationStop:update];
 }
 
+- (int64_t)totalDownloadSize {
+	return [TGClient shared].fileDownloadsTotalSizeValue;
+}
+
 @end

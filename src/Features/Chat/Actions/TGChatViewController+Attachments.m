@@ -1,4 +1,5 @@
 #import "TGChatViewControllerInternal.h"
+#import "TGDevice.h"
 #import "TGForwardPicker.h"
 #import "TGPopupMenu.h"
 #import "TGStyle.h"
@@ -88,6 +89,9 @@
 - (void)startLocationUpdates {
 	if ([self.locationManager respondsToSelector:@selector(requestWhenInUseAuthorization)])
 		[self.locationManager requestWhenInUseAuthorization];
+	if (self.liveLocationSeconds > 0 && [TGDevice tier] >= TGDeviceTierModern &&
+		[self.locationManager respondsToSelector:@selector(setAllowsBackgroundLocationUpdates:)])
+		[(id)self.locationManager setAllowsBackgroundLocationUpdates:YES];
 	[self.locationManager startUpdatingLocation];
 }
 

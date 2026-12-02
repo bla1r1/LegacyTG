@@ -398,7 +398,15 @@ static NSArray *TGAccentIdsOrDefault(NSArray *ids) {
 }
 
 - (UIColor *)nameColourForUser:(int64_t)userId {
-	NSNumber *accent = [TGClient shared].rawUsersById[@(userId)][@"accent_color_id"];
+	NSDictionary *raw = [TGClient shared].rawUsersById[@(userId)];
+	NSDictionary *gift = [raw[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class]
+			? raw[@"upgraded_gift_colors"] : nil;
+	if (gift) {
+		NSNumber *rgb = gift[@"light_theme_accent_color"] ?: gift[@"dark_theme_accent_color"];
+		if ([rgb isKindOfClass:NSNumber.class])
+			return TGColourFromRGB([rgb unsignedIntValue]);
+	}
+	NSNumber *accent = raw[@"accent_color_id"];
 	UIColor *chosen = [accent isKindOfClass:NSNumber.class]
 			? TGColourAccentName(accent.integerValue, [TGClient shared].accentColors, NO) : nil;
 	return chosen ?: TGColourPeerName(userId, NO);

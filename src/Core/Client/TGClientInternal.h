@@ -81,6 +81,7 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 /// public surface reads it; the setter rebuilds it so one switch does not
 /// clear the sources this screen does not show.
 @property (nonatomic, copy) NSDictionary *reactionNotificationSettingsValue;
+@property (nonatomic, strong) NSMutableDictionary *scopeMuteByType;
 /// Free voice transcriptions left this week (updateSpeechRecognitionTrial);
 /// nil until TDLib says.
 @property (nonatomic, strong) NSNumber *speechTrialLeftValue;
@@ -172,6 +173,10 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 @property (nonatomic, assign) int64_t ownedStarCountValue;
 @property (nonatomic, strong) NSMutableDictionary *chatRevenueAmountByChat;
 @property (nonatomic, strong) NSMutableDictionary *starRevenueStatusByOwner;
+@property (nonatomic, strong) NSArray *attachmentMenuBotsValue;
+@property (nonatomic, assign) int64_t fileDownloadsTotalSizeValue;
+@property (nonatomic, strong) NSArray *allowedBotUsernameSuffixesValue;
+@property (nonatomic, strong) NSArray *activeGiftAuctionsValue;
 /// Text composition styles arrive whole in updateTextCompositionStyles and
 /// change only through the seven calls in TGClient+TextStyles. The manager
 /// and the composer read this one list.

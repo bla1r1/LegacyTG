@@ -49,3 +49,9 @@ BOOL TGChecklistCanToggle(NSDictionary *checklist) {
 		return NO;
 	return TGChecklistBool(checklist[@"canMarkTasksAsDone"]);
 }
+
+BOOL TGChecklistCanAddTasks(NSDictionary *checklist) {
+	if (![checklist isKindOfClass:NSDictionary.class])
+		return NO;
+	return TGChecklistBool(checklist[@"canAddTasks"]);
+}

@@ -137,4 +137,19 @@ static NSDictionary *offlineDays(NSInteger days){
 	XCTAssertEqual(TGUStoryRing(@{ @"@type" : @"activeStoryStateLive" }), 2);
 }
 
+- (void)testHiddenByMyPrivacySettings {
+	XCTAssertTrue(TGStatusHiddenByMyPrivacy(@{
+		@"@type" : @"userStatusRecently", @"by_my_privacy_settings" : @YES
+	}));
+	XCTAssertTrue(TGStatusHiddenByMyPrivacy(@{
+		@"@type" : @"userStatusLastWeek", @"by_my_privacy_settings" : @YES
+	}));
+	XCTAssertTrue(TGStatusHiddenByMyPrivacy(@{
+		@"@type" : @"userStatusLastMonth", @"by_my_privacy_settings" : @YES
+	}));
+	XCTAssertFalse(TGStatusHiddenByMyPrivacy(@{
+		@"@type" : @"userStatusRecently", @"by_my_privacy_settings" : @NO
+	}));
+}
+
 @end

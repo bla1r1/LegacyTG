@@ -414,6 +414,10 @@ void TGChatActionMenuApplyProperties(TGChatActionMenuContext *context,
 	context->canGetReadDate = [properties[@"can_get_read_date"] boolValue];
 	context->protectedByMe = [properties[@"has_protected_content_by_current_user"] boolValue];
 	context->protectedByOther = [properties[@"has_protected_content_by_other_user"] boolValue];
+	context->canShareInStory = [properties[@"can_be_shared_in_story"] boolValue];
+	context->canAddOffer = [properties[@"can_add_offer"] boolValue];
+	context->canBePaid = [properties[@"can_be_paid"] boolValue];
+	context->canEditSuggestedPostInfo = [properties[@"can_edit_suggested_post_info"] boolValue];
 }
 
 BOOL TGDeleteLosesPaidPostStars(NSArray<NSDictionary *> *messages, BOOL revoke,
@@ -500,6 +504,9 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 		add(TGLocalized(@"Search by Hashtag"), @"Search by Hashtag", @"data", NO);
 	if (bodyText && context.canTranslate)
 		add(TGLocalized(@"Translate"), @"Translate", @"edit", NO);
+	if (bodyText && [message[@"summaryLanguageCode"] isKindOfClass:NSString.class] &&
+		[message[@"summaryLanguageCode"] length] > 0)
+		add(TGLocalized(@"Summarize"), @"Summarize", @"edit", NO);
 
 	// The discussion row sits where official puts View Replies: after the
 	// text/media verbs, before Edit.
@@ -568,6 +575,14 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 
 	if (saveable && !service)
 		add(TGLocalized(@"Forward"), @"Forward", @"forward", NO);
+	if (context.canShareInStory && !service)
+		add(TGLocalized(@"Repost to Story"), @"Share to Story", @"story", NO);
+	if (context.canAddOffer && !service)
+		add(TGLocalized(@"Make Offer"), @"Make Offer", @"star", NO);
+	if (context.canBePaid && !service)
+		add(TGLocalized(@"Pay"), @"Pay Suggested Post", @"star", NO);
+	if (context.canEditSuggestedPostInfo && !service)
+		add(TGLocalized(@"Edit Suggested Post"), @"Edit Suggested Post", @"edit", NO);
 
 	// Report and its two siblings share official's Report position.
 	if (context.canReport && !context.mine && !service){

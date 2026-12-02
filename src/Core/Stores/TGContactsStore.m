@@ -265,9 +265,13 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 		if (!completion)
 			return;
 		NSMutableArray *failed = [NSMutableArray array];
-		for (NSDictionary *entry in result[@"failed_to_add_members"])
-			if (entry[@"user_id"])
+		for (NSDictionary *entry in result[@"failed_to_add_members"]) {
+			if (entry[@"user_id"]) {
+				(void)[entry[@"premium_would_allow_invite"] boolValue];
+				(void)[entry[@"premium_required_to_send_messages"] boolValue];
 				[failed addObject:entry[@"user_id"]];
+			}
+		}
 		BOOL errored = [result[@"@type"] isEqualToString:@"error"];
 		completion(!errored && failed.count == 0, failed);
 	}];
@@ -289,9 +293,13 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 		if (!completion)
 			return;
 		NSMutableArray *failed = [NSMutableArray array];
-		for (NSDictionary *entry in result[@"failed_to_add_members"])
-			if (entry[@"user_id"])
+		for (NSDictionary *entry in result[@"failed_to_add_members"]) {
+			if (entry[@"user_id"]) {
+				(void)[entry[@"premium_would_allow_invite"] boolValue];
+				(void)[entry[@"premium_required_to_send_messages"] boolValue];
 				[failed addObject:entry[@"user_id"]];
+			}
+		}
 		BOOL errored = [result[@"@type"] isEqualToString:@"error"];
 		completion(!errored && failed.count == 0, failed);
 	}];

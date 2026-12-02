@@ -253,6 +253,42 @@ NSArray *TGProfileUserInfoRows(NSDictionary *info) {
 	else if (isBot && [info[@"botCanJoinGroups"] boolValue])
 		[rows addObject:@{@"kind" : @"addBotToChat", @"label" : @"", @"value" : @"Add to Group or Channel"}];
 
+	NSDictionary *editLinks = [info[@"botEditLinks"] isKindOfClass:NSDictionary.class]
+			? info[@"botEditLinks"] : nil;
+	if (isBot && ([editLinks[@"settings"] length] || [editLinks[@"description"] length] ||
+				  [editLinks[@"commands"] length] || [editLinks[@"media"] length])) {
+		[rows addObject:@{@"kind" : @"editBot", @"label" : @"", @"value" : TGLocalized(@"Edit Bot")}];
+	}
+	if (isBot && [info[@"botHasMediaPreviews"] boolValue])
+		[rows addObject:@{@"kind" : @"botPreviews", @"label" : @"", @"value" : TGLocalized(@"Media Previews")}];
+	if (isBot && [info[@"botVerificationParams"] isKindOfClass:NSDictionary.class]) {
+		NSDictionary *vp = info[@"botVerificationParams"];
+		NSString *org = TGProfileTrimmed(vp[@"organization_name"]) ?: @"";
+		if (org.length)
+			[rows addObject:@{@"kind" : @"verifyAccounts", @"label" : TGLocalized(@"Verifier"), @"value" : org}];
+	}
+	if (isBot && [info[@"botCanGetRevenueStatistics"] boolValue])
+		[rows addObject:@{@"kind" : @"botRevenue", @"label" : @"", @"value" : TGLocalized(@"Revenue")}];
+	NSDictionary *botFlags = [info[@"botFlags"] isKindOfClass:NSDictionary.class] ? info[@"botFlags"] : nil;
+	if (isBot && [botFlags[@"canBeAddedToAttachmentMenu"] boolValue]) {
+		BOOL added = [info[@"addedToAttachmentMenu"] boolValue];
+		[rows addObject:@{@"kind" : @"attachmentMenu", @"label" : @"",
+				@"value" : TGLocalized(added ? @"Remove from Attachment Menu" : @"Add to Attachment Menu")}];
+	}
+	NSDictionary *giftTypes = [info[@"acceptedGiftTypes"] isKindOfClass:NSDictionary.class]
+			? info[@"acceptedGiftTypes"] : nil;
+	if (giftTypes.count && [info[@"canSendGift"] boolValue]) {
+		NSMutableArray *parts = [NSMutableArray array];
+		if ([giftTypes[@"unlimitedGifts"] boolValue]) [parts addObject:@"Unlimited"];
+		if ([giftTypes[@"limitedGifts"] boolValue]) [parts addObject:@"Limited"];
+		if ([giftTypes[@"upgradedGifts"] boolValue]) [parts addObject:@"Upgraded"];
+		if ([giftTypes[@"premiumSubscription"] boolValue]) [parts addObject:@"Premium"];
+		if ([giftTypes[@"giftsFromChannels"] boolValue]) [parts addObject:@"Channels"];
+		if (parts.count)
+			[rows addObject:@{@"kind" : @"acceptedGifts", @"label" : TGLocalized(@"Accepted Gifts"),
+					@"value" : [parts componentsJoinedByString:@", "]}];
+	}
+
 	// A bot with an open affiliate program offers it, with the commission
 	// (PeerInfoProfileItems.swift, InfoSection.botAffiliateProgram).
 	NSInteger permille = [info[@"affiliatePermille"] integerValue];
@@ -302,6 +338,17 @@ NSArray *TGProfileGroupInfoRows(NSDictionary *info) {
 			@"value" : description,
 		}];
 	}
+
+	NSString *verification = TGProfileTrimmed(info[@"botVerification"]);
+	if (verification.length)
+		[rows addObject:@{@"kind" : @"verification", @"label" : @"", @"value" : verification}];
+
+	NSInteger boostLevel = [info[@"boostLevel"] integerValue];
+	if (boostLevel > 0)
+		[rows addObject:@{@"kind" : @"boosts", @"label" : TGLocalized(@"Boosts"),
+				@"value" : [NSString stringWithFormat:@"Level %ld", (long)boostLevel]}];
+	if ([info[@"canGetRevenueStatistics"] boolValue])
+		[rows addObject:@{@"kind" : @"botRevenue", @"label" : @"", @"value" : TGLocalized(@"Revenue")}];
 
 	BOOL canManage = [info[@"canManage"] boolValue];
 	BOOL isChannel = [info[@"isChannel"] boolValue];

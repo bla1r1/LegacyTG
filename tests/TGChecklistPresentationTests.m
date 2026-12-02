@@ -143,4 +143,12 @@ static NSDictionary *clChecklist(NSArray *tasks) {
 	XCTAssertFalse(TGChecklistCanToggle(list));
 }
 
+- (void)testCanAddTasks_RespectsCanAddTasksFlag {
+	XCTAssertTrue(TGChecklistCanAddTasks(@{@"canAddTasks" : @YES}));
+	XCTAssertTrue(TGChecklistCanAddTasks(@{@"canAddTasks" : @"true"}));
+	XCTAssertFalse(TGChecklistCanAddTasks(@{@"canAddTasks" : @NO}));
+	XCTAssertFalse(TGChecklistCanAddTasks(@{@"othersCanAddTasks" : @YES}));
+	XCTAssertFalse(TGChecklistCanAddTasks(nil));
+}
+
 @end

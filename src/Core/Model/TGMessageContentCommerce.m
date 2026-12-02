@@ -270,6 +270,12 @@ NSDictionary *TGFlattenCommerceContent(NSDictionary *content) {
 			@"wasConverted"      : TGCBool(content[@"was_converted"]),
 			@"wasUpgraded"       : TGCBool(content[@"was_upgraded"]),
 			@"sellStarCount"     : TGCNumber(content[@"sell_star_count"]),
+			@"isFromAuction"     : TGCBool(content[@"is_from_auction"]),
+			@"isPrepaidUpgrade"  : TGCBool(content[@"is_prepaid_upgrade"]),
+			@"isUpgradeSeparate" : TGCBool(content[@"is_upgrade_separate"]),
+			@"prepaidUpgradeHash": TGCString(content[@"prepaid_upgrade_hash"]),
+			@"prepaidUpgradeStarCount" : TGCNumber(content[@"prepaid_upgrade_star_count"]),
+			@"upgradedReceivedGiftId"  : TGCString(content[@"upgraded_received_gift_id"]),
 		}};
 	}
 
@@ -293,6 +299,12 @@ NSDictionary *TGFlattenCommerceContent(NSDictionary *content) {
 			@"isSaved"             : TGCBool(content[@"is_saved"]),
 			@"canBeTransferred"    : TGCBool(content[@"can_be_transferred"]),
 			@"wasTransferred"      : TGCBool(content[@"was_transferred"]),
+			@"craftDate"           : TGCNumber(content[@"craft_date"]),
+			@"dropOriginalDetailsStarCount" : TGCNumber(content[@"drop_original_details_star_count"]),
+			@"exportDate"          : TGCNumber(content[@"export_date"]),
+			@"nextResaleDate"      : TGCNumber(content[@"next_resale_date"]),
+			@"nextTransferDate"    : TGCNumber(content[@"next_transfer_date"]),
+			@"transferStarCount"   : TGCNumber(content[@"transfer_star_count"]),
 		}};
 	}
 

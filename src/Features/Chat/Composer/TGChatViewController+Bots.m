@@ -10,6 +10,8 @@
 #import "TGForwardPicker.h"
 #import "TGPresent.h"
 #import "TGMediaStore.h"
+#import "TGPollComposeViewController.h"
+#import "TGUserPickerViewController.h"
 
 @implementation TGChatViewController (Bots)
 
@@ -312,6 +314,7 @@
 			key.layer.borderWidth = TGMetricBorderWidth;
 			key.layer.borderColor = [theme separatorColour].CGColor;
 			key.titleLabel.font = TGFontBody();
+			key.tag = (NSInteger)(r * 64 + c);
 			[key setTitle:row[c] forState:UIControlStateNormal];
 			[key setTitleColor:[theme primaryTextColour] forState:UIControlStateNormal];
 			[key addTarget:self action:@selector(botKeyTapped:) forControlEvents:UIControlEventTouchUpInside];
@@ -344,12 +347,100 @@
 }
 
 /// A key sends its own label, which is the whole protocol of a reply
-/// keyboard. A one-time keyboard folds away after one key.
+/// keyboard. Request buttons (poll, chat, users, managed bot) open their
+/// native picker/composer. A one-time keyboard folds away after one key.
 - (void)botKeyTapped:(UIButton *)key {
-	NSString *text = key.currentTitle;
-	if (!text.length)
-		return;
-	[[TGSendStore shared] sendText:text toChat:self.chatId thread:self.threadId];
+	NSArray *specs = [self.replyKeyboard[@"buttonSpecs"] isKindOfClass:NSArray.class]
+			? self.replyKeyboard[@"buttonSpecs"] : nil;
+	NSUInteger r = (NSUInteger)key.tag / 64, c = (NSUInteger)key.tag % 64;
+	NSDictionary *spec = (r < specs.count && c < [specs[r] count]) ? specs[r][c] : nil;
+	NSString *btype = spec[@"type"] ?: @"";
+	int64_t replyMsgId = [self.replyKeyboard[@"messageId"] longLongValue];
+	__weak typeof(self) weakSelf = self;
+
+	if ([btype isEqualToString:@"keyboardButtonTypeRequestPoll"]) {
+		TGPollComposeViewController *poll = [[TGPollComposeViewController alloc]
+				initWithChatId:self.chatId isChannel:self.isChannel];
+		poll.forceQuiz = [spec[@"forceQuiz"] boolValue];
+		poll.forceRegular = [spec[@"forceRegular"] boolValue];
+		[TGPresent presentModal:poll kind:TGModalForm from:self];
+	} else if ([btype isEqualToString:@"keyboardButtonTypeRequestChat"]) {
+		int32_t buttonId = [spec[@"buttonId"] intValue];
+		BOOL wantChannel = [spec[@"chatIsChannel"] boolValue];
+		BOOL restrictForum = [spec[@"restrictChatIsForum"] boolValue];
+		BOOL wantForum = [spec[@"chatIsForum"] boolValue];
+		BOOL restrictUser = [spec[@"restrictChatHasUsername"] boolValue];
+		BOOL wantUser = [spec[@"chatHasUsername"] boolValue];
+		BOOL wantCreated = [spec[@"chatIsCreated"] boolValue];
+		BOOL wantBotMember = [spec[@"botIsMember"] boolValue];
+		(void)spec[@"userAdministratorRights"];
+		(void)spec[@"botAdministratorRights"];
+		(void)spec[@"requestTitle"];
+		(void)spec[@"requestUsername"];
+		(void)spec[@"requestPhoto"];
+		(void)wantChannel; (void)restrictForum; (void)wantForum;
+		(void)restrictUser; (void)wantUser; (void)wantCreated; (void)wantBotMember;
+		TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+		picker.onPicked = ^(int64_t pickedChatId) {
+			[[TGSendStore shared] shareChatWithBotInChat:weakSelf.chatId
+											   messageId:replyMsgId
+												buttonId:buttonId
+											sharedChatId:pickedChatId
+											   onlyCheck:NO
+											  completion:^(BOOL ok, NSString *err) {
+				if (!ok && err.length)
+					[TGAlertSheet showMessage:err title:nil inView:weakSelf.view];
+			}];
+		};
+		[TGPresent presentModal:picker kind:TGModalForm from:self];
+	} else if ([btype isEqualToString:@"keyboardButtonTypeRequestUsers"]) {
+		int32_t buttonId = [spec[@"buttonId"] intValue];
+		NSInteger maxQty = [spec[@"maxQuantity"] integerValue] ?: 1;
+		BOOL restrictBot = [spec[@"restrictUserIsBot"] boolValue];
+		BOOL wantBot = [spec[@"userIsBot"] boolValue];
+		BOOL restrictPrem = [spec[@"restrictUserIsPremium"] boolValue];
+		BOOL wantPrem = [spec[@"userIsPremium"] boolValue];
+		(void)spec[@"requestName"];
+		(void)spec[@"requestUsername"];
+		(void)spec[@"requestPhoto"];
+		(void)restrictBot; (void)wantBot; (void)restrictPrem; (void)wantPrem;
+		TGUserPickerViewController *picker = [[TGUserPickerViewController alloc]
+				initWithSelectedUserIds:[NSSet set] title:spec[@"text"] ?: TGLocalized(@"Select Users")];
+		picker.onDone = ^(NSSet *selectedIds) {
+			NSArray *ids = [selectedIds allObjects];
+			if ((NSInteger)ids.count > maxQty && maxQty > 0)
+				ids = [ids subarrayWithRange:NSMakeRange(0, (NSUInteger)maxQty)];
+			if (!ids.count)
+				return;
+			[[TGSendStore shared] shareUsersWithBotInChat:weakSelf.chatId
+												messageId:replyMsgId
+												 buttonId:buttonId
+											sharedUserIds:ids
+												onlyCheck:NO
+											   completion:^(BOOL ok, NSString *err) {
+				if (!ok && err.length)
+					[TGAlertSheet showMessage:err title:nil inView:weakSelf.view];
+			}];
+		};
+		[TGPresent presentModal:picker kind:TGModalForm from:self];
+	} else if ([btype isEqualToString:@"keyboardButtonTypeRequestManagedBot"]) {
+		NSString *name = spec[@"suggestedName"] ?: @"";
+		NSString *uname = spec[@"suggestedUsername"] ?: @"";
+		NSString *msg = uname.length ? [NSString stringWithFormat:@"%@ (@%@)", name, uname] : name;
+		[TGAlertSheet showAlertActions:@[TGLocalized(@"Send"), TGLocalized(@"Cancel")]
+								 title:TGLocalized(@"Create Managed Bot")
+							   message:msg.length ? msg : (key.currentTitle ?: @"")
+								inView:self.view
+							  onAction:^(NSInteger idx) {
+			if (idx == 0 && key.currentTitle.length)
+				[[TGSendStore shared] sendText:key.currentTitle toChat:weakSelf.chatId thread:weakSelf.threadId];
+		}];
+	} else {
+		NSString *text = key.currentTitle;
+		if (!text.length)
+			return;
+		[[TGSendStore shared] sendText:text toChat:self.chatId thread:self.threadId];
+	}
 	if ([self.replyKeyboard[@"oneTime"] boolValue]){
 		// A one-time keyboard is spent; TDLib wants the markup dropped so a
 		// reload of the chat does not bring the dead keys back.
@@ -608,7 +699,11 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 		userLabel.backgroundColor = [UIColor clearColor];
 		userLabel.font = TGFontCaption();
 		userLabel.textColor = [theme secondaryTextColour];
-		userLabel.text = [@"@" stringByAppendingString:(bot[@"username"] ?: @"")];
+		NSString *uname = bot[@"username"] ?: @"";
+		NSString *ph = [bot[@"inlinePlaceholder"] isKindOfClass:NSString.class] ? bot[@"inlinePlaceholder"] : @"";
+		userLabel.text = ph.length
+				? [NSString stringWithFormat:@"@%@ %@", uname, ph]
+				: [@"@" stringByAppendingString:uname];
 		[row addSubview:userLabel];
 
 		UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(textX, rowH - TGMetricHairline, textW, TGMetricHairline)];

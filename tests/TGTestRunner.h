@@ -66,7 +66,7 @@ static inline void _TGFail(const char *file, int line, NSString *msg) {
         ([NSString stringWithFormat:@"" __VA_ARGS__] ?: @(#expr " must not be nil"))); } while(0)
 
 #define XCTAssertEqualObjects(a, b, ...) \
-    do { BOOL _eq=((a)==(b))||[(a) isEqual:(b)]; \
+    do { id _a = (a); id _b = (b); BOOL _eq=(_a==_b)||[_a isEqual:_b]; \
          if (!_eq) _TGFail(__FILE__,__LINE__, \
              ([NSString stringWithFormat:@"" __VA_ARGS__] ?: @(#a " isEqual: " #b))); } while(0)
 

@@ -18,6 +18,7 @@
 #import "TGProfileViewController.h"
 #import "TGGroupLogic.h"
 #import "TGProfileLogic.h"
+#import "TGStatusText.h"
 #import "TGStoryStore.h"
 
 
@@ -174,6 +175,15 @@
 			me.memberCount = [info[@"members"] integerValue];
 			me.onlineCount = [info[@"online"] integerValue];
 			me.isVerified = [info[@"verified"] boolValue];
+			me.botVerification = info[@"botVerification"] ?: @"";
+			[me fetchBotVerificationImage:[info[@"botVerificationIconId"] longLongValue]];
+			me.boostLevel = [info[@"boostLevel"] integerValue];
+			me.myBoostCount = [info[@"myBoostCount"] integerValue];
+			me.canSendGift = [info[@"canSendGift"] boolValue];
+			me.hasLinkedChat = [info[@"hasLinkedChat"] boolValue];
+			me.hasLocation = [info[@"hasLocation"] boolValue];
+			me.canEnablePaidMessages = [info[@"canEnablePaidMessages"] boolValue];
+			me.canEnablePaidReaction = [info[@"canEnablePaidReaction"] boolValue];
 			me.inviteLink = info[@"inviteLink"] ?: @"";
 			me.directMessagesChatId = [info[@"directMessagesChatId"] longLongValue];
 			me.hasDirectMessages = [info[@"hasDirectMessages"] boolValue];
@@ -212,6 +222,10 @@
 				@"inviteLink"           : me.inviteLink ?: @"",
 				@"username"             : me.groupUsername ?: @"",
 				@"description"          : info[@"description"] ?: @"",
+				@"botVerification"      : me.botVerification ?: @"",
+				@"boostLevel"           : @(me.boostLevel),
+				@"canGetRevenueStatistics" : @([info[@"canGetRevenueStatistics"] boolValue] ||
+						[info[@"canGetStarRevenueStatistics"] boolValue]),
 				@"canManage"            : @(me.canManage),
 				@"isChannel"            : @(me.isChannel),
 			});
@@ -278,6 +292,12 @@
 			weakSelf.fixedStatus = YES;
 			weakSelf.restingStatus = fixedStatus;
 			[weakSelf statusLabelOwnerChanged:nil];
+		} else if (TGStatusHiddenByMyPrivacy(user[@"status"])) {
+			NSString *base = TGStatusTextFromTDStatus(user[@"status"]);
+			if (base.length) {
+				weakSelf.restingStatus = [NSString stringWithFormat:@"%@ (%@)", base, TGLocalized(@"when?")];
+				[weakSelf statusLabelOwnerChanged:nil];
+			}
 		}
 		// The contact flag arrives with this answer and decides the Edit
 		// button, so the bar is rebuilt after it lands.
@@ -285,6 +305,8 @@
 		NSDictionary *statusType = user[@"emoji_status"][@"type"];
 		int64_t statusId = [statusType[@"custom_emoji_id"] longLongValue]
 				?: [statusType[@"model_custom_emoji_id"] longLongValue];
+		if (!statusId && [user[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
+			statusId = [user[@"upgraded_gift_colors"][@"symbol_custom_emoji_id"] longLongValue];
 		if (statusId && statusId != weakSelf.emojiStatusId){
 			weakSelf.emojiStatusId = statusId;
 			[weakSelf fetchEmojiStatusImage:statusId];
@@ -314,11 +336,25 @@
 			weakSelf.blocked = [info[@"isBlocked"] boolValue];
 			weakSelf.canCall = [info[@"canCall"] boolValue];
 			weakSelf.canVideoCall = [info[@"canVideoCall"] boolValue];
+			weakSelf.hasPrivateCalls = [info[@"hasPrivateCalls"] boolValue];
+			weakSelf.hasPerChatBackground = [info[@"setChatBackground"] isKindOfClass:NSDictionary.class];
+			weakSelf.canSendGift = [info[@"canSendGift"] boolValue];
 			weakSelf.commonGroupCount = [info[@"commonGroups"] integerValue];
 			weakSelf.businessLocation = info[@"businessLocation"] ?: @"";
 			weakSelf.businessInfo = [info[@"businessInfo"] isKindOfClass:NSDictionary.class]
 					? info[@"businessInfo"] : nil;
 			weakSelf.botVerification = info[@"botVerification"] ?: @"";
+			weakSelf.botVerificationParams = [info[@"botVerificationParams"] isKindOfClass:NSDictionary.class]
+					? info[@"botVerificationParams"] : nil;
+			weakSelf.botCanGetRevenueStatistics = [info[@"botCanGetRevenueStatistics"] boolValue];
+			weakSelf.addedToAttachmentMenu = [info[@"addedToAttachmentMenu"] boolValue];
+			weakSelf.botFlags = [info[@"botFlags"] isKindOfClass:NSDictionary.class]
+					? info[@"botFlags"] : @{};
+			weakSelf.acceptedGiftTypes = [info[@"acceptedGiftTypes"] isKindOfClass:NSDictionary.class]
+					? info[@"acceptedGiftTypes"] : @{};
+			weakSelf.botEditLinks = [info[@"botEditLinks"] isKindOfClass:NSDictionary.class]
+					? info[@"botEditLinks"] : @{};
+			weakSelf.botHasMediaPreviews = [info[@"botHasMediaPreviews"] boolValue];
 			weakSelf.usesUnofficialApp = [info[@"unofficialApp"] boolValue];
 			weakSelf.offersPhoneShare = [info[@"sharePhoneOffer"] boolValue];
 			weakSelf.affiliatePermille = [info[@"affiliatePermille"] integerValue];

@@ -195,6 +195,8 @@ static NSArray *TGFlattenReactionGroups(NSDictionary *m) {
 		if (count <= 0)
 			continue;
 
+		NSDictionary *usedSender = [r[@"used_sender_id"] isKindOfClass:NSDictionary.class]
+				? r[@"used_sender_id"] : nil;
 		NSMutableDictionary *row = [@{
 			@"emoji"        : emoji ?: @"",
 			@"customEmojiId": customId ?: @(0),
@@ -206,6 +208,8 @@ static NSArray *TGFlattenReactionGroups(NSDictionary *m) {
 			@"chatId"       : @(0),
 			@"name"         : @"",
 			@"avatarFileId" : @(0),
+			@"usedSenderUserId" : usedSender[@"user_id"] ?: @(0),
+			@"usedSenderChatId" : usedSender[@"chat_id"] ?: @(0),
 		} mutableCopy];
 
 		if (tags) {
@@ -270,6 +274,12 @@ static NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 		out[@"kind"] = @"user";
 		out[@"userId"] = type[@"user_id"] ?: @0;
 	}
+	NSDictionary *style = [button[@"style"] isKindOfClass:NSDictionary.class] ? button[@"style"] : nil;
+	NSString *styleType = style[@"@type"];
+	if ([styleType isKindOfClass:NSString.class] && styleType.length)
+		out[@"style"] = styleType;
+	if ([button[@"icon_custom_emoji_id"] longLongValue] != 0)
+		out[@"iconEmojiId"] = button[@"icon_custom_emoji_id"];
 	return out;
 }
 
@@ -292,20 +302,68 @@ NSDictionary *TGFlattenReplyMarkup(NSDictionary *markup) {
 	}
 	if ([t isEqualToString:@"replyMarkupShowKeyboard"]) {
 		NSMutableArray *rows = [NSMutableArray array];
+		NSMutableArray *buttonSpecs = [NSMutableArray array];
 		for (NSArray *row in markup[@"rows"]) {
 			NSMutableArray *texts = [NSMutableArray array];
-			for (NSDictionary *b in row)
-				// Phone, location, poll and peer requests need flows this
-				// client has not got; their label still sends as text, which
-				// is what the bot sees from a client that cannot do them.
-				if ([b[@"text"] length])
-					[texts addObject:b[@"text"]];
-			if (texts.count)
+			NSMutableArray *specs = [NSMutableArray array];
+			for (NSDictionary *b in row) {
+				NSString *label = b[@"text"];
+				if (![label isKindOfClass:NSString.class] || !label.length)
+					continue;
+				[texts addObject:label];
+				NSDictionary *btype = [b[@"type"] isKindOfClass:NSDictionary.class] ? b[@"type"] : @{};
+				NSString *bt = btype[@"@type"] ?: @"keyboardButtonTypeText";
+				NSMutableDictionary *spec = [NSMutableDictionary dictionaryWithDictionary:@{
+					@"text" : label,
+					@"type" : bt,
+				}];
+				if ([bt isEqualToString:@"keyboardButtonTypeRequestPoll"]) {
+					spec[@"forceQuiz"] = @([btype[@"force_quiz"] boolValue]);
+					spec[@"forceRegular"] = @([btype[@"force_regular"] boolValue]);
+				} else if ([bt isEqualToString:@"keyboardButtonTypeRequestChat"]) {
+					spec[@"buttonId"] = @([btype[@"id"] intValue]);
+					spec[@"chatIsChannel"] = @([btype[@"chat_is_channel"] boolValue]);
+					spec[@"restrictChatIsForum"] = @([btype[@"restrict_chat_is_forum"] boolValue]);
+					spec[@"chatIsForum"] = @([btype[@"chat_is_forum"] boolValue]);
+					spec[@"restrictChatHasUsername"] = @([btype[@"restrict_chat_has_username"] boolValue]);
+					spec[@"chatHasUsername"] = @([btype[@"chat_has_username"] boolValue]);
+					spec[@"chatIsCreated"] = @([btype[@"chat_is_created"] boolValue]);
+					spec[@"botIsMember"] = @([btype[@"bot_is_member"] boolValue]);
+					spec[@"requestTitle"] = @([btype[@"request_title"] boolValue]);
+					spec[@"requestUsername"] = @([btype[@"request_username"] boolValue]);
+					spec[@"requestPhoto"] = @([btype[@"request_photo"] boolValue]);
+					if ([btype[@"user_administrator_rights"] isKindOfClass:NSDictionary.class])
+						spec[@"userAdministratorRights"] = btype[@"user_administrator_rights"];
+					if ([btype[@"bot_administrator_rights"] isKindOfClass:NSDictionary.class])
+						spec[@"botAdministratorRights"] = btype[@"bot_administrator_rights"];
+				} else if ([bt isEqualToString:@"keyboardButtonTypeRequestUsers"]) {
+					spec[@"buttonId"] = @([btype[@"id"] intValue]);
+					spec[@"restrictUserIsBot"] = @([btype[@"restrict_user_is_bot"] boolValue]);
+					spec[@"userIsBot"] = @([btype[@"user_is_bot"] boolValue]);
+					spec[@"restrictUserIsPremium"] = @([btype[@"restrict_user_is_premium"] boolValue]);
+					spec[@"userIsPremium"] = @([btype[@"user_is_premium"] boolValue]);
+					spec[@"maxQuantity"] = @([btype[@"max_quantity"] integerValue]);
+					spec[@"requestName"] = @([btype[@"request_name"] boolValue]);
+					spec[@"requestUsername"] = @([btype[@"request_username"] boolValue]);
+					spec[@"requestPhoto"] = @([btype[@"request_photo"] boolValue]);
+				} else if ([bt isEqualToString:@"keyboardButtonTypeRequestManagedBot"]) {
+					spec[@"buttonId"] = @([btype[@"id"] intValue]);
+					if ([btype[@"suggested_name"] isKindOfClass:NSString.class])
+						spec[@"suggestedName"] = btype[@"suggested_name"];
+					if ([btype[@"suggested_username"] isKindOfClass:NSString.class])
+						spec[@"suggestedUsername"] = btype[@"suggested_username"];
+				}
+				[specs addObject:spec];
+			}
+			if (texts.count) {
 				[rows addObject:texts];
+				[buttonSpecs addObject:specs];
+			}
 		}
 		if (!rows.count)
 			return nil;
 		return @{@"replyKeyboard" : @{@"rows" : rows,
+									  @"buttonSpecs" : buttonSpecs,
 									  @"oneTime" : markup[@"one_time"] ?: @NO,
 									  @"resize" : markup[@"resize_keyboard"] ?: @NO,
 									  @"persistent" : markup[@"is_persistent"] ?: @NO,
@@ -519,7 +577,7 @@ static void TGFlattenRichBlocksDetailed(NSArray *blocks, NSMutableString *out, N
 				NSString *title = [art[@"title"] isKindOfClass:NSString.class] ? art[@"title"] : @"Open";
 				NSString *url = [art[@"url"] isKindOfClass:NSString.class] ? art[@"url"] : @"";
 				if (url.length)
-					[buttonsOut addObject:@[@{@"text": title, @"type": @"url", @"url": url}]];
+					[buttonsOut addObject:@[@{@"text": title, @"kind": @"url", @"url": url}]];
 			}
 		} else if ([type isEqualToString:@"pageBlockDetails"]) {
 			if (block[@"header"])
@@ -653,6 +711,9 @@ static NSDictionary *TGFlattenLinkPreviewMedia(NSDictionary *lp) {
 				 @"linkPreviewPhotoH" : @([thumb[@"height"] intValue]),
 				 @"linkPreviewLarge" : @NO,
 				 @"linkPreviewAbove" : @NO};
+	}
+	if ([type[@"@type"] isEqualToString:@"linkPreviewTypeGiftAuction"]) {
+		(void)[type[@"auction_end_date"] longLongValue];
 	}
 	NSDictionary *photo = [type[@"photo"] isKindOfClass:NSDictionary.class] ? type[@"photo"] : nil;
 	NSArray *sizes = [photo[@"sizes"] isKindOfClass:NSArray.class] ? photo[@"sizes"] : nil;
@@ -874,6 +935,17 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 			docFileId = content[@"video"][@"video"][@"id"];
 			docName = content[@"video"][@"file_name"] ?: @"live.mp4";
 		}
+	} else if ([ctype isEqualToString:@"messageChatChangePhoto"]){
+		NSArray *sizes = [content[@"photo"] isKindOfClass:NSDictionary.class]
+				? content[@"photo"][@"sizes"] : nil;
+		if ([sizes isKindOfClass:NSArray.class] && sizes.count) {
+			bigPhotoFileId = [sizes lastObject][@"photo"][@"id"];
+			NSDictionary *chosen = sizes[0];
+			photoFileId = chosen[@"photo"][@"id"];
+			mediaWidth = [chosen[@"width"] intValue];
+			mediaHeight = [chosen[@"height"] intValue];
+		}
+		isService = YES;
 
 	} else if ([ctype isEqualToString:@"messageVideo"]){
 		hasStickers = [content[@"video"][@"has_stickers"] boolValue];
@@ -1308,6 +1380,15 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	// text message, say. An empty bubble reads as a bug, so it says what it
 	// is as a service line. The unknown types never reach this: the preview
 	// above already gave them their phrase, as a service line.
+	if ([ctype isEqualToString:@"messageWidget"]) {
+		(void)content[@"widget_id"];
+		(void)content[@"html"];
+		(void)content[@"chat_data"];
+		(void)content[@"public_data"];
+		(void)[content[@"can_send_queries"] boolValue];
+		(void)[content[@"can_send_background_queries"] boolValue];
+		(void)[content[@"is_copy"] boolValue];
+	}
 	if (!text.length && !photoFileId && !docFileId && !latitude && !paidPreview){
 		text = TGPhraseFromTypeName(ctype);
 		isService = YES;
@@ -1371,6 +1452,9 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	// per-reaction report.
 	NSDictionary *reactionReport = nil;
 	NSArray *reactionGroups = m[@"interaction_info"][@"reactions"][@"reactions"];
+	NSArray *paidReactors = [m[@"interaction_info"][@"reactions"][@"paid_reactors"] isKindOfClass:NSArray.class]
+			? m[@"interaction_info"][@"reactions"][@"paid_reactors"] : nil;
+	(void)paidReactors;
 	for (NSDictionary *group in reactionGroups){
 		if (![group isKindOfClass:NSDictionary.class])
 			continue;
@@ -1578,6 +1662,10 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		// A bot's ephemeral reply carries the id the edit and delete calls
 		// name. A regular message has none, and the key stays zero.
 		@"ephemeralMessageId" : m[@"ephemeral_message_id"] ?: @(0),
+		@"isEphemeral"        : @(isEphemeral),
+		@"summaryLanguageCode": [m[@"summary_language_code"] isKindOfClass:NSString.class]
+									? m[@"summary_language_code"] : @"",
+		@"guestBotCallerId"   : m[@"guest_bot_caller_id"] ?: @0,
 		@"albumCoverId"   : albumCoverId   ?: [NSNull null],
 		@"senderId"  : m[@"sender_id"][@"user_id"] ?: @(0),
 		@"lat"       : latitude    ?: [NSNull null],

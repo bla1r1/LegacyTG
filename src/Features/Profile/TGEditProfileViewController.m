@@ -10,6 +10,8 @@
 #import "TGLocalization.h"
 #import "TGUsernameSettingsViewController.h"
 #import "TGEmojiStatusViewController.h"
+#import "TGProfileAppearanceViewController.h"
+#import "TGProfilePhotosViewController.h"
 #import "TGRows.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
@@ -254,7 +256,20 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	NSDictionary *mainTab = TGTapRow(@"Set as Main Tab", tabTitle, ^{
 		[weakSelf chooseMainProfileTab];
 	});
-	[sections addObject:TGSection(@"Profile", nil, @[mainTab])];
+	NSDictionary *colourRow = TGTapRow(@"Your Name Color", nil, ^{
+		TGProfileAppearanceViewController *vc = [[TGProfileAppearanceViewController alloc] init];
+		[weakSelf.navigationController pushViewController:vc animated:YES];
+	});
+	NSDictionary *photosRow = TGTapRow(@"Photo History", nil, ^{
+		int64_t ownId = [[TGProfileStore shared].me[@"id"] longLongValue];
+		if (!ownId) return;
+		TGProfilePhotosViewController *vc = [[TGProfilePhotosViewController alloc] initWithUserId:ownId];
+		[weakSelf.navigationController pushViewController:vc animated:YES];
+	});
+	NSDictionary *channelRow = TGTapRow(@"Channel", nil, ^{
+		[weakSelf choosePersonalChannel];
+	});
+	[sections addObject:TGSection(@"Profile", nil, @[mainTab, channelRow, colourRow, photosRow])];
 
 	NSMutableDictionary *logOut = TGRedRow(@"Log out", ^{
 		[weakSelf confirmLogOut];

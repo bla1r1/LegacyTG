@@ -12,6 +12,8 @@
 #import "TGStoryAlbumsViewController.h"
 #import "TGProfileLogic.h"
 #import "TGContactsStore.h"
+#import "TGSendStore.h"
+#import "TGStatisticsViewController.h"
 #import "TGLocalization.h"
 #import "TGLocalization.h"
 #import "TGIcons.h"
@@ -260,9 +262,65 @@ heightForHeaderInSection:(NSInteger)section {
 	} else if ([kind isEqualToString:@"businessLocation"]){
 		NSString *encoded = [row[@"value"] stringByAddingPercentEscapesUsingEncoding:
 				NSUTF8StringEncoding];
-		NSString *maps = [NSString stringWithFormat:
-				@"http://maps.apple.com/?q=%@", encoded ?: @""];
+		NSDictionary *loc = [self.businessInfo[@"location"] isKindOfClass:NSDictionary.class]
+				? self.businessInfo[@"location"] : nil;
+		double lat = [loc[@"latitude"] doubleValue];
+		double lon = [loc[@"longitude"] doubleValue];
+		NSString *maps = (lat != 0.0 || lon != 0.0)
+				? [NSString stringWithFormat:@"http://maps.apple.com/?ll=%.6f,%.6f&q=%@", lat, lon, encoded ?: @""]
+				: [NSString stringWithFormat:@"http://maps.apple.com/?q=%@", encoded ?: @""];
 		TGOpenSafeExternalURL([NSURL URLWithString:maps]);
+	} else if ([kind isEqualToString:@"boosts"]){
+		NSString *msg = self.myBoostCount > 0
+				? [NSString stringWithFormat:@"Level %ld · Your boosts: %ld",
+						(long)self.boostLevel, (long)self.myBoostCount]
+				: [NSString stringWithFormat:@"Level %ld", (long)self.boostLevel];
+		[TGAlertSheet showMessage:msg title:TGLocalized(@"Boosts") inView:self.view];
+	} else if ([kind isEqualToString:@"editBot"]){
+		NSMutableArray *titles = [NSMutableArray array];
+		NSMutableArray *urls = [NSMutableArray array];
+		NSDictionary *links = self.botEditLinks ?: @{};
+		if ([links[@"settings"] length]) { [titles addObject:@"Change Bot Settings"]; [urls addObject:links[@"settings"]]; }
+		if ([links[@"description"] length]) { [titles addObject:@"Edit Intro"]; [urls addObject:links[@"description"]]; }
+		if ([links[@"commands"] length]) { [titles addObject:@"Edit Commands"]; [urls addObject:links[@"commands"]]; }
+		if ([links[@"media"] length]) { [titles addObject:@"Edit Intro Media"]; [urls addObject:links[@"media"]]; }
+		if (titles.count) {
+			[TGAlertSheet showChoices:titles title:TGLocalized(@"Edit Bot")
+					 destructiveIndex:-1 inView:self.view onChoice:^(NSInteger idx){
+				NSURL *u = [NSURL URLWithString:urls[(NSUInteger)idx]];
+				if (u) TGOpenSafeExternalURL(u);
+			}];
+		}
+	} else if ([kind isEqualToString:@"botPreviews"]){
+		[self mediaTabSelected:@"stories"];
+	} else if ([kind isEqualToString:@"verifyAccounts"]){
+		NSDictionary *vp = self.botVerificationParams ?: @{};
+		NSString *org = vp[@"organization_name"] ?: @"";
+		NSString *desc = vp[@"default_custom_description"] ?: @"";
+		BOOL canCustom = [vp[@"can_set_custom_description"] boolValue];
+		NSString *msg = desc.length
+				? [NSString stringWithFormat:@"%@: %@%@", org, desc, canCustom ? @" (customizable)" : @""]
+				: org;
+		[TGAlertSheet showMessage:msg title:TGLocalized(@"Verification") inView:self.view];
+	} else if ([kind isEqualToString:@"botRevenue"]){
+		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc] initWithChatId:self.chatId rows:@[]];
+		stats.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:stats animated:YES];
+	} else if ([kind isEqualToString:@"attachmentMenu"]){
+		BOOL next = !self.addedToAttachmentMenu;
+		__weak typeof(self) weakSelf = self;
+		[[TGSendStore shared] toggleBotAddedToAttachmentMenu:self.userId add:next completion:^(BOOL ok, NSString *err){
+			TGProfileViewController *me = weakSelf;
+			if (!me) return;
+			if (ok) {
+				me.addedToAttachmentMenu = next;
+				[me reloadTableDebounced];
+			} else if (err.length) {
+				[TGAlertSheet showMessage:err title:nil inView:me.view];
+			}
+		}];
+	} else if ([kind isEqualToString:@"acceptedGifts"]){
+		[TGAlertSheet showMessage:row[@"value"] ?: @"" title:TGLocalized(@"Accepted Gifts") inView:self.view];
 	} else if ([kind isEqualToString:@"addContact"]){
 		[self addToContactsTapped];
 	} else if ([kind isEqualToString:@"addBotToChat"]){

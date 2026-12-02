@@ -35,6 +35,9 @@ NSArray *TGStoryAreasFromTD(NSArray *areas) {
 			row[@"kind"] = @"message";
 			row[@"chatId"] = type[@"chat_id"] ?: @0;
 			row[@"messageId"] = type[@"message_id"] ?: @0;
+		} else if ([kind isEqualToString:@"storyAreaTypeSuggestedReaction"]) {
+			row[@"kind"] = @"reaction";
+			row[@"isFlipped"] = @([type[@"is_flipped"] boolValue]);
 		} else {
 			continue;
 		}

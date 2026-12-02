@@ -124,7 +124,7 @@
 - (void)setCommunityPhoto:(int64_t)communityId
                      path:(NSString *)path
                completion:(void (^)(BOOL, NSString *))completion {
-	NSDictionary *photo = path.length
+	id photo = path.length
 			? @{@"@type" : @"inputChatPhotoStatic",
 				@"photo" : @{@"@type" : @"inputFileLocal", @"path" : path}}
 			: [NSNull null];

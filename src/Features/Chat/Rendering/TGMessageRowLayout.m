@@ -210,7 +210,11 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 		layout.bubbleFrame = CGRectMake(TGCenteredOrigin(tableW, plateW), top, plateW, kServicePlate);
 		layout.bodyFrame = CGRectMake(TGMetricZero, TGCenteredOrigin(kServicePlate, TGMetricLineSubhead),
 				plateW, TGMetricLineSubhead);
-		layout.rowHeight = separator ? kServiceRow : kServiceEventRow;
+		CGFloat rowH = separator ? kServiceRow : kServiceEventRow;
+		if ([m[@"kind"] isEqualToString:@"messageChatChangePhoto"] &&
+			[m[@"photoId"] isKindOfClass:NSNumber.class])
+			rowH += TGMetricListAvatar + TGMetricPadSmall;
+		layout.rowHeight = rowH;
 		return layout;
 	}
 

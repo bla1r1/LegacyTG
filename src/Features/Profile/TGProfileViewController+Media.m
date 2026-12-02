@@ -5,6 +5,8 @@
 #import "TGStoryViewerViewController.h"
 #import "TGProfileTabs.h"
 #import "TGProfileStore.h"
+#import "TGMessageStore.h"
+#import "TGSendStore.h"
 #import "TGProfileSupport.h"
 #import "TGIcons.h"
 #import "TGCapabilities.h"
@@ -253,7 +255,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 - (NSArray *)selectedMediaRows {
 	NSString *kind = [self selectedMediaKind];
 	NSArray *rows = @[];
-	if ([kind isEqualToString:@"media"])   rows = self.photos ?: @[];
+	if ([kind isEqualToString:@"media"])   rows = TGProfileMediaSplitFilter(self.photos ?: @[], self.mediaFilterIndex);
 	else if ([kind isEqualToString:@"files"])   rows = self.files ?: @[];
 	else if ([kind isEqualToString:@"music"])   rows = self.music ?: @[];
 	else if ([kind isEqualToString:@"voice"])   rows = self.voice ?: @[];
@@ -393,6 +395,11 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	UIImage *image = [self imageForItem:item storyKind:NO];
 	if (image)
 		tile[TGGridItemImage] = image;
+	if ([item[@"kind"] isEqualToString:@"messageVideo"]) {
+		NSString *dur = TGProfileDurationText(item[@"duration"]);
+		if (dur.length)
+			tile[TGGridItemCaption] = dur;
+	}
 	return tile;
 }
 
@@ -434,20 +441,89 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		__weak typeof(self) weakSelf = self;
 		BOOL giftKind = [kind isEqualToString:@"gifts"];
 		BOOL storyKind = TGProfileTabIsStories(kind);
-		NSArray *rows = TGProfileGridRowModels(items, 3,
-				^NSDictionary *(NSInteger index){
-			TGProfileViewController *me = weakSelf;
-			if (giftKind)
-				return [me giftTileForItem:items[(NSUInteger)index]];
-			if (storyKind)
-				return [me storyTileForItem:items[(NSUInteger)index]
-						index:index];
-			return [me photoTileForItem:items[(NSUInteger)index]];
-		}, ^(NSInteger index){
-			[weakSelf openMediaGridItemAtIndex:index kind:kind];
-		});
-		if (rows.count)
-			return rows;
+		NSMutableArray *allRows = [NSMutableArray array];
+		if ([kind isEqualToString:@"media"] && items.count) {
+			NSArray *filterLabels = @[@"All", @"Photos", @"Videos"];
+			NSString *filterTitle = [NSString stringWithFormat:@"%@: %@", TGLocalized(@"Filter"),
+					TGLocalized(filterLabels[(NSUInteger)(self.mediaFilterIndex % 3)])];
+			[allRows addObject:TGTapRow(filterTitle, self.mediaSelecting ? TGLocalized(@"Done") : TGLocalized(@"Select"), ^{
+				TGProfileViewController *me = weakSelf;
+				if (!me) return;
+				[TGAlertSheet showChoices:@[@"All Media", @"Photos Only", @"Videos Only",
+											me.mediaSelecting ? @"Cancel Selection" : @"Select Items"]
+									title:nil destructiveIndex:-1 inView:me.view
+								 onChoice:^(NSInteger choice){
+					if (choice >= 0 && choice <= 2) {
+						me.mediaFilterIndex = choice;
+					} else if (choice == 3) {
+						me.mediaSelecting = !me.mediaSelecting;
+						if (!me.mediaSelecting)
+							[me.selectedMediaIds removeAllObjects];
+						else if (!me.selectedMediaIds)
+							me.selectedMediaIds = [NSMutableSet set];
+					}
+					[me rebuildSections];
+				}];
+			})];
+		}
+		NSArray *monthGroups = (!giftKind && !storyKind && !self.mediaSearchActive)
+				? TGProfileGroupItemsByMonth(items) : @[@{@"title" : @"", @"items" : items}];
+		for (NSDictionary *group in monthGroups) {
+			NSString *monthTitle = group[@"title"];
+			NSArray *groupItems = group[@"items"];
+			if (monthTitle.length)
+				[allRows addObject:TGSubtitleRow(monthTitle, nil, nil)];
+			NSArray *chunked = TGProfileGridRowModels(groupItems, 3,
+					^NSDictionary *(NSInteger index){
+				TGProfileViewController *me = weakSelf;
+				NSDictionary *item = groupItems[(NSUInteger)index];
+				if (giftKind)
+					return [me giftTileForItem:item];
+				if (storyKind)
+					return [me storyTileForItem:item index:index];
+				NSMutableDictionary *tile = [[me photoTileForItem:item] mutableCopy];
+				if (me.mediaSelecting) {
+					NSNumber *mid = item[@"id"];
+					if (mid && [me.selectedMediaIds containsObject:mid])
+						tile[TGGridItemCaption] = @"✓";
+				}
+				return tile;
+			}, ^(NSInteger index){
+				TGProfileViewController *me = weakSelf;
+				if (!me) return;
+				if (me.mediaSelecting) {
+					NSDictionary *item = groupItems[(NSUInteger)index];
+					NSNumber *mid = item[@"id"];
+					if (!mid) return;
+					if (!me.selectedMediaIds)
+						me.selectedMediaIds = [NSMutableSet set];
+					if ([me.selectedMediaIds containsObject:mid])
+						[me.selectedMediaIds removeObject:mid];
+					else
+						[me.selectedMediaIds addObject:mid];
+					[me rebuildSections];
+					return;
+				}
+				NSInteger globalIdx = (NSInteger)[items indexOfObjectIdenticalTo:groupItems[(NSUInteger)index]];
+				[me openMediaGridItemAtIndex:(globalIdx != NSNotFound ? globalIdx : index) kind:kind];
+			});
+			[allRows addObjectsFromArray:chunked];
+		}
+		if (self.mediaSelecting && self.selectedMediaIds.count) {
+			[allRows addObject:TGActionRow([NSString stringWithFormat:@"%@ (%lu)",
+					TGLocalized(@"Delete Selected"), (unsigned long)self.selectedMediaIds.count], ^{
+				TGProfileViewController *me = weakSelf;
+				if (!me) return;
+				[[TGSendStore shared] deleteMessages:[me.selectedMediaIds allObjects]
+											  inChat:me.chatId revoke:NO];
+				me.mediaSelecting = NO;
+				[me.selectedMediaIds removeAllObjects];
+				[me.loadedMediaKinds removeObject:kind];
+				[me fetchMediaForKind:kind];
+			})];
+		}
+		if (allRows.count)
+			return allRows;
 		// An answered empty pane says so rather than looking frozen.
 		if (TGProfileTabIsStories(kind) &&
 				[self.loadedMediaKinds containsObject:kind]){

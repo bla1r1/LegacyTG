@@ -22,3 +22,6 @@ FOUNDATION_EXPORT NSString *TGLiveLocationHeading(int64_t degrees);
 
 /// "Alert within 500 m", or nil when no alert is set.
 FOUNDATION_EXPORT NSString *TGLiveLocationRadius(int64_t meters);
+
+/// YES while the live location has not expired at `now`.
+FOUNDATION_EXPORT BOOL TGLiveLocationIsActive(NSDictionary *live, NSTimeInterval sentDate, NSTimeInterval now);
