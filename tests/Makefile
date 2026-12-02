@@ -130,6 +130,7 @@ CLIENT_OBJC_SRCS := \
     src/Features/Dev/TGiPadSimulator.m \
     src/Features/Dev/TGDevScreenRoute.m \
     src/Core/Support/TGUpdateType.c \
+    src/Core/Model/TGMimeTable.c \
     src/Core/Support/TGQRCode.m \
     third_party/qrcodegen/qrcodegen.c \
     src/Views/Icons/TGSVGPath.c \
@@ -236,6 +237,7 @@ CLIENT_OBJC_SRCS := \
     src/Core/Model/TGComposerText.m \
     src/Core/Model/TGGiftFlatten.m \
     src/Core/Model/TGMediaSupport.m \
+    src/Core/Model/TGMessageEntityTools.m \
     src/Core/Model/TGPinnedLine.m \
     src/Core/Model/TGStatChart.m \
     src/Core/Model/TGChatEventText.m \

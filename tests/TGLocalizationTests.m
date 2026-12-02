@@ -96,6 +96,38 @@
 	XCTAssertEqualObjects(TGLocalized(@"Zebra crossing"), @"Zebra crossing");
 }
 
+- (void)testGenderedLookupPrefersGenderKeyAndFallsBack {
+	TGSetTelegramLanguageLookup(@{
+		@"@@Notification.ContactJoined"        : @"%@ joined Telegram",
+		@"@@Notification.ContactJoined_male"   : @"%@ присоединился к Telegram",
+		@"@@Notification.ContactJoined_female" : @"%@ присоединилась к Telegram",
+	});
+	XCTAssertEqualObjects(TGLocalizedGender(@"Notification.ContactJoined", @"%@ joined Telegram", TGGenderMale),
+						  @"%@ присоединился к Telegram");
+	XCTAssertEqualObjects(TGLocalizedGender(@"Notification.ContactJoined", @"%@ joined Telegram", TGGenderFemale),
+						  @"%@ присоединилась к Telegram");
+	XCTAssertEqualObjects(TGLocalizedGender(@"Notification.ContactJoined", @"%@ joined Telegram", TGGenderUnknown),
+						  @"%@ joined Telegram");
+	XCTAssertEqualObjects(TGLocalizedGender(@"Missing.Key", @"Fallback", TGGenderFemale),
+						  @"Fallback");
+}
+
+- (void)testTranslationSettingsPersist {
+	TGSetShowTranslateButton(NO);
+	XCTAssertFalse(TGShowTranslateButton());
+	TGSetShowTranslateButton(YES);
+	XCTAssertTrue(TGShowTranslateButton());
+
+	TGSetAutoTranslateChats(YES);
+	XCTAssertTrue(TGAutoTranslateChats());
+	TGSetAutoTranslateChats(NO);
+	XCTAssertFalse(TGAutoTranslateChats());
+
+	TGSetDoNotTranslateLanguages(@[@"en", @"uk"]);
+	XCTAssertEqualObjects(TGDoNotTranslateLanguages(), (@[@"en", @"uk"]));
+	TGSetDoNotTranslateLanguages(nil);
+}
+
 - (void)testLongMessageTextStaysEnglishAndIntact {
 	// Message bodies reach TGLocalized through UILabel; the hash walks long
 	// ones in 128-unit chunks.

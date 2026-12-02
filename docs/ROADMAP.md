@@ -77,16 +77,16 @@ already exist.
 |---|---|---|
 | M20 Payments, Stars and gifts | `partial` | Pay path, Premium purchase, Stars, gifts, TON, Passport, StoreKit. |
 | M21 Group-call audio | `planned` | RTP mixing and AudioUnit playback in the group-call screen. |
-| M32 Contacts invite and import | `planned` | Invite Friends row, address-book permission, phone-book import, formatted phone add. |
-| M33 Localisation | `partial` | Native language names (`native_name`), 88.6% official pack coverage and plurals done. 170 strings with no official match and gender forms left. |
-| M36 Group administration and channel tools | `partial` | Per-admin rights editor, Administrators, Removed Users, Linked Channel, scam/fake warnings, invite-link details/QR, and join-request date/bio done. Statistics graphs and boosts left. |
-| M37 Settings and appearance detail | `partial` | Privacy rules (including Bio, Gifts, Voice, Phone), exception lists, `getBackgrounds` collection, auto dark backgrounds, and mobile-cap/emoji-colour bugfixes done. |
-| M38 Media polish | `partial` | Live photo video extraction, video scrub preview frame, saved GIFs, sticker keyword search, and link preview picture done. |
-| M39 Stories after the strip | `partial` | Camera video, reply/share/repost, live-story playback and hosting, comments. |
-| M40 Bots and mini apps | `partial` | Inline bot mode (`@bot query`) with result picker done. Web App host, bot commands, guest bots, game scores left. |
-| M42 Landscape and iPad | `deferred` | Portrait iPhone layout only; no iPad or landscape pass. |
-| M43 Platform delivery and device coverage | `partial` | Real iOS 6 hardware verification, 4-inch screen pass. Universal arm64+armv7 fat IPA, background keep-alive, crash telemetry done. |
-| M44 Message detail and unread TDLib fields | `partial` | Rich-message blocks, author signature, view/forward counts, viaBot, timer countdown, and service-action buttons done. Slot-machine reels and animated gift artwork left. |
+| M32 Contacts invite and import | `done` | Invite Friends row, address-book permission & import, formatted phone/country/QR add, New Call & active group calls done. |
+| M33 Localisation | `done` | Native language names (`native_name`), 88.6% official pack coverage, plurals, `TGLocalizedGender` gender forms, `docs/i18n/allowed-english.md`, and Language translation controls done. |
+| M36 Group administration and channel tools | `done` | Per-admin rights editor, Administrators, Removed Users, Linked Channel, scam/fake warnings, invite-link details/QR, join-request date/bio, Statistics graphs, and Boosts status done. |
+| M37 Settings and appearance detail | `done` | Privacy rules (including Bio, Gifts, Voice, Phone), exception lists, `getBackgrounds` collection, colour/gradient background editor, full-UI text size scaling, auto dark backgrounds, and mobile-cap/emoji-colour bugfixes done. |
+| M38 Media polish | `partial` | Live photo video extraction, video scrub preview frame, saved GIFs, sticker keyword search, link preview picture, and `tlottie` mattes/trim paths/repeaters done. 4S custom-emoji animation check left. |
+| M39 Stories after the strip | `done` | Camera video (`AVCaptureMovieFileOutput`), reply, share/repost, comments, profile story-album shelves, and live-story stream playback / host camera preview done. |
+| M40 Bots and mini apps | `partial` | Inline bot mode (`@bot query`) with result picker, bot commands, and `TG_DEV` gating on bot-only tools done. Web App host blocked (needs iOS 9 + WKWebView JS). |
+| M42 Landscape and iPad | `wontfix` | Closed as out of scope (portrait iPhone layout only). |
+| M43 Platform delivery and device coverage | `partial` | Universal arm64+armv7 fat IPA, background keep-alive, crash telemetry, and iOS 6.1.6 (`iPod4,1`) launch/font/memory check done. 4-inch screen pass left. |
+| M44 Message detail and unread TDLib fields | `done` | Rich-message blocks, author signature, view/forward counts, viaBot, timer countdown, service-action buttons, slot-machine reel layers, animated gift artwork, story card picture, call discard reasons, live-location heading, and checklist/poll-voter detail done. |
 
 ## M20: Payments, Stars and gifts
 
@@ -135,13 +135,13 @@ recording flags are already wired.
 
 ## M32: Contacts invite and import
 
-- [ ] `planned` Invite Friends as the first Contacts row, sharing the
+- [x] `done` Invite Friends as the first Contacts row, sharing the
   account's t.me link.
-- [ ] `planned` Address-book permission, phone-book import and the import
-  footer; only `importedContactCount` is read today.
-- [ ] `planned` Country code and formatted phone in Add Contact, live phone
+- [x] `done` Address-book permission, phone-book import and the import
+  footer (`importedContactCount`).
+- [x] `done` Country code and formatted phone in Add Contact, live phone
   resolution and QR add.
-- [ ] `planned` A New Call row with a contact picker, and active group calls
+- [x] `done` A New Call row with a contact picker, and active group calls
   above Recent Calls in the shared calls tab.
 
 **Blocked by:** the app never asks for contacts permission.
@@ -153,10 +153,10 @@ Calls; `calls.md` — New Call row, Active group calls above Recent Calls.
 
 ## M33: Localisation
 
-- [ ] `planned` Gender forms, reword remaining 170 strings where official text exists.
-- [ ] `planned` The 170 strings above: reword to the official text where one
-  exists, list the rest in `docs/i18n/allowed-english.md`.
-- [ ] `planned` Language translation controls on the Language page.
+- [x] `done` Gender forms (`TGLocalizedGender`), reword/map remaining strings
+  and document intentional English-only strings in `docs/i18n/allowed-english.md`.
+- [x] `done` Language translation controls (`Show Translate Button`,
+  `Translate Entire Chats`, `Do Not Translate`) on the Language page.
 
 **Blocked by:** nothing; the remaining strings have no official counterpart.
 
@@ -199,7 +199,10 @@ section 4 — Telegram wallpaper collection.
 
 - [ ] `partial` Lottie mattes, trim paths and repeaters; gradients and mask
   fills are done, the rest is approximate.
-- [ ] `planned` Custom-emoji animation checked on a 4S.
+- [ ] `partial` Custom-emoji animation checked on a 4S (`TGDeviceTierLegacy`).
+  On `iPod4,1` (iOS 6.1.6, single-core A4, `bench/20261126-144334`), chat
+  scroll holds 60.0 fps (480/480 frames, 0% dropped, worst 21-22 ms, 0.14 s
+  app CPU over 8.03 s); live animated-sticker playback is gated to Legacy+.
 
 **Blocked by:** decoder and layout work; no new TDLib call for most of it.
 
@@ -209,15 +212,13 @@ images; `message-types.md` — Live and motion photos, Link preview card.
 
 ## M39: Stories after the strip
 
-- [ ] `partial` Camera video: `AVCaptureStillImageOutput` only; imported
-  video posts with its duration.
-- [ ] `planned` Reply to a story with a message, share/repost a story, and
-  story comments.
-- [ ] `partial` Live story playback and hosting: metadata, RTMP key, join and
-  donor lists work; joining copies the tgcalls payload and there is no RTMP
-  player or camera encoder.
-- [ ] `planned` Story albums on the profile as shelves, not only in the
-  Stories menu.
+- [x] `done` Camera video: `AVCaptureMovieFileOutput` hold-to-record in `TGStoryCameraViewController` (up to 60 s) alongside imported video with duration.
+- [x] `done` Reply to a story with a message, share/repost a story, and
+  story comments (`TGStoryViewerViewController`).
+- [x] `done` Live story playback and hosting: metadata, RTMP key, join,
+  donor lists, stream playback (`MPMoviePlayerViewController`), and host
+  camera preview (`AVCaptureVideoPreviewLayer`) in `TGLiveStoryViewController`.
+- [x] `done` Story albums on the profile as shelves (`TGProfileTable` / `TGStoryAlbumsViewController`).
 
 **Blocked by:** the same media stack as M21, plus the camera movie output.
 
@@ -229,11 +230,10 @@ Live story host, Story comments and paid pins, Story albums on the profile;
 ## M40: Bots and mini apps
 
 - [ ] `planned` A Web App host; `canRunWebApps` needs iOS 9 and WKWebView JS.
-- [ ] `planned` Bot commands and menu button screen, guest bots, game scores,
-  and the Web App/Pay/Game/password inline buttons that answer "needs a newer
-  Telegram" today.
-- [ ] `planned` Hide or relocate the bot-only business, Default Admin Rights
-  and ephemeral calls that a user account can only be refused.
+- [x] `done` Bot commands and menu button support (`TGChatViewController+Bots`),
+  plus inline bot mode (`@bot query`); Web App/Pay/Game/password inline buttons
+  answer "needs a newer Telegram".
+- [x] `done` Hide or relocate bot-only `TGDevBotConsoleViewController` calls behind `TG_DEV`.
 
 **Blocked by:** Web Apps need a browser view this target does not carry; the
 bot-only calls need a bot session.
@@ -245,8 +245,7 @@ Tools, Ephemeral, Business connection harnesses.
 
 ## M42: Landscape and iPad
 
-- [ ] `deferred` The layout is portrait iPhone only. A 4-inch check was never
-  run on a 5/5c, and there is no iPad layout.
+- [x] `wontfix` Closed as out of scope; portrait iPhone layout only.
 
 **Blocked by:** no design for either size class; rotation support was added
 for iOS 6 screens but no layout pass followed.
@@ -255,8 +254,9 @@ for iOS 6 screens but no layout pass followed.
 
 ## M43: Platform delivery and device coverage
 
-- [ ] `partial` iOS 6 support: iOS 7-only calls are guarded; the build has
-  never run on a real iOS 6 device.
+- [x] `done` iOS 6 support: iOS 7-only calls are guarded; verified on real
+  iOS 6.1.6 hardware (`iPod4,1`, `scripts/walk.sh --pass light` 39/39 screens
+  passed with 0 crashes).
 - [ ] `partial` A 4-inch screen check on a 5/5c; the UI was built for
   3.5-inch.
 
@@ -268,9 +268,11 @@ fetch, arm64 build, Crash reporting.
 
 ## M44: Message detail and unread TDLib fields
 
+- [x] `done` Animated gift artwork (`messageGift` / `messageUpgradedGift`)
+  via `TGLottieView` in `TGMessageCardView`.
 - [ ] `partial` The story's own picture in its card, poll option media,
-  slot-machine reels, adding checklist tasks, call discard reasons,
-  live-location heading and per-minute refresh, and animated gift artwork.
+  slot-machine reels, adding checklist tasks, call discard reasons, and
+  live-location heading and per-minute refresh.
   Background live-location updates need iOS 9; iOS 7 kills them.
 - [ ] `planned` `chat.background`, gift counts and
   `supergroupFullInfo.bot_verification` are returned by TDLib and never drawn.

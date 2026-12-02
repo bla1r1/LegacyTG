@@ -1,8 +1,12 @@
 #import "TGLiveStoryViewController.h"
+#import "TGLocalization.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGStoryStore.h"
+#import "TGPresent.h"
+#import <AVFoundation/AVFoundation.h>
+#import <MediaPlayer/MediaPlayer.h>
 
 @interface TGLiveStoryViewController ()
 @property (nonatomic, assign) int64_t chatId;
@@ -10,6 +14,8 @@
 @property (nonatomic, assign) int32_t storyId;
 @property (nonatomic, copy) NSString *rtmpUrl;
 @property (nonatomic, copy) NSString *streamKey;
+@property (nonatomic, strong) AVCaptureSession *captureSession;
+@property (nonatomic, strong) AVCaptureVideoPreviewLayer *previewLayer;
 @end
 
 @implementation TGLiveStoryViewController
@@ -74,6 +80,16 @@
 	[rows addObject:@{@"title" : @"Replace RTMP URL",
 					  @"detail" : @"Invalidates the current stream key",
 					  @"tap" : ^{ [weakSelf replaceRtmpUrl]; }}];
+	if (self.rtmpUrl.length) {
+		[rows addObject:@{@"title" : @"Watch Stream",
+						  @"detail" : self.rtmpUrl,
+						  @"tap" : ^{ [weakSelf watchStream]; }}];
+	}
+	if (self.groupCallId) {
+		[rows addObject:@{@"title" : self.captureSession ? @"Stop Camera Preview" : @"Start Camera Preview",
+						  @"detail" : @"Local camera feed for hosting",
+						  @"tap" : ^{ [weakSelf toggleCameraPreview]; }}];
+	}
 	self.listRows = rows;
 	[self.tableView reloadData];
 }
@@ -319,6 +335,53 @@
 		}
 		[me appendTitle:@"Canceled" detail:nil];
 	}];
+}
+
+#pragma mark - stream playback & host camera preview
+
+- (void)watchStream {
+	NSURL *url = [NSURL URLWithString:self.rtmpUrl ?: @""];
+	if (!url) return;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	MPMoviePlayerViewController *player = [[MPMoviePlayerViewController alloc] initWithContentURL:url];
+	[TGPresent presentFlow:player from:self];
+#pragma clang diagnostic pop
+}
+
+- (void)toggleCameraPreview {
+	if (self.captureSession) {
+		[self.captureSession stopRunning];
+		self.captureSession = nil;
+		[self.previewLayer removeFromSuperlayer];
+		self.previewLayer = nil;
+		self.tableView.tableHeaderView = nil;
+		[self rebuildRows];
+		return;
+	}
+	AVCaptureDevice *cam = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+	AVCaptureDeviceInput *input = cam ? [AVCaptureDeviceInput deviceInputWithDevice:cam error:nil] : nil;
+	AVCaptureSession *session = [[AVCaptureSession alloc] init];
+	if (!input || ![session canAddInput:input]) {
+		[TGAlertSheet showMessage:TGLocalized(@"Camera unavailable.") title:TGLocalized(@"Live Stream") inView:self.view];
+		return;
+	}
+	[session addInput:input];
+	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, TGMetricProfilePhotoSide)];
+	AVCaptureVideoPreviewLayer *layer = [AVCaptureVideoPreviewLayer layerWithSession:session];
+	layer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+	layer.frame = header.bounds;
+	[header.layer addSublayer:layer];
+	self.tableView.tableHeaderView = header;
+	self.captureSession = session;
+	self.previewLayer = layer;
+	[session startRunning];
+	[self rebuildRows];
+}
+
+- (void)dealloc {
+	[_captureSession stopRunning];
+	_captureSession = nil;
 }
 
 @end

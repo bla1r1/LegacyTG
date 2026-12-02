@@ -220,31 +220,62 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 	}];
 }
 
-/// getChatFolderDefaultIconName is one of the few requests TDLib answers
-/// without a round trip. The execute path needs a client; when the host test
-/// has none the request path still gives the same answer.
+static NSString *TGChatFolderDefaultIconName(NSDictionary *folder) {
+	if (![folder isKindOfClass:NSDictionary.class])
+		return @"Setup";
+	static NSSet *sValidIcons = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		sValidIcons = [NSSet setWithObjects:
+			@"All", @"Unread", @"Unmuted", @"Bots", @"Channels", @"Groups",
+			@"Private", @"Custom", @"Setup", @"Cat", @"Crown", @"Favorite",
+			@"Flower", @"Game", @"Home", @"Love", @"Mask", @"Party", @"Sport",
+			@"Study", @"Trade", @"Travel", @"Work", @"Airplane", @"Book",
+			@"Light", @"Like", @"Money", @"Note", @"Palette", nil];
+	});
+	NSString *chosen = [folder[@"icon"] isKindOfClass:NSDictionary.class]
+			? folder[@"icon"][@"name"] : nil;
+	if ([chosen isKindOfClass:NSString.class] && [sValidIcons containsObject:chosen])
+		return chosen;
+
+	NSArray *pinned = [folder[@"pinned_chat_ids"] isKindOfClass:NSArray.class] ? folder[@"pinned_chat_ids"] : nil;
+	NSArray *included = [folder[@"included_chat_ids"] isKindOfClass:NSArray.class] ? folder[@"included_chat_ids"] : nil;
+	NSArray *excluded = [folder[@"excluded_chat_ids"] isKindOfClass:NSArray.class] ? folder[@"excluded_chat_ids"] : nil;
+	if (pinned.count || included.count || excluded.count)
+		return @"Custom";
+
+	BOOL contacts = [folder[@"include_contacts"] boolValue];
+	BOOL nonContacts = [folder[@"include_non_contacts"] boolValue];
+	BOOL bots = [folder[@"include_bots"] boolValue];
+	BOOL groups = [folder[@"include_groups"] boolValue];
+	BOOL channels = [folder[@"include_channels"] boolValue];
+	BOOL excludeRead = [folder[@"exclude_read"] boolValue];
+	BOOL excludeMuted = [folder[@"exclude_muted"] boolValue];
+
+	if (contacts || nonContacts) {
+		if (!bots && !groups && !channels)
+			return @"Private";
+	} else {
+		if (!bots && !channels)
+			return groups ? @"Groups" : @"Custom";
+		if (!bots && !groups)
+			return @"Channels";
+		if (!groups && !channels)
+			return @"Bots";
+	}
+	if (excludeRead && !excludeMuted)
+		return @"Unread";
+	if (excludeMuted && !excludeRead)
+		return @"Unmuted";
+	return @"Custom";
+}
+
+/// Pure local equivalent of TDLib's DialogFilter::get_default_icon_name so
+/// opening/editing folder icons needs no TDLib execute/request round trip.
 - (void)defaultIconNameForFolder:(NSDictionary *)folder
 					  completion:(void (^)(NSString *name))completion {
-	if (![folder isKindOfClass:NSDictionary.class]){
-		if (completion) completion(@"Setup");
-		return;
-	}
-	NSMutableDictionary *copy = [folder mutableCopy];
-	copy[@"@type"] = @"chatFolder";
-	NSDictionary *sync = [[TGClient shared] executeSynchronously:
-			@{@"@type" : @"getChatFolderDefaultIconName", @"folder" : copy}];
-	if ([sync[@"@type"] isEqualToString:@"chatFolderIcon"]){
-		if (completion)
-			completion(sync[@"name"] ?: @"Setup");
-		return;
-	}
-	[[TGClient shared] request:@{@"@type" : @"getChatFolderDefaultIconName", @"folder" : copy}
-	   completion:^(NSDictionary *result){
-		NSString *name = [result[@"@type"] isEqualToString:@"chatFolderIcon"]
-				? result[@"name"] : nil;
-		if (completion)
-			completion(name.length ? name : @"Setup");
-	}];
+	if (completion)
+		completion(TGChatFolderDefaultIconName(folder));
 }
 
 - (void)inviteLinksForFolder:(NSInteger)folderId

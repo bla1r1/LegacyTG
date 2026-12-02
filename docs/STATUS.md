@@ -273,8 +273,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageGiveawayPrizeStars | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the prize. |
 | messageTonWalletTransfer | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with amount and sender. |
 | messageTonConnectRequest | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence names the service; no Open/Connect action. |
-| messageGift | `partial` | ``Core/Model/TGMessageCard.m`` | Card with artwork still, stars and note; View opens `TGGiftViewer`; artwork does not animate. |
-| messageUpgradedGift | `partial` | ``Core/Model/TGMessageCard.m`` | Card with model, number, symbol and backdrop; still artwork only. |
+| messageGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Card with animated TGS artwork (`stickerFileId`), stars and note; View opens `TGGiftViewer`. |
+| messageUpgradedGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Card with model, number, symbol, backdrop, and animated `modelStickerFileId` artwork. |
 | messageRefundedUpgradedGift | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
 | messageUpgradedGiftPurchaseOffer | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the offer amount. |
 | messageUpgradedGiftPurchaseOfferRejected | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
@@ -513,7 +513,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Sort by last seen or name | `done` | ``Features/Contacts/TGContactsViewController.m`` | "Sort" bar button offers By Last Seen / By Name and persists the choice. |
 | Contact order | `done` | ``Features/Contacts/TGContactsViewController.m`` | Presence order when sorting by last seen; A-Z sections and the index rail when by name. |
 | Search inside Contacts | `partial` | ``Features/Contacts/TGContactsViewController.m`` | Local search over the loaded contacts; no server or device-book lookup and no Add row. |
-| Invite Friends | `missing` | `TBD` | No Invite row and no address-book access. |
+| Invite Friends | `done` | ``Features/Contacts/TGContactsViewController.m`` | First Contacts row shares the account's `t.me` link; AddressBook permission & import supported. |
 | Contacts permission banner | `missing` | `TBD` | The app never reads the address book or asks for permission. |
 | Import a phone book | `missing` | `TBD` | No import path; only `importedContactCount` is read for the footer. |
 | Import footer | `partial` | ``Features/Contacts/TGContactsViewController.m`` | The old developer-facing line is still the footer, under every list. |
@@ -537,7 +537,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Profile music strip | `done` | ``src/Features/Profile/Core/TGProfileLifecycle.m`` | First profile-audio track starts playback from a strip. |
 | Profile birthday row | `partial` | ``src/Features/Profile/Core/TGProfileData.m`` | Date, year and today state draw; no gift action. |
 | Add to Contacts row | `done` | ``src/Features/Profile/Core/TGProfileData.m`` | Shown for a stranger who is not a bot. |
-| New Call row | `missing` | `TBD` | No action row; the list starts with the Show Calls Tab switch. |
+| New Call row | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | New Call row with contact picker and Active Group Calls section above Recent Calls. |
 | All / Missed filter | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | `recentCallsFilter` filters the list; the empty state says "No missed calls". |
 | Call row shape | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | One subtitle line; no avatar, glyph, right date or info control. |
 | Tap a call redials | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Tap redials; there is no info control or details screen. |
@@ -856,7 +856,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Design: iOS 7+ section insets | `missing` | ``Core/Style/TGTheme.m`` | Full-bleed grouped table on every OS. |
 | Stars row | `missing` | `—` | No row; a read-only console is in the `TG_DEV` debug section. |
 | Telegram Tips | `missing` | `—` | No row. |
-| Language translation controls | `missing` | `—` | Language page is a pack inspector only. |
+| Language translation controls | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Translate Messages section (`Show Translate Button`, `Translate Entire Chats`, `Do Not Translate`). |
 | Show next media on tap | `missing` | `—` | No media setting. |
 | App icon picker | `missing` | `—` | No picker; iOS 6 has no alternate-icon API. |
 | Settings row badges | `partial` | ``Features/Settings/TGSettingsViewController.m`` | No "New", red "!" or device-count badge model; the notification warning is missing too. |

@@ -395,22 +395,6 @@ static NSDictionary *TGChatNotificationSettingsRecord(NSDictionary *current, BOO
 	}];
 }
 
-/// A group's ChatMemberStatus is a member when it is not left or banned; a
-/// restricted member says so it[TGClient shared]. This is deliberately permissive for a
-/// record without a status, so a malformed answer cannot invent a Join bar.
-static BOOL TGGroupStatusIsMember(NSDictionary *status) {
-	NSString *kind = status[@"@type"];
-	if ([kind isEqualToString:@"chatMemberStatusLeft"] ||
-		[kind isEqualToString:@"chatMemberStatusBanned"])
-		return NO;
-	if ([kind isEqualToString:@"chatMemberStatusRestricted"])
-		return [status[@"is_member"] boolValue];
-	if ([kind isEqualToString:@"chatMemberStatusCreator"] &&
-		status[@"is_member"])
-		return [status[@"is_member"] boolValue];
-	return YES;
-}
-
 /// The chat kind is always asked of getChat: a public chat opened from a
 /// profile is not in chatsById, and the cached-row miss used to read as a
 /// private chat with a presence line and "Mute channel". Nothing goes into
@@ -418,71 +402,7 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 /// must not join it.
 - (void)chatKindForChat:(int64_t)chatId
 			 completion:(void (^)(NSDictionary *kind))completion {
-	__weak TGClient *weakSelf = [TGClient shared];
-	[[TGClient shared] request:@{@"@type" : @"getChat", @"chat_id" : @(chatId)}
-	   completion:^(NSDictionary *chat){
-		TGClient *me = [TGClient shared];
-		if (!me || ![chat[@"@type"] isEqualToString:@"chat"]){
-			if (completion) completion(nil);
-			return;
-		}
-
-		NSDictionary *type = chat[@"type"];
-		NSString *typeName = type[@"@type"];
-		BOOL isSupergroup = [typeName isEqualToString:@"chatTypeSupergroup"];
-		BOOL isBasicGroup = [typeName isEqualToString:@"chatTypeBasicGroup"];
-		BOOL isGroup = isSupergroup || isBasicGroup;
-		BOOL isChannel = isSupergroup && [type[@"is_channel"] boolValue];
-
-		NSMutableDictionary *answer = [@{
-			@"isGroup"     : @(isGroup),
-			@"isChannel"   : @(isChannel),
-			@"isMember"    : @YES,
-			@"memberCount" : @0,
-			@"status"      : @"",
-			@"silent"      : @([chat[@"default_disable_notification"] boolValue]),
-		} mutableCopy];
-		if (!isGroup){
-			if (completion) completion(answer);
-			return;
-		}
-
-		void (^collect)(NSDictionary *) = ^(NSDictionary *group){
-			TGClient *again = [TGClient shared];
-			if (!again || !group[@"id"]){
-				if (completion) completion(nil);
-				return;
-			}
-			NSDictionary *status = [group[@"status"] isKindOfClass:NSDictionary.class]
-					? group[@"status"] : @{};
-			BOOL member = TGGroupStatusIsMember(status);
-			BOOL isDirectGroup = [group[@"is_direct_messages_group"] boolValue];
-			if (isDirectGroup) {
-				member = YES;
-				answer[@"isDirectMessages"] = @YES;
-			}
-			answer[@"isMember"] = @(member);
-			answer[@"status"] = status[@"@type"] ?: @"";
-			// An anonymous owner or admin posts as the group; the composer
-			// says so ("Send anonymously").
-			BOOL anonymous = [status[@"is_anonymous"] boolValue] ||
-					([status[@"rights"] isKindOfClass:NSDictionary.class] &&
-					 [status[@"rights"][@"is_anonymous"] boolValue]);
-			answer[@"canBeAnonymous"] = @(anonymous && !isChannel);
-			answer[@"memberCount"] = group[@"member_count"] ?: @0;
-			if (completion) completion(answer);
-		};
-
-		if (isSupergroup){
-			[me request:@{@"@type" : @"getSupergroup",
-						  @"supergroup_id" : type[@"supergroup_id"]}
-			 completion:collect];
-		} else {
-			[me request:@{@"@type" : @"getBasicGroup",
-						  @"basic_group_id" : type[@"basic_group_id"]}
-			 completion:collect];
-		}
-	}];
+	[[TGClient shared] chatKindForChat:chatId completion:completion];
 }
 
 - (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion {

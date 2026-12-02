@@ -7,6 +7,7 @@
 #import "TGTestRunner.h"
 #import "TGThemeFile.h"
 #import "TGChatThemeStore.h"
+#import "TGStyle+Typography.h"
 
 // Writes text into the inherited temp dir and returns the path.
 static NSString *TGThemeWriteTemp(NSString *name, NSString *text) {
@@ -387,6 +388,24 @@ static void TGAssertColour(NSString *key, NSDictionary *palette,
 		@"accent_color" : @(0xFF2481CC), @"has_outgoing_message_accent_color" : @YES,
 		@"outgoing_message_accent_color" : @(0xFF00AA00)}];
 	XCTAssertNotNil(with[@"outgoingAccent"]);
+}
+
+- (void)testStyleTextScaleDelta_ScalesBodyAndRowFontsAndClamps {
+	CGFloat prev = TGStyleTextScaleDelta();
+	TGStyleSetTextScaleDelta(0.0f);
+	XCTAssertEqual(TGFontBody().pointSize, (CGFloat)15.0f);
+	XCTAssertEqual(TGFontRow().pointSize, (CGFloat)16.0f);
+
+	TGStyleSetTextScaleDelta(3.0f);
+	XCTAssertEqual(TGFontBody().pointSize, (CGFloat)18.0f);
+	XCTAssertEqual(TGFontRow().pointSize, (CGFloat)19.0f);
+
+	// Clamps extremes cleanly and keeps micro captions unscaled.
+	TGStyleSetTextScaleDelta(-10.0f);
+	XCTAssertEqual(TGStyleTextScaleDelta(), (CGFloat)-3.0f);
+	XCTAssertEqual(TGFontMicro().pointSize, (CGFloat)11.0f);
+
+	TGStyleSetTextScaleDelta(prev);
 }
 
 @end

@@ -1,5 +1,7 @@
 #import "TGObservers.h"
+#import <AddressBook/AddressBook.h>
 #import "TGContactsViewController.h"
+#import "TGAccountStore.h"
 #import "TGLocalization.h"
 #import "TGNewContactViewController.h"
 #import "TGChatViewController.h"
@@ -32,6 +34,7 @@
 /// The footer is where it stays visible after an import.
 @property (nonatomic, assign) NSInteger importedCount;
 @property (nonatomic, assign) BOOL sortByLastSeen;
+@property (nonatomic, assign) BOOL importedAddressBook;
 - (void)updateSearchEmptyViewForQuery:(NSString *)query;
 @end
 
@@ -95,7 +98,7 @@ static NSArray *TGContactSections(NSArray *users) {
 				itemWithTitle:(self.addingToChatId ? @"Add" : @"Create") primary:YES
 					   target:self action:@selector(commitPicking)];
 		self.navigationItem.rightBarButtonItem.enabled = NO;
-	} else if (!newMessagePicker) {
+	} else if (!newMessagePicker && !self.onSelectUser) {
 		self.navigationItem.leftBarButtonItem = [TGBarItem itemWithTitle:@"Sort" primary:NO
 				target:self action:@selector(sortTapped)];
 		self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleAdd
@@ -138,6 +141,8 @@ static NSArray *TGContactSections(NSArray *users) {
 	}];
 
 	[self loadContacts];
+	if (!self.isPicking && !self.onNewChannel && !self.onSelectUser)
+		[self checkAndImportAddressBook];
 }
 
 - (void)reloadVisibleRows {
@@ -210,6 +215,22 @@ static NSArray *TGContactSections(NSArray *users) {
 				run();
 		});
 		[sections addObject:TGSection(nil, nil, @[group, channel])];
+	} else if (![self isPicking] && !self.onNewChannel && !self.onSelectUser && !self.isSearching) {
+		__weak typeof(self) weakSelf = self;
+		NSMutableArray *topRows = [NSMutableArray array];
+		[topRows addObject:TGAddGlyphRow(TGLocalized(@"Invite Friends"), @"share", ^{
+			[weakSelf inviteFriendsTapped];
+		})];
+		ABAuthorizationStatus auth = ABAddressBookGetAuthorizationStatus();
+		if (auth != kABAuthorizationStatusAuthorized) {
+			NSString *syncTitle = (auth == kABAuthorizationStatusDenied || auth == kABAuthorizationStatusRestricted)
+					? TGLocalized(@"Contacts Access Denied")
+					: TGLocalized(@"Sync Contacts");
+			[topRows addObject:TGAddGlyphRow(syncTitle, @"contacts", ^{
+				[weakSelf syncContactsTapped];
+			})];
+		}
+		[sections addObject:TGSection(nil, nil, topRows)];
 	}
 	for (NSDictionary *group in [self sectionGroups]){
 		NSArray *users = group[@"users"];
@@ -259,6 +280,117 @@ static NSArray *TGContactSections(NSArray *users) {
 - (void)addContactTapped {
 	TGNewContactViewController *vc = [[TGNewContactViewController alloc] init];
 	[TGPresent presentModal:vc kind:TGModalForm from:self];
+}
+
+#pragma mark - invite & phone book import
+
+- (void)inviteFriendsTapped {
+	__weak typeof(self) weakSelf = self;
+	[[TGAccountStore shared] accountUsernamesWithCompletion:^(NSDictionary *usernames) {
+		TGContactsViewController *me = weakSelf;
+		if (!me) return;
+		NSString *link = TGAccountInviteLinkFromUsernames(usernames);
+		NSString *text = [NSString stringWithFormat:@"%@ %@",
+				TGLocalized(@"Hey, I'm using Telegram to chat. Join me! Download it here:"), link];
+		[TGPresent shareItems:@[text, [NSURL URLWithString:link]] from:me sourceView:me.view];
+	}];
+}
+
+- (void)checkAndImportAddressBook {
+	ABAuthorizationStatus auth = ABAddressBookGetAuthorizationStatus();
+	if (auth == kABAuthorizationStatusAuthorized && !self.importedAddressBook)
+		[self importAddressBookContacts];
+}
+
+- (void)syncContactsTapped {
+	ABAuthorizationStatus auth = ABAddressBookGetAuthorizationStatus();
+	if (auth == kABAuthorizationStatusDenied || auth == kABAuthorizationStatusRestricted) {
+		[TGAlertSheet showMessage:TGLocalized(@"Allow Telegram to access your contacts in iOS Settings.")
+							title:TGLocalized(@"Contacts")
+						   inView:self.view];
+		return;
+	}
+	if (auth == kABAuthorizationStatusAuthorized) {
+		[self importAddressBookContacts];
+		return;
+	}
+	[self requestAddressBookPermissionAndImport:YES];
+}
+
+- (void)requestAddressBookPermissionAndImport:(BOOL)showFeedback {
+	CFErrorRef err = NULL;
+	ABAddressBookRef book = ABAddressBookCreateWithOptions(NULL, &err);
+	if (!book) {
+		if (err) CFRelease(err);
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	ABAddressBookRequestAccessWithCompletion(book, ^(bool granted, CFErrorRef error) {
+		(void)error;
+		CFRelease(book);
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGContactsViewController *me = weakSelf;
+			if (!me) return;
+			[me rebuildSections];
+			[me.tableView reloadData];
+			if (granted) {
+				[me importAddressBookContacts];
+			} else if (showFeedback) {
+				[TGAlertSheet showMessage:TGLocalized(@"Allow Telegram to access your contacts in iOS Settings.")
+									title:TGLocalized(@"Contacts")
+								   inView:me.view];
+			}
+		});
+	});
+}
+
+- (void)importAddressBookContacts {
+	self.importedAddressBook = YES;
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		CFErrorRef err = NULL;
+		ABAddressBookRef book = ABAddressBookCreateWithOptions(NULL, &err);
+		if (!book) {
+			if (err) CFRelease(err);
+			return;
+		}
+		CFArrayRef people = ABAddressBookCopyArrayOfAllPeople(book);
+		NSMutableArray *raw = [NSMutableArray array];
+		if (people) {
+			CFIndex count = CFArrayGetCount(people);
+			for (CFIndex i = 0; i < count; i++) {
+				ABRecordRef person = CFArrayGetValueAtIndex(people, i);
+				NSString *first = (__bridge_transfer NSString *)ABRecordCopyValue(person, kABPersonFirstNameProperty) ?: @"";
+				NSString *last = (__bridge_transfer NSString *)ABRecordCopyValue(person, kABPersonLastNameProperty) ?: @"";
+				ABMultiValueRef phones = ABRecordCopyValue(person, kABPersonPhoneProperty);
+				if (phones) {
+					CFIndex pcount = ABMultiValueGetCount(phones);
+					for (CFIndex j = 0; j < pcount; j++) {
+						NSString *num = (__bridge_transfer NSString *)ABMultiValueCopyValueAtIndex(phones, j);
+						if (num.length) {
+							[raw addObject:@{
+								@"firstName" : first,
+								@"lastName"  : last,
+								@"phone"     : num,
+							}];
+						}
+					}
+					CFRelease(phones);
+				}
+			}
+			CFRelease(people);
+		}
+		CFRelease(book);
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[[TGContactsStore shared] importPhoneBookContacts:raw completion:^(NSInteger importedCount) {
+				TGContactsViewController *me = weakSelf;
+				if (!me) return;
+				me.importedCount = importedCount;
+				[me updateImportedFooter];
+				[me loadContacts];
+			}];
+		});
+	});
 }
 
 /// The count is the account's, not the list's: TDLib answers it separately,
@@ -314,6 +446,8 @@ static NSArray *TGContactSections(NSArray *users) {
 	[[TGTheme shared] styleNavigationBar:self.navigationController.navigationBar];
 	if (!self.users.count)
 		[self loadContacts];
+	if (!self.isPicking && !self.onNewChannel && !self.onSelectUser)
+		[self checkAndImportAddressBook];
 }
 
 - (void)reloadTableDebounced {
@@ -420,6 +554,10 @@ static NSString *TGContactName(NSDictionary *u) {
 }
 
 - (void)selectUser:(NSDictionary *)u {
+	if (self.onSelectUser) {
+		self.onSelectUser(u);
+		return;
+	}
 	if ([self isPicking]){
 		[self togglePickedUser:u];
 		return;

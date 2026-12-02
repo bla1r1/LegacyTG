@@ -55,4 +55,18 @@ static NSDictionary *TGCCRequest(TGClient *c, NSString *type) {
 	XCTAssertEqualObjects(TGGroupCallInput(9, 10)[@"id"], @9);
 }
 
+- (void)testActiveGroupCallsFromChatsFiltersVideoChats {
+	NSArray *chats = @[
+		@{@"id" : @1, @"title" : @"No Call"},
+		@{@"id" : @2, @"title" : @"Ended", @"videoChat" : @{@"group_call_id" : @0}},
+		@{@"id" : @3, @"title" : @"Team Sync", @"videoChat" : @{@"group_call_id" : @42, @"has_participants" : @YES}},
+	];
+	NSArray *active = TGActiveGroupCallsFromChats(chats);
+	XCTAssertEqual(active.count, (NSUInteger)1);
+	XCTAssertEqualObjects(active[0][@"chatId"], @3);
+	XCTAssertEqualObjects(active[0][@"title"], @"Team Sync");
+	XCTAssertEqualObjects(active[0][@"groupCallId"], @42);
+	XCTAssertEqualObjects(active[0][@"hasParticipants"], @YES);
+}
+
 @end

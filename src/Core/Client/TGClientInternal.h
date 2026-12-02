@@ -212,6 +212,7 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *))completion;
 - (void)handleUpdate:(NSDictionary *)obj;
 - (void)handleAuthState:(NSDictionary *)state;
+- (void)applyRuntimeOptions;
 - (void)sendTdlibParameters;
 - (void)flushPendingPhoneNumber;
 // The download waiter table lives in C++ behind its own mutex (see

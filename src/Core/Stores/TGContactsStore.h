@@ -7,6 +7,19 @@
 //
 #import <Foundation/Foundation.h>
 
+/// Builds the account's shareable t.me invite link from its usernames record.
+FOUNDATION_EXPORT NSString *TGAccountInviteLinkFromUsernames(NSDictionary *usernames);
+
+/// Normalizes raw address-book entries ({firstName, lastName, phone}) into
+/// TDLib importedContact dictionaries, dropping entries without a name or phone.
+FOUNDATION_EXPORT NSArray *TGNormalizePhoneBookContacts(NSArray *rawContacts);
+
+/// Formats a phone number string with spaces after its calling code.
+FOUNDATION_EXPORT NSString *TGFormatPhoneNumber(NSString *raw);
+
+/// Strips formatting characters from a phone number while keeping a leading +.
+FOUNDATION_EXPORT NSString *TGStripPhoneFormatting(NSString *formatted);
+
 @interface TGContactsStore : NSObject
 
 + (instancetype)shared;
@@ -17,6 +30,11 @@
 
 /// How many contacts this account uploaded from a phone's address book.
 - (void)importedContactCountWithCompletion:(void (^)(NSInteger count))completion;
+
+/// Batch-imports normalized address-book contacts via importContacts and
+/// returns the updated importedContactCount.
+- (void)importPhoneBookContacts:(NSArray *)rawContacts
+					 completion:(void (^)(NSInteger importedCount))completion;
 
 /// Adds someone to your Telegram contacts, or renames a contact the user id
 /// already names. The phone number is what the server matches on.

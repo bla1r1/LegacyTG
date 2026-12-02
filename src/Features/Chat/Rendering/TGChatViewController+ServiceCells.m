@@ -10,6 +10,7 @@
 #import "TGLiveLocation.h"
 #import "TGChecklistPresentation.h"
 #import "TGUIFormat.h"
+#import "TGStoryStore.h"
 
 /// The card a chat row shows, without the buttons this app cannot honour
 /// yet: there is no payment form and no group-call audio, and a Pay or Join
@@ -59,6 +60,36 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 			[weakSelf openCard:tapped ofMessage:messageId];
 		};
 		cell.cardView.mine = mine;
+		if (card.action == TGMessageCardActionOpenStory && card.imageFileId == 0 &&
+				card.actionTargetId > 0 && card.actionChatId != 0) {
+			static NSCache *storyPhotoCache = nil;
+			static dispatch_once_t once;
+			dispatch_once(&once, ^{ storyPhotoCache = [[NSCache alloc] init]; });
+			NSString *cacheKey = [NSString stringWithFormat:@"%lld:%lld",
+					card.actionChatId, card.actionTargetId];
+			NSNumber *cached = [storyPhotoCache objectForKey:cacheKey];
+			if (cached) {
+				if (cached.longLongValue > 0) {
+					card.imageFileId = cached.longLongValue;
+					card.imageAspect = 0.75f;
+				}
+			} else {
+				__weak TGMessageCardView *weakCardView = cell.cardView;
+				[[TGStoryStore shared] story:(int32_t)card.actionTargetId
+									fromChat:card.actionChatId
+								  completion:^(NSDictionary *story) {
+					int64_t photoId = [story[@"photoFileId"] longLongValue];
+					if (photoId <= 0)
+						photoId = [story[@"thumbFileId"] longLongValue];
+					[storyPhotoCache setObject:@(photoId) forKey:cacheKey];
+					if (photoId > 0 && weakCardView) {
+						card.imageFileId = photoId;
+						card.imageAspect = 0.75f;
+						[weakCardView showCard:card];
+					}
+				}];
+			}
+		}
 		[cell.cardView showCard:card];
 
 		cell.time.text = layout.stamp;

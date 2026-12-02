@@ -49,6 +49,11 @@ UIFont *TGFontMicroStrong(void);
 /// 16, medium weight. The chat list's own title face.
 UIFont *TGFontListTitle(void);
 
+/// Sets the global UI text-size delta relative to the default 15 pt body size.
+void TGStyleSetTextScaleDelta(CGFloat delta);
+/// Current UI text-size delta in points.
+CGFloat TGStyleTextScaleDelta(void);
+
 #pragma mark - glyphs and emoji
 
 UIFont *TGFontGlyph(void);

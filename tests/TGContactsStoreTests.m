@@ -33,12 +33,44 @@ static NSDictionary *TCSRequest(NSString *type) {
 - (void)setUp {
 	[[TGClient shared].outbox removeAllObjects];
 	[[TGClient shared].pendingRequests removeAllObjects];
+	[TGClient shared].rawUsersById = nil;
 }
 
 - (void)testContactsAsksForTheList {
 	[[TGContactsStore shared] contactsWithCompletion:^(NSArray *users){}];
 	NSDictionary *request = TCSRequest(@"getContacts");
 	XCTAssertNotNil(request);
+}
+
+- (void)testContactsReusesCachedRawUsersWithoutSendingGetUser {
+	TGObjectLruCache *cache = [[TGObjectLruCache alloc] initWithCapacity:16];
+	cache[@(7)] = @{
+		@"@type" : @"user",
+		@"id" : @(7),
+		@"first_name" : @"Ada",
+		@"last_name" : @"Lovelace",
+		@"usernames" : @{@"@type" : @"usernames", @"active_usernames" : @[@"ada"]},
+	};
+	[TGClient shared].rawUsersById = cache;
+
+	__block NSArray *got = nil;
+	[[TGContactsStore shared] contactsWithCompletion:^(NSArray *users){ got = users; }];
+	NSDictionary *req = TCSRequest(@"getContacts");
+	XCTAssertNotNil(req);
+	NSString *extra = req[@"@extra"];
+	XCTAssertNotNil(extra);
+	[[TGClient shared].outbox removeAllObjects];
+
+	[[TGClient shared] handleUpdate:@{
+		@"@type" : @"users",
+		@"@extra" : extra,
+		@"user_ids" : @[@(7)],
+	}];
+
+	XCTAssertNil(TCSRequest(@"getUser"));
+	XCTAssertEqual(got.count, (NSUInteger)1);
+	XCTAssertEqualObjects(got[0][@"first_name"], @"Ada");
+	XCTAssertEqualObjects(got[0][@"username"], @"ada");
 }
 
 - (void)testImportedCountAsksTheAccount {
@@ -130,6 +162,45 @@ static NSDictionary *TCSRequest(NSString *type) {
 	XCTAssertEqualObjects(request[@"title"], @"Team");
 	XCTAssertEqualObjects(request[@"user_ids"], (@[@7]));
 	XCTAssertEqual([request[@"message_auto_delete_time"] integerValue], 0);
+}
+
+- (void)testInviteLinkUsesActiveUsernameOrFallback {
+	XCTAssertEqualObjects(TGAccountInviteLinkFromUsernames(@{@"active_usernames" : @[@"alice", @"alice2"]}),
+						  @"https://t.me/alice");
+	XCTAssertEqualObjects(TGAccountInviteLinkFromUsernames(@{@"active_usernames" : @[]}),
+						  @"https://t.me/");
+	XCTAssertEqualObjects(TGAccountInviteLinkFromUsernames(nil), @"https://t.me/");
+}
+
+- (void)testNormalizePhoneBookContactsDeduplicatesAndFilters {
+	NSArray *raw = @[
+		@{@"firstName" : @" Alice ", @"lastName" : @"Smith", @"phone" : @"+1 (234) 567-8900"},
+		@{@"firstName" : @"Dup", @"lastName" : @"", @"phone" : @"+12345678900"},
+		@{@"firstName" : @"", @"lastName" : @"", @"phone" : @"+19999999999"},
+		@{@"firstName" : @"Short", @"lastName" : @"", @"phone" : @"12"},
+	];
+	NSArray *normalized = TGNormalizePhoneBookContacts(raw);
+	XCTAssertEqual(normalized.count, (NSUInteger)1);
+	NSDictionary *first = normalized[0];
+	XCTAssertEqualObjects(first[@"@type"], @"importedContact");
+	XCTAssertEqualObjects(first[@"phone_number"], @"+12345678900");
+	XCTAssertEqualObjects(first[@"first_name"], @"Alice");
+	XCTAssertEqualObjects(first[@"last_name"], @"Smith");
+}
+
+- (void)testFormatAndStripPhoneNumber {
+	XCTAssertEqualObjects(TGFormatPhoneNumber(@"+12345678900"), @"+1 234 567 8900");
+	XCTAssertEqualObjects(TGFormatPhoneNumber(@"+380501234567"), @"+380 501 234 567");
+	XCTAssertEqualObjects(TGStripPhoneFormatting(@"+1 (234) 567-8900"), @"+12345678900");
+}
+
+- (void)testImportPhoneBookContactsSendsImportAndQueriesCount {
+	[[TGContactsStore shared] importPhoneBookContacts:@[
+		@{@"firstName" : @"Bob", @"lastName" : @"", @"phone" : @"+1 555 123 4567"}
+	] completion:^(NSInteger count) { (void)count; }];
+	NSDictionary *req = TCSRequest(@"importContacts");
+	XCTAssertNotNil(req);
+	XCTAssertEqual([req[@"contacts"] count], (NSUInteger)1);
 }
 
 @end

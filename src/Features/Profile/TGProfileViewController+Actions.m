@@ -20,7 +20,9 @@
 #import "TGProfileViewController+Tier2.h"
 #import "TGSponsoredMessagesViewController.h"
 #import "TGStoryComposerViewController.h"
+#if TG_DEV
 #import "TGDevBotConsoleViewController.h"
+#endif
 #import "TGURLSafety.h"
 #import "TGAffiliateProgramsViewController.h"
 #import "TGGroupLogic.h"
@@ -624,10 +626,14 @@
 		return;
 	}
 	if ([title isEqualToString:@"Bot Settings"]){
+#if TG_DEV
 		TGDevBotConsoleViewController *bots = [[TGDevBotConsoleViewController alloc] init];
 		bots.botUserId = self.userId;
 		bots.hidesBottomBarWhenPushed = YES;
 		[TGPresent openController:bots from:self];
+#else
+		[self openChat:self.chatId ?: self.userId title:self.chatTitle message:0];
+#endif
 		return;
 	}
 	if ([title isEqualToString:@"Help"]){

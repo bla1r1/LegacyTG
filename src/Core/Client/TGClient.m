@@ -11,6 +11,7 @@
 #import "TGPasscode.h"
 #import "TGCapabilities.h"
 #import "TGOptions.h"
+#import "TGMessageEntityTools.h"
 #import "TGCall.h"
 #import "TGJson.h"
 #include "TGUpdateType.h"
@@ -323,13 +324,22 @@ NSString *const TGSuggestedActionsChangedNotification = @"TGSuggestedActionsChan
 	// The single-threaded ClientManager creates its scheduler lazily, on the
 	// first request - without this nothing ever runs and no update arrives.
 	[self send:@{@"@type" : @"getAuthorizationState"}];
+	[self applyRuntimeOptions];
+	return YES;
+}
 
+- (void)applyRuntimeOptions {
 	// TDLib refuses every language-pack call until a localization target is
 	// named, and this client's only target is the one iOS packs carry.
 	[self send:@{@"@type" : @"setOption",
 				@"name" : @"localization_target",
 				@"value" : @{@"@type" : @"optionValueString", @"value" : @"ios"}}];
-	return YES;
+	// Skip animated emoji pack sync and custom-emoji maps on tiers where
+	// custom emoji rendering is disabled.
+	[self send:@{@"@type" : @"setOption",
+				@"name" : @"disable_animated_emoji",
+				@"value" : @{@"@type" : @"optionValueBoolean",
+							 @"value" : @(![TGCapabilities customEmojiWanted])}}];
 }
 
 
@@ -445,30 +455,13 @@ static NSMutableArray *sChatListeners;
 
 /// What goes into an inputMessageText. Bold, italic, code and links are
 /// written the way Telegram Desktop writes them - *bold*, _italic_, `code` -
-/// and read back out here, because a UITextField on this OS has no way to
-/// mark up a selection.
+/// and parsed locally with TGParseMarkdownV1, because a UITextField on this OS
+/// has no way to mark up a selection and executeSynchronously adds JSON work.
 ///
 /// Markup that does not pair up is left alone: a lone asterisk is an
-/// asterisk. When the parse is not available at all the text is sent as
-/// written, which is what this app did for every message until now.
+/// asterisk.
 NSDictionary *TGFormattedText(NSString *text) {
-	NSDictionary *plain = @{@"@type" : @"formattedText",
-							@"text"  : text ?: @"",
-							@"entities" : @[]};
-	if (!text.length)
-		return plain;
-
-	NSDictionary *parsed = [[TGClient shared] executeSynchronously:@{
-		@"@type" : @"parseTextEntities",
-		@"text"  : text,
-		@"parse_mode" : @{@"@type" : @"textParseModeMarkdown",
-						  // Version 2 is the one that needs every reserved
-						  // character escaped; version 1 is what people type.
-						  @"version" : @(1)},
-	}];
-	if (![parsed[@"@type"] isEqualToString:@"formattedText"])
-		return plain;
-	return parsed;
+	return TGParseMarkdownV1(text);
 }
 
 #pragma mark - updates
@@ -622,9 +615,10 @@ NSDictionary *TGFormattedText(NSString *text) {
 		@"files_directory"        : [db stringByAppendingPathComponent:@"files"],
 		@"database_encryption_key": TGBase64Encode(databaseKey),
 		@"use_message_database"   : @NO,
-		// Chat/user/supergroup metadata stays in TDLib: disabling it saved
-		// ~10 MB RAM and 9x CPU in contacts, but TDLib still re-fetches
-		// supergroup/user info mid-scroll on @durov (61% / 901 ms cold).
+		// Chat/user/supergroup metadata stays in TDLib: A/B bench on iPod touch 4
+		// (1 Dec 2026) confirmed @NO regresses Contacts scroll (4% -> 32% dropped),
+		// cold chat history wait (4.25s -> 7.90s, 5% -> 9% dropped) and dirty RAM
+		// (59.4 -> 63.2 MB) because TDLib re-fetches dialogs/users from the network.
 		@"use_chat_info_database" : @YES,
 		@"use_file_database"      : @YES,
 		@"use_secret_chats"       : @YES,

@@ -202,6 +202,24 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	TGOptionReset();
 }
 
+- (void)testRuntimeOptions_SendsLocalizationTargetAndAnimatedEmojiSetting {
+	TGClient *c = U();
+	[c.outbox removeAllObjects];
+	[c applyRuntimeOptions];
+
+	NSMutableDictionary *seen = [NSMutableDictionary dictionary];
+	for (NSData *data in c.outbox) {
+		NSString *raw = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+		NSString *json = [raw componentsSeparatedByString:@"\0"].firstObject;
+		NSDictionary *req = [NSJSONSerialization JSONObjectWithData:
+				[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+		if ([req[@"@type"] isEqualToString:@"setOption"] && req[@"name"])
+			seen[req[@"name"]] = req[@"value"][@"value"];
+	}
+	XCTAssertEqualObjects(seen[@"localization_target"], @"ios");
+	XCTAssertNotNil(seen[@"disable_animated_emoji"]);
+}
+
 // ─── file progress ───────────────────────────────────────────────────────────
 
 /// updateFile arrives per network chunk. A step is passed on when it is 5 %

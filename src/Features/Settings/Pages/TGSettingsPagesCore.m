@@ -25,6 +25,10 @@
 #import "TGAffiliateProgramsViewController.h"
 #import "TGSupportInfoViewController.h"
 #import "TGCallViewController.h"
+#import "TGContactsViewController.h"
+#import "TGGroupCallViewController.h"
+#import "TGChatListStore.h"
+#import "TGCallStore.h"
 #import "TGBackgroundsViewController.h"
 #import "TGProfileAppearanceViewController.h"
 #import "TGAccountStore.h"
@@ -527,7 +531,69 @@ static BOOL TGNotificationsWarning(void) {
 		for (NSUInteger i = 0; i < 8; i++)
 			[rows addObject:TGRow(TGKindPlain, @"Loading...")];
 
-	return @[TGSection(@"Interface Language", nil, rows)];
+	NSArray *sections = @[TGSection(@"Interface Language", nil, rows)];
+	if (!query.length) {
+		NSArray *skip = TGDoNotTranslateLanguages();
+		NSString *skipDetail = skip.count
+				? [[skip componentsJoinedByString:@", "] uppercaseString]
+				: TGLocalized(@"None");
+		NSMutableDictionary *skipRow = [TGOpenRow(TGLocalized(@"Do Not Translate"), skipDetail, ^{
+			[weakSelf editDoNotTranslate];
+		}) mutableCopy];
+		skipRow[TGRowRawDetail] = @YES;
+		NSArray *translateRows = @[
+			TGSwitchRow(TGLocalized(@"Show Translate Button"), TGShowTranslateButton(), ^(BOOL on){
+				TGSetShowTranslateButton(on);
+			}),
+			TGSwitchRow(TGLocalized(@"Translate Entire Chats"), TGAutoTranslateChats(), ^(BOOL on){
+				TGSetAutoTranslateChats(on);
+			}),
+			skipRow,
+		];
+		NSDictionary *translateSection = TGSection(TGLocalized(@"TRANSLATE MESSAGES"),
+				TGLocalized(@"Show a Translate button when holding a message."),
+				translateRows);
+		sections = @[translateSection, sections[0]];
+	}
+	return sections;
+}
+
+- (void)editDoNotTranslate {
+	NSMutableArray *choices = [NSMutableArray array];
+	NSMutableArray *codes = [NSMutableArray array];
+	NSArray *current = TGDoNotTranslateLanguages();
+	NSArray *source = self.languages.count ? self.languages : @[
+		@{@"id" : @"en", @"name" : @"English"},
+		@{@"id" : @"ru", @"name" : @"Русский"},
+		@{@"id" : @"uk", @"name" : @"Українська"},
+		@{@"id" : @"es", @"name" : @"Español"},
+		@{@"id" : @"de", @"name" : @"Deutsch"},
+		@{@"id" : @"fr", @"name" : @"Français"},
+	];
+	NSUInteger cap = MIN(source.count, (NSUInteger)20);
+	for (NSUInteger i = 0; i < cap; i++) {
+		NSDictionary *lang = source[i];
+		NSString *code = lang[@"id"];
+		NSString *name = lang[@"englishName"] ?: lang[@"name"] ?: code;
+		if (!code.length) continue;
+		BOOL on = [current containsObject:code];
+		[choices addObject:(on ? [@"✓ " stringByAppendingString:name] : name)];
+		[codes addObject:code];
+	}
+	if (!choices.count) return;
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showChoices:choices title:TGLocalized(@"Do Not Translate") destructiveIndex:-1
+					   inView:self.view onChoice:^(NSInteger index) {
+		if (index < 0 || index >= (NSInteger)codes.count) return;
+		NSString *code = codes[(NSUInteger)index];
+		NSMutableArray *updated = [TGDoNotTranslateLanguages() mutableCopy];
+		if ([updated containsObject:code])
+			[updated removeObject:code];
+		else
+			[updated addObject:code];
+		TGSetDoNotTranslateLanguages(updated);
+		[weakSelf rebuild];
+	}];
 }
 
 #if TG_DEV
@@ -1010,11 +1076,51 @@ static NSString *TGCallDebugText(NSDictionary *call) {
 				[RootViewController setShowsCallsTab:on];
 			})]);
 
+	NSMutableArray *allSections = [NSMutableArray array];
+	NSDictionary *newCallRow = TGAddGlyphRow(TGLocalized(@"New Call"), @"call", ^{
+		TGContactsViewController *picker = [[TGContactsViewController alloc] init];
+		picker.title = TGLocalized(@"New Call");
+		picker.hidesBottomBarWhenPushed = YES;
+		picker.onSelectUser = ^(NSDictionary *user) {
+			int64_t uid = [user[@"id"] longLongValue];
+			if (!uid) return;
+			NSString *first = user[@"first_name"] ?: @"";
+			NSString *last = user[@"last_name"] ?: @"";
+			NSString *name = last.length ? [NSString stringWithFormat:@"%@ %@", first, last] : first;
+			[TGCallViewController presentForUserId:uid name:name outgoing:YES];
+		};
+		[weakSelf.navigationController pushViewController:picker animated:YES];
+	});
+	[allSections addObject:TGSection(nil, nil, @[newCallRow])];
+
+	NSArray *activeGroupCalls = TGActiveGroupCallsFromChats([TGChatListStore shared].chats);
+	if (activeGroupCalls.count) {
+		NSMutableArray *groupCallRows = [NSMutableArray array];
+		for (NSDictionary *gc in activeGroupCalls) {
+			int64_t chatId = [gc[@"chatId"] longLongValue];
+			int32_t groupCallId = [gc[@"groupCallId"] intValue];
+			NSString *gcTitle = gc[@"title"] ?: TGLocalized(@"Group Call");
+			NSString *gcDetail = [gc[@"hasParticipants"] boolValue]
+					? TGLocalized(@"Ongoing")
+					: TGLocalized(@"Active");
+			[groupCallRows addObject:TGSubtitleOpenRow(gcTitle, gcDetail, ^{
+				TGGroupCallViewController *vc = [[TGGroupCallViewController alloc]
+						initWithChatId:chatId groupCallId:groupCallId];
+				vc.hidesBottomBarWhenPushed = YES;
+				[weakSelf.navigationController pushViewController:vc animated:YES];
+			})];
+		}
+		[allSections addObject:TGSection(TGLocalized(@"ACTIVE GROUP CALLS"), nil, groupCallRows)];
+	}
+	[allSections addObject:tabSection];
+
 	// CallListController's empty sentences, under the switch like any other
 	// list page's empty text.
-	if (!displayCalls.count)
-		return @[tabSection, TGSection(nil, self.recentCallsFilter == 1
+	if (!displayCalls.count) {
+		[allSections addObject:TGSection(nil, self.recentCallsFilter == 1
 				? @"You have no missed calls" : @"Your recent calls will appear here", @[])];
+		return allSections;
+	}
 
 	NSMutableArray *rows = [NSMutableArray array];
 	for (NSDictionary *call in displayCalls){
@@ -1071,7 +1177,8 @@ static NSString *TGCallDebugText(NSDictionary *call) {
 			row[TGRowTitleColour] = [[TGTheme shared] destructiveColour];
 		[rows addObject:row];
 	}
-	return @[tabSection, TGSection(nil, nil, rows)];
+	[allSections addObject:TGSection(nil, nil, rows)];
+	return allSections;
 }
 
 #if TG_DEV

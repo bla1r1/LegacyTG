@@ -76,17 +76,29 @@ static void answerTyped(TGClient *c, NSString *type, NSDictionary *answer) {
 
 #pragma mark - markup
 
-/// Without the execute symbol - which is how the host sees it, and how a
-/// device with a dylib missing it would - the text goes as written rather
-/// than not at all.
-- (void)testFormattedText_FallsBackToTheTextAsWritten {
+/// Markdown v1 formatting parses locally without calling executeSynchronously,
+/// while unclosed markers stay literal just like TDLib's fallback.
+- (void)testFormattedText_ParsesMarkdownV1LocallyAndLeavesUnclosedLiteral {
 	TGClient *c = C();
 	[[TGTransport shared] testSetExecute:NULL];
 
-	NSDictionary *formatted = TGFormattedText(@"*bold* and plain");
+	NSDictionary *formatted = TGFormattedText(@"*bold* _italic_ `code` and [link](https://t.me/durov)");
 	XCTAssertEqualObjects(formatted[@"@type"], @"formattedText");
-	XCTAssertEqualObjects(formatted[@"text"], @"*bold* and plain");
-	XCTAssertEqual([formatted[@"entities"] count], (NSUInteger)0);
+	XCTAssertEqualObjects(formatted[@"text"], @"bold italic code and link");
+	NSArray *entities = formatted[@"entities"];
+	XCTAssertEqual(entities.count, (NSUInteger)4);
+	XCTAssertEqualObjects(entities[0][@"offset"], @(0));
+	XCTAssertEqualObjects(entities[0][@"length"], @(4));
+	XCTAssertEqualObjects(entities[0][@"type"][@"@type"], @"textEntityTypeBold");
+	XCTAssertEqualObjects(entities[1][@"type"][@"@type"], @"textEntityTypeItalic");
+	XCTAssertEqualObjects(entities[2][@"type"][@"@type"], @"textEntityTypeCode");
+	XCTAssertEqualObjects(entities[3][@"type"][@"@type"], @"textEntityTypeTextUrl");
+	XCTAssertEqualObjects(entities[3][@"type"][@"url"], @"https://t.me/durov");
+
+	NSDictionary *unclosed = TGFormattedText(@"*lone asterisk");
+	XCTAssertEqualObjects(unclosed[@"text"], @"*lone asterisk");
+	XCTAssertEqual([unclosed[@"entities"] count], (NSUInteger)0);
+	XCTAssertEqual(c.outbox.count, (NSUInteger)0);
 }
 
 - (void)testFormattedText_EmptyAndNilAreStillAFormattedText {

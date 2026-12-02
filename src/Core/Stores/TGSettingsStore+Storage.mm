@@ -278,24 +278,8 @@ NSDictionary *TGSettingsFlattenFileRecord(NSDictionary *file) {
 
 - (void)fileNameInfo:(NSString *)name
 		  completion:(void (^)(NSDictionary *))completion {
-	NSString *value = name ?: @"";
-	[[TGClient shared] request:@{@"@type" : @"getFileMimeType", @"file_name" : value}
-	   completion:^(NSDictionary *mimeAnswer){
-		NSString *mime = TGSettingsFileTextAnswer(mimeAnswer);
-		[[TGClient shared] request:@{@"@type" : @"getFileExtension", @"mime_type" : mime}
-		   completion:^(NSDictionary *extensionAnswer){
-			NSString *extension = TGSettingsFileTextAnswer(extensionAnswer);
-			[[TGClient shared] request:@{@"@type" : @"cleanFileName", @"file_name" : value}
-			   completion:^(NSDictionary *cleanAnswer){
-				NSDictionary *info = @{
-					@"mime"      : mime,
-					@"extension" : extension,
-					@"cleanName" : TGSettingsFileTextAnswer(cleanAnswer),
-				};
-				if (completion) completion(info);
-			}];
-		}];
-	}];
+	if (completion)
+		completion(TGFileNameInfo(name));
 }
 
 - (void)suggestedFileNameForFile:(NSInteger)fileId

@@ -1288,4 +1288,42 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	XCTAssertEqual((int64_t)card.titleStatusEmojiId, (int64_t)5432167890LL);
 }
 
+- (void)testGiftAndUpgradedGiftCarryStickerFileId {
+	TGMessageCard *giftCard = TGMessageCardForRow(@{
+		@"id": @201,
+		@"gift": @{
+			@"giftId": @11,
+			@"starCount": @50,
+			@"stickerThumbFileId": @3001,
+			@"stickerFileId": @3002,
+		},
+	});
+	XCTAssertEqual((int64_t)giftCard.imageFileId, (int64_t)3001);
+	XCTAssertEqual((int64_t)giftCard.stickerFileId, (int64_t)3002);
+
+	TGMessageCard *upgradedCard = TGMessageCardForRow(@{
+		@"id": @202,
+		@"upgradedGift": @{
+			@"title": @"Plush Pepe",
+			@"number": @42,
+			@"modelStickerFileId": @4005,
+		},
+	});
+	XCTAssertEqual((int64_t)upgradedCard.imageFileId, (int64_t)4005);
+	XCTAssertEqual((int64_t)upgradedCard.stickerFileId, (int64_t)4005);
+}
+
+- (void)testStoryCardUsesPhotoFileIdWhenPresent {
+	TGMessageCard *storyCard = TGMessageCardForRow(@{
+		@"id": @203,
+		@"story": @{
+			@"storyId": @77,
+			@"posterChatId": @88,
+			@"photoFileId": @5001,
+		},
+	});
+	XCTAssertEqual((int64_t)storyCard.imageFileId, (int64_t)5001);
+	XCTAssertEqual(storyCard.action, TGMessageCardActionOpenStory);
+}
+
 @end

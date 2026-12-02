@@ -9,6 +9,7 @@
 #import "TGChatViewController.h"
 #import "TGSimilarChannelsViewController.h"
 #import "TGDMTopicsViewController.h"
+#import "TGStoryAlbumsViewController.h"
 #import "TGProfileLogic.h"
 #import "TGContactsStore.h"
 #import "TGLocalization.h"
@@ -171,6 +172,21 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 		NSMutableDictionary *copy = [section mutableCopy];
 		copy[@"rows"] = newRows;
 		[styled addObject:copy];
+	}
+	if (self.storyAlbums.count > 0) {
+		NSMutableArray *albumRows = [NSMutableArray arrayWithCapacity:self.storyAlbums.count];
+		for (NSDictionary *album in self.storyAlbums) {
+			NSString *title = album[@"title"] ?: TGLocalized(@"Stories");
+			NSInteger count = [album[@"storyCount"] integerValue];
+			NSString *detail = count > 0 ? [NSString stringWithFormat:@"%ld", (long)count] : @"";
+			[albumRows addObject:TGOpenRow(title, detail, ^{
+				TGStoryAlbumsViewController *vc = [[TGStoryAlbumsViewController alloc]
+						initWithChatId:weakSelf.chatId storyToAdd:0];
+				vc.hidesBottomBarWhenPushed = YES;
+				[weakSelf.navigationController pushViewController:vc animated:YES];
+			})];
+		}
+		[styled addObject:TGSection(TGLocalized(@"Story Albums"), nil, albumRows)];
 	}
 	self.sections = styled;
 	[self reloadRows];

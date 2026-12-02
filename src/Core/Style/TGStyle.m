@@ -18,24 +18,43 @@
 #define TGSizeEmojiSm  20.0f
 #define TGSizeEmojiLg  36.0f
 
+static CGFloat sTextScaleDelta = 0.0f;
+
+void TGStyleSetTextScaleDelta(CGFloat delta) {
+	if (delta < -3.0f)
+		delta = -3.0f;
+	else if (delta > 6.0f)
+		delta = 6.0f;
+	sTextScaleDelta = delta;
+}
+
+CGFloat TGStyleTextScaleDelta(void) {
+	return sTextScaleDelta;
+}
+
+static inline CGFloat TGScaledPointSize(CGFloat base) {
+	CGFloat scaled = roundf(base + sTextScaleDelta);
+	return scaled < 10.0f ? 10.0f : scaled;
+}
+
 UIFont *TGFontHero(void)          { return [UIFont systemFontOfSize:TGSizeHero]; }
 UIFont *TGFontTitle(void)         { return [UIFont boldSystemFontOfSize:TGSizeTitle]; }
-UIFont *TGFontHeader(void)        { return [UIFont boldSystemFontOfSize:TGSizeHeader]; }
-UIFont *TGFontInput(void)         { return [UIFont systemFontOfSize:TGSizeHeader]; }
-UIFont *TGFontRow(void)           { return [UIFont systemFontOfSize:TGSizeRow]; }
-UIFont *TGFontRowStrong(void)     { return [UIFont boldSystemFontOfSize:TGSizeRow]; }
-UIFont *TGFontBody(void)          { return [UIFont systemFontOfSize:TGSizeBody]; }
-UIFont *TGFontBodyStrong(void)    { return [UIFont boldSystemFontOfSize:TGSizeBody]; }
-UIFont *TGFontSubhead(void)       { return [UIFont systemFontOfSize:TGSizeSubhead]; }
-UIFont *TGFontSubheadStrong(void) { return [UIFont boldSystemFontOfSize:TGSizeSubhead]; }
-UIFont *TGFontCaption(void)       { return [UIFont systemFontOfSize:TGSizeCaption]; }
-UIFont *TGFontCaptionStrong(void) { return [UIFont boldSystemFontOfSize:TGSizeCaption]; }
-UIFont *TGFontMeta(void)          { return [UIFont systemFontOfSize:TGSizeMeta]; }
-UIFont *TGFontMetaStrong(void)    { return [UIFont boldSystemFontOfSize:TGSizeMeta]; }
+UIFont *TGFontHeader(void)        { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeHeader)]; }
+UIFont *TGFontInput(void)         { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeHeader)]; }
+UIFont *TGFontRow(void)           { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeRow)]; }
+UIFont *TGFontRowStrong(void)     { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeRow)]; }
+UIFont *TGFontBody(void)          { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeBody)]; }
+UIFont *TGFontBodyStrong(void)    { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeBody)]; }
+UIFont *TGFontSubhead(void)       { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeSubhead)]; }
+UIFont *TGFontSubheadStrong(void) { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeSubhead)]; }
+UIFont *TGFontCaption(void)       { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeCaption)]; }
+UIFont *TGFontCaptionStrong(void) { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeCaption)]; }
+UIFont *TGFontMeta(void)          { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeMeta)]; }
+UIFont *TGFontMetaStrong(void)    { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeMeta)]; }
 UIFont *TGFontMicro(void)         { return [UIFont systemFontOfSize:TGSizeMicro]; }
 UIFont *TGFontMicroStrong(void)   { return [UIFont boldSystemFontOfSize:TGSizeMicro]; }
 
-UIFont *TGFontListTitle(void)     { return TGFontMediumAtSize(TGSizeRow); }
+UIFont *TGFontListTitle(void)     { return TGFontMediumAtSize(TGScaledPointSize(TGSizeRow)); }
 
 UIFont *TGFontGlyph(void)         { return [UIFont systemFontOfSize:TGSizeGlyph]; }
 UIFont *TGFontGlyphSmall(void)    { return [UIFont systemFontOfSize:TGSizeGlyphSm]; }

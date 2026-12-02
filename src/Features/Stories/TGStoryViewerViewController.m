@@ -16,7 +16,9 @@
 #import "TGStoryAreas.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
+#import "TGSendStore.h"
 #import "TGURLSafety.h"
+#import "TGPresent.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import "TGMediaStore.h"
@@ -684,6 +686,17 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	}
 }
 
+- (void)startTimer {
+	if (self.timer || [self.currentStory[@"isLive"] boolValue])
+		return;
+	self.paused = NO;
+	self.timer = [NSTimer scheduledTimerWithTimeInterval:kStoryTick
+												 target:self
+											   selector:@selector(tick)
+											   userInfo:nil
+												repeats:YES];
+}
+
 - (void)stopTimer {
 	[self.timer invalidate];
 	self.timer = nil;
@@ -1084,8 +1097,13 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	};
 
 	add(@"Story", NO);
+	add(@"Comments", NO);
 	if ([story[@"isLive"] boolValue] && !own)
 		add(@"View Story", NO);
+	if (!own && self.chatId != 0)
+		add(@"Reply", NO);
+	if (publicStory || [story[@"canBeForwarded"] boolValue])
+		add(@"Share", NO);
 	if (!own)
 		add(@"Report Story", NO);
 	if (!own && publicStory)
@@ -1121,8 +1139,12 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		TGStoryViewerViewController *me = weakSelf;
 		if (!me || choice < 0 || choice >= (NSInteger)choices.count)
 			return;
-		if ([title isEqualToString:@"Story"])
+		if ([title isEqualToString:@"Story"] || [title isEqualToString:@"Comments"])
 			[me openInfo];
+		else if ([title isEqualToString:@"Reply"])
+			[me replyToStory];
+		else if ([title isEqualToString:@"Share"])
+			[me shareStory];
 		else if ([title isEqualToString:@"Report Story"])
 			[me openReport];
 		else if ([title isEqualToString:@"Save to Gallery"])
@@ -1150,6 +1172,53 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 			[me editBusiness];
 		else if ([title isEqualToString:@"View Story"])
 			[me openLive];
+	}];
+}
+
+- (void)replyToStory {
+	if (!self.chatId)
+		return;
+	[self stopTimer];
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showInput:TGLocalized(@"Reply")
+					message:nil
+				placeholder:TGLocalized(@"Message")
+					   text:nil
+					 action:TGLocalized(@"Send")
+					 inView:self.view
+				   onSubmit:^(NSString *text) {
+		TGStoryViewerViewController *me = weakSelf;
+		if (!me) return;
+		NSString *trimmed = [text stringByTrimmingCharactersInSet:
+				[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+		if (!trimmed.length) {
+			[me startTimer];
+			return;
+		}
+		[[TGSendStore shared] sendText:trimmed toChat:me.chatId thread:0];
+		[TGAlertSheet showMessage:TGLocalized(@"Done")
+							title:TGLocalized(@"Reply") inView:me.view];
+		[me startTimer];
+	}];
+}
+
+- (void)shareStory {
+	NSDictionary *story = self.currentStory;
+	int32_t storyId = [story[@"storyId"] intValue];
+	if (!storyId || !self.chatId)
+		return;
+	[self stopTimer];
+	__weak typeof(self) weakSelf = self;
+	[[TGStoryStore shared] storyLinkForStory:storyId inChat:self.chatId completion:^(NSString *link) {
+		TGStoryViewerViewController *me = weakSelf;
+		if (!me) return;
+		if (!link.length) {
+			[TGAlertSheet showMessage:TGLocalized(@"An error occurred.")
+								title:TGLocalized(@"Share") inView:me.view];
+			[me startTimer];
+			return;
+		}
+		[TGPresent shareItems:@[link] from:me sourceView:me.view];
 	}];
 }
 

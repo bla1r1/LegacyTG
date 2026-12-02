@@ -13,6 +13,9 @@ FOUNDATION_EXPORT NSDictionary *TGGroupCallJoinParameters(int32_t audioSourceId,
 FOUNDATION_EXPORT NSDictionary *TGGroupCallInput(int32_t groupCallId,
 												 int64_t accessHash);
 
+/// Extracts active group calls / video chats from a chat list snapshot.
+FOUNDATION_EXPORT NSArray *TGActiveGroupCallsFromChats(NSArray *chats);
+
 
 extern NSString *const TGGroupCallChangedNotification;
 extern NSString *const TGGroupCallParticipantsChangedNotification;

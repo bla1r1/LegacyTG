@@ -5,12 +5,7 @@
 // change meaning server-side.
 //
 #import "TGClientInternal.h"
-
-static NSDictionary *TGPlainFormattedText(NSString *text) {
-	return @{@"@type" : @"formattedText",
-			 @"text" : text ?: @"",
-			 @"entities" : @[]};
-}
+#import "TGMessageEntityTools.h"
 
 /// The synchronous functions try execute first and fall back to the request
 /// loop when the dylib has no execute symbol, which is how the host build
@@ -342,33 +337,9 @@ static NSArray *TGHashtagsFrom(NSDictionary *result) {
 			 inText:(NSString *)text
 		   position:(NSInteger)position
 		 completion:(void (^)(NSInteger, BOOL))completion {
-	if (!quote.length || !text.length){
-		if (completion) completion(-1, NO);
-		return;
-	}
-	NSDictionary *request = @{
-		@"@type" : @"searchQuote",
-		@"text" : TGPlainFormattedText(text),
-		@"quote" : TGPlainFormattedText(quote),
-		@"quote_position" : @(MAX(0, position)),
-	};
-
-	// searchQuote is documented as synchronous, so on a device it answers
-	// without a round trip. The host has no tdjson and a few builds ship
-	// without the execute symbol; the async request keeps the screen honest
-	// there instead of making the row do nothing.
-	NSDictionary *sync = [self executeSynchronously:request];
-	if (sync){
-		BOOL found = [sync[@"@type"] isEqualToString:@"foundPosition"];
-		if (completion)
-			completion(found ? [sync[@"position"] integerValue] : -1, found);
-		return;
-	}
-	[self request:request completion:^(NSDictionary *result){
-		BOOL found = [result[@"@type"] isEqualToString:@"foundPosition"];
-		if (completion)
-			completion(found ? [result[@"position"] integerValue] : -1, found);
-	}];
+	NSInteger foundPos = TGSearchQuotePosition(quote, text, position);
+	if (completion)
+		completion(foundPos, foundPos >= 0);
 }
 
 @end

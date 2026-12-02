@@ -4,6 +4,90 @@
 #import "TGContactsStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
+#import "TGPhoneNumberRules.h"
+
+NSString *TGAccountInviteLinkFromUsernames(NSDictionary *usernames) {
+	if ([usernames isKindOfClass:[NSDictionary class]]) {
+		NSArray *active = usernames[@"active_usernames"];
+		if ([active isKindOfClass:[NSArray class]] && active.count > 0) {
+			NSString *first = active[0];
+			if ([first isKindOfClass:[NSString class]] && first.length > 0)
+				return [NSString stringWithFormat:@"https://t.me/%@", first];
+		}
+	}
+	return @"https://t.me/";
+}
+
+NSArray *TGNormalizePhoneBookContacts(NSArray *rawContacts) {
+	if (![rawContacts isKindOfClass:[NSArray class]] || !rawContacts.count)
+		return @[];
+	NSMutableArray *out = [NSMutableArray array];
+	NSMutableSet *seenPhones = [NSMutableSet set];
+	NSCharacterSet *ws = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+	for (NSDictionary *entry in rawContacts) {
+		if (![entry isKindOfClass:[NSDictionary class]])
+			continue;
+		NSString *first = [entry[@"firstName"] isKindOfClass:[NSString class]]
+				? [entry[@"firstName"] stringByTrimmingCharactersInSet:ws] : @"";
+		NSString *last = [entry[@"lastName"] isKindOfClass:[NSString class]]
+				? [entry[@"lastName"] stringByTrimmingCharactersInSet:ws] : @"";
+		NSString *rawPhone = [entry[@"phone"] isKindOfClass:[NSString class]]
+				? entry[@"phone"] : @"";
+		NSString *phone = TGStripPhoneFormatting(rawPhone);
+		NSString *digits = [phone hasPrefix:@"+"] ? [phone substringFromIndex:1] : phone;
+		if (digits.length < 3 || (!first.length && !last.length))
+			continue;
+		if ([seenPhones containsObject:phone])
+			continue;
+		[seenPhones addObject:phone];
+		[out addObject:@{
+			@"@type"        : @"importedContact",
+			@"phone_number" : phone,
+			@"first_name"   : first.length ? first : last,
+			@"last_name"    : first.length ? last : @"",
+			@"note"         : @{@"@type" : @"formattedText", @"text" : @""},
+		}];
+	}
+	return out;
+}
+
+NSString *TGStripPhoneFormatting(NSString *formatted) {
+	if (![formatted isKindOfClass:[NSString class]] || !formatted.length)
+		return @"";
+	NSMutableString *out = [NSMutableString stringWithCapacity:formatted.length];
+	for (NSUInteger i = 0; i < formatted.length; i++) {
+		unichar c = [formatted characterAtIndex:i];
+		if (c == '+' && out.length == 0)
+			[out appendString:@"+"];
+		else if (c >= '0' && c <= '9')
+			[out appendFormat:@"%C", c];
+	}
+	return out;
+}
+
+NSString *TGFormatPhoneNumber(NSString *raw) {
+	NSString *stripped = TGStripPhoneFormatting(raw);
+	if (!stripped.length)
+		return @"";
+	BOOL hasPlus = [stripped hasPrefix:@"+"];
+	NSString *digits = hasPlus ? [stripped substringFromIndex:1] : stripped;
+	if (!digits.length)
+		return hasPlus ? @"+" : @"";
+	if (!hasPlus)
+		return digits;
+	NSUInteger codeLen = TGPhoneCallingCodeLength(digits);
+	if (digits.length <= codeLen)
+		return [@"+" stringByAppendingString:digits];
+	NSString *code = [digits substringToIndex:codeLen];
+	NSString *rest = [digits substringFromIndex:codeLen];
+	NSMutableString *grouped = [NSMutableString stringWithFormat:@"+%@ ", code];
+	for (NSUInteger i = 0; i < rest.length; i++) {
+		if (i > 0 && (i == 3 || i == 6 || i == 10))
+			[grouped appendString:@" "];
+		[grouped appendFormat:@"%C", [rest characterAtIndex:i]];
+	}
+	return grouped;
+}
 
 @implementation TGContactsStore
 
@@ -16,6 +100,21 @@
 
 #pragma mark - the address book
 
+static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
+	NSArray *active = u[@"usernames"][@"active_usernames"];
+	NSString *username = ([active isKindOfClass:[NSArray class]] && active.count > 0)
+			? active[0] : (u[@"username"] ?: @"");
+	return @{
+		@"id"          : u[@"id"] ?: @(0),
+		@"first_name"  : u[@"first_name"] ?: @"",
+		@"last_name"   : u[@"last_name"] ?: @"",
+		@"phone"       : u[@"phone_number"] ?: @"",
+		@"username"    : username ?: @"",
+		@"photoFileId" : u[@"profile_photo"][@"small"][@"id"] ?: [NSNull null],
+		@"status"      : u[@"status"] ?: [NSNull null],
+	};
+}
+
 - (void)contactsWithCompletion:(void (^)(NSArray *))completion {
 	[[TGClient shared] request:@{@"@type" : @"getContacts"} completion:^(NSDictionary *result){
 		NSArray *ids = result[@"user_ids"];
@@ -24,29 +123,36 @@
 			return;
 		}
 
-		// Fetch each user; finish when the last one answers.
-		NSMutableArray *users = [NSMutableArray array];
-		__block NSUInteger left = ids.count;
+		NSMutableArray *users = [NSMutableArray arrayWithCapacity:ids.count];
+		NSMutableArray *missing = [NSMutableArray array];
+		TGClient *client = [TGClient shared];
+		for (NSNumber *uid in ids){
+			NSDictionary *cached = client.rawUsersById[uid];
+			if ([cached isKindOfClass:[NSDictionary class]] && cached[@"id"]) {
+				[client cacheProfilePhoto:cached];
+				[users addObject:TGContactEntryFromUser(cached)];
+			} else {
+				[missing addObject:uid];
+			}
+		}
+
+		__block NSUInteger left = missing.count;
 		if (!left){
-			if (completion) completion(@[]);
+			if (completion) completion(users);
 			return;
 		}
-		for (NSNumber *uid in ids){
-			[[TGClient shared] request:@{@"@type" : @"getUser", @"user_id" : uid}
+		for (NSNumber *uid in missing){
+			[client request:@{@"@type" : @"getUser", @"user_id" : uid}
 				   completion:^(NSDictionary *u){
 				if ([u[@"@type"] isEqualToString:@"user"]){
+					if (!client.rawUsersById)
+						client.rawUsersById = [[TGObjectLruCache alloc] initWithCapacity:TGRawUserCacheCap];
+					if (u[@"id"])
+						client.rawUsersById[u[@"id"]] = u;
 					// The photo id travels with the row, so the list can show a
 					// face rather than a letter for everyone who has one.
-					[[TGClient shared] cacheProfilePhoto:u];
-					[users addObject:@{
-						@"id"          : u[@"id"] ?: @(0),
-						@"first_name"  : u[@"first_name"] ?: @"",
-						@"last_name"   : u[@"last_name"] ?: @"",
-						@"phone"       : u[@"phone_number"] ?: @"",
-						@"username"    : ([u[@"usernames"][@"active_usernames"] isKindOfClass:[NSArray class]] && [u[@"usernames"][@"active_usernames"] count] > 0) ? u[@"usernames"][@"active_usernames"][0] : (u[@"username"] ?: @""),
-						@"photoFileId" : u[@"profile_photo"][@"small"][@"id"] ?: [NSNull null],
-						@"status"      : u[@"status"] ?: [NSNull null],
-					}];
+					[client cacheProfilePhoto:u];
+					[users addObject:TGContactEntryFromUser(u)];
 				}
 				if (--left == 0 && completion)
 					completion(users);
@@ -63,6 +169,22 @@
 			![result[@"@type"] isEqualToString:@"error"])
 			count = [result[@"count"] integerValue];
 		if (completion) completion(count);
+	}];
+}
+
+- (void)importPhoneBookContacts:(NSArray *)rawContacts
+					 completion:(void (^)(NSInteger))completion {
+	NSArray *normalized = TGNormalizePhoneBookContacts(rawContacts);
+	if (!normalized.count) {
+		[self importedContactCountWithCompletion:completion];
+		return;
+	}
+	[[TGClient shared] request:@{
+		@"@type"    : @"importContacts",
+		@"contacts" : normalized,
+	} completion:^(NSDictionary *result){
+		(void)result;
+		[self importedContactCountWithCompletion:completion];
 	}];
 }
 

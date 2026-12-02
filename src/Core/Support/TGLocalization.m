@@ -376,6 +376,26 @@ NSString *TGLocalizedKey(NSString *packKey, NSString *english) {
 	return translated.length ? translated : TGLocalized(english);
 }
 
+NSString *TGLocalizedGender(NSString *packKey, NSString *english, TGGender gender) {
+	if (gender != TGGenderUnknown) {
+		NSString *suffix = (gender == TGGenderMale) ? @"_male" : @"_female";
+		NSString *shortSuffix = (gender == TGGenderMale) ? @"_m" : @"_f";
+		if (packKey.length) {
+			NSString *k1 = [[TGLocalizationKeyPrefix stringByAppendingString:packKey] stringByAppendingString:suffix];
+			NSString *v1 = TGTelegramLookup[k1];
+			if (v1.length) return v1;
+			NSString *k2 = [[TGLocalizationKeyPrefix stringByAppendingString:packKey] stringByAppendingString:shortSuffix];
+			NSString *v2 = TGTelegramLookup[k2];
+			if (v2.length) return v2;
+		}
+		if (english.length) {
+			NSString *v3 = TGTelegramLookup[[english stringByAppendingString:suffix]];
+			if (v3.length) return v3;
+		}
+	}
+	return packKey.length ? TGLocalizedKey(packKey, english) : TGLocalized(english);
+}
+
 NSString *TGLocalizedOrNil(NSString *english) {
 	return english.length ? TGLocalized(english) : english;
 }
@@ -485,6 +505,45 @@ NSString *TGLocalizedPluralValue(NSString *one, NSString *other,
 										   withString:[NSString stringWithFormat:@"%d",
 												   (int)count]];
 	return form;
+}
+
+static NSString *const TGShowTranslateButtonKey = @"TGShowTranslateButton";
+static NSString *const TGAutoTranslateChatsKey = @"TGAutoTranslateChats";
+static NSString *const TGDoNotTranslateLanguagesKey = @"TGDoNotTranslateLanguages";
+
+BOOL TGShowTranslateButton(void) {
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	if ([defaults objectForKey:TGShowTranslateButtonKey] == nil)
+		return YES;
+	return [defaults boolForKey:TGShowTranslateButtonKey];
+}
+
+void TGSetShowTranslateButton(BOOL enabled) {
+	[[NSUserDefaults standardUserDefaults] setBool:enabled forKey:TGShowTranslateButtonKey];
+}
+
+BOOL TGAutoTranslateChats(void) {
+	return [[NSUserDefaults standardUserDefaults] boolForKey:TGAutoTranslateChatsKey];
+}
+
+void TGSetAutoTranslateChats(BOOL enabled) {
+	[[NSUserDefaults standardUserDefaults] setBool:enabled forKey:TGAutoTranslateChatsKey];
+}
+
+NSArray *TGDoNotTranslateLanguages(void) {
+	NSArray *saved = [[NSUserDefaults standardUserDefaults] arrayForKey:TGDoNotTranslateLanguagesKey];
+	if ([saved isKindOfClass:[NSArray class]])
+		return saved;
+	NSString *lang = TGAppLanguage();
+	return lang.length ? @[lang] : @[@"en"];
+}
+
+void TGSetDoNotTranslateLanguages(NSArray *languages) {
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	if ([languages isKindOfClass:[NSArray class]])
+		[defaults setObject:languages forKey:TGDoNotTranslateLanguagesKey];
+	else
+		[defaults removeObjectForKey:TGDoNotTranslateLanguagesKey];
 }
 
 __attribute__((constructor)) static void TGLocalizationLoadAtStartup(void) {

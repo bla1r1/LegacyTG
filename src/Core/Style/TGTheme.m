@@ -42,6 +42,9 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 	if (!self)
 		return nil;
 
+	// Sync the global UI font scale with the persisted message text size.
+	TGStyleSetTextScaleDelta(self.messageFontSize - 15.0f);
+
 	// A theme file, light or dark, survives a launch as the current theme.
 	NSString *imported = [NSUserDefaults.standardUserDefaults stringForKey:kImportKey];
 	if (imported.length)
@@ -247,6 +250,7 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 - (void)setMessageFontSize:(CGFloat)size {
 	[NSUserDefaults.standardUserDefaults setFloat:size forKey:kFontKey];
 	[NSUserDefaults.standardUserDefaults synchronize];
+	TGStyleSetTextScaleDelta(size - 15.0f);
 	[[NSNotificationCenter defaultCenter] postNotificationName:TGThemeChangedNotification
 													   object:nil];
 }

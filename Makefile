@@ -287,6 +287,7 @@ APP_SRC_M := \
 	src/Core/Model/TGComposerText.m \
 	src/Core/Model/TGGiftFlatten.m \
 	src/Core/Model/TGMediaSupport.m \
+	src/Core/Model/TGMessageEntityTools.m \
 	src/Core/Model/TGPinnedLine.m \
 	src/Core/Model/TGStatChart.m \
 	src/Core/Model/TGChatEventText.m \
@@ -831,6 +832,7 @@ APP_SRC_MM := \
 
 APP_SRC_C := \
 	src/Core/Support/TGUpdateType.c \
+	src/Core/Model/TGMimeTable.c \
 	src/Media/TGSoftVideoClock.c \
 	src/Views/Icons/TGSVGPath.c \
 	src/Core/Platform/TGSampler.c \

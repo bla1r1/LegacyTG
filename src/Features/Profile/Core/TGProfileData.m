@@ -18,6 +18,7 @@
 #import "TGProfileViewController.h"
 #import "TGGroupLogic.h"
 #import "TGProfileLogic.h"
+#import "TGStoryStore.h"
 
 
 
@@ -125,6 +126,15 @@
 }
 
 - (void)loadDetails {
+	if (self.chatId) {
+		__weak typeof(self) weakAlbumsSelf = self;
+		[[TGStoryStore shared] storyAlbumsForChat:self.chatId completion:^(NSArray *albums) {
+			TGProfileViewController *me = weakAlbumsSelf;
+			if (!me) return;
+			me.storyAlbums = albums ?: @[];
+			[me rebuildSections];
+		}];
+	}
 	self.muted = [[TGProfileStore shared] isChatMuted:self.chatId];
 
 	if (!self.userId){

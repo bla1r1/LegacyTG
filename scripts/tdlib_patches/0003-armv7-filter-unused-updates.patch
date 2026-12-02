@@ -1,0 +1,86 @@
+diff --git a/td/telegram/ClientJson.cpp b/td/telegram/ClientJson.cpp
+--- a/td/telegram/ClientJson.cpp
++++ b/td/telegram/ClientJson.cpp
+@@ -135,13 +135,81 @@
+   return false;
+ }
+ 
++static bool should_drop_unused_update(const td_api::Object &obj) {
++  auto id = obj.get_id();
++  if (id == td_api::updateOption::ID) {
++    const auto &n = static_cast<const td_api::updateOption &>(obj).name_;
++    return !(n == "unix_time" || n == "my_id" || n == "is_premium" || n == "version" ||
++             n == "commit_hash" || n == "language_pack_id" || n == "localization_target" ||
++             n == "utc_time_offset" || n == "message_caption_length_max" ||
++             n == "message_text_length_max" || n == "bio_length_max" ||
++             n == "disable_top_chats" || n == "storage_max_files_size" ||
++             n == "storage_max_time_from_last_access" ||
++             (!n.empty() && (n[0] == 'x' || n[0] == 'X')));
++  }
++  switch (id) {
++    case td_api::updateActiveEmojiReactions::ID:
++    case td_api::updateActiveGiftAuctions::ID:
++    case td_api::updateAllowedBotUsernamePremiumSuffixes::ID:
++    case td_api::updateAttachmentMenuBots::ID:
++    case td_api::updateBusinessConnection::ID:
++    case td_api::updateBusinessMessageEdited::ID:
++    case td_api::updateBusinessMessagesDeleted::ID:
++    case td_api::updateChatBoost::ID:
++    case td_api::updateDefaultPaidReactionType::ID:
++    case td_api::updateDiceEmojis::ID:
++    case td_api::updateGiftAuctionState::ID:
++    case td_api::updateGramRevenueStatus::ID:
++    case td_api::updateGroupCallMessageLevels::ID:
++    case td_api::updateGroupCallVerificationState::ID:
++    case td_api::updateLiveStoryTopDonors::ID:
++    case td_api::updateManagedBot::ID:
++    case td_api::updateMessageSendAcknowledged::ID:
++    case td_api::updateNewBusinessCallbackQuery::ID:
++    case td_api::updateNewBusinessMessage::ID:
++    case td_api::updateNewCallbackQuery::ID:
++    case td_api::updateNewChosenInlineResult::ID:
++    case td_api::updateNewCustomEvent::ID:
++    case td_api::updateNewCustomQuery::ID:
++    case td_api::updateNewGroupCallPaidReaction::ID:
++    case td_api::updateNewGuestQuery::ID:
++    case td_api::updateNewInlineCallbackQuery::ID:
++    case td_api::updateNewInlineQuery::ID:
++    case td_api::updateNewInlineWidgetQuery::ID:
++    case td_api::updateNewOauthRequest::ID:
++    case td_api::updateNewPreCheckoutQuery::ID:
++    case td_api::updateNewShippingQuery::ID:
++    case td_api::updateNewWidgetCopyQuery::ID:
++    case td_api::updateNewWidgetQuery::ID:
++    case td_api::updateOwnedGramCount::ID:
++    case td_api::updatePaidMediaPurchased::ID:
++    case td_api::updatePendingMessage::ID:
++    case td_api::updatePoll::ID:
++    case td_api::updatePollAnswer::ID:
++    case td_api::updateSpeechRecognitionInFile::ID:
++    case td_api::updateTonWalletGaslessTransfersInfo::ID:
++    case td_api::updateTonWalletState::ID:
++    case td_api::updateTonWalletTonConnectSession::ID:
++    case td_api::updateTonWalletTonConnectSessionDisconnectRequired::ID:
++    case td_api::updateTrustedMiniAppBots::ID:
++    case td_api::updateWebAppMessageSent::ID:
++    case td_api::updateWebBrowserSettings::ID:
++    case td_api::updateWebProxyCarrierClosed::ID:
++    case td_api::updateWebProxyCarrierData::ID:
++    case td_api::updateWebProxyCarrierOpened::ID:
++      return true;
++    default:
++      return false;
++  }
++}
++
+ const char *ClientJson::receive(double timeout) {
+   for (;;) {
+     auto response = client_.receive(timeout);
+     if (response.object == nullptr) {
+       return nullptr;
+     }
+-    if (response.id == 0 && should_throttle_update(*response.object)) {
++    if (response.id == 0 && (should_drop_unused_update(*response.object) || should_throttle_update(*response.object))) {
+       timeout = 0.0;
+       continue;
+     }

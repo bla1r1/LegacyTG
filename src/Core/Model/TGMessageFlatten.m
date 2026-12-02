@@ -1047,18 +1047,27 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		NSNumber *dur = content[@"duration"];
 		NSString *reason = content[@"discard_reason"][@"@type"];
 		BOOL missed = [reason isEqualToString:@"callDiscardReasonMissed"] ||
-					  [reason isEqualToString:@"callDiscardReasonDeclined"];
+					  [reason isEqualToString:@"callDiscardReasonDeclined"] ||
+					  [reason isEqualToString:@"callDiscardReasonEmpty"];
+		BOOL disconnected = [reason isEqualToString:@"callDiscardReasonDisconnected"];
 		BOOL outgoing = [m[@"is_outgoing"] boolValue];
 
 		// A video call says so, as in their list of calls.
 		NSString *noun = [content[@"is_video"] boolValue] ? @"video call" : @"call";
-		extra = [NSString stringWithFormat:@"%@ %@", missed
-			? (outgoing ? @"Cancelled" : @"Missed")
-			: (outgoing ? @"Outgoing" : @"Incoming"), noun];
+		NSString *prefix = nil;
+		if (disconnected)
+			prefix = @"Disconnected";
+		else if ([reason isEqualToString:@"callDiscardReasonDeclined"])
+			prefix = outgoing ? @"Cancelled" : @"Declined";
+		else if (missed)
+			prefix = outgoing ? @"Cancelled" : @"Missed";
+		else
+			prefix = outgoing ? @"Outgoing" : @"Incoming";
+		extra = [NSString stringWithFormat:@"%@ %@", prefix, noun];
 		if (!missed && dur.integerValue > 0)
 			extra = [NSString stringWithFormat:@"%@, %ld:%02ld", extra,
 					(long)(dur.integerValue / 60), (long)(dur.integerValue % 60)];
-		callState = missed ? @"missed" : @"answered";
+		callState = (missed || disconnected) ? @"missed" : @"answered";
 		isService = NO;
 
 	} else if ([ctype isEqualToString:@"messageDice"]){
@@ -1169,8 +1178,16 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		// The same card as a fixed point, said differently: a live location is
 		// a place that keeps changing, and the map is still worth drawing.
 		NSDictionary *loc = content[@"location"];
-		extra = [NSString stringWithFormat:@"Live location · %ld s left",
-				(long)[content[@"expires_in"] integerValue]];
+		NSInteger heading = [content[@"heading"] integerValue];
+		if (heading > 0 && heading <= 360) {
+			static NSString *const dirs[] = {@"N", @"NE", @"E", @"SE", @"S", @"SW", @"W", @"NW"};
+			NSUInteger idx = (NSUInteger)(((heading + 22) % 360) / 45);
+			extra = [NSString stringWithFormat:@"Live location · %ld s left · %@ (%ld°)",
+					(long)[content[@"expires_in"] integerValue], dirs[idx], (long)heading];
+		} else {
+			extra = [NSString stringWithFormat:@"Live location · %ld s left",
+					(long)[content[@"expires_in"] integerValue]];
+		}
 		latitude  = loc[@"location"][@"latitude"];
 		longitude = loc[@"location"][@"longitude"];
 		liveEditable = [content[@"expires_in"] integerValue] > 0;

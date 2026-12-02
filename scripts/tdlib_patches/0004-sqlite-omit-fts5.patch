@@ -1,0 +1,11 @@
+diff --git a/sqlite/CMakeLists.txt b/sqlite/CMakeLists.txt
+--- a/sqlite/CMakeLists.txt
++++ b/sqlite/CMakeLists.txt
+@@ -41,7 +41,6 @@
+   -DSQLITE_DEFAULT_RECURSIVE_TRIGGERS=1
+   -DSQLITE_DEFAULT_SYNCHRONOUS=1
+   -DSQLITE_DISABLE_LFS
+-  -DSQLITE_ENABLE_FTS5
+   -DSQLITE_HAS_CODEC
+   -DSQLITE_OMIT_DECLTYPE
+   -DSQLITE_OMIT_DEPRECATED

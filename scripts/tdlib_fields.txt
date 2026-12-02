@@ -499,7 +499,6 @@ skip  -         vectorPathCommandCubicBezierCurve.end_point  sticker outlines; t
 skip  -         vectorPathCommandCubicBezierCurve.start_control_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandLine.end_point  sticker outlines; thumbnails stand in
 skip  -         video.supports_streaming  videos are downloaded whole before playing
-todo  later     videoChat.has_participants  video chat bar over a group chat
 skip  -         videoMessageAdvertisements.between_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         videoMessageAdvertisements.start_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         videoStoryboard.map_file  scrubbing storyboards are not drawn

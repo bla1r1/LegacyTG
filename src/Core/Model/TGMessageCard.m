@@ -277,7 +277,9 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 
 		card.lines = TGMCCapLines(lines);
 		int64_t thumbId = TGMCInt64(gift[@"stickerThumbFileId"]);
-		card.imageFileId = (thumbId > 0) ? thumbId : TGMCInt64(gift[@"stickerFileId"]);
+		int64_t stickerId = TGMCInt64(gift[@"stickerFileId"]);
+		card.imageFileId = (thumbId > 0) ? thumbId : stickerId;
+		card.stickerFileId = stickerId;
 		card.imageAspect = 1.0f;
 		card.buttonTitle = @"View";
 		card.action = TGMessageCardActionViewGift;
@@ -313,7 +315,9 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 			[lines addObject:[NSString stringWithFormat:@"Backdrop: %@", backdrop]];
 
 		card.lines = TGMCCapLines(lines);
-		card.imageFileId = TGMCInt64(upgraded[@"modelStickerFileId"]);
+		int64_t modelStickerId = TGMCInt64(upgraded[@"modelStickerFileId"]);
+		card.imageFileId = modelStickerId;
+		card.stickerFileId = modelStickerId;
 		card.imageAspect = 1.0f;
 		card.buttonTitle = @"View";
 		card.action = TGMessageCardActionViewGift;
@@ -445,8 +449,11 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 		card.kicker = @"Story";
 		card.title = TGMCBool(story[@"viaMention"]) ? @"Mentioned you in a story" : @"Story";
 		card.lines = @[];
-		card.imageFileId = 0;
-		card.imageAspect = 0.0f;
+		int64_t photoId = TGMCInt64(story[@"photoFileId"]);
+		if (photoId == 0)
+			photoId = TGMCInt64(story[@"thumbFileId"]);
+		card.imageFileId = photoId;
+		card.imageAspect = (photoId > 0) ? 0.75f : 0.0f;
 		card.buttonTitle = @"Open";
 		card.action = TGMessageCardActionOpenStory;
 		card.actionTargetId = TGMCInt64(story[@"storyId"]);

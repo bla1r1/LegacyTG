@@ -882,4 +882,23 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 	XCTAssertEqualObjects(out[@"suggestedBirthdate"][@"year"], @1995);
 }
 
+- (void)testSlotMachineDice_ExtractsAllReelAndLeverLayers {
+	NSDictionary *out = TGFlattenInteractiveContent(@{
+		@"@type" : @"messageDice",
+		@"emoji" : @"🎰",
+		@"value" : @64,
+		@"final_state" : @{
+			@"@type" : @"diceStickersSlotMachine",
+			@"background" : @{@"sticker" : @{@"id" : @100}, @"format" : @{@"@type" : @"stickerFormatTgs"}},
+			@"left_reel"  : @{@"sticker" : @{@"id" : @101}},
+			@"center_reel": @{@"sticker" : @{@"id" : @102}},
+			@"right_reel" : @{@"sticker" : @{@"id" : @103}},
+			@"lever"      : @{@"sticker" : @{@"id" : @104}},
+		}
+	});
+	NSDictionary *dice = out[@"dice"];
+	XCTAssertEqualObjects(dice[@"stickerFileId"], @100);
+	XCTAssertEqualObjects(dice[@"slotLayers"], (@[@101, @102, @103, @104]));
+}
+
 @end

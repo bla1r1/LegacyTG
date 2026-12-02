@@ -307,11 +307,7 @@ static NSDictionary *plainSL(NSDictionary *d) {
 	__block BOOL found = YES;
 	[c searchQuote:@"needle" inText:@"a haystack" position:0
 		completion:^(NSInteger p, BOOL f){ position = p; found = f; }];
-	NSDictionary *r = lastRequestedSL(c);
-	XCTAssertEqualObjects(r[@"@type"], @"searchQuote");
-	XCTAssertEqualObjects(r[@"text"][@"text"], @"a haystack");
-	XCTAssertEqualObjects(r[@"quote"][@"text"], @"needle");
-	answerSL(c, @{@"@type" : @"error", @"code" : @(404), @"message" : @"Not Found"});
+	XCTAssertEqual(c.outbox.count, (NSUInteger)0);
 	XCTAssertEqual(position, -1);
 	XCTAssertFalse(found);
 }
@@ -322,9 +318,17 @@ static NSDictionary *plainSL(NSDictionary *d) {
 	__block BOOL found = NO;
 	[c searchQuote:@"needle" inText:@"a needle here" position:0
 		completion:^(NSInteger p, BOOL f){ position = p; found = f; }];
-	answerSL(c, @{@"@type" : @"foundPosition", @"position" : @(2)});
+	XCTAssertEqual(c.outbox.count, (NSUInteger)0);
 	XCTAssertEqual(position, 2);
 	XCTAssertTrue(found);
+
+	// Picks occurrence nearest to the hint position, and handles UTF-16 emoji offsets.
+	__block NSInteger nearest = -1;
+	__block BOOL nearestFound = NO;
+	[c searchQuote:@"cat" inText:@"😀 cat and another cat" position:16
+		completion:^(NSInteger p, BOOL f){ nearest = p; nearestFound = f; }];
+	XCTAssertEqual(nearest, 19);
+	XCTAssertTrue(nearestFound);
 }
 
 - (void)testParseMarkdown_ReturnsTheParsedEntities {

@@ -180,15 +180,17 @@ static void TGStoryCrossFade(UINavigationController *navigation) {
 #pragma mark - camera
 
 @interface TGStoryCameraViewController () <UIImagePickerControllerDelegate,
-		UINavigationControllerDelegate>
+		UINavigationControllerDelegate, AVCaptureFileOutputRecordingDelegate>
 @property (nonatomic, strong) TGStoryComposerViewController *composer;
 @property (nonatomic, strong) AVCaptureSession *session;
 @property (nonatomic, strong) AVCaptureVideoPreviewLayer *previewLayer;
 @property (nonatomic, strong) AVCaptureStillImageOutput *stillOutput;
+@property (nonatomic, strong) AVCaptureMovieFileOutput *movieOutput;
 @property (nonatomic, strong) AVCaptureDeviceInput *input;
 @property (nonatomic, assign) BOOL usingFront;
 @property (nonatomic, assign) BOOL flashOn;
 @property (nonatomic, assign) BOOL capturing;
+@property (nonatomic, assign) BOOL recordingVideo;
 /// No camera, or no permission for it: the gallery is all this screen offers.
 @property (nonatomic, assign) BOOL noCamera;
 @property (nonatomic, assign) BOOL closing;
@@ -256,6 +258,10 @@ static void TGStoryCrossFade(UINavigationController *navigation) {
 	self.flipButton = TGStoryEdgeButton(nil, self, @selector(flipTapped));
 	self.galleryButton = TGStoryEdgeButton(nil, self, @selector(galleryTapped));
 	self.shutterButton = TGStoryEdgeButton(nil, self, @selector(shutterTapped));
+	UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc]
+			initWithTarget:self action:@selector(shutterHeld:)];
+	hold.minimumPressDuration = 0.35;
+	[self.shutterButton addGestureRecognizer:hold];
 	for (UIButton *button in @[self.closeButton, self.flashButton, self.flipButton,
 							   self.galleryButton, self.shutterButton])
 		[self.view addSubview:button];
@@ -451,6 +457,22 @@ static void TGStoryCrossFade(UINavigationController *navigation) {
 	if ([connection isVideoOrientationSupported])
 		connection.videoOrientation = AVCaptureVideoOrientationPortrait;
 
+	AVCaptureDevice *audio = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio];
+	AVCaptureDeviceInput *audioInput = audio
+			? [AVCaptureDeviceInput deviceInputWithDevice:audio error:nil] : nil;
+	if (audioInput && [session canAddInput:audioInput])
+		[session addInput:audioInput];
+
+	AVCaptureMovieFileOutput *movie = [[AVCaptureMovieFileOutput alloc] init];
+	movie.maxRecordedDuration = CMTimeMakeWithSeconds(60, 1);
+	if ([session canAddOutput:movie]) {
+		[session addOutput:movie];
+		AVCaptureConnection *mconn = [movie connectionWithMediaType:AVMediaTypeVideo];
+		if ([mconn isVideoOrientationSupported])
+			mconn.videoOrientation = AVCaptureVideoOrientationPortrait;
+		self.movieOutput = movie;
+	}
+
 	// No videoMirrored: it raises on iOS 6 when the connection mirrors itself.
 	AVCaptureVideoPreviewLayer *preview = [AVCaptureVideoPreviewLayer layerWithSession:session];
 	preview.videoGravity = AVLayerVideoGravityResizeAspectFill;
@@ -574,6 +596,50 @@ static void TGStoryCrossFade(UINavigationController *navigation) {
 	[session commitConfiguration];
 	[self applyFlash];
 	[self refreshControls];
+}
+
+- (void)shutterHeld:(UILongPressGestureRecognizer *)gesture {
+	if (!self.movieOutput || !self.session.isRunning)
+		return;
+	if (gesture.state == UIGestureRecognizerStateBegan) {
+		if (self.movieOutput.isRecording)
+			return;
+		NSString *name = [NSString stringWithFormat:@"story-cam-%lld.mov",
+				(long long)([[NSDate date] timeIntervalSince1970] * 1000)];
+		NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+		[[NSFileManager defaultManager] removeItemAtURL:url error:NULL];
+		self.recordingVideo = YES;
+		self.shutterButton.tintColor = [[TGTheme shared] destructiveColour];
+		[self.movieOutput startRecordingToOutputFileURL:url recordingDelegate:self];
+	} else if (gesture.state == UIGestureRecognizerStateEnded ||
+			   gesture.state == UIGestureRecognizerStateCancelled ||
+			   gesture.state == UIGestureRecognizerStateFailed) {
+		if (self.movieOutput.isRecording)
+			[self.movieOutput stopRecording];
+		self.recordingVideo = NO;
+		self.shutterButton.tintColor = [[TGTheme shared] onMediaColour];
+	}
+}
+
+- (void)captureOutput:(AVCaptureFileOutput *)captureOutput
+didFinishRecordingToOutputFileAtURL:(NSURL *)outputFileURL
+	  fromConnections:(NSArray *)connections
+				error:(NSError *)error {
+	(void)captureOutput;
+	(void)connections;
+	self.recordingVideo = NO;
+	self.shutterButton.tintColor = [[TGTheme shared] onMediaColour];
+	if (error && error.code != AVErrorMaximumDurationReached)
+		return;
+	if (!outputFileURL.path.length)
+		return;
+	AVURLAsset *asset = [AVURLAsset URLAssetWithURL:outputFileURL options:nil];
+	double dur = CMTimeGetSeconds(asset.duration);
+	if (dur <= 0 || isnan(dur))
+		dur = 1.0;
+	TGStoryEditorViewController *editor = [[TGStoryEditorViewController alloc]
+			initWithComposer:self.composer videoPath:outputFileURL.path duration:dur];
+	[self.navigationController pushViewController:editor animated:YES];
 }
 
 - (void)shutterTapped {

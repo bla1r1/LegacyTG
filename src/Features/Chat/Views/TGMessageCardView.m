@@ -3,6 +3,8 @@
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGMediaStore.h"
+#import "TGLottieView.h"
+#import "TGCapabilities.h"
 #import "UIImage+WebP.h"
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
@@ -14,6 +16,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 @interface TGMessageCardView ()
 @property (nonatomic, strong) TGMessageCard *card;
 @property (nonatomic, strong) UIImageView *picture;
+@property (nonatomic, strong) TGLottieView *lottieView;
 @property (nonatomic, strong) UILabel *kicker;
 @property (nonatomic, strong) UILabel *title;
 @property (nonatomic, strong) NSArray *lineLabels;
@@ -32,6 +35,11 @@ static const NSUInteger kCardLineViewsCount = 4;
 		_picture.contentMode = UIViewContentModeScaleAspectFill;
 		_picture.clipsToBounds = YES;
 		[self addSubview:_picture];
+
+		_lottieView = [[TGLottieView alloc] initWithFrame:CGRectZero];
+		_lottieView.clipsToBounds = YES;
+		_lottieView.hidden = YES;
+		[self addSubview:_lottieView];
 
 		// Kicker
 		_kicker = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -87,6 +95,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 	TGMessageCard *card = self.card;
 	if (!card) {
 		self.picture.hidden = YES;
+		self.lottieView.hidden = YES;
 		self.kicker.hidden = YES;
 		self.title.hidden = YES;
 		for (UILabel *lineLabel in self.lineLabels) {
@@ -102,6 +111,9 @@ static const NSUInteger kCardLineViewsCount = 4;
 	// Picture
 	self.picture.frame = frames.image;
 	self.picture.hidden = CGRectIsEmpty(frames.image);
+	self.lottieView.frame = frames.image;
+	if (CGRectIsEmpty(frames.image) || card.stickerFileId <= 0)
+		self.lottieView.hidden = YES;
 
 	// Kicker
 	self.kicker.frame = frames.kicker;
@@ -157,18 +169,56 @@ static const NSUInteger kCardLineViewsCount = 4;
 	// A row rebuilds its card on every reload; the same file already drawn
 	// stays, or each reload would blank and re-decode the picture.
 	BOOL samePicture = card && self.card && card.imageFileId == self.card.imageFileId &&
-			card.imageIsRound == self.card.imageIsRound && self.picture.image;
+			card.stickerFileId == self.card.stickerFileId &&
+			card.imageIsRound == self.card.imageIsRound && (self.picture.image || self.lottieView.loaded);
 	self.card = card;
 	[self applyCardLayout];
 
-	if (!card || card.imageFileId <= 0) {
+	if (!card || (card.imageFileId <= 0 && card.stickerFileId <= 0)) {
 		self.picture.image = nil;
+		[self.lottieView stop];
+		self.lottieView.hidden = YES;
 		return;
 	}
 	if (samePicture)
 		return;
 
 	self.picture.image = nil;
+	[self.lottieView stop];
+	self.lottieView.hidden = YES;
+
+	if (card.stickerFileId > 0) {
+		int64_t stickerId = card.stickerFileId;
+		__weak typeof(self) weakSelf = self;
+		TGMessageCard *stickerCard = card;
+		[[TGMediaStore shared] downloadFile:(NSInteger)stickerId completion:^(NSString *path) {
+			if (!path.length) return;
+			dispatch_async(dispatch_get_main_queue(), ^{
+				TGMessageCardView *me = weakSelf;
+				if (!me || me.card != stickerCard) return;
+				BOOL canPlay = [TGCapabilities canPlayAnimatedStickers] && [TGCapabilities animatedStickersWanted];
+				me.lottieView.onStickerReady = ^{
+					TGMessageCardView *inner = weakSelf;
+					if (!inner || inner.card != stickerCard) return;
+					inner.lottieView.hidden = NO;
+					if (canPlay)
+						[inner.lottieView play];
+					else
+						[inner.lottieView stop];
+				};
+				if ([me.lottieView loadStickerFile:path]) {
+					me.lottieView.hidden = NO;
+					if (canPlay)
+						[me.lottieView play];
+					else
+						[me.lottieView stop];
+				}
+			});
+		}];
+	}
+
+	if (card.imageFileId <= 0)
+		return;
 
 	int64_t fileId = card.imageFileId;
 	__weak typeof(self) weakSelf = self;

@@ -405,12 +405,24 @@ NSDictionary *TGFlattenInteractiveContent(NSDictionary *content) {
 		NSNumber *stickerFileId = ([fileId isKindOfClass:NSNumber.class] ||
 				[fileId isKindOfClass:NSString.class])
 				? TGInteractiveInt64(fileId) : @0;
+		NSMutableArray *slotLayers = [NSMutableArray array];
+		if ([state isKindOfClass:NSDictionary.class] &&
+				[state[@"@type"] isEqualToString:@"diceStickersSlotMachine"]) {
+			for (NSString *key in @[@"left_reel", @"center_reel", @"right_reel", @"lever"]) {
+				NSDictionary *layer = [state[key] isKindOfClass:NSDictionary.class]
+						? state[key] : nil;
+				id layerFile = layer[@"sticker"][@"id"];
+				if (layerFile)
+					[slotLayers addObject:TGInteractiveInt64(layerFile)];
+			}
+		}
 		return @{@"dice" : @{
 			@"emoji"                : TGInteractiveString(content[@"emoji"]),
 			@"value"                : TGInteractiveInt64(content[@"value"]),
 			@"successAnimationFrame": TGInteractiveInt64(content[@"success_animation_frame_number"]),
 			@"stickerFileId"        : stickerFileId,
 			@"stickerFormat"        : TGInteractiveStickerFormat(sticker),
+			@"slotLayers"           : slotLayers,
 		}};
 	}
 

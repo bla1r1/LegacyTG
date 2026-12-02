@@ -29,6 +29,8 @@ typedef NS_ENUM(NSInteger, TGMessageCardAction) {
 @property (nonatomic, copy) NSArray *lines;
 /// A TDLib file id to show as the card's picture, or 0 for none.
 @property (nonatomic, assign) int64_t imageFileId;
+/// Optional animated sticker file id (e.g. gift / upgradedGift artwork).
+@property (nonatomic, assign) int64_t stickerFileId;
 /// Width over height of that picture; 1 for stickers and avatars.
 @property (nonatomic, assign) CGFloat imageAspect;
 /// Draw the picture as a circle (people, chats).

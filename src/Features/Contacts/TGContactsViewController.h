@@ -19,4 +19,8 @@
 /// Add puts them straight into `addingToChatId`.
 @property (nonatomic, assign) int64_t addingToChatId;
 
+/// Picking a single contact (e.g. New Call). Tapping a row invokes this
+/// instead of opening a private chat.
+@property (nonatomic, copy) void (^onSelectUser)(NSDictionary *user);
+
 @end

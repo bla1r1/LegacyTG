@@ -184,6 +184,7 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 /// verificationStatus.bot_verification_icon_custom_emoji_id, decoded.
 @property (nonatomic, strong) UIImage *botVerificationImage;
 @property (nonatomic, assign) int64_t botVerificationIconId;
+@property (nonatomic, strong) NSArray *storyAlbums;
 @property (nonatomic, assign) CGFloat mediaTabsOffset;
 @property (nonatomic, strong) UIImage *avatarImage;
 @property (nonatomic, strong) NSNumber *avatarFileId;

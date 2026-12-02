@@ -17,6 +17,29 @@
 
 #pragma mark - helpers
 
+NSArray *TGActiveGroupCallsFromChats(NSArray *chats) {
+	if (![chats isKindOfClass:[NSArray class]] || !chats.count)
+		return @[];
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSDictionary *chat in chats) {
+		if (![chat isKindOfClass:[NSDictionary class]])
+			continue;
+		NSDictionary *vc = chat[@"videoChat"];
+		if (![vc isKindOfClass:[NSDictionary class]])
+			continue;
+		int32_t callId = [vc[@"group_call_id"] intValue];
+		if (callId <= 0)
+			continue;
+		[out addObject:@{
+			@"chatId"          : chat[@"id"] ?: @(0),
+			@"title"           : chat[@"title"] ?: @"",
+			@"groupCallId"     : @(callId),
+			@"hasParticipants" : @([vc[@"has_participants"] boolValue]),
+		}];
+	}
+	return out;
+}
+
 /// Every answer in this file goes through these two: a request either says
 /// ok or carries an error object, and nil message means Telegram's own words
 /// were empty rather than a success.

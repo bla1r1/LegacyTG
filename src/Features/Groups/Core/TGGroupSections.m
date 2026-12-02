@@ -272,6 +272,12 @@
 	if (!basic && manager)
 		[info addObject:[self valueRow:TGLocalized(@"Recent Actions")
 				detail:nil action:@"recentActions" opens:YES destructive:NO disabled:NO]];
+	if (supergroup && manager && [self.groupInfo[@"can_get_statistics"] boolValue])
+		[info addObject:[self valueRow:TGLocalized(@"Statistics")
+				detail:nil action:@"statistics" opens:YES destructive:NO disabled:NO]];
+	if (supergroup)
+		[info addObject:[self valueRow:TGLocalized(@"Boosts")
+				detail:nil action:@"boosts" opens:YES destructive:NO disabled:NO]];
 	if (basic && manager)
 		[info addObject:[self valueRow:TGLocalized(@"Upgrade to Supergroup")
 				detail:nil action:@"upgrade" opens:NO destructive:NO disabled:NO]];

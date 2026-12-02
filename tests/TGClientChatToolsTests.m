@@ -94,13 +94,39 @@ static NSDictionary *ctPlain(NSDictionary *d) {
 	XCTAssertEqualObjects(got, (@[@(7), @(8)]));
 }
 
-- (void)testDefaultIconNameForFolder_FallsBackToTheRequestPath {
+- (void)testDefaultIconNameForFolder_ComputesLocallyWithoutTDLibRequest {
 	TGClient *c = CT();
 	__block NSString *got = nil;
-	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"name" : @{@"text" : @{@"text" : @"Work"}}}
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"include_groups" : @YES}
 					 completion:^(NSString *name){ got = name; }];
-	XCTAssertNotNil(ctLast(c, @"getChatFolderDefaultIconName"));
-	ctAnswer(c, @{@"@type" : @"chatFolderIcon", @"name" : @"Cat"});
+	XCTAssertNil(ctLast(c, @"getChatFolderDefaultIconName"));
+	XCTAssertEqualObjects(got, @"Groups");
+
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"include_contacts" : @YES}
+					 completion:^(NSString *name){ got = name; }];
+	XCTAssertEqualObjects(got, @"Private");
+
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"include_channels" : @YES}
+					 completion:^(NSString *name){ got = name; }];
+	XCTAssertEqualObjects(got, @"Channels");
+
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"include_bots" : @YES}
+					 completion:^(NSString *name){ got = name; }];
+	XCTAssertEqualObjects(got, @"Bots");
+
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"exclude_read" : @YES}
+					 completion:^(NSString *name){ got = name; }];
+	XCTAssertEqualObjects(got, @"Custom");
+
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"include_contacts" : @YES,
+														 @"include_groups" : @YES,
+														 @"exclude_read" : @YES}
+					 completion:^(NSString *name){ got = name; }];
+	XCTAssertEqualObjects(got, @"Unread");
+
+	[[TGSettingsStore shared] defaultIconNameForFolder:@{@"icon" : @{@"name" : @"Cat"},
+														 @"include_groups" : @YES}
+					 completion:^(NSString *name){ got = name; }];
 	XCTAssertEqualObjects(got, @"Cat");
 }
 

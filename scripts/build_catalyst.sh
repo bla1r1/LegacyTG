@@ -72,6 +72,7 @@ sources() {
 	echo "src/Views/Icons/TGSVGPath.c"
 	echo "src/Core/Platform/TGSampler.c"
 	echo "src/Core/Support/TGUpdateType.c"
+	echo "src/Core/Model/TGMimeTable.c"
 	echo "third_party/yyjson/yyjson.c"
 	echo "src/Compat/tlv_polyfill.c"
 	echo "tools/catalyst/catalyst_stubs.m"

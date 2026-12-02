@@ -74,6 +74,8 @@
 - (void)showRemovedUsersList;
 - (void)openLinkedChannel;
 - (void)showRecentActions;
+- (void)showStatistics;
+- (void)showBoosts;
 - (void)choosePermissions;
 - (void)chooseSlowMode;
 - (void)confirmBroadcast;

@@ -18,6 +18,12 @@
 #import "TGGroupSettingsViewControllerInternal.h"
 #import "TGListViewController.h"
 #import "TGSettingsStore.h"
+#import "TGMessageStore.h"
+#import "TGStarsStore.h"
+#import "TGStatisticsViewController.h"
+#if TG_DEV
+#import "TGDevShowcase.h"
+#endif
 #import "TGUIFormat.h"
 #import "TGLocalization.h"
 
@@ -73,6 +79,8 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	if ([action isEqualToString:@"removedUsers"]) { [self showRemovedUsersList]; return; }
 	if ([action isEqualToString:@"linkedChannel"]){ [self openLinkedChannel]; return; }
 	if ([action isEqualToString:@"recentActions"]){ [self showRecentActions]; return; }
+	if ([action isEqualToString:@"statistics"])   { [self showStatistics]; return; }
+	if ([action isEqualToString:@"boosts"])       { [self showBoosts]; return; }
 	if ([action isEqualToString:@"permissions"])  { [self choosePermissions]; return; }
 	if ([action isEqualToString:@"slow"])         { [self chooseSlowMode]; return; }
 	if ([action isEqualToString:@"broadcast"])    { [self confirmBroadcast]; return; }
@@ -133,6 +141,65 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		list.emptyText = channel
 				? TGLocalized(@"No service actions were taken by the channel's subscribers and admins in the last 48 hours.")
 				: TGLocalized(@"No service actions were taken by the group's members and admins in the last 48 hours.");
+		list.offersCopy = YES;
+		list.hidesBottomBarWhenPushed = YES;
+		[me.navigationController pushViewController:list animated:YES];
+	}];
+}
+
+- (void)showStatistics {
+#if TG_DEV
+	if (TGIsDevChat(self.chatId)){
+		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc]
+				initWithChatId:self.chatId rows:[TGDevShowcase statisticsRows]];
+		stats.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:stats animated:YES];
+		return;
+	}
+#endif
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] chatStatisticsForChat:self.chatId completion:^(NSArray *rows, NSString *kind){
+		(void)kind;
+		TGGroupSettingsViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!rows.count){
+			[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:nil inView:me.view];
+			return;
+		}
+		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc]
+				initWithChatId:me.chatId rows:rows];
+		stats.hidesBottomBarWhenPushed = YES;
+		[me.navigationController pushViewController:stats animated:YES];
+	}];
+}
+
+- (void)showBoosts {
+	__weak typeof(self) weakSelf = self;
+	[[TGStarsStore shared] chatBoostStatusForChat:self.chatId completion:^(NSDictionary *status, NSString *error){
+		TGGroupSettingsViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!status){
+			[me showRefusal:error title:TGLocalized(@"Boosts")];
+			return;
+		}
+		NSMutableArray *rows = [NSMutableArray array];
+		[rows addObject:@{@"title" : TGLocalized(@"Level"),
+						  @"detail" : [NSString stringWithFormat:@"%@", status[@"level"] ?: @0]}];
+		[rows addObject:@{@"title" : TGLocalized(@"Boosts"),
+						  @"detail" : [NSString stringWithFormat:@"%@ / %@",
+								  status[@"boostCount"] ?: @0,
+								  status[@"nextLevelBoostCount"] ?: @0]}];
+		[rows addObject:@{@"title" : TGLocalized(@"Premium Members"),
+						  @"detail" : [NSString stringWithFormat:@"%@", status[@"premiumMemberCount"] ?: @0]}];
+		NSString *boostUrl = status[@"boostUrl"];
+		if (boostUrl.length)
+			[rows addObject:@{@"title" : TGLocalized(@"Boost Link"),
+							  @"detail" : boostUrl}];
+		TGListViewController *list = [[TGListViewController alloc] init];
+		list.listTitle = TGLocalized(@"Boosts");
+		list.rows = rows;
 		list.offersCopy = YES;
 		list.hidesBottomBarWhenPushed = YES;
 		[me.navigationController pushViewController:list animated:YES];

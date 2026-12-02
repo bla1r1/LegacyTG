@@ -511,7 +511,7 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 	context.canReply = ![m[@"service"] boolValue] && ![m[@"failed"] boolValue];
 	context.canEdit = mine;
 	context.canPin = ![m[@"service"] boolValue] && ![m[@"failed"] boolValue];
-	context.canTranslate = YES;
+	context.canTranslate = TGShowTranslateButton();
 	context.canSpeak = YES;
 	context.canViewStats = self.isChannel;
 	context.canSelect = YES;
@@ -853,8 +853,16 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 					return;
 				}
 				NSMutableArray *rows = [NSMutableArray array];
-				for (NSDictionary *voter in voters)
-					[rows addObject:voter[@"name"] ?: @"?"];
+				for (NSDictionary *voter in voters) {
+					NSString *name = voter[@"name"] ?: @"?";
+					double vdate = [voter[@"date"] doubleValue];
+					if (vdate > 0) {
+						NSString *when = TGUIFormatChatDate(vdate, TGOptionNow());
+						[rows addObject:[NSString stringWithFormat:@"%@ · %@", name, when]];
+					} else {
+						[rows addObject:name];
+					}
+				}
 				NSString *head = [NSString stringWithFormat:@"%@ · %lu%@",
 						titles[index], (unsigned long)voters.count,
 						end ? @"" : @"…"];

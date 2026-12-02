@@ -16,6 +16,17 @@ NSString *TGLocalizedFormat(NSString *english, ...);
 /// that one key (e.g. @"Date.ChatDateHeader"), else TGLocalized(english).
 NSString *TGLocalizedKey(NSString *packKey, NSString *english);
 
+typedef NS_ENUM(NSInteger, TGGender) {
+	TGGenderUnknown = 0,
+	TGGenderMale    = 1,
+	TGGenderFemale  = 2,
+};
+
+/// Looks up a gender-specific pack entry (`<packKey>_male` / `<packKey>_female`
+/// or `<english>_male` / `<english>_female`), falling back to TGLocalizedKey /
+/// TGLocalized when no gendered entry exists.
+NSString *TGLocalizedGender(NSString *packKey, NSString *english, TGGender gender);
+
 /// Prefix of the keyed entries in the lookup; English text never starts
 /// with it.
 extern NSString *const TGLocalizationKeyPrefix;
@@ -53,6 +64,14 @@ BOOL TGTelegramLanguageMatches(NSDictionary *englishToTranslated,
 
 /// Posted after the lookup or the selected language changes.
 extern NSString *const TGAppLanguageChangedNotification;
+
+/// Translation preferences controlled from Settings > Language.
+BOOL TGShowTranslateButton(void);
+void TGSetShowTranslateButton(BOOL enabled);
+BOOL TGAutoTranslateChats(void);
+void TGSetAutoTranslateChats(BOOL enabled);
+NSArray *TGDoNotTranslateLanguages(void);
+void TGSetDoNotTranslateLanguages(NSArray *languages);
 
 #ifdef __cplusplus
 }

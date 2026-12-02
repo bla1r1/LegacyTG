@@ -8,6 +8,9 @@
 #import "TGNewContactViewController.h"
 
 #import "TGContactsStore.h"
+#import "TGAccountStore.h"
+#import "TGSettingsStore.h"
+#import "TGQRViewController.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
@@ -24,6 +27,12 @@
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @property (nonatomic, assign) BOOL saving;
 @property (nonatomic, assign) BOOL sharePhone;
+@property (nonatomic, copy) NSString *countryName;
+@property (nonatomic, copy) NSString *callingCode;
+@property (nonatomic, strong) NSMutableDictionary *countryRow;
+@property (nonatomic, strong) NSMutableDictionary *phoneRow;
+@property (nonatomic, strong) NSMutableDictionary *resolveRow;
+@property (nonatomic, assign) NSInteger resolveGeneration;
 @end
 
 @implementation TGNewContactViewController
@@ -42,7 +51,13 @@
 
 	self.firstText = self.first ?: @"";
 	self.lastText = self.last ?: @"";
-	self.phoneText = self.phone ?: @"";
+	self.callingCode = @"+1";
+	self.countryName = @"United States";
+	if (self.phone.length) {
+		self.phoneText = TGFormatPhoneNumber(self.phone);
+	} else {
+		self.phoneText = [self.callingCode stringByAppendingString:@" "];
+	}
 
 	self.doneItem = [TGBarItem itemWithRole:TGBarRoleDone
 			target:self action:@selector(save)];
@@ -79,10 +94,19 @@
 		[weakSelf focusFieldWithIdentifier:@"phone"];
 	};
 
+	NSMutableDictionary *country = [TGOpenRow(TGLocalized(@"Country"),
+			self.countryName, ^{
+		[weakSelf pickCountry];
+	}) mutableCopy];
+	country[TGRowRawDetail] = @YES;
+	self.countryRow = country;
+
 	NSMutableDictionary *phone = TGFieldRow(TGLocalized(@"Phone number"),
 			self.phoneText, ^(NSString *text){
-		weakSelf.phoneText = text;
+		NSString *formatted = [text hasPrefix:@"+"] ? TGFormatPhoneNumber(text) : text;
+		weakSelf.phoneText = formatted;
 		[weakSelf updateDoneState];
+		[weakSelf schedulePhoneResolve];
 	});
 	phone[TGRowFieldIdentifier] = @"phone";
 	phone[TGRowFieldKeyboard] = @(UIKeyboardTypePhonePad);
@@ -90,10 +114,23 @@
 	phone[TGRowFieldReturn] = ^{
 		[weakSelf.view endEditing:YES];
 	};
+	self.phoneRow = phone;
+
+	NSMutableDictionary *resolve = [TGRow(TGKindPlain, @"") mutableCopy];
+	resolve[TGRowRawTitle] = @YES;
+	resolve[TGRowTitleColour] = [[TGTheme shared] secondaryTextColour];
+	self.resolveRow = resolve;
 
 	NSMutableArray *sections = [NSMutableArray arrayWithObjects:
 		TGSection(nil, nil, @[first, last]),
-		TGSection(nil, nil, @[phone]), nil];
+		TGSection(nil, nil, @[country, phone, resolve]), nil];
+	if (!self.userId) {
+		NSDictionary *qrRow = TGTapRow(TGLocalized(@"Scan QR Code"), nil, ^{
+			TGQRViewController *qr = [[TGQRViewController alloc] init];
+			[weakSelf.navigationController pushViewController:qr animated:YES];
+		});
+		[sections addObject:TGSection(nil, nil, @[qrRow])];
+	}
 	if (self.offersPhoneShare){
 		self.sharePhone = YES;
 		NSDictionary *share = TGSwitchRow(TGLocalized(@"Share My Phone Number"), YES, ^(BOOL on){
@@ -117,7 +154,7 @@
 }
 
 - (NSString *)phoneDigits {
-	NSString *phone = self.phoneText ?: @"";
+	NSString *phone = TGStripPhoneFormatting(self.phoneText ?: @"");
 	return [phone stringByReplacingOccurrencesOfString:@"\\D" withString:@""
 			options:NSRegularExpressionSearch
 			range:NSMakeRange(0, phone.length)];
@@ -128,6 +165,85 @@
 - (void)updateDoneState {
 	BOOL ready = self.firstText.length > 0 && [self phoneDigits].length >= 5;
 	self.doneItem.enabled = ready && !self.saving;
+}
+
+#pragma mark - country & live phone resolution
+
+- (void)pickCountry {
+	__weak typeof(self) weakSelf = self;
+	[[TGAccountStore shared] countriesWithCompletion:^(NSArray *countries) {
+		TGNewContactViewController *me = weakSelf;
+		if (!me || !countries.count) return;
+		NSUInteger cap = MIN(countries.count, (NSUInteger)30);
+		NSMutableArray *choices = [NSMutableArray arrayWithCapacity:cap];
+		NSMutableArray *picked = [NSMutableArray arrayWithCapacity:cap];
+		for (NSUInteger i = 0; i < cap; i++) {
+			NSDictionary *c = countries[i];
+			NSString *name = c[@"name"] ?: c[@"code"] ?: @"";
+			NSArray *codes = c[@"calling_codes"];
+			NSString *cc = codes.count ? codes[0] : (c[@"callingCode"] ?: @"");
+			if (!name.length || !cc.length) continue;
+			[choices addObject:[NSString stringWithFormat:@"%@ (+%@)", name, cc]];
+			[picked addObject:@{@"name" : name, @"code" : [@"+" stringByAppendingString:cc]}];
+		}
+		if (!choices.count) return;
+		[TGAlertSheet showChoices:choices title:TGLocalized(@"Country") destructiveIndex:-1 inView:me.view onChoice:^(NSInteger index) {
+			if (index < 0 || index >= (NSInteger)picked.count) return;
+			NSDictionary *sel = picked[(NSUInteger)index];
+			me.countryName = sel[@"name"];
+			me.callingCode = sel[@"code"];
+			me.countryRow[TGRowDetail] = me.countryName;
+			me.phoneText = [me.callingCode stringByAppendingString:@" "];
+			me.phoneRow[TGRowFieldText] = me.phoneText;
+			[me updateDoneState];
+			[me.tableView reloadData];
+		}];
+	}];
+}
+
+- (void)schedulePhoneResolve {
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(resolvePhoneNumber) object:nil];
+	NSString *digits = [self phoneDigits];
+	if (digits.length < 7) {
+		self.resolveGeneration++;
+		[self updateResolveStatus:@""];
+		return;
+	}
+	[self performSelector:@selector(resolvePhoneNumber) withObject:nil afterDelay:0.4];
+}
+
+- (void)resolvePhoneNumber {
+	NSString *digits = [self phoneDigits];
+	if (digits.length < 7) return;
+	NSInteger gen = ++self.resolveGeneration;
+	[self updateResolveStatus:TGLocalized(@"Searching...")];
+	__weak typeof(self) weakSelf = self;
+	[[TGAccountStore shared] userForPhone:digits completion:^(NSDictionary *user) {
+		TGNewContactViewController *me = weakSelf;
+		if (!me || me.resolveGeneration != gen) return;
+		if (user && [user[@"id"] longLongValue] > 0) {
+			NSString *first = user[@"first_name"] ?: @"";
+			NSString *last = user[@"last_name"] ?: @"";
+			NSString *name = last.length ? [NSString stringWithFormat:@"%@ %@", first, last] : first;
+			NSString *uname = user[@"username"];
+			NSString *label = uname.length
+					? [NSString stringWithFormat:@"Telegram: %@ (@%@)", name, uname]
+					: [NSString stringWithFormat:@"Telegram: %@", name];
+			[me updateResolveStatus:label];
+		} else {
+			[me updateResolveStatus:TGLocalized(@"Not on Telegram yet")];
+		}
+	}];
+}
+
+- (void)updateResolveStatus:(NSString *)status {
+	self.resolveRow[TGRowTitle] = status ?: @"";
+	if (self.sections.count > 1) {
+		NSIndexPath *ip = [NSIndexPath indexPathForRow:2 inSection:1];
+		if ([self.tableView numberOfSections] > 1 && [self.tableView numberOfRowsInSection:1] > 2) {
+			[self.tableView reloadRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationNone];
+		}
+	}
 }
 
 #pragma mark - saving
@@ -156,7 +272,7 @@
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	NSString *last  = [self.lastText stringByTrimmingCharactersInSet:
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	NSString *phone = self.phoneText ?: @"";
+	NSString *phone = TGStripPhoneFormatting(self.phoneText ?: @"");
 
 	if (!first.length || [self phoneDigits].length < 5){
 		[TGAlertSheet showMessage:@"An error occurred."

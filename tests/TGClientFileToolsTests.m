@@ -144,23 +144,30 @@ static NSDictionary *FTError(void) {
 
 // ─── names and bytes ─────────────────────────────────────────────────────────
 
-- (void)testFileNameInfo_ChainsMimeExtensionAndCleanName {
+- (void)testFileNameInfo_ResolvesLocallyWithoutTDLibRequests {
 	TGClient *c = FTClient();
 	__block NSDictionary *got = nil;
 	[[TGMediaStore shared] fileNameInfo:@"Photo.JPG" completion:^(NSDictionary *info){ got = info; }];
 
-	XCTAssertEqualObjects(FTLast(c, @"getFileMimeType")[@"file_name"], @"Photo.JPG");
-	FTAnswer(c, FTPlain(@{@"@type" : @"text", @"text" : @"image/jpeg"}));
-
-	XCTAssertEqualObjects(FTLast(c, @"getFileExtension")[@"mime_type"], @"image/jpeg");
-	FTAnswer(c, FTPlain(@{@"@type" : @"text", @"text" : @"jpg"}));
-
-	XCTAssertEqualObjects(FTLast(c, @"cleanFileName")[@"file_name"], @"Photo.JPG");
-	FTAnswer(c, FTPlain(@{@"@type" : @"text", @"text" : @"Photo.JPG"}));
-
+	XCTAssertNil(FTLast(c, @"getFileMimeType"));
+	XCTAssertNil(FTLast(c, @"getFileExtension"));
+	XCTAssertNil(FTLast(c, @"cleanFileName"));
 	XCTAssertEqualObjects(got[@"mime"], @"image/jpeg");
 	XCTAssertEqualObjects(got[@"extension"], @"jpg");
 	XCTAssertEqualObjects(got[@"cleanName"], @"Photo.JPG");
+
+	__block NSDictionary *sanitized = nil;
+	[[TGSettingsStore shared] fileNameInfo:@"../../folder/a<b>:c.PNG...." completion:^(NSDictionary *info){
+		sanitized = info;
+	}];
+	XCTAssertNil(FTLast(c, @"getFileMimeType"));
+	XCTAssertEqualObjects(sanitized[@"cleanName"], @"a b  c.PNG");
+	XCTAssertEqualObjects(sanitized[@"mime"], @"");
+	XCTAssertEqualObjects(sanitized[@"extension"], @"");
+
+	__block NSDictionary *dotfile = nil;
+	[[TGMediaStore shared] fileNameInfo:@"../../.git" completion:^(NSDictionary *info){ dotfile = info; }];
+	XCTAssertEqualObjects(dotfile[@"cleanName"], @"git");
 }
 
 - (void)testSuggestedFileName_SendsTheFileAndDirectory {
