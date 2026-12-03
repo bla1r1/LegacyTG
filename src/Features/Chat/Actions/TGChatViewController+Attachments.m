@@ -243,41 +243,13 @@
 - (void)confirmSendingImage:(UIImage *)image {
 	if (!image)
 		return;
-	// TDLib allows one-time media only in a chat with one person (a positive
-	// chat id); everywhere else the picture goes out with no extra tap.
-	if (self.chatId <= 0){
-		[self sendImage:image viewOnce:NO];
-		return;
-	}
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:@[@"Send Message", @"View Once",
-			@"View Once, 10 s", @"View Once, 30 s", @"View Once, 1 min"]
-						title:nil
-			 destructiveIndex:-1
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		NSInteger seconds = index == 2 ? 10 : (index == 3 ? 30 : (index == 4 ? 60 : 0));
-		[weakSelf sendImage:image viewOnce:(index > 0) seconds:seconds];
-	}];
+	[self sendImage:image viewOnce:NO];
 }
 
 - (void)confirmSendingVideoAtPath:(NSString *)path {
 	if (!path.length)
 		return;
-	if (self.chatId <= 0){
-		[self sendVideoAtPath:path viewOnce:NO];
-		return;
-	}
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:@[@"Send Message", @"View Once",
-			@"View Once, 10 s", @"View Once, 30 s", @"View Once, 1 min"]
-						title:nil
-			 destructiveIndex:-1
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		NSInteger seconds = index == 2 ? 10 : (index == 3 ? 30 : (index == 4 ? 60 : 0));
-		[weakSelf sendVideoAtPath:path viewOnce:(index > 0) seconds:seconds];
-	}];
+	[self sendVideoAtPath:path viewOnce:NO];
 }
 
 - (void)sendVideoAtPath:(NSString *)path viewOnce:(BOOL)viewOnce {

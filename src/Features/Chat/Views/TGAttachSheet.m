@@ -113,6 +113,9 @@ static NSString *const kTileIdentifier = @"tile";
 @property (nonatomic, strong) UICollectionView *grid;
 @property (nonatomic, strong) UINavigationItem *header;
 @property (nonatomic, strong) UIToolbar *toolbar;
+@property (nonatomic, strong) UIBarButtonItem *timerItem;
+@property (nonatomic, assign) BOOL selectedViewOnce;
+@property (nonatomic, assign) NSInteger selectedTimerSeconds;
 @property (nonatomic, strong) NSArray *choiceItems;
 @property (nonatomic, strong) UIBarButtonItem *sendItem;
 @property (nonatomic, strong) UILabel *message;
@@ -236,6 +239,8 @@ static NSString *const kTileIdentifier = @"tile";
 			[self itemWithGlyph:@"pin" choice:TGAttachChoiceLocation label:@"Location"], gap(),
 			[self itemWithGlyph:@"call" choice:TGAttachChoiceContact label:@"Contact"], gap(),
 			more, gap()];
+	self.timerItem = [TGBarItem itemWithTitle:TGLocalized(@"Timer") primary:NO
+			target:self action:@selector(timerTapped)];
 	self.sendItem = [TGBarItem itemWithTitle:@"Send" primary:YES
 			target:self action:@selector(sendSelected)];
 	self.toolbar.items = self.choiceItems;
@@ -281,16 +286,49 @@ static NSString *const kTileIdentifier = @"tile";
 	}];
 }
 
+- (void)timerTapped {
+	UIView *host = self.superview ?: self;
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showChoices:@[@"Off", @"View Once", @"10 s", @"30 s", @"1 min"]
+						title:nil
+			 destructiveIndex:-1
+					   inView:host
+					 onChoice:^(NSInteger index){
+		TGAttachSheet *me = weakSelf;
+		if (!me || index < 0)
+			return;
+		me.selectedViewOnce = (index > 0);
+		me.selectedTimerSeconds = index == 2 ? 10 : (index == 3 ? 30 : (index == 4 ? 60 : 0));
+		NSString *label = index == 0 ? TGLocalized(@"Timer")
+				: (index == 1 ? @"1x"
+				: (index == 2 ? @"10 s"
+				: (index == 3 ? @"30 s" : @"1 min")));
+		me.timerItem.title = label;
+	}];
+}
+
 /// What the bars say follows what is ticked: a count for a title, and Send where
 /// the choices were. The toolbar's own animated change crossfades them.
 - (void)refreshBarsWithAdded:(BOOL)added {
 	self.sendItem.title = TGLocalizedFormat(@"Send %@", @(_ticked));
 	self.header.title = _ticked ? TGLocalizedFormat(@"%@ Selected", @(_ticked))
 								: @"Recent";
-	if (added && _ticked == 1){
+	if (_ticked == 1) {
+		NSArray *items = self.allowsSelfDestruct
+				? @[[TGBarItem flexibleSpace], self.timerItem, [TGBarItem flexibleSpace],
+						self.sendItem, [TGBarItem flexibleSpace]]
+				: @[[TGBarItem flexibleSpace], self.sendItem, [TGBarItem flexibleSpace]];
+		[self.toolbar setItems:items animated:YES];
+	} else if (_ticked > 1) {
+		self.selectedViewOnce = NO;
+		self.selectedTimerSeconds = 0;
+		self.timerItem.title = TGLocalized(@"Timer");
 		[self.toolbar setItems:@[[TGBarItem flexibleSpace], self.sendItem,
 				[TGBarItem flexibleSpace]] animated:YES];
 	} else if (!added && _ticked == 0){
+		self.selectedViewOnce = NO;
+		self.selectedTimerSeconds = 0;
+		self.timerItem.title = TGLocalized(@"Timer");
 		[self.toolbar setItems:self.choiceItems animated:YES];
 	}
 }
@@ -521,11 +559,16 @@ static NSString *const kTileIdentifier = @"tile";
 	}
 	void (^onPhotos)(NSArray *) = self.onPhotos;
 	void (^onPhoto)(UIImage *) = self.onPhoto;
+	void (^onPhotoWithTimer)(UIImage *, BOOL, NSInteger) = self.onPhotoWithTimer;
+	BOOL viewOnce = self.selectedViewOnce;
+	NSInteger seconds = self.selectedTimerSeconds;
 	[self dismiss];
 	if (!images.count)
 		return;
 	// One picture is a picture, not an album of one.
-	if (images.count == 1 && onPhoto)
+	if (images.count == 1 && onPhotoWithTimer)
+		onPhotoWithTimer(images[0], viewOnce, seconds);
+	else if (images.count == 1 && onPhoto)
 		onPhoto(images[0]);
 	else if (onPhotos)
 		onPhotos(images);

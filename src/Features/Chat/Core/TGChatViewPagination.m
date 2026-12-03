@@ -111,6 +111,14 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 	// its raster would fight the scroll for the one core. Cleared below once
 	// the scroll settles, then the rows that showed the emoji load for real.
 	[TGLottieView setBuildsDeferred:YES];
+	for (UITableViewCell *visibleCell in self.table.visibleCells) {
+		if (![visibleCell isKindOfClass:TGBubbleCell.class])
+			continue;
+		TGBubbleCell *bubble = (TGBubbleCell *)visibleCell;
+		if (bubble.lottie.isPlaying) {
+			[bubble.lottie stop];
+		}
+	}
 	[NSObject cancelPreviousPerformRequestsWithTarget:self
 			selector:@selector(resumeGifAutoplayAfterScrolling) object:nil];
 	[self performSelector:@selector(resumeGifAutoplayAfterScrolling)
@@ -144,6 +152,13 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 		if (!nearest || distance < best) {
 			nearest = path;
 			best = distance;
+		}
+		TGBubbleCell *c = (TGBubbleCell *)[self.table cellForRowAtIndexPath:path];
+		if ([c isKindOfClass:TGBubbleCell.class] && !c.lottie.hidden && c.lottie.loaded) {
+			NSString *animPath = self.lottiePaths[self.messages[path.row][@"docId"]];
+			if (animPath) {
+				[self playOnce:c.lottie path:animPath settled:YES];
+			}
 		}
 	}
 	if (!nearest)

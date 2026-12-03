@@ -50,10 +50,7 @@ static void TGSetWanted(NSString *key, BOOL wanted) {
 + (BOOL)wallpaperWanted {
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	if (![defaults objectForKey:@"TGWantWallpaper"])
-		// Legacy (iPhone 4S/5) is opt-in: a texture under every bubble costs
-		// GPU fill-rate on each scrolled frame, and the user should choose.
-		// Modern and Full tiers have the headroom and get it by default.
-		return [TGDevice tier] > TGDeviceTierLegacy;
+		return YES;
 	return [defaults boolForKey:@"TGWantWallpaper"];
 }
 + (void)setWallpaperWanted:(BOOL)wanted {
@@ -143,24 +140,28 @@ static void TGSetWanted(NSString *key, BOOL wanted) {
 }
 
 + (BOOL)canPlayAnimatedStickers {
-	// TGLottieView renders vector animations with C++ optimization.
-	// Dual-core runs at 18 fps, single-core (A4) throttles to 12 fps with model caching.
-	// "Loop Animated Stickers" off is the official meaning, one loop and then
-	// rest. Vintage shows the still: on the iPod touch 4 even one loop per
-	// sticker took 12 points of a chat's first scroll (59% to 47% dropped
-	// with loops off), the builds and rasters sharing its one core.
-	return [TGDevice tier] > TGDeviceTierVintage;
+	// Enabled on every tier including Vintage (A4): TGLottieView streams frames
+	// in a 2-slot BGRA ring buffer via ARMv7 NEON tlottie at 15 fps, pausing
+	// during scroll and capping concurrent visible animations.
+	return YES;
+}
+
++ (NSUInteger)maxConcurrentAnimatedStickers {
+	switch ([TGDevice tier]){
+		case TGDeviceTierVintage: return 2;
+		case TGDeviceTierLegacy:  return 4;
+		case TGDeviceTierModern:  return 6;
+		case TGDeviceTierFull:    return 8;
+	}
+	return 2;
 }
 
 + (BOOL)canShowWallpaper {
-	// Not on Vintage iPhone: backboardd blends the pattern under every bubble on each
-	// scrolled frame, 5-7 points of a chat scroll on the iPod touch 4.
-	// On iPad, always allow wallpaper as iPads running iOS 6 have dual-core GPU/CPU.
 #if TARGET_OS_IPHONE
 	BOOL isPad = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad);
 	if (isPad) return YES;
 #endif
-	return [TGDevice tier] > TGDeviceTierVintage && [self wallpaperWanted];
+	return [self wallpaperWanted];
 }
 
 /// One TDLib client runs at a time and each account keeps its own database, so
@@ -320,7 +321,7 @@ static BOOL TGEmojiFontHasGlyphs(CTFontRef font, NSString *s) {
 		@[@"Messages, media, groups", @YES,  @"every device"],
 		@[@"WebP stickers",           @YES,  @"every device"],
 		@[@"Voice notes",             @YES,  @"every device"],
-		@[@"Animated stickers",       @([self canPlayAnimatedStickers]), @"Legacy+ - the A4 shows the still picture"],
+		@[@"Animated stickers",       @([self canPlayAnimatedStickers]), @"every device (up to 2 at once on A4)"],
 		@[@"Recent photos in attach", @YES,  @"every device"],
 		@[@"Swipe actions in chats",  @YES,  @"every device"],
 		@[@"Chat wallpaper",          @([self canShowWallpaper]),      @"Legacy+ - the A4 blends it under every bubble on each scrolled frame"],

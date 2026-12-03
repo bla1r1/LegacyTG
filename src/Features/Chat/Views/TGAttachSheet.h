@@ -28,6 +28,9 @@ typedef NS_ENUM(NSInteger, TGAttachChoice) {
 /// Called with a full-size picture when exactly one tile was ticked.
 @property (nonatomic, copy) void (^onPhoto)(UIImage *image);
 
+/// Called instead of `onPhoto` when set, carrying the separate timer button's choice.
+@property (nonatomic, copy) void (^onPhotoWithTimer)(UIImage *image, BOOL viewOnce, NSInteger seconds);
+
 /// Several pictures at once, in the order they were ticked. A tap on a tile
 /// ticks and unticks it; the Send button takes the place of the bottom row
 /// while anything is ticked.
@@ -35,6 +38,8 @@ typedef NS_ENUM(NSInteger, TGAttachChoice) {
 @property (nonatomic, copy) void (^onChoice)(TGAttachChoice choice);
 /// A secret chat cannot carry a poll; official leaves the row out there.
 @property (nonatomic, assign) BOOL hidesPoll;
+/// Only 1-to-1 chats (positive chatId) allow View Once / self-destruct media.
+@property (nonatomic, assign) BOOL allowsSelfDestruct;
 @property (nonatomic, copy) NSArray *attachmentBots;
 @property (nonatomic, copy) void (^onAttachmentBot)(NSDictionary *bot);
 

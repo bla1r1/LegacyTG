@@ -15,6 +15,7 @@
 // Unit tests always use the standard test harness even when exercising the
 // opt-in no_std feature set. Production no_std artifacts stay genuinely so.
 #![cfg_attr(all(not(feature = "std"), not(test)), no_std)]
+#![cfg_attr(all(target_arch = "arm", target_feature = "neon"), feature(stdarch_arm_neon_intrinsics, arm_target_feature))]
 #![deny(unsafe_code)]
 #![deny(missing_docs)]
 

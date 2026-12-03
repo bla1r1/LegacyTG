@@ -332,7 +332,6 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 	} else {
 		[self send:@{@"@type" : @"getAuthorizationState"}];
 	}
-	[self applyRuntimeOptions];
 	return YES;
 }
 
@@ -776,6 +775,10 @@ NSDictionary *TGFormattedText(NSString *text) {
 			[result[@"code"] intValue] == 401){
 			NSLog(@"TGClient: database key refused, opening an unencrypted database");
 			[self sendTdlibParametersWithDirectory:db key:nil];
+			return;
+		}
+		if (![result[@"@type"] isEqualToString:@"error"]) {
+			[self applyRuntimeOptions];
 		}
 	}];
 }

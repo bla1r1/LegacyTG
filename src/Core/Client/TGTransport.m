@@ -150,29 +150,63 @@ static int64_t TGIdlePollNanoseconds(void) {
 	return YES;
 }
 
-- (void)dispatchNativeEvent:(TGNativeEvent *)ev {
-	if (ev->type_id != 0) {
-		void (^cb)(int32_t, const void *) = nil;
-		NSString *extra = nil;
-		if (ev->request_id != 0) {
-			NSNumber *key = @(ev->request_id);
-			[self.outboxLock lock];
-			cb = self.nativeCallbacksById[key];
+typedef struct {
+	TGNativeEvent owned;
+	__unsafe_unretained id cb;
+	__unsafe_unretained id extra;
+} TGNativeDispatchItem;
+
+- (void)dispatchNativeEvents:(TGNativeEvent *)events count:(NSUInteger)count {
+	if (count == 0)
+		return;
+	NSMutableArray *retained = [[NSMutableArray alloc] initWithCapacity:count * 2];
+	TGNativeDispatchItem *items = (TGNativeDispatchItem *)calloc(count, sizeof(TGNativeDispatchItem));
+	if (!items) {
+		for (NSUInteger i = 0; i < count; i++) {
+			if (self.tg_event_free)
+				self.tg_event_free(&events[i]);
+		}
+		return;
+	}
+
+	BOOL locked = NO;
+	for (NSUInteger i = 0; i < count; i++) {
+		TGNativeEvent *ev = &events[i];
+		items[i].owned = *ev;
+		memset(ev, 0, sizeof(*ev));
+		if (items[i].owned.request_id != 0) {
+			if (!locked) {
+				[self.outboxLock lock];
+				locked = YES;
+			}
+			NSNumber *key = @(items[i].owned.request_id);
+			void (^cb)(int32_t, const void *) = self.nativeCallbacksById[key];
 			if (cb) {
 				[self.nativeCallbacksById removeObjectForKey:key];
+				[retained addObject:cb];
+				items[i].cb = cb;
 			} else {
-				extra = self.nativeExtraById[key];
-				if (extra)
+				NSString *extra = self.nativeExtraById[key];
+				if (extra) {
 					[self.nativeExtraById removeObjectForKey:key];
+					[retained addObject:extra];
+					items[i].extra = extra;
+				}
 			}
-			[self.outboxLock unlock];
 		}
-		int32_t typeId = ev->type_id;
-		uint64_t reqId = ev->request_id;
-		const void *data = ev->data;
-		__block TGNativeEvent owned = *ev;
-		memset(ev, 0, sizeof(*ev));
-		dispatch_async(dispatch_get_main_queue(), ^{
+	}
+	if (locked)
+		[self.outboxLock unlock];
+
+	dispatch_async(dispatch_get_main_queue(), ^{
+		for (NSUInteger i = 0; i < count; i++) {
+			TGNativeEvent *owned = &items[i].owned;
+			int32_t typeId = owned->type_id;
+			uint64_t reqId = owned->request_id;
+			const void *data = owned->data;
+			void (^cb)(int32_t, const void *) = (void (^)(int32_t, const void *))items[i].cb;
+			NSString *extra = (NSString *)items[i].extra;
+
 			if (cb) {
 				cb(typeId, data);
 			} else if (extra) {
@@ -189,16 +223,16 @@ static int64_t TGIdlePollNanoseconds(void) {
 				self.onNativeEvent(typeId, reqId, data);
 			}
 			if (self.tg_event_free)
-				self.tg_event_free(&owned);
-		});
-		return;
-	}
-	if (self.tg_event_free)
-		self.tg_event_free(ev);
+				self.tg_event_free(owned);
+		}
+		[retained removeAllObjects]; // keeps ARC references alive until batch finishes
+		free(items);
+	});
 }
 
 - (void)receiveLoop {
 	[[NSThread currentThread] setName:@"tg.receive"];
+	TGNativeEvent batch[64];
 	while (self.running){
 		@autoreleasepool {
 			[self drainOutbox];
@@ -212,8 +246,9 @@ static int64_t TGIdlePollNanoseconds(void) {
 				continue;
 			}
 
+			NSUInteger batchCount = 0;
 			if (ev.type_id != 0)
-				[self dispatchNativeEvent:&ev];
+				batch[batchCount++] = ev;
 			else if (self.tg_event_free)
 				self.tg_event_free(&ev);
 
@@ -223,11 +258,13 @@ static int64_t TGIdlePollNanoseconds(void) {
 				if (!self.tg_receive(0.002, &nextEv))
 					break;
 				if (nextEv.type_id != 0)
-					[self dispatchNativeEvent:&nextEv];
+					batch[batchCount++] = nextEv;
 				else if (self.tg_event_free)
 					self.tg_event_free(&nextEv);
 				drained++;
 			}
+			if (batchCount > 0)
+				[self dispatchNativeEvents:batch count:batchCount];
 		}
 	}
 
@@ -282,6 +319,8 @@ static int64_t TGIdlePollNanoseconds(void) {
 	[self.outboxLock unlock];
 
 	for (TGNativeOutboxEntry *entry in pending) {
+		if (![entry isKindOfClass:[TGNativeOutboxEntry class]])
+			continue;
 		self.tg_send(self.clientId, entry.requestId, entry.fnId, entry.fnArgs ?: entry.argsData.bytes);
 	}
 }

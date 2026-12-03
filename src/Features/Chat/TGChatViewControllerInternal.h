@@ -652,6 +652,14 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (BOOL)runEndsAtRow:(NSInteger)row;
 - (CGFloat)runHeightChangeAtRow:(NSInteger)row layout:(TGMessageLayout *)layout;
 - (UIImage *)ticksForMessage:(NSDictionary *)m white:(BOOL)white;
+- (void)applyBakedStampInCell:(TGBubbleCell *)cell
+				   plateFrame:(CGRect)plate
+					 eyeFrame:(CGRect)eyeFrame
+					textFrame:(CGRect)textFrame
+				   ticksFrame:(CGRect)ticksFrame
+						stamp:(NSString *)stamp
+					  message:(NSDictionary *)m
+					   isMine:(BOOL)mine;
 - (BOOL)continuesAlbumAtRow:(NSInteger)row;
 - (BOOL)albumContinuesAfterRow:(NSInteger)row;
 - (void)pollOptionTapped:(UIButton *)option;
@@ -697,6 +705,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)stopChrome;
 - (void)sendImage:(UIImage *)image;
 - (void)sendImage:(UIImage *)image viewOnce:(BOOL)viewOnce;
+- (void)sendImage:(UIImage *)image viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds;
 /// Asks whether the picture or video goes as a normal message or a one-time
 /// one before staging the file.
 - (void)confirmSendingImage:(UIImage *)image;

@@ -314,7 +314,10 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 			continue;
 		[contents addObject:@{
 			@"@type"   : @"inputMessagePhoto",
-			@"photo"   : @{@"@type" : @"inputFileLocal", @"path" : path},
+			@"photo"   : @{
+				@"@type" : @"inputPhoto",
+				@"photo" : @{@"@type" : @"inputFileLocal", @"path" : path},
+			},
 			@"caption" : TGFormattedText(i == 0 ? caption : nil),
 		}];
 	}

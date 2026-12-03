@@ -185,7 +185,7 @@ static void answerTyped(TGClient *c, NSString *type, NSDictionary *answer) {
 	XCTAssertEqual(countC(c, @"sendMessage"), (NSUInteger)0);
 	NSArray *contents = lastC(c, @"sendMessageAlbum")[@"input_message_contents"];
 	XCTAssertEqual(contents.count, (NSUInteger)3);
-	XCTAssertEqualObjects(contents[0][@"photo"][@"path"], @"/tmp/a.jpg");
+	XCTAssertEqualObjects(contents[0][@"photo"][@"photo"][@"path"], @"/tmp/a.jpg");
 }
 
 /// TDLib refuses an album where more than one picture carries a caption, so

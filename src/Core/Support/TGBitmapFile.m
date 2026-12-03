@@ -30,9 +30,17 @@ BOOL TGBitmapWrite(CGImageRef image, NSString *path) {
 	return [data writeToFile:path atomically:YES];
 }
 
+static void TGBitmapReleaseMappedData(void *info, const void *data, size_t size) {
+	(void)data;
+	(void)size;
+	if (info) {
+		CFRelease(info);
+	}
+}
+
 /// +1 image over the file's bytes, NULL when it is not one of ours.
 CGImageRef TGBitmapCreate(NSString *path) {
-	NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:NULL];
+	NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedAlways error:NULL];
 	if (data.length < sizeof(TGBitmapHeader))
 		return NULL;
 	TGBitmapHeader header;
@@ -46,10 +54,15 @@ CGImageRef TGBitmapCreate(NSString *path) {
 			pixelBytes > (64ULL * 1024ULL * 1024ULL) ||
 			(uint64_t)data.length - sizeof(header) < pixelBytes)
 		return NULL;
-	CFDataRef pixels = CFDataCreate(NULL, (const UInt8 *)data.bytes + sizeof(header),
-			(CFIndex)pixelBytes);
-	CGDataProviderRef provider = CGDataProviderCreateWithCFData(pixels);
-	CFRelease(pixels);
+	// Zero-copy over the mmap'd NSData: kernel keeps clean pages evictable
+	// and we avoid copying the bitmap into dirty heap via CFDataCreate.
+	CGDataProviderRef provider = CGDataProviderCreateWithData(
+			(__bridge_retained void *)data,
+			(const UInt8 *)data.bytes + sizeof(header),
+			(size_t)pixelBytes,
+			TGBitmapReleaseMappedData);
+	if (!provider)
+		return NULL;
 	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
 	CGImageRef image = CGImageCreate(header.width, header.height, 8, 32, header.bytesPerRow, space,
 			TGBitmapFileInfo(), provider, NULL, false, kCGRenderingIntentDefault);

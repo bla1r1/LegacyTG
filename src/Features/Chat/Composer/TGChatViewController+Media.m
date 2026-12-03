@@ -1,11 +1,21 @@
 #import "TGChatViewControllerInternal.h"
 #import "TGThemeFile.h"
 #import "UIImage+WebP.h"
+#import "TGBitmapFile.h"
 #import "TGCapabilities.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGPeerStore.h"
 #import "TGDevShowcase.h"
+
+static dispatch_queue_t TGChatImageDecodeQueue(void) {
+	static dispatch_queue_t q;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		q = dispatch_queue_create("com.itglegacy.chatimg", DISPATCH_QUEUE_SERIAL);
+	});
+	return q;
+}
 
 @implementation TGChatViewController (Media)
 
@@ -282,11 +292,33 @@
 			[weakSelf.imagesRequested removeObject:fileId];
 			return;
 		}
-		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND, 0), ^{
-			// Stickers arrive as WebP, which UIImage does not know on iOS 7.
-			UIImage *img = [UIImage imageWithContentsOfFile:path];
-			if (!img)
-				img = [UIImage convertFromWebP:path compressedData:nil error:nil];
+		dispatch_async(TGChatImageDecodeQueue(), ^{
+			UIImage *img = nil;
+			NSString *bgraPath = [path stringByAppendingString:@".bgra"];
+			CGImageRef cachedCg = TGBitmapCreate(bgraPath);
+			if (cachedCg) {
+				img = [UIImage imageWithCGImage:cachedCg scale:screenScale orientation:UIImageOrientationUp];
+				CGImageRelease(cachedCg);
+			} else {
+				// Stickers arrive as WebP, which UIImage does not know on iOS 7.
+				if ([path.lowercaseString hasSuffix:@".webp"]) {
+					img = [UIImage convertFromWebP:path maxPixelSize:kImageMax * screenScale hasAlpha:NULL];
+					if (img.CGImage) {
+						TGBitmapWrite(img.CGImage, bgraPath);
+					}
+				} else {
+					img = [UIImage imageWithContentsOfFile:path];
+					if (img) {
+						// A bubble never shows more than kImageMax across, and the file
+						// off the wire can be ten times that - decoding it full size and
+						// letting the main thread resample it on every frame is what made
+						// a chat with pictures stutter.
+						img = [TGIcons decodedImage:img
+										fittingSize:CGSizeMake(kImageMax, kImageMax)
+											   fill:NO scale:screenScale];
+					}
+				}
+			}
 
 			if (!img) {
 				NSLog(@"image: cannot decode %@", path.lastPathComponent);
@@ -296,14 +328,6 @@
 				return;
 			}
 
-			// A bubble never shows more than kImageMax across, and the file
-			// off the wire can be ten times that - decoding it full size and
-			// letting the main thread resample it on every frame is what made
-			// a chat with pictures stutter.
-			img = [TGIcons decodedImage:img
-							fittingSize:CGSizeMake(kImageMax, kImageMax)
-								   fill:NO scale:screenScale];
-
 			dispatch_async(dispatch_get_main_queue(), ^{
 				TGChatViewController *me = weakSelf;
 				if (!me) return;
@@ -311,23 +335,46 @@
 				// Done, so not "requested" any more: the cache is an LRU, and an
 				// id left here kept an evicted photo from ever loading again.
 				[me.imagesRequested removeObject:fileId];
-				// Only the rows showing this photo change height. Dropping every
-				// layout cost a full re-measure of the chat (~300 ms on an A4),
-				// which a photo coming back mid-scroll cannot afford.
-				for (NSDictionary *row in me.messages) {
-					BOOL shows = [row[@"photoId"] isEqual:fileId];
-					NSArray *parts = row[@"albumMessages"];
-					if ([parts isKindOfClass:NSArray.class])
-						for (NSDictionary *part in parts)
-							shows = shows || [part[@"photoId"] isEqual:fileId];
-					if (shows && row[@"id"])
-						[me.layoutCache removeObjectForKey:row[@"id"]];
+				BOOL updatedAllVisible = YES;
+				BOOL anyMatched = NO;
+				for (UITableViewCell *visible in me.table.visibleCells) {
+					if (![visible isKindOfClass:[TGBubbleCell class]]) continue;
+					TGBubbleCell *bc = (TGBubbleCell *)visible;
+					NSIndexPath *ip = [me.table indexPathForCell:bc];
+					if (!ip || ip.row >= (NSInteger)me.messages.count) continue;
+					NSDictionary *row = me.messages[ip.row];
+					if ([row[@"photoId"] isEqual:fileId]) {
+						anyMatched = YES;
+						if (!bc.picture.hidden) {
+							bc.picture.image = img;
+							CGImageAlphaInfo alpha = CGImageGetAlphaInfo(img.CGImage);
+							bc.picture.opaque = (alpha == kCGImageAlphaNoneSkipFirst ||
+												 alpha == kCGImageAlphaNoneSkipLast ||
+												 alpha == kCGImageAlphaNone);
+						} else {
+							updatedAllVisible = NO;
+						}
+					}
 				}
-				[me reloadTableDebounced];
-				// Rows grow when an image arrives, pushing the newest messages
-				// below the fold, so re-anchor to the bottom while first showing.
-				if (me.anchorToBottom)
-					[me scrollToBottomAnimated:NO];
+				if (!anyMatched || !updatedAllVisible || me.anchorToBottom) {
+					// Only the rows showing this photo change height. Dropping every
+					// layout cost a full re-measure of the chat (~300 ms on an A4),
+					// which a photo coming back mid-scroll cannot afford.
+					for (NSDictionary *row in me.messages) {
+						BOOL shows = [row[@"photoId"] isEqual:fileId];
+						NSArray *parts = row[@"albumMessages"];
+						if ([parts isKindOfClass:NSArray.class])
+							for (NSDictionary *part in parts)
+								shows = shows || [part[@"photoId"] isEqual:fileId];
+						if (shows && row[@"id"])
+							[me.layoutCache removeObjectForKey:row[@"id"]];
+					}
+					[me reloadTableDebounced];
+					// Rows grow when an image arrives, pushing the newest messages
+					// below the fold, so re-anchor to the bottom while first showing.
+					if (me.anchorToBottom)
+						[me scrollToBottomAnimated:NO];
+				}
 			});
 		});
 	}];

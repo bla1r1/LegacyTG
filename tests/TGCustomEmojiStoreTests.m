@@ -340,6 +340,7 @@ static NSDictionary *cesRow(int64_t emojiId, int64_t fileId, NSString *format, i
 	CGContextRef ca = CGBitmapContextCreate(a, 3, 2, 8, 12, space, TGBitmapFileInfo());
 	CGContextRef cb = CGBitmapContextCreate(b, 3, 2, 8, 12, space, TGBitmapFileInfo());
 	CGContextDrawImage(ca, CGRectMake(0, 0, 3, 2), image);
+	[[NSFileManager defaultManager] removeItemAtPath:file error:NULL];
 	CGContextDrawImage(cb, CGRectMake(0, 0, 3, 2), back);
 	XCTAssertEqual(memcmp(a, b, sizeof(a)), 0);
 	XCTAssertTrue(TGBitmapCreate(@"/nonexistent/x.bgra") == NULL);

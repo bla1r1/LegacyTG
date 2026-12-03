@@ -108,6 +108,8 @@ static CGFloat TGChatMediaCorner(void) {
 			[cell ensureInTree:cell.time];
 			[cell.contentView insertSubview:cell.stampPlate belowSubview:cell.time];
 			cell.stampPlate.hidden = NO;
+			cell.stampPlate.image = nil;
+			cell.stampPlate.layer.cornerRadius = TGMetricCornerControl;
 			cell.stampPlate.backgroundColor = [theme mediaStampColour];
 			cell.stampPlate.frame = CGRectMake(group.origin.x - TGMetricPadSmall,
 					CGRectGetMidY(timeFrame) - TGHalf(TGMetricLineCaption),
@@ -158,7 +160,9 @@ static CGFloat TGChatMediaCorner(void) {
 				!(self.table.isDragging || self.table.isDecelerating);
 		[self placeSlotLayersIn:cell message:m playable:playable settled:scrollSettled];
 		[self playStickerEffectIn:cell message:m playable:playable];
-		if (playable) {
+		if (!scrollSettled) {
+			[cell.lottie stop];
+		} else if (playable) {
 			[self playOnce:cell.lottie path:animPath settled:scrollSettled];
 		} else {
 			// Not playable: a .tgs not gzipped or the renderer cannot draw, a
@@ -189,31 +193,18 @@ static CGFloat TGChatMediaCorner(void) {
 		}
 
 		// The sticker's stamp is the whole stamp (edited, views, ticks) on
-		// a plate under its right edge, placed like every other stamp. It
-		// was a bare "HH:mm" on the wallpaper, with no ticks.
+		// a plate under its right edge, baked into one cached image to cut
+		// 4 blended CALayers down to 1 on PowerVR SGX535.
 		TGMessageStampParts parts;
 		CGRect plate = TGMessageStampPlate(m, side, layout.bubbleFrame.size.height, &parts);
-		cell.stampPlate.hidden = NO;
-		cell.stampPlate.backgroundColor = [theme mediaStampColour];
-		cell.stampPlate.frame = plate;
-		[cell ensureInTree:cell.time];
-		[cell.bubble insertSubview:cell.stampPlate belowSubview:cell.time];
-		cell.time.text = layout.stamp;
-		cell.time.textColor = [theme onMediaColour];
-		cell.time.textAlignment = NSTextAlignmentRight;
-		cell.time.frame = parts.text;
-		cell.viewsEye.hidden = CGRectIsEmpty(parts.eye);
-		if (!cell.viewsEye.hidden){
-			cell.viewsEye.image = [TGIcons glyphNamed:@"eye" colour:[theme onMediaColour] side:kStampEyeSide];
-			cell.viewsEye.frame = parts.eye;
-		}
-		cell.ticks.hidden = !mine;
-		if (mine){
-			cell.ticks.image = [self ticksForMessage:m white:YES];
-			cell.ticks.frame = parts.ticks;
-			[cell.bubble bringSubviewToFront:cell.ticks];
-		}
-		[cell.bubble bringSubviewToFront:cell.time];
+		[self applyBakedStampInCell:cell
+						 plateFrame:plate
+						   eyeFrame:parts.eye
+						  textFrame:parts.text
+						 ticksFrame:parts.ticks
+							  stamp:layout.stamp
+							message:m
+							 isMine:mine];
 		return YES;
 	}
 
@@ -396,6 +387,14 @@ static CGFloat TGChatMediaCorner(void) {
 		[TGIcons setRoundedImage:img inView:cell.picture
 							size:layout.isSticker ? CGSizeZero : layout.pictureFrame.size
 						  radius:TGChatMediaCorner()];
+		if (img.CGImage) {
+			CGImageAlphaInfo alpha = CGImageGetAlphaInfo(img.CGImage);
+			cell.picture.opaque = (alpha == kCGImageAlphaNoneSkipFirst ||
+								   alpha == kCGImageAlphaNoneSkipLast ||
+								   alpha == kCGImageAlphaNone);
+		} else {
+			cell.picture.opaque = NO;
+		}
 		// Only show the rounded placeholder tile while the pre-rounded image
 		// is still decoding; once set, clear both so CoreAnimation does not
 		// composite a rounded background layer behind every photo.

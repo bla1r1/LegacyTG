@@ -13,6 +13,7 @@
 #import "TGBase64.h"
 #import "TGCall.h"
 #import "TGMessageFlatten.h"
+#import "TGNativeDict.h"
 #include "TGUpdateType.h"
 
 @interface TGClient (TGUpdateHandlerPrivate)
@@ -576,7 +577,8 @@
 		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
 		if (info) {
 			if (u->background.background.id != 0) {
-				info[@"chatBackground"] = @{@"dark_theme_dimming" : @(u->background.dark_theme_dimming)};
+				NSDictionary *bgDict = TGNativeObjectToDict(TG_TYPE_chatBackground, &u->background);
+				info[@"chatBackground"] = bgDict ?: @{@"dark_theme_dimming" : @(u->background.dark_theme_dimming)};
 			} else {
 				[info removeObjectForKey:@"chatBackground"];
 			}

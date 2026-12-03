@@ -7,6 +7,7 @@
 #import "TGPerf.h"
 #import "TGStyle.h"
 #import "TGCapabilities.h"
+#import "TGEmojiPictures.h"
 #import <CoreText/CoreText.h>
 #include <list>
 #include <pthread.h>
@@ -22,6 +23,9 @@ static const CGFloat kTGTextOverflow = 4096;
 // an underline itself in some versions and never a strikethrough or a plate.
 static NSString *const kTGUnderline = @"TGTextUnderline";
 static NSString *const kTGStrike = @"TGTextStrike";
+static NSString *const kTGEmojiSeq = @"TGEmojiPictureText";
+static NSString *const kTGEmojiSide = @"TGEmojiPictureSide";
+static NSString *const kTGEmojiDescender = @"TGEmojiPictureDescender";
 
 BOOL TGTextRenderCan(NSAttributedString *text) {
 	if (!text.length)
@@ -41,6 +45,42 @@ BOOL TGTextRenderCan(NSAttributedString *text) {
 /// colour taken from the context so each run's own colour applies, and the
 /// decorations renamed so only this file draws them.
 static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
+#if TARGET_OS_IPHONE
+	if (!TGEmojiPicturesActive() && text.length) {
+		NSArray *ranges = TGEmojiPictureRanges(text.string);
+		if (ranges.count) {
+			NSMutableAttributedString *replaced = [text mutableCopy];
+			for (NSValue *value in ranges.reverseObjectEnumerator) {
+				NSRange range = value.rangeValue;
+				NSDictionary *around = [replaced attributesAtIndex:range.location effectiveRange:NULL];
+				if (around[@"TGCustomEmojiId"])
+					continue;
+				UIColor *ink = around[NSForegroundColorAttributeName];
+				if (ink && [ink isEqual:around[NSBackgroundColorAttributeName]])
+					continue;
+				UIFont *font = [around[NSFontAttributeName] isKindOfClass:UIFont.class]
+						? around[NSFontAttributeName] : TGFontBody();
+				CGFloat side = MAX(ceilf(font.ascender - font.descender), ceilf(font.pointSize * 1.2f));
+				NSString *seq = [replaced.string substringWithRange:range];
+				if (!TGEmojiPicture(seq, side))
+					continue;
+				CGFloat charW = [@"@" sizeWithFont:font].width;
+				CGFloat kern = MAX(0.0f, side - charW);
+				NSMutableAttributedString *spacer = [[NSMutableAttributedString alloc] initWithString:@"@" attributes:around];
+				NSRange one = NSMakeRange(0, 1);
+				[spacer addAttribute:NSFontAttributeName value:font range:one];
+				[spacer addAttribute:NSForegroundColorAttributeName value:[UIColor clearColor] range:one];
+				if (kern > 0.0f)
+					[spacer addAttribute:NSKernAttributeName value:@(kern) range:one];
+				[spacer addAttribute:kTGEmojiSeq value:seq range:one];
+				[spacer addAttribute:kTGEmojiSide value:@(side) range:one];
+				[spacer addAttribute:kTGEmojiDescender value:@(font.descender) range:one];
+				[replaced replaceCharactersInRange:range withAttributedString:spacer];
+			}
+			text = replaced;
+		}
+	}
+#endif
 	NSMutableAttributedString *out = [TGCoreTextFonts(text) mutableCopy];
 	NSRange all = NSMakeRange(0, out.length);
 	[out addAttribute:(__bridge NSString *)kCTForegroundColorFromContextAttributeName value:@YES range:all];
@@ -117,13 +157,24 @@ static void TGDrawLine(CGContextRef ctx, CTLineRef line, CGPoint origin, CGFloat
 				}
 				continue;
 			}
-			CGColorRef fill = TGTextColour(attributes[NSForegroundColorAttributeName]);
-			if (fill)
-				CGContextSetFillColorWithColor(ctx, fill);
-			else
-				CGContextSetGrayFillColor(ctx, 0, 1);
-			CGContextSetTextPosition(ctx, origin.x, origin.y);
-			CTRunDraw(run, ctx, CFRangeMake(0, 0));
+			NSString *emojiSeq = attributes[kTGEmojiSeq];
+			if (emojiSeq.length) {
+#if TARGET_OS_IPHONE
+				CGFloat side = [attributes[kTGEmojiSide] floatValue];
+				CGFloat descender = [attributes[kTGEmojiDescender] floatValue];
+				UIImage *pic = TGEmojiPicture(emojiSeq, side);
+				if (pic.CGImage)
+					CGContextDrawImage(ctx, CGRectMake(origin.x + x, origin.y + descender, side, side), pic.CGImage);
+#endif
+			} else {
+				CGColorRef fill = TGTextColour(attributes[NSForegroundColorAttributeName]);
+				if (fill)
+					CGContextSetFillColorWithColor(ctx, fill);
+				else
+					CGContextSetGrayFillColor(ctx, 0, 1);
+				CGContextSetTextPosition(ctx, origin.x, origin.y);
+				CTRunDraw(run, ctx, CFRangeMake(0, 0));
+			}
 			CTFontRef font = TGRunFont(attributes);
 			CGFloat thickness = font ? MAX(CTFontGetUnderlineThickness(font), 1 / scale) : 1 / scale;
 			if ([attributes[kTGUnderline] integerValue]) {

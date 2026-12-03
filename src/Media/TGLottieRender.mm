@@ -874,7 +874,7 @@ CGImageRef TGLottieSceneRender(const TGLottieScene *scene, double frame, CGSize 
 
 	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 	CGContextRef ctx = CGBitmapContextCreate(NULL, (size_t)w, (size_t)h, 8, (size_t)w * 4, cs,
-		kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+		kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
 	CGColorSpaceRelease(cs);
 	if (!ctx)
 		return NULL;

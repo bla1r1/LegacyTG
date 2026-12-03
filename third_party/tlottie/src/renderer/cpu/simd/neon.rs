@@ -2,15 +2,69 @@
 //! every product is (<=255)*(<=255) <= 65025 and div255's intermediate
 //! stays <= 65407.
 
+#[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::{
   float32x4_t, uint16x8_t, uint32x4_t, uint8x16_t, uint8x8x4_t, vabsq_f32, vaddq_f32, vaddq_u16, vandq_u32, vbslq_u32, vceqq_u16, vcgeq_f32, vcltq_f32, vcombine_u8, vcvtq_u32_f32, vdupq_n_f32,
   vdupq_n_u16, vdupq_n_u32, vget_high_u8, vget_low_u8, vgetq_lane_u32, vld1_u8, vld1q_f32, vld1q_u8, vld4_u8, vmaxq_f32, vmaxq_u16, vminq_f32, vminq_u16, vminv_u8, vminvq_u16, vmovl_u8, vmovn_u16,
   vmulq_f32, vmulq_u16, vnegq_f32, vshrq_n_u16, vsqrtq_f32, vst1q_u32, vst1q_u8, vst4_u8, vsubq_f32, vsubq_u16,
 };
 
+#[cfg(all(target_arch = "arm", target_feature = "neon"))]
+use core::arch::arm::{
+  float32x4_t, uint16x8_t, uint32x4_t, uint8x16_t, uint8x8_t, uint8x8x4_t, vabsq_f32, vaddq_f32, vaddq_u16, vandq_u32, vbslq_u32, vceqq_u16, vcgeq_f32, vcltq_f32, vcombine_u8, vcvtq_u32_f32,
+  vdupq_n_f32, vdupq_n_u16, vdupq_n_u32, vget_high_u16, vget_high_u8, vget_lane_u16, vget_lane_u8, vget_low_u16, vget_low_u8, vgetq_lane_u32, vld1_u8, vld1q_f32, vld1q_u8, vld4_u8, vmaxq_f32,
+  vmaxq_u16, vmin_u16, vminq_f32, vminq_u16, vmovl_u8, vmovn_u16, vmulq_f32, vmulq_u16, vnegq_f32, vpmin_u16, vpmin_u8, vshrq_n_u16, vst1q_f32, vst1q_u32, vst1q_u8, vst4_u8, vsubq_f32, vsubq_u16,
+};
+
+#[cfg(all(target_arch = "arm", target_feature = "neon", not(feature = "std")))]
+use crate::compat::FloatExt as _;
+
+#[cfg(all(target_arch = "arm", target_feature = "neon"))]
+#[inline]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
+fn vminv_u8(c: uint8x8_t) -> u8 {
+  let m = vpmin_u8(c, c);
+  let m = vpmin_u8(m, m);
+  let m = vpmin_u8(m, m);
+  vget_lane_u8::<0>(m)
+}
+
+#[cfg(all(target_arch = "arm", target_feature = "neon"))]
+#[inline]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
+fn vminvq_u16(v: uint16x8_t) -> u16 {
+  let p = vmin_u16(vget_low_u16(v), vget_high_u16(v));
+  let p = vpmin_u16(p, p);
+  let p = vpmin_u16(p, p);
+  vget_lane_u16::<0>(p)
+}
+
+#[cfg(all(target_arch = "arm", target_feature = "neon"))]
+#[inline]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
+fn vsqrtq_f32(v: float32x4_t) -> float32x4_t {
+  let mut a = [0.0f32; 4];
+  #[allow(unsafe_code)]
+  unsafe {
+    vst1q_f32(a.as_mut_ptr(), v);
+  }
+  a[0] = a[0].sqrt();
+  a[1] = a[1].sqrt();
+  a[2] = a[2].sqrt();
+  a[3] = a[3].sqrt();
+  #[allow(unsafe_code)]
+  unsafe {
+    vld1q_f32(a.as_ptr())
+  }
+}
+
 /// Exact `(n + 127) / 255` on u16 lanes (n <= 65025).
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn div255_round(n: uint16x8_t) -> uint16x8_t {
   let t = vaddq_u16(n, vdupq_n_u16(127));
   let u = vaddq_u16(vaddq_u16(t, vshrq_n_u16::<8>(t)), vdupq_n_u16(1));
@@ -18,24 +72,28 @@ fn div255_round(n: uint16x8_t) -> uint16x8_t {
 }
 
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn alpha_unpack(v: uint8x16_t) -> (uint16x8_t, uint16x8_t) {
   (vmovl_u8(vget_low_u8(v)), vmovl_u8(vget_high_u8(v)))
 }
 
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn alpha_pack(lo: uint16x8_t, hi: uint16x8_t) -> uint8x16_t {
   vcombine_u8(vmovn_u16(lo), vmovn_u16(hi))
 }
 
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn alpha_over8(dst: uint16x8_t, source: uint16x8_t) -> uint16x8_t {
   over(dst, source, vsubq_u16(vdupq_n_u16(255), source))
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_blend_solid_neon(dst: &mut [u8], coverage: &[u8], alpha: u8) {
   let alpha = vdupq_n_u16(u16::from(alpha));
   for (dst, coverage) in dst.chunks_exact_mut(16).zip(coverage.chunks_exact(16)) {
@@ -52,7 +110,8 @@ pub(super) fn alpha_blend_solid_neon(dst: &mut [u8], coverage: &[u8], alpha: u8)
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_blend_product_neon(dst: &mut [u8], lhs: &[u8], rhs: &[u8]) {
   for ((dst, lhs), rhs) in dst.chunks_exact_mut(16).zip(lhs.chunks_exact(16)).zip(rhs.chunks_exact(16)) {
     #[allow(unsafe_code)]
@@ -69,7 +128,8 @@ pub(super) fn alpha_blend_product_neon(dst: &mut [u8], lhs: &[u8], rhs: &[u8]) {
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_blend_uniform_neon(dst: &mut [u8], source: u8) {
   let source = vdupq_n_u16(u16::from(source));
   for dst in dst.chunks_exact_mut(16) {
@@ -83,7 +143,8 @@ pub(super) fn alpha_blend_uniform_neon(dst: &mut [u8], source: u8) {
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_composite_over_neon(dst: &mut [u8], src: &[u8], opacity: u8) {
   let opacity = vdupq_n_u16(u16::from(opacity));
   for (dst, src) in dst.chunks_exact_mut(16).zip(src.chunks_exact(16)) {
@@ -100,7 +161,8 @@ pub(super) fn alpha_composite_over_neon(dst: &mut [u8], src: &[u8], opacity: u8)
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_multiply_neon(dst: &mut [u8], factors: &[u8]) {
   for (dst, factors) in dst.chunks_exact_mut(16).zip(factors.chunks_exact(16)) {
     #[allow(unsafe_code)]
@@ -114,7 +176,8 @@ pub(super) fn alpha_multiply_neon(dst: &mut [u8], factors: &[u8]) {
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_matte_neon(dst: &mut [u8], src: &[u8], opacity: u8, inverted: bool) {
   let opacity = vdupq_n_u16(u16::from(opacity));
   let full = vdupq_n_u16(255);
@@ -136,7 +199,8 @@ pub(super) fn alpha_matte_neon(dst: &mut [u8], src: &[u8], opacity: u8, inverted
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn alpha_mask_combine_neon(dst: &mut [u8], src: &[u8], mode: u8, inverted: bool, opacity: u8) {
   let opacity = vdupq_n_u16(u16::from(opacity));
   let full = vdupq_n_u16(255);
@@ -171,7 +235,8 @@ pub(super) fn alpha_mask_combine_neon(dst: &mut [u8], src: &[u8], mode: u8, inve
 /// absolute device column (`x_start + lane`), making positions
 /// segmentation-invariant.
 #[allow(clippy::too_many_arguments)]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn radial_lut_fill_neon(out: &mut [u32], lut: &[u32], dd0x: f32, dd0y: f32, da: f32, db: f32, inv_r: f32, x_start: f32, scale: f32) {
   let lanes = [0.0f32, 1.0, 2.0, 3.0];
   // SAFETY: `lanes` is a 16-byte readable array. `x_start` and the
@@ -224,7 +289,8 @@ pub(super) fn radial_lut_fill_neon(out: &mut [u32], lut: &[u32], dd0x: f32, dd0y
 /// 4-lane linear gradient LUT fill: `t = row_base + X·dt` at absolute
 /// device column `X = x_start + lane` (segmentation-invariant), clamp,
 /// convert, 4 scalar LUT fetches (no gather on NEON).
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn linear_lut_fill_neon(out: &mut [u32], lut: &[u32], row_base: f32, dt: f32, x_start: f32, scale: f32) {
   let lanes = [0.0f32, 1.0, 2.0, 3.0];
   // SAFETY: `lanes` is a 16-byte readable array. `x_start + lane` are
@@ -264,7 +330,8 @@ pub(super) fn linear_lut_fill_neon(out: &mut [u32], lut: &[u32], row_base: f32, 
 /// 4-lane focal (highlight) radial LUT fill. B/determinant use the
 /// absolute-X Horner form from `focal_lut_fill_scalar` (mul/add, no fma).
 #[allow(clippy::too_many_arguments)]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn focal_lut_fill_neon(out: &mut [u32], lut: &[u32], g0x: f32, g0y: f32, sa: f32, sb: f32, dx: f32, dy: f32, a: f32, inv2a: f32, r: f32, x_start: f32, scale: f32) {
   let lanes = [0.0f32, 1.0, 2.0, 3.0];
   // SAFETY: `lanes` is a 16-byte readable array. `x_start + lane` are
@@ -309,12 +376,14 @@ pub(super) fn focal_lut_fill_neon(out: &mut [u32], lut: &[u32], g0x: f32, g0y: f
 
 /// Premultiplied source-over of scaled source planes into dst planes.
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn over(d: uint16x8_t, s: uint16x8_t, inv: uint16x8_t) -> uint16x8_t {
   vminq_u16(vaddq_u16(s, vshrq_n_u16::<8>(vmulq_u16(d, vaddq_u16(inv, vdupq_n_u16(1))))), vdupq_n_u16(255))
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn fill_span_solid_neon(dst: &mut [u32], cov: &[u8], sr: u32, sg: u32, sb: u32, sa: u32) {
   let (sr, sg, sb, sa) = (vdupq_n_u16(sr as u16), vdupq_n_u16(sg as u16), vdupq_n_u16(sb as u16), vdupq_n_u16(sa as u16));
   let full = vdupq_n_u16(255);
@@ -348,7 +417,8 @@ pub(super) fn fill_span_solid_neon(dst: &mut [u32], cov: &[u8], sr: u32, sg: u32
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn fill_span_opaque_neon(dst: &mut [u32], cov: &[u8], color: u32, sr: u32, sg: u32, sb: u32) {
   let color4 = vdupq_n_u32(color);
   for (dpx, cpx) in dst.chunks_exact_mut(8).zip(cov.chunks_exact(8)) {
@@ -367,7 +437,8 @@ pub(super) fn fill_span_opaque_neon(dst: &mut [u32], cov: &[u8], color: u32, sr:
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn fill_span_uniform_neon(dst: &mut [u32], ca: u32, s_r: u32, s_g: u32, s_b: u32) {
   let sa = vdupq_n_u16(ca as u16);
   let sr = vdupq_n_u16(s_r as u16);
@@ -392,7 +463,8 @@ pub(super) fn fill_span_uniform_neon(dst: &mut [u32], ca: u32, s_r: u32, s_g: u3
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn composite_over_neon(dst: &mut [u32], src: &[u32], k: u32) {
   let kq = vdupq_n_u16(k as u16);
   let full = vdupq_n_u16(255);
@@ -420,7 +492,8 @@ pub(super) fn composite_over_neon(dst: &mut [u32], src: &[u32], k: u32) {
   }
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn apply_matte_alpha_neon(dst: &mut [u32], src: &[u32], source_opacity: u8, inverted: bool) {
   let opacity = vdupq_n_u16(u16::from(source_opacity));
   let full = vdupq_n_u16(255);
@@ -457,7 +530,8 @@ pub(super) fn apply_matte_alpha_neon(dst: &mut [u32], src: &[u32], source_opacit
 /// (u32::MAX from a non-finite lane) misses → transparent 0, exactly as
 /// the `*_lut_fill_neon` kernels do.
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn gather4(lut: &[u32], idx: uint32x4_t, out: &mut [u32]) {
   let i0 = vgetq_lane_u32::<0>(idx) as usize;
   let i1 = vgetq_lane_u32::<1>(idx) as usize;
@@ -476,7 +550,8 @@ fn gather4(lut: &[u32], idx: uint32x4_t, out: &mut [u32]) {
 /// `k = 255`: `div255_round(chan*255) == chan`, so the source channels
 /// pass through unscaled and the blended bytes are identical.
 #[inline]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn blend8_over_k255(dpx: &mut [u32], src: &[u32; 8]) {
   // SAFETY: dpx is a chunks_exact_mut(8) slice (32 bytes); src is 8
   // u32 (32 bytes). vld4_u8/vst4_u8 read/write exactly those spans.
@@ -506,7 +581,8 @@ fn blend8_over_k255(dpx: &mut [u32], src: &[u32; 8]) {
 /// buffer never reaches DRAM — that eliminated round-trip is the win.
 #[inline]
 #[allow(clippy::too_many_arguments)]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 fn linear_gather4(
   lut: &[u32],
   kf: float32x4_t,
@@ -527,7 +603,8 @@ fn linear_gather4(
   gather4(lut, vbslq_u32(finite, idx, sentinel), out);
 }
 
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn linear_lut_over_neon(dst: &mut [u32], lut: &[u32], row_base: f32, dt: f32, x_start: f32, scale: f32) {
   let lanes = [0.0f32, 1.0, 2.0, 3.0];
   // SAFETY: `lanes` is a 16-byte readable array; `x_start + lane` are
@@ -572,7 +649,8 @@ pub(super) fn linear_lut_over_neon(dst: &mut [u32], lut: &[u32], row_base: f32, 
 /// FUSED radial generate+blend; LUT sampling identical to
 /// [`radial_lut_fill_neon`], blend via [`blend8_over_k255`].
 #[allow(clippy::too_many_arguments)]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn radial_lut_over_neon(dst: &mut [u32], lut: &[u32], dd0x: f32, dd0y: f32, da: f32, db: f32, inv_r: f32, x_start: f32, scale: f32) {
   let lanes = [0.0f32, 1.0, 2.0, 3.0];
   // SAFETY: `lanes` is a 16-byte readable array; `x_start + lane` are
@@ -614,7 +692,8 @@ pub(super) fn radial_lut_over_neon(dst: &mut [u32], lut: &[u32], dd0x: f32, dd0y
 /// FUSED focal (highlight) generate+blend; LUT sampling identical to
 /// [`focal_lut_fill_neon`], blend via [`blend8_over_k255`].
 #[allow(clippy::too_many_arguments)]
-#[target_feature(enable = "neon")]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[cfg_attr(target_arch = "arm", target_feature(enable = "v7,neon"))]
 pub(super) fn focal_lut_over_neon(dst: &mut [u32], lut: &[u32], g0x: f32, g0y: f32, sa: f32, sb: f32, dx: f32, dy: f32, a: f32, inv2a: f32, r: f32, x_start: f32, scale: f32) {
   let lanes = [0.0f32, 1.0, 2.0, 3.0];
   // SAFETY: `lanes` is a 16-byte readable array; `x_start + lane` are

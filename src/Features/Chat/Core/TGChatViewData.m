@@ -309,6 +309,13 @@ static const double kTGHoldBottomSeconds = 6.0;
 	return comp;
 }
 
+static inline NSString *TGAlbumIdString(id raw) {
+	if ([raw isKindOfClass:NSString.class]) return (NSString *)raw;
+	if ([raw respondsToSelector:@selector(longLongValue)] && [raw longLongValue] != 0)
+		return [raw stringValue];
+	return @"";
+}
+
 - (NSArray *)groupedMessagesFromMessages:(NSArray *)rawMessages {
 	if (!rawMessages.count) return @[];
 	NSMutableArray *grouped = [NSMutableArray arrayWithCapacity:rawMessages.count];
@@ -316,7 +323,7 @@ static const double kTGHoldBottomSeconds = 6.0;
 	NSString *currentAlbumId = nil;
 
 	for (NSDictionary *m in rawMessages) {
-		NSString *albumId = m[@"albumId"];
+		NSString *albumId = TGAlbumIdString(m[@"albumId"]);
 		NSString *kind = m[@"kind"];
 		BOOL isAlbumCandidate = [kind isEqualToString:@"messagePhoto"] ||
 								[kind isEqualToString:@"messageVideo"] ||
@@ -1164,20 +1171,20 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 
 /// YES when this message continues the album the one before it started.
 - (BOOL)continuesAlbumAtRow:(NSInteger)row {
-	NSString *album = self.messages[row][@"albumId"];
+	NSString *album = TGAlbumIdString(self.messages[row][@"albumId"]);
 	if (!album.length || [album isEqualToString:@"0"] || row == 0)
 		return NO;
-	return [self.messages[row - 1][@"albumId"] isEqualToString:album];
+	return [TGAlbumIdString(self.messages[row - 1][@"albumId"]) isEqualToString:album];
 }
 
 /// YES when the next message belongs to the same album, so this one should not
 /// carry the timestamp - only the last of a block does.
 - (BOOL)albumContinuesAfterRow:(NSInteger)row {
-	NSString *album = self.messages[row][@"albumId"];
+	NSString *album = TGAlbumIdString(self.messages[row][@"albumId"]);
 	if (!album.length || [album isEqualToString:@"0"] ||
 		row + 1 >= (NSInteger)self.messages.count)
 		return NO;
-	return [self.messages[row + 1][@"albumId"] isEqualToString:album];
+	return [TGAlbumIdString(self.messages[row + 1][@"albumId"]) isEqualToString:album];
 }
 
 /// The pinned message, which may be far above whatever the chat has loaded.

@@ -1,5 +1,6 @@
 #import "TGSettingsStore.h"
 #import "TGErrorText.h"
+#import "TGCapabilities.h"
 //
 // TGClient+Diagnostics.m - TDLib's own state, configuration and counters.
 //
@@ -519,6 +520,14 @@ static NSArray *TGStatisticalGraphLines(id json, NSString *raw) {
 		if (completion)
 			completion(NO, message);
 	}];
+}
+
+- (void)setCustomEmojiEnabled:(BOOL)enabled {
+	[TGCapabilities setCustomEmojiWanted:enabled];
+	[[TGClient shared] send:@{@"@type" : @"setOption",
+							  @"name" : @"disable_animated_emoji",
+							  @"value" : @{@"@type" : @"optionValueBoolean",
+										   @"value" : @(!enabled)}}];
 }
 
 @end

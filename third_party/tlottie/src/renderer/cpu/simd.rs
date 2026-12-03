@@ -68,7 +68,7 @@ pub(crate) fn fill_span_solid(dst: &mut [u32], cov: &[u8], sr: u32, sg: u32, sb:
   // — large fills are memory-bound and interiors dominate at 320/720px.
   if sa == 255 {
     let color = crate::pixel::pack_premultiplied_rgba(sr, sg, sb, 255);
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
     if dst.len() >= SIMD_MIN_SPAN {
       let n = dst.len().min(cov.len());
       let full = n - n % 8;
@@ -133,7 +133,7 @@ pub(crate) fn fill_span_solid(dst: &mut [u32], cov: &[u8], sr: u32, sg: u32, sb:
     }
     return;
   }
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let n = dst.len().min(cov.len());
@@ -273,7 +273,7 @@ pub(crate) fn fill_span_uniform(dst: &mut [u32], cov: u8, sr: u32, sg: u32, sb: 
     fill_one_uniform(dst, ca, s_r, s_g, s_b);
     return;
   }
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let full = dst.len() - dst.len() % 8;
@@ -393,7 +393,7 @@ pub(crate) fn linear_lut_fill(out: &mut [u32], lut: &[u32], row_base: f32, dt: f
     out.fill(color);
     return;
   }
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if out.len() >= SIMD_MIN_SPAN {
       let full = out.len() - out.len() % 4;
@@ -486,7 +486,7 @@ fn linear_lut_fill_scalar(out: &mut [u32], lut: &[u32], row_base: f32, dt: f32, 
 /// builds of this function agree with each other lane-for-lane.
 pub(crate) fn radial_lut_fill(out: &mut [u32], lut: &[u32], dd0x: f32, dd0y: f32, da: f32, db: f32, inv_r: f32, x_start: f32) {
   let scale = (lut.len().saturating_sub(1)) as f32;
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if out.len() >= SIMD_MIN_SPAN {
       let full = out.len() - out.len() % 4;
@@ -577,7 +577,7 @@ fn radial_lut_fill_scalar(out: &mut [u32], lut: &[u32], dd0x: f32, dd0y: f32, da
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn focal_lut_fill(out: &mut [u32], lut: &[u32], g0x: f32, g0y: f32, sa: f32, sb: f32, dx: f32, dy: f32, a: f32, inv2a: f32, r: f32, x_start: f32) {
   let scale = (lut.len().saturating_sub(1)) as f32;
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if out.len() >= SIMD_MIN_SPAN {
       let full = out.len() - out.len() % 4;
@@ -689,7 +689,7 @@ fn focal_lut_fill_scalar(out: &mut [u32], lut: &[u32], g0x: f32, g0y: f32, sa: f
 /// color additionally scaled by `k` (0..=255). Used for offscreen layer
 /// composition (`composite_over`).
 pub(crate) fn composite_over_span(dst: &mut [u32], src: &[u32], k: u32) {
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let n = dst.len().min(src.len());
@@ -817,7 +817,7 @@ fn over_uniform_premultiplied(dst: &mut [u32], src: u32) {
     dst.fill(src);
     return;
   }
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let full = dst.len() - dst.len() % 8;
@@ -851,7 +851,7 @@ pub(crate) fn linear_lut_over(dst: &mut [u32], lut: &[u32], row_base: f32, dt: f
     over_uniform_premultiplied(dst, color);
     return;
   }
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let full = dst.len() - dst.len() % 8;
@@ -934,7 +934,7 @@ fn linear_lut_over_scalar(dst: &mut [u32], lut: &[u32], row_base: f32, dt: f32, 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn radial_lut_over(dst: &mut [u32], lut: &[u32], dd0x: f32, dd0y: f32, da: f32, db: f32, inv_r: f32, x_start: f32) {
   let scale = (lut.len().saturating_sub(1)) as f32;
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let full = dst.len() - dst.len() % 8;
@@ -1021,7 +1021,7 @@ fn radial_lut_over_scalar(dst: &mut [u32], lut: &[u32], dd0x: f32, dd0y: f32, da
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn focal_lut_over(dst: &mut [u32], lut: &[u32], g0x: f32, g0y: f32, sa: f32, sb: f32, dx: f32, dy: f32, a: f32, inv2a: f32, r: f32, x_start: f32) {
   let scale = (lut.len().saturating_sub(1)) as f32;
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   {
     if dst.len() >= SIMD_MIN_SPAN {
       let full = dst.len() - dst.len() % 8;
@@ -1121,7 +1121,7 @@ pub(crate) fn alpha_blend_solid(dst: &mut [u8], coverage: &[u8], alpha: u8) {
     return;
   }
   let n = dst.len().min(coverage.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 16;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1188,7 +1188,7 @@ fn alpha_blend_solid_scalar(dst: &mut [u8], coverage: &[u8], alpha: u8) {
 
 pub(crate) fn alpha_blend_product(dst: &mut [u8], lhs: &[u8], rhs: &[u8]) {
   let n = dst.len().min(lhs.len()).min(rhs.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 16;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1262,7 +1262,7 @@ pub(crate) fn alpha_blend_uniform(dst: &mut [u8], coverage: u8, alpha: u8) {
     dst.fill(255);
     return;
   }
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if dst.len() >= SIMD_MIN_SPAN {
     let full = dst.len() - dst.len() % 16;
     let (head, tail) = dst.split_at_mut(full);
@@ -1331,7 +1331,7 @@ pub(crate) fn alpha_composite_over(dst: &mut [u8], src: &[u8], opacity: u8) {
     return;
   }
   let n = dst.len().min(src.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 16;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1398,7 +1398,7 @@ fn alpha_composite_over_scalar(dst: &mut [u8], src: &[u8], opacity: u8) {
 
 pub(crate) fn alpha_multiply(dst: &mut [u8], factors: &[u8]) {
   let n = dst.len().min(factors.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 16;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1464,7 +1464,7 @@ fn alpha_multiply_scalar(dst: &mut [u8], factors: &[u8]) {
 
 pub(crate) fn alpha_matte(dst: &mut [u8], src: &[u8], opacity: u8, inverted: bool) {
   let n = dst.len().min(src.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 16;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1532,7 +1532,7 @@ fn alpha_matte_scalar(dst: &mut [u8], src: &[u8], opacity: u8, inverted: bool) {
 
 pub(crate) fn alpha_mask_combine(dst: &mut [u8], src: &[u8], mode: u8, inverted: bool, opacity: u8) {
   let n = dst.len().min(src.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 16;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1613,7 +1613,7 @@ fn alpha_mask_combine_scalar(dst: &mut [u8], src: &[u8], mode: u8, inverted: boo
 /// bit-for-bit identical. Channel-order independent (all channels share one factor).
 pub(crate) fn apply_matte_alpha(dst: &mut [u32], src: &[u32], source_opacity: u8, inverted: bool) {
   let n = dst.len().min(src.len());
-  #[cfg(target_arch = "aarch64")]
+  #[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
   if n >= SIMD_MIN_SPAN {
     let full = n - n % 8;
     let (head, tail) = dst[..n].split_at_mut(full);
@@ -1686,7 +1686,7 @@ fn apply_matte_alpha_scalar(dst: &mut [u32], src: &[u32], source_opacity: u8, in
   }
 }
 
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", all(target_arch = "arm", target_feature = "neon")))]
 #[path = "simd/neon.rs"]
 mod neon;
 

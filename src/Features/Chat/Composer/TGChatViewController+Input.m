@@ -1302,8 +1302,12 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 	UIView *host = self.navigationController.view ?: self.view;
 	TGAttachSheet *sheet = [TGAttachSheet showInView:host];
 	__weak typeof(self) weakSelf = self;
+	sheet.allowsSelfDestruct = self.chatId > 0;
 	sheet.onPhoto = ^(UIImage *image){
 		[weakSelf confirmSendingImage:image];
+	};
+	sheet.onPhotoWithTimer = ^(UIImage *image, BOOL viewOnce, NSInteger seconds){
+		[weakSelf sendImage:image viewOnce:viewOnce seconds:seconds];
 	};
 	sheet.onPhotos = ^(NSArray *images){
 		[weakSelf sendImageAlbum:images];

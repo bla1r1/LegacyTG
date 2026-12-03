@@ -11,6 +11,7 @@
 @interface UIImage (WebP)
 
 + (UIImage *)convertFromWebP:(NSString *)filePath compressedData:(__autoreleasing NSData **)compressedData error:(NSError **)error;
++ (UIImage *)convertFromWebP:(NSString *)filePath maxPixelSize:(CGFloat)maxPixels hasAlpha:(BOOL *)hasAlphaOut;
 + (UIImage *)convertFromGZippedData:(NSString *)filePath size:(CGSize)size;
 
 /// A static sticker or a set thumbnail as the bytes Telegram accepts: the

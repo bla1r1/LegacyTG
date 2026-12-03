@@ -579,6 +579,27 @@ static int countingRecv(double timeout, TGNativeEvent *out_event) {
 	XCTAssertTrue(sm->input_message_content.as.inputMessageText.clear_draft != 0, "bool packed");
 	XCTAssertTrue(strcmp(sm->input_message_content.as.inputMessageText.text.text, "Packed via C-ABI") == 0, "text packed");
 
+	NSDictionary *photoReq = @{
+		@"@type" : @"sendMessage",
+		@"chat_id" : @(123456),
+		@"input_message_content" : @{
+			@"@type" : @"inputMessagePhoto",
+			@"photo" : @{
+				@"@type" : @"inputPhoto",
+				@"photo" : @{@"@type" : @"inputFileLocal", @"path" : @"/tmp/test.jpg"},
+			},
+			@"self_destruct_type" : [NSNull null],
+		},
+	};
+	TGNativePackArena *photoArena = [[TGNativePackArena alloc] init];
+	int32_t photoFnId = 0;
+	const void *photoArgs = NULL;
+	XCTAssertTrue(TGNativePackFunctionFromDict(photoReq, &photoFnId, &photoArgs, photoArena), "packs sendMessage photo");
+	XCTAssertEqual(photoFnId, TG_FN_sendMessage, "photo fnId is TG_FN_sendMessage");
+	const TGNative_fn_sendMessage *pm = (const TGNative_fn_sendMessage *)photoArgs;
+	XCTAssertEqual(pm->input_message_content.type_id, TG_TYPE_inputMessagePhoto, "photo union type_id packed");
+	XCTAssertEqual(pm->input_message_content.as.inputMessagePhoto.photo.photo.type_id, TG_TYPE_inputFileLocal, "inputFileLocal packed");
+
 	TGNative_ok ok = {};
 	NSDictionary *okDict = TGNativeObjectToDict(TG_TYPE_ok, &ok);
 	XCTAssertEqualObjects(okDict[@"@type"], @"ok", "TGNativeObjectToDict handles ok");

@@ -40,3 +40,14 @@ FOUNDATION_EXPORT double TGTLottieFrameRate(const TGTLottie *animation);
 /// reports an error. The caller releases the image.
 FOUNDATION_EXPORT CGImageRef TGTLottieRender(TGTLottie *animation, double frame,
 		CGSize pixelSize) CF_RETURNS_RETAINED;
+
+/// Pixel dimensions for `pixelSize` with the animation's aspect ratio kept.
+FOUNDATION_EXPORT CGSize TGTLottieFittedSize(const TGTLottie *animation, CGSize pixelSize);
+
+/// Renders frame `frame` directly into caller-owned premultiplied BGRA `pixels`
+/// (`width * height` uint32_t words) without allocating a new buffer.
+/// `curveTolerance` <= 0 uses tlottie's default (0.125). If `outNonBlank` is
+/// non-NULL, sets it to YES when at least one pixel has non-zero alpha.
+FOUNDATION_EXPORT BOOL TGTLottieRenderInto(TGTLottie *animation, double frame,
+		size_t width, size_t height, uint32_t *pixels, float curveTolerance,
+		BOOL *outNonBlank);

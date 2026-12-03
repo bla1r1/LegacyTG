@@ -34,6 +34,7 @@ NSCache *TGPanelImageCache(void) {
 	dispatch_once(&once, ^{
 		cache = [[NSCache alloc] init];
 		cache.countLimit = 160;
+		cache.totalCostLimit = 4 * 1024 * 1024;
 	});
 	return cache;
 }

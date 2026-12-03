@@ -255,6 +255,13 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 			if (completion) completion(nil);
 			return;
 		}
+		NSMutableDictionary *row = me.chatsById[@(chatId)];
+		if (row && [chat[@"background"] isKindOfClass:NSDictionary.class]) {
+			row[@"chatBackground"] = chat[@"background"];
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGFullInfoChangedNotification object:me
+								userInfo:@{@"kind" : @"chat", @"id" : @(chatId)}];
+		}
 
 		NSDictionary *type = chat[@"type"];
 		NSString *typeName = type[@"@type"];

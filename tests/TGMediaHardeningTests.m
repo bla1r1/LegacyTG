@@ -59,12 +59,16 @@ __attribute__((weak)) void op_free(OggOpusFile *_of) {}
 __attribute__((weak)) TLottieInstance *tlottie_new(const uint8_t *data, size_t len) {
 	return NULL;
 }
+__attribute__((weak)) TLottieInstance *tlottie_new_with_options(const uint8_t *json_ptr, size_t json_len, uint32_t fitz_modifier, const TLottieLayerColorReplacement *replacements, size_t replacements_len, const TLottieColorReplacement *color_replacements, size_t color_replacements_len, uint32_t channel_order) {
+	return NULL;
+}
 __attribute__((weak)) void tlottie_drop(TLottieInstance *instance) {}
 __attribute__((weak)) uint32_t tlottie_width(const TLottieInstance *instance) { return 0; }
 __attribute__((weak)) uint32_t tlottie_height(const TLottieInstance *instance) { return 0; }
 __attribute__((weak)) uint32_t tlottie_frame_count(const TLottieInstance *instance) { return 0; }
 __attribute__((weak)) float tlottie_frame_rate(const TLottieInstance *instance) { return 0.0f; }
 __attribute__((weak)) int32_t tlottie_render(TLottieInstance *renderer, float frame, uint32_t width, uint32_t height, uint32_t *out, size_t out_len, uint32_t antialias) { return -1; }
+__attribute__((weak)) int32_t tlottie_render_with_options(TLottieInstance *renderer, float frame, uint32_t width, uint32_t height, uint32_t *out, size_t out_len, uint32_t antialias, float curve_tolerance, uint32_t clear) { return -1; }
 
 __attribute__((weak)) int TGCrashGuardInstall(const char *path) { return 0; }
 __attribute__((weak)) void TGCrashGuardEnter(const char *name) {}
@@ -149,6 +153,27 @@ static NSData *TGCreateGzip(NSData *source) {
 	XCTAssertNil(img);
 }
 
+- (void)testWebPScaledDecodeUsesBGRAByteOrder {
+	uint8_t rgba[128 * 128 * 4];
+	memset(rgba, 0xff, sizeof(rgba));
+	uint8_t *out = NULL;
+	size_t outLen = WebPEncodeRGBA(rgba, 128, 128, 128 * 4, 80.0f, &out);
+	XCTAssertTrue(outLen > 0 && out != NULL);
+	NSData *webp = [NSData dataWithBytes:out length:outLen];
+	free(out);
+
+	NSString *path = TGWriteTempFile(webp);
+	BOOL hasAlpha = NO;
+	UIImage *scaled = [UIImage convertFromWebP:path maxPixelSize:64.0f hasAlpha:&hasAlpha];
+	[[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+	XCTAssertNotNil(scaled);
+	CGImageRef scaledCg = [scaled CGImageForProposedRect:NULL context:nil hints:nil];
+	XCTAssertTrue(scaledCg != NULL);
+	XCTAssertEqual((int)CGImageGetWidth(scaledCg), 64);
+	XCTAssertEqual((int)CGImageGetHeight(scaledCg), 64);
+	XCTAssertTrue((CGImageGetBitmapInfo(scaledCg) & kCGBitmapByteOrderMask) == kCGBitmapByteOrder32Little);
+}
+
 #pragma mark - Sticker Image Hardening
 
 - (void)testStickerPaddedRefusesSideOver4096 {
@@ -224,7 +249,8 @@ static NSData *TGCreateGzip(NSData *source) {
 	memset(&img, 0, sizeof(img));
 	uint8_t dst[128];
 	// Must not crash when plane pointers are NULL
-	ConvertYUV420ToRGBA(&img, NULL, dst, 16, 16, 64);
+	ConvertYUV420ToRGBA(&img, NULL, dst, 16, 16, 64, NO);
+	ConvertYUV420ToRGBA(&img, NULL, dst, 8, 8, 32, YES);
 }
 
 #pragma mark - Lottie Hardening

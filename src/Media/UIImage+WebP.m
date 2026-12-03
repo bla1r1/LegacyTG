@@ -15,11 +15,12 @@ static void tgFreePixels(void *info, const void *data, size_t size) {
 
 @implementation UIImage (WebP)
 
-+ (UIImage *)convertFromWebP:(NSString *)filePath
-			  compressedData:(__autoreleasing NSData **)compressedData
-					   error:(NSError **)error
++ (UIImage *)tg_decodeWebP:(NSString *)filePath
+			  maxPixelSize:(CGFloat)maxPixels
+			compressedData:(__autoreleasing NSData **)compressedData
+				  hasAlpha:(BOOL *)hasAlphaOut
 {
-	NSData *data = [NSData dataWithContentsOfFile:filePath];
+	NSData *data = [NSData dataWithContentsOfFile:filePath options:NSDataReadingMappedIfSafe error:nil];
 	if (!data.length || data.length < 12)
 		return nil;
 	if (compressedData)
@@ -35,25 +36,53 @@ static void tgFreePixels(void *info, const void *data, size_t size) {
 	if ((uint64_t)riffLen + 8ull > (uint64_t)data.length)
 		return nil;
 
-	int width = 0, height = 0;
-	if (!WebPGetInfo(bytes, data.length, &width, &height) ||
-		width <= 0 || height <= 0 || width > 4096 || height > 4096)
+	WebPDecoderConfig config;
+	if (!WebPInitDecoderConfig(&config))
+		return nil;
+	if (WebPGetFeatures(bytes, data.length, &config.input) != VP8_STATUS_OK)
 		return nil;
 
-	// The header is the sender's claim. 16383 x 16383 is a valid WebP and a
-	// 1 GB bitmap; nothing this app draws from WebP is past 512 px, so a
-	// picture over 4096 on a side or past the 16 MB cache ceiling is refused.
-	if ((uint64_t)width * (uint64_t)height * 4ull > kTGWebPMaxDecodedBytes)
+	int width = config.input.width;
+	int height = config.input.height;
+	if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
 		return nil;
 
-	// RGBA, 4 bytes per pixel, straight into a buffer CGImage can own.
-	size_t stride = (size_t)width * 4;
-	size_t size = stride * (size_t)height;
+	int outW = width;
+	int outH = height;
+	if (maxPixels > 0 && (width > maxPixels || height > maxPixels)) {
+		CGFloat scale = maxPixels / (CGFloat)MAX(width, height);
+		outW = MAX(1, (int)floor(width * scale + 0.5));
+		outH = MAX(1, (int)floor(height * scale + 0.5));
+		config.options.use_scaling = 1;
+		config.options.scaled_width = outW;
+		config.options.scaled_height = outH;
+	}
+
+	// Refuse bitmaps past the 16 MB cache ceiling.
+	if ((uint64_t)outW * (uint64_t)outH * 4ull > kTGWebPMaxDecodedBytes)
+		return nil;
+
+	BOOL hasAlpha = (config.input.has_alpha != 0);
+	if (hasAlphaOut)
+		*hasAlphaOut = hasAlpha;
+
+	// Premultiplied BGRA (MODE_bgrA) is native to CoreGraphics and PowerVR SGX535:
+	// no channel swizzle or alpha premultiplication on upload.
+	size_t stride = (size_t)outW * 4;
+	size_t size = stride * (size_t)outH;
 	uint8_t *pixels = malloc(size);
 	if (!pixels)
 		return nil;
 
-	if (!WebPDecodeRGBAInto(data.bytes, data.length, pixels, size, (int)stride)){
+	config.output.colorspace = MODE_bgrA;
+	config.output.width = outW;
+	config.output.height = outH;
+	config.output.is_external_memory = 1;
+	config.output.u.RGBA.rgba = pixels;
+	config.output.u.RGBA.stride = (int)stride;
+	config.output.u.RGBA.size = size;
+
+	if (WebPDecode(bytes, data.length, &config) != VP8_STATUS_OK) {
 		free(pixels);
 		return nil;
 	}
@@ -61,12 +90,10 @@ static void tgFreePixels(void *info, const void *data, size_t size) {
 	CGDataProviderRef provider =
 		CGDataProviderCreateWithData(NULL, pixels, size, tgFreePixels);
 	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-	CGImageRef cgImage = CGImageCreate(width, height, 8, 32, stride, space,
-			// WebPDecodeRGBAInto writes straight alpha. Labelled premultiplied,
-			// every half-transparent edge pixel drew too bright - a pale rim
-			// round a sticker on a dark bubble.
-			kCGBitmapByteOrderDefault | kCGImageAlphaLast,
-			provider, NULL, NO, kCGRenderingIntentDefault);
+	CGBitmapInfo bitmapInfo = kCGBitmapByteOrder32Little |
+		(hasAlpha ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst);
+	CGImageRef cgImage = CGImageCreate(outW, outH, 8, 32, stride, space,
+			bitmapInfo, provider, NULL, NO, kCGRenderingIntentDefault);
 
 	UIImage *image = cgImage ? [UIImage imageWithCGImage:cgImage] : nil;
 
@@ -75,6 +102,18 @@ static void tgFreePixels(void *info, const void *data, size_t size) {
 	CGDataProviderRelease(provider);
 
 	return image;
+}
+
++ (UIImage *)convertFromWebP:(NSString *)filePath
+			  compressedData:(__autoreleasing NSData **)compressedData
+					   error:(NSError **)error
+{
+	(void)error;
+	return [self tg_decodeWebP:filePath maxPixelSize:0 compressedData:compressedData hasAlpha:NULL];
+}
+
++ (UIImage *)convertFromWebP:(NSString *)filePath maxPixelSize:(CGFloat)maxPixels hasAlpha:(BOOL *)hasAlphaOut {
+	return [self tg_decodeWebP:filePath maxPixelSize:maxPixels compressedData:nil hasAlpha:hasAlphaOut];
 }
 
 + (UIImage *)convertFromGZippedData:(NSString *)filePath size:(CGSize)size {

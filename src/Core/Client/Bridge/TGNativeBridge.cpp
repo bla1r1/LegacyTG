@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,6 +24,10 @@
 namespace {
 
 struct TGNativeArena {
+	static constexpr size_t kInlineCap = 4096;
+	uint64_t inlineBuf[kInlineCap / sizeof(uint64_t)];
+	size_t inlineUsed = 0;
+
 	struct Chunk {
 		std::vector<uint8_t> buf;
 		size_t used = 0;
@@ -32,6 +37,13 @@ struct TGNativeArena {
 	void *alloc_raw(size_t size, size_t align) {
 		if (size == 0) {
 			return nullptr;
+		}
+		size_t inlineOff = align_up(inlineUsed, align);
+		if (inlineOff + size <= kInlineCap) {
+			void *ptr = reinterpret_cast<uint8_t *>(inlineBuf) + inlineOff;
+			std::memset(ptr, 0, size);
+			inlineUsed = inlineOff + size;
+			return ptr;
 		}
 		if (chunks.empty() || align_up(chunks.back().used, align) + size > chunks.back().buf.size()) {
 			size_t cap = size > 4096 ? size + align : 4096;

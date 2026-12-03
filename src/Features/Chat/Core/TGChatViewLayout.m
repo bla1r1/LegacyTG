@@ -3,6 +3,7 @@
 #import "TGMessageStore.h"
 #import "TGChatListStore.h"
 #import "TGChatThemeStore.h"
+#import "TGSettingsStore.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
@@ -384,6 +385,15 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 	[[NSNotificationCenter defaultCenter] addObserver:self
 			selector:@selector(themeChanged:)
 				name:TGThemeChangedNotification object:nil];
+	[nc addObserver:self
+		   selector:@selector(applyChatWallpaper)
+			   name:TGAppearanceDefaultsChangedNotification object:nil];
+	[nc addObserver:self
+		   selector:@selector(applyChatWallpaper)
+			   name:TGChatThemeStoreChangedNotification object:nil];
+	[nc addObserver:self
+		   selector:@selector(chatBackgroundInfoChanged:)
+			   name:TGFullInfoChangedNotification object:nil];
 
 	// A secret chat's state is its header, and it can change while you
 	// watch: the key exchange answers, or the other side closes the chat.
@@ -407,22 +417,30 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 
 FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 
+- (void)chatBackgroundInfoChanged:(NSNotification *)note {
+	if ([note.userInfo[@"id"] longLongValue] == self.chatId)
+		[self applyChatWallpaper];
+}
+
 - (void)applyChatWallpaper {
 	TGTheme *theme = [TGTheme shared];
 	NSDictionary *chatBg = [[TGChatListStore shared] chatBackgroundForChat:self.chatId];
+	if (!chatBg && [theme wallpaperType] == TGWallpaperTypeNone) {
+		NSDictionary *def = [[TGSettingsStore shared] defaultBackground];
+		if ([def[@"background"] isKindOfClass:NSDictionary.class] &&
+				[def[@"background"] count] > 0 &&
+				[def[@"for_dark_theme"] boolValue] == [theme isDark]) {
+			chatBg = def;
+		}
+	}
 	if (chatBg) {
 		UIColor *bgColour = [[TGChatThemeStore shared] colourForChatBackground:chatBg];
 		self.wallpaperView.backgroundColor = bgColour ?: [theme chatBackgroundColour];
 		if ([TGCapabilities canShowWallpaper]) {
 			CGSize size = self.view.bounds.size;
 			BOOL dark = [theme isDark];
-			__weak UIImageView *weakWallpaper = self.wallpaperView;
-			dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
-				UIImage *image = [[TGChatThemeStore shared] wallpaperForChatBackground:chatBg dark:dark size:size];
-				dispatch_async(dispatch_get_main_queue(), ^{
-					weakWallpaper.image = image;
-				});
-			});
+			UIImage *image = [[TGChatThemeStore shared] wallpaperForChatBackground:chatBg dark:dark size:size];
+			self.wallpaperView.image = image;
 		} else {
 			self.wallpaperView.image = nil;
 		}

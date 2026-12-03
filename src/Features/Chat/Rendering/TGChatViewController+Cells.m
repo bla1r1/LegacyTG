@@ -538,41 +538,50 @@ static char kTGReactionChipsShownKey;
 		viewCount = [rawViews longLongValue];
 	UIColor *stampColour = (onPicture || onWallpaper) ? [theme onMediaColour]
 			: (mine ? [theme timeMineColour] : [theme timeColour]);
-	cell.stampPlate.hidden = !onWallpaper;
-	if (onWallpaper){
+	NSString *stampText = hideStamp ? @"" : ([m[@"isEphemeral"] boolValue]
+			? [NSString stringWithFormat:@"%@ · %@", TGLocalized(@"Only you"), layout.stamp]
+			: layout.stamp);
+	if (onWallpaper) {
 		CGRect group = layout.timeFrame;
 		if (!CGRectIsEmpty(layout.stampEyeFrame))
 			group = CGRectUnion(group, layout.stampEyeFrame);
 		if (mine && !CGRectIsEmpty(layout.stampTicksFrame))
 			group = CGRectUnion(group, layout.stampTicksFrame);
-		cell.stampPlate.backgroundColor = [theme mediaStampColour];
-		cell.stampPlate.frame = CGRectMake(group.origin.x - TGMetricPadSmall,
+		CGRect plate = CGRectMake(group.origin.x - TGMetricPadSmall,
 				CGRectGetMidY(layout.timeFrame) - TGHalf(TGMetricLineCaption),
 				group.size.width + TGDoubled(TGMetricPadSmall), TGMetricLineCaption);
-		[cell ensureInTree:cell.time];
-		[cell.bubble insertSubview:cell.stampPlate belowSubview:cell.time];
-	}
-	cell.viewsEye.hidden = !(viewCount > 0 && !hideStamp && !CGRectIsEmpty(layout.stampEyeFrame));
-	if (!cell.viewsEye.hidden){
-		cell.viewsEye.image = [TGIcons glyphNamed:@"eye" colour:stampColour side:kStampEyeSide];
-		cell.viewsEye.frame = layout.stampEyeFrame;
-		[cell.bubble bringSubviewToFront:cell.viewsEye];
-	}
+		[self applyBakedStampInCell:cell
+						 plateFrame:plate
+						   eyeFrame:(viewCount > 0 ? layout.stampEyeFrame : CGRectZero)
+						  textFrame:layout.timeFrame
+						 ticksFrame:layout.stampTicksFrame
+							  stamp:stampText
+							message:m
+							 isMine:mine];
+	} else {
+		cell.stampPlate.hidden = YES;
+		cell.stampPlate.image = nil;
+		cell.viewsEye.hidden = !(viewCount > 0 && !hideStamp && !CGRectIsEmpty(layout.stampEyeFrame));
+		if (!cell.viewsEye.hidden){
+			cell.viewsEye.image = [TGIcons glyphNamed:@"eye" colour:stampColour side:kStampEyeSide];
+			cell.viewsEye.frame = layout.stampEyeFrame;
+			[cell.bubble bringSubviewToFront:cell.viewsEye];
+		}
 
-	cell.time.text = hideStamp ? @"" : ([m[@"isEphemeral"] boolValue]
-			? [NSString stringWithFormat:@"%@ · %@", TGLocalized(@"Only you"), layout.stamp]
-			: layout.stamp);
-	cell.time.textColor = stampColour;
-	cell.time.textAlignment = NSTextAlignmentRight;
-	cell.time.frame = layout.timeFrame;
+		cell.time.hidden = hideStamp;
+		cell.time.text = stampText;
+		cell.time.textColor = stampColour;
+		cell.time.textAlignment = NSTextAlignmentRight;
+		cell.time.frame = layout.timeFrame;
 
-	cell.ticks.hidden = !mine || hideStamp;
-	if (!cell.ticks.hidden){
-		cell.ticks.image = [self ticksForMessage:m white:onPicture || onWallpaper];
-		cell.ticks.frame = layout.stampTicksFrame;
-		[cell.bubble bringSubviewToFront:cell.ticks];
+		cell.ticks.hidden = !mine || hideStamp;
+		if (!cell.ticks.hidden){
+			cell.ticks.image = [self ticksForMessage:m white:onPicture];
+			cell.ticks.frame = layout.stampTicksFrame;
+			[cell.bubble bringSubviewToFront:cell.ticks];
+		}
+		[cell.bubble bringSubviewToFront:cell.time];
 	}
-	[cell.bubble bringSubviewToFront:cell.time];
 
 	// 10. Text shadows on the printed plate; service/sticker/round rows sit
 	// shell-flat and cast nothing.
@@ -613,6 +622,77 @@ static char kTGReactionChipsShownKey;
 }
 
 #pragma mark - ticks
+
+- (void)applyBakedStampInCell:(TGBubbleCell *)cell
+				   plateFrame:(CGRect)plate
+					 eyeFrame:(CGRect)eyeFrame
+					textFrame:(CGRect)textFrame
+				   ticksFrame:(CGRect)ticksFrame
+						stamp:(NSString *)stamp
+					  message:(NSDictionary *)m
+					   isMine:(BOOL)mine
+{
+	static NSCache *stampCache = nil;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		stampCache = [[NSCache alloc] init];
+		stampCache.countLimit = 64;
+	});
+
+	TGTheme *theme = [TGTheme shared];
+	BOOL hasEye = !CGRectIsEmpty(eyeFrame);
+	BOOL hasTicks = mine && !CGRectIsEmpty(ticksFrame);
+	NSInteger tickState = 0;
+	if (hasTicks) {
+		BOOL sent = [m[@"sent"] boolValue];
+		BOOL read = [m[@"read"] boolValue];
+		tickState = sent ? (read ? 3 : 2) : 1;
+	}
+
+	NSString *key = [NSString stringWithFormat:@"%.1fx%.1f|%@|%d|%ld|%d|%d",
+					 plate.size.width, plate.size.height,
+					 stamp ?: @"", hasEye, (long)tickState,
+					 (int)[theme isDark], (int)[TGTheme drawsSkeuomorphicChrome]];
+	UIImage *baked = [stampCache objectForKey:key];
+	if (!baked && plate.size.width > 0 && plate.size.height > 0) {
+		UIGraphicsBeginImageContextWithOptions(plate.size, NO, 0);
+		CGRect localPlate = CGRectMake(0, 0, plate.size.width, plate.size.height);
+		[[theme mediaStampColour] setFill];
+		[[UIBezierPath bezierPathWithRoundedRect:localPlate cornerRadius:TGMetricCornerControl] fill];
+
+		UIColor *ink = [theme onMediaColour];
+		if (hasEye) {
+			UIImage *eye = [TGIcons glyphNamed:@"eye" colour:ink side:kStampEyeSide];
+			[eye drawInRect:CGRectOffset(eyeFrame, -plate.origin.x, -plate.origin.y)];
+		}
+		if (stamp.length) {
+			CGRect localText = CGRectOffset(textFrame, -plate.origin.x, -plate.origin.y);
+			UIFont *font = TGFontMicro();
+			CGFloat y = localText.origin.y + floor((localText.size.height - font.lineHeight) * 0.5f);
+			CGRect drawRect = CGRectMake(localText.origin.x, y, localText.size.width, font.lineHeight);
+			[ink set];
+			[stamp drawInRect:drawRect withFont:font lineBreakMode:NSLineBreakByClipping alignment:NSTextAlignmentRight];
+		}
+		if (hasTicks) {
+			UIImage *ticksImg = [self ticksForMessage:m white:YES];
+			[ticksImg drawInRect:CGRectOffset(ticksFrame, -plate.origin.x, -plate.origin.y)];
+		}
+		baked = UIGraphicsGetImageFromCurrentImageContext();
+		UIGraphicsEndImageContext();
+		if (baked) {
+			[stampCache setObject:baked forKey:key];
+		}
+	}
+
+	cell.stampPlate.hidden = NO;
+	cell.stampPlate.backgroundColor = [UIColor clearColor];
+	cell.stampPlate.image = baked;
+	cell.stampPlate.frame = plate;
+	[cell.bubble bringSubviewToFront:cell.stampPlate];
+	cell.time.hidden = YES;
+	cell.viewsEye.hidden = YES;
+	cell.ticks.hidden = YES;
+}
 
 - (UIImage *)ticksForMessage:(NSDictionary *)m white:(BOOL)white {
 	// A message TDLib refused gets the mark the retry path explains, and the

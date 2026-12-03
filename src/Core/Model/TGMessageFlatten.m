@@ -1567,8 +1567,13 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		@"transcriptionPending" : @(transcriptionPending),
 		@"service"   : @(isService),
 		// Several photos sent together share an album id; the chat draws them
-		// as one block rather than as unrelated messages.
-		@"albumId"   : m[@"media_album_id"] ?: @"",
+		// as one block rather than as unrelated messages. The C-ABI bridge
+		// hands media_album_id as an NSNumber, while JSON handed a string.
+		@"albumId"   : ([m[@"media_album_id"] isKindOfClass:NSString.class]
+				? m[@"media_album_id"]
+				: ([m[@"media_album_id"] respondsToSelector:@selector(longLongValue)] &&
+				   [m[@"media_album_id"] longLongValue] != 0
+				   ? [m[@"media_album_id"] stringValue] : @"")),
 		// The effect the sender attached; its id is what getMessageEffect
 		// answers for. 0 is most messages.
 		@"effectId"  : m[@"effect_id"] ?: @(0),

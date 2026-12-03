@@ -616,7 +616,12 @@ def package_arch(arch, dev=False):
         bridge_o = os.path.join(obj_dir, "src/Core/Client/Bridge/TGNativeBridge.o")
         os.makedirs(os.path.dirname(bridge_o), exist_ok=True)
         bridge_src = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativeBridge.cpp")
-        if not os.path.exists(bridge_o) or os.path.getmtime(bridge_src) > os.path.getmtime(bridge_o):
+        bridge_inc = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativePack.inc")
+        if (
+            not os.path.exists(bridge_o)
+            or os.path.getmtime(bridge_src) > os.path.getmtime(bridge_o)
+            or (os.path.exists(bridge_inc) and os.path.getmtime(bridge_inc) > os.path.getmtime(bridge_o))
+        ):
             cxx_cmd = [
                 tc["clangxx"],
                 *target_flags,

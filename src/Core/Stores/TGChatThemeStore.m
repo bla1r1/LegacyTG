@@ -13,6 +13,10 @@
 #import "TGPatternImage.h"
 #import "TGStylePalette.h"
 #import "TGDownloadStore.h"
+#if TARGET_OS_IPHONE
+#import <Accelerate/Accelerate.h>
+#import <ImageIO/ImageIO.h>
+#endif
 
 
 NSString *const TGChatThemeStoreChangedNotification = @"TGChatThemeStoreChanged";
@@ -736,6 +740,60 @@ static BOOL TGStoreDataIsTGPattern(NSData *data) {
 	return [fill[@"colors"] firstObject];
 }
 
+#if TARGET_OS_IPHONE
+static UIImage *TGApplyWallpaperEffects(UIImage *source, BOOL blurred, NSInteger dimPercent, CGFloat scale) {
+	if (!source || !source.CGImage || (!blurred && dimPercent <= 0))
+		return source;
+	CGImageRef cg = source.CGImage;
+	size_t w = CGImageGetWidth(cg);
+	size_t h = CGImageGetHeight(cg);
+	if (w == 0 || h == 0)
+		return source;
+	size_t stride = w * 4;
+	size_t bytes = stride * h;
+	uint8_t *bufA = (uint8_t *)malloc(bytes);
+	if (!bufA)
+		return source;
+	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+	CGContextRef ctx = CGBitmapContextCreate(bufA, w, h, 8, stride, space,
+			kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+	if (!ctx) {
+		CGColorSpaceRelease(space);
+		free(bufA);
+		return source;
+	}
+	CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), cg);
+
+	if (blurred) {
+		uint8_t *bufB = (uint8_t *)malloc(bytes);
+		if (bufB) {
+			uint32_t kernel = (uint32_t)MAX(9, MIN(45, (int)(MAX(w, h) / 28)));
+			if ((kernel & 1) == 0)
+				kernel++;
+			vImage_Buffer vA = { bufA, (vImagePixelCount)h, (vImagePixelCount)w, stride };
+			vImage_Buffer vB = { bufB, (vImagePixelCount)h, (vImagePixelCount)w, stride };
+			vImageBoxConvolve_ARGB8888(&vA, &vB, NULL, 0, 0, kernel, kernel, NULL, kvImageEdgeExtend);
+			vImageBoxConvolve_ARGB8888(&vB, &vA, NULL, 0, 0, kernel, kernel, NULL, kvImageEdgeExtend);
+			free(bufB);
+		}
+	}
+	if (dimPercent > 0) {
+		CGFloat alpha = (CGFloat)MIN(100, dimPercent) / 100.0f;
+		CGContextSetRGBFillColor(ctx, 0.0f, 0.0f, 0.0f, alpha);
+		CGContextFillRect(ctx, CGRectMake(0, 0, w, h));
+	}
+	CGImageRef outCg = CGBitmapContextCreateImage(ctx);
+	CGContextRelease(ctx);
+	CGColorSpaceRelease(space);
+	free(bufA);
+	if (!outCg)
+		return source;
+	UIImage *out = [UIImage imageWithCGImage:outCg scale:scale orientation:UIImageOrientationUp];
+	CGImageRelease(outCg);
+	return out ?: source;
+}
+#endif
+
 - (id)wallpaperForChatBackground:(NSDictionary *)chatBackground
 							dark:(BOOL)dark
 							size:(CGSize)size {
@@ -752,29 +810,108 @@ static BOOL TGStoreDataIsTGPattern(NSData *data) {
 			return [self wallpaperForThemeNamed:name dark:dark size:size];
 		return nil;
 	}
+
 	if ([typeName isEqualToString:@"backgroundTypeWallpaper"]) {
 		NSNumber *fileId = TGStoreFileIdFromDocument(bg[@"document"]);
 		if (!fileId)
 			return nil;
-		UIImage *cached = [_patternCache objectForKey:fileId];
+		BOOL blurred = [type[@"is_blurred"] boolValue];
+		NSInteger dimPercent = dark ? MAX(0, MIN(100, [type[@"dark_theme_dimming"] integerValue])) : 0;
+		CGFloat screenScale = [UIScreen mainScreen].scale;
+		CGSize pixels = CGSizeMake(size.width * screenScale, size.height * screenScale);
+		NSString *cacheKey = [NSString stringWithFormat:@"wallfile|%@|%.0fx%.0f|%d|%ld",
+				fileId, pixels.width, pixels.height, blurred ? 1 : 0, (long)dimPercent];
+		UIImage *cached = [_wallpaperCache objectForKey:cacheKey];
 		if (cached)
 			return cached;
-		if (![_pendingWallpapers containsObject:fileId]) {
-			[_pendingWallpapers addObject:fileId];
+
+		NSDictionary *localInfo = bg[@"document"][@"document"][@"local"];
+		NSString *localPath = [localInfo[@"path"] isKindOfClass:NSString.class] ? localInfo[@"path"] : nil;
+		BOOL localReady = localPath.length && [localInfo[@"is_downloading_completed"] boolValue] &&
+				[[NSFileManager defaultManager] fileExistsAtPath:localPath];
+
+		void (^decodeAndCache)(NSString *) = ^(NSString *path){
+			if (!path.length)
+				return;
 			__weak typeof(self) weakSelf = self;
-			[[TGDownloadStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+			dispatch_async(TGPatternWorkQueue(), ^{
+				CGFloat maxPx = MAX(pixels.width, pixels.height);
+				UIImage *decoded = nil;
+				CGDataProviderRef provider = CGDataProviderCreateWithFilename(path.fileSystemRepresentation);
+				if (provider) {
+					CGImageSourceRef src = CGImageSourceCreateWithDataProvider(provider, NULL);
+					if (src) {
+						NSDictionary *opts = @{
+							(id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
+							(id)kCGImageSourceThumbnailMaxPixelSize : @((int)ceil(maxPx)),
+							(id)kCGImageSourceCreateThumbnailWithTransform : @YES,
+						};
+						CGImageRef cg = CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)opts);
+						if (cg) {
+							decoded = [UIImage imageWithCGImage:cg scale:screenScale orientation:UIImageOrientationUp];
+							CGImageRelease(cg);
+						}
+						CFRelease(src);
+					}
+					CGDataProviderRelease(provider);
+				}
+				if (!decoded) {
+					UIImage *raw = [[UIImage alloc] initWithContentsOfFile:path];
+					if (raw) {
+						CGFloat ratio = maxPx / MAX(1.0f, MAX(raw.size.width, raw.size.height));
+						if (ratio < 1.0f) {
+							CGSize dst = CGSizeMake(floor(raw.size.width * ratio), floor(raw.size.height * ratio));
+							UIGraphicsBeginImageContextWithOptions(dst, YES, 1.0f);
+							[raw drawInRect:CGRectMake(0, 0, dst.width, dst.height)];
+							UIImage *scaled = UIGraphicsGetImageFromCurrentImageContext();
+							UIGraphicsEndImageContext();
+							if (scaled && scaled.CGImage) {
+								decoded = [UIImage imageWithCGImage:scaled.CGImage scale:screenScale orientation:UIImageOrientationUp];
+							}
+						} else {
+							decoded = raw;
+						}
+					}
+				}
+				if (decoded && (blurred || dimPercent > 0)) {
+					decoded = TGApplyWallpaperEffects(decoded, blurred, dimPercent, screenScale);
+				}
+				if (!decoded) {
+					dispatch_async(dispatch_get_main_queue(), ^{
+						TGChatThemeStore *me = weakSelf;
+						if (me) [me->_pendingWallpapers removeObject:cacheKey];
+					});
+					return;
+				}
+				NSUInteger cost = (NSUInteger)(decoded.size.width * screenScale * decoded.size.height * screenScale * 4);
 				dispatch_async(dispatch_get_main_queue(), ^{
 					TGChatThemeStore *me = weakSelf;
 					if (!me) return;
-					[me->_pendingWallpapers removeObject:fileId];
-					UIImage *img = path.length ? [[UIImage alloc] initWithContentsOfFile:path] : nil;
-					if (img) {
-						NSUInteger cost = (NSUInteger)(img.size.width * img.size.height * 4);
-						[me->_patternCache setObject:img forKey:fileId cost:cost];
-						[me postChangedSoon];
-					}
+					[me->_pendingWallpapers removeObject:cacheKey];
+					[me->_wallpaperCache setObject:decoded forKey:cacheKey cost:cost];
+					[me postChangedSoon];
 				});
-			}];
+			});
+		};
+
+		if (![_pendingWallpapers containsObject:cacheKey]) {
+			[_pendingWallpapers addObject:cacheKey];
+			if (localReady) {
+				decodeAndCache(localPath);
+			} else {
+				__weak typeof(self) weakSelf = self;
+				[[TGDownloadStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+					dispatch_async(dispatch_get_main_queue(), ^{
+						TGChatThemeStore *me = weakSelf;
+						if (!me) return;
+						if (path.length) {
+							decodeAndCache(path);
+						} else {
+							[me->_pendingWallpapers removeObject:cacheKey];
+						}
+					});
+				}];
+			}
 		}
 		return nil;
 	}

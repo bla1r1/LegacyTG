@@ -116,6 +116,9 @@
 		// anything about the chat list: loadChats reads its own answer now.
 		if ([obj[@"code"] intValue] == 404)
 			return;
+		NSString *rawMsg = [obj[@"message"] isKindOfClass:NSString.class] ? obj[@"message"] : @"";
+		if ([rawMsg rangeOfString:@"setTdlibParameters"].location != NSNotFound)
+			return;
 		if (self.client.onError)
 			self.client.onError(msg);
 		return;
@@ -198,6 +201,8 @@
 		const TGNative_error *err = (const TGNative_error *)data;
 		NSLog(@"TGClient: <<< ERROR code=%d msg=%s", err->code, err->message ?: "");
 		if (err->code == 404)
+			break;
+		if (err->message && strstr(err->message, "setTdlibParameters") != NULL)
 			break;
 		if (self.client.onError && err->message)
 			self.client.onError(@(err->message));

@@ -262,9 +262,12 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.mediaStamp.hidden = YES;
 	[self.bubble addSubview:self.mediaStamp];
 
-	self.stampPlate = [[UIView alloc] init];
+	self.stampPlate = [[UIImageView alloc] init];
 	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
 	self.stampPlate.hidden = YES;
+	self.stampPlate.image = nil;
+	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
+	self.picture.opaque = NO;
 	[self.bubble addSubview:self.stampPlate];
 
 	self.time = [[UILabel alloc] init];
@@ -719,6 +722,9 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.mediaStamp.hidden = YES;
 	self.mediaStamp.text = nil;
 	self.stampPlate.hidden = YES;
+	self.stampPlate.image = nil;
+	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
+	self.picture.opaque = NO;
 	self.unreadDot.hidden = YES;
 	self.docMessageId = 0;
 

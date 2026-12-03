@@ -42,6 +42,8 @@
 
 /// Animated .tgs stickers play rather than showing their first frame.
 + (BOOL)canPlayAnimatedStickers;
+/// How many animated stickers may play at once on this device.
++ (NSUInteger)maxConcurrentAnimatedStickers;
 /// Wallpapers, which cost a full-screen image held in memory.
 + (BOOL)canShowWallpaper;
 

@@ -13,8 +13,9 @@
 
 @interface TGStickerGalleryViewController () <UIScrollViewDelegate>
 @property (nonatomic, strong) UIScrollView *grid;
-@property (nonatomic, strong) NSMutableArray *tiles;
-@property (nonatomic, strong) NSMutableDictionary *images;   // fileId -> UIImage
+@property (nonatomic, strong) NSMutableDictionary *visibleTiles;   // @(index) -> UIButton
+@property (nonatomic, strong) NSMutableArray *tilePool;
+@property (nonatomic, strong) NSMutableDictionary *images;         // fileId -> UIImage
 @property (nonatomic, strong) NSMutableSet *requested;
 @property (nonatomic, strong) UILabel *emptyLabel;
 @end
@@ -29,7 +30,8 @@
 		self.title = @"Stickers";
 	self.images = [NSMutableDictionary dictionary];
 	self.requested = [NSMutableSet set];
-	self.tiles = [NSMutableArray array];
+	self.visibleTiles = [NSMutableDictionary dictionary];
+	self.tilePool = [NSMutableArray array];
 
 	[self applyTheme];
 	self.grid = [[UIScrollView alloc] initWithFrame:self.view.bounds];
@@ -74,9 +76,13 @@
 }
 
 - (void)rebuildGrid {
-	for (UIView *view in [self.grid.subviews copy])
-		[view removeFromSuperview];
-	[self.tiles removeAllObjects];
+	for (UIButton *tile in self.visibleTiles.allValues) {
+		[tile removeFromSuperview];
+		[self.tilePool addObject:tile];
+	}
+	[self.visibleTiles removeAllObjects];
+	[self.emptyLabel removeFromSuperview];
+	self.emptyLabel = nil;
 
 	if (!self.stickers.count){
 		self.emptyLabel = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -90,16 +96,19 @@
 		[self layoutGrid];
 		return;
 	}
-	self.emptyLabel = nil;
 
-	for (NSInteger i = 0; i < (NSInteger)self.stickers.count; i++){
-		NSDictionary *sticker = self.stickers[(NSUInteger)i];
-		UIButton *tile = [UIButton buttonWithType:UIButtonTypeCustom];
-		tile.tag = i;
-		tile.backgroundColor = [[TGTheme shared] cardBackgroundColour];
+	[self layoutGrid];
+}
+
+- (UIButton *)dequeueTileForIndex:(NSInteger)i {
+	NSDictionary *sticker = self.stickers[(NSUInteger)i];
+	UIButton *tile = [self.tilePool lastObject];
+	if (tile) {
+		[self.tilePool removeLastObject];
+	} else {
+		tile = [UIButton buttonWithType:UIButtonTypeCustom];
 		tile.layer.cornerRadius = TGMetricCornerSmall;
 		tile.layer.borderWidth = TGMetricHairline;
-		tile.layer.borderColor = [[TGTheme shared] separatorColour].CGColor;
 		tile.clipsToBounds = YES;
 		tile.imageView.contentMode = UIViewContentModeScaleAspectFit;
 		tile.adjustsImageWhenHighlighted = NO;
@@ -110,16 +119,18 @@
 		emoji.tag = 3;
 		emoji.font = TGFontEmojiMeta();
 		emoji.textAlignment = NSTextAlignmentCenter;
-		emoji.backgroundColor = [[TGTheme shared] mediaOverlayColour];
-		emoji.textColor = [[TGTheme shared] onMediaColour];
-		emoji.text = sticker[@"emoji"] ?: @"";
 		[tile addSubview:emoji];
-
-		[self.grid addSubview:tile];
-		[self.tiles addObject:tile];
-		[self loadImageForSticker:sticker into:tile];
 	}
-	[self layoutGrid];
+	tile.tag = i;
+	tile.backgroundColor = [[TGTheme shared] cardBackgroundColour];
+	tile.layer.borderColor = [[TGTheme shared] separatorColour].CGColor;
+	[tile setImage:nil forState:UIControlStateNormal];
+
+	UILabel *emoji = (UILabel *)[tile viewWithTag:3];
+	emoji.backgroundColor = [[TGTheme shared] mediaOverlayColour];
+	emoji.textColor = [[TGTheme shared] onMediaColour];
+	emoji.text = sticker[@"emoji"] ?: @"";
+	return tile;
 }
 
 - (void)layoutGrid {
@@ -130,19 +141,8 @@
 			(columns - 1) * TGMetricStickerPreviewGap;
 	CGFloat left = MAX(TGMetricPadLarge, TGHalf(width - used));
 
-	for (NSInteger i = 0; i < (NSInteger)self.tiles.count; i++){
-		NSInteger column = i % columns;
-		NSInteger row = i / columns;
-		UIButton *tile = self.tiles[(NSUInteger)i];
-		tile.frame = CGRectMake(left + column * step,
-				TGMetricPadLarge + row * step,
-				TGMetricStickerPreviewCell, TGMetricStickerPreviewCell);
-		UIView *emoji = [tile viewWithTag:3];
-		emoji.frame = CGRectMake(0, TGMetricStickerPreviewCell - TGMetricLineCaption,
-				TGMetricStickerPreviewCell, TGMetricLineCaption);
-	}
-
-	NSInteger rows = ((NSInteger)self.tiles.count + columns - 1) / MAX(1, columns);
+	NSInteger count = (NSInteger)self.stickers.count;
+	NSInteger rows = (count + columns - 1) / MAX(1, columns);
 	self.grid.contentSize = CGSizeMake(width, TGMetricPadLarge +
 			rows * step + TGMetricPadLarge);
 
@@ -151,6 +151,50 @@
 				MAX(0, TGHalf(self.grid.bounds.size.height) - TGMetricLineBody),
 				width - TGDoubled(TGMetricPadLarge),
 				TGMetricLineBody + TGMetricLineBody);
+
+	if (count == 0 || step <= 0)
+		return;
+
+	CGFloat minY = self.grid.contentOffset.y - step;
+	CGFloat maxY = self.grid.contentOffset.y + self.grid.bounds.size.height + step;
+	NSInteger firstRow = MAX(0, (NSInteger)floor((minY - TGMetricPadLarge) / step));
+	NSInteger lastRow = MIN(rows - 1, (NSInteger)floor((maxY - TGMetricPadLarge) / step));
+	NSInteger firstIdx = firstRow * columns;
+	NSInteger lastIdx = MIN(count - 1, (lastRow + 1) * columns - 1);
+
+	for (NSNumber *key in [self.visibleTiles.allKeys copy]) {
+		NSInteger idx = key.integerValue;
+		if (idx < firstIdx || idx > lastIdx) {
+			UIButton *tile = self.visibleTiles[key];
+			[tile removeFromSuperview];
+			[self.tilePool addObject:tile];
+			[self.visibleTiles removeObjectForKey:key];
+		}
+	}
+
+	for (NSInteger i = firstIdx; i <= lastIdx; i++) {
+		NSInteger column = i % columns;
+		NSInteger row = i / columns;
+		CGRect frame = CGRectMake(left + column * step,
+				TGMetricPadLarge + row * step,
+				TGMetricStickerPreviewCell, TGMetricStickerPreviewCell);
+		UIButton *tile = self.visibleTiles[@(i)];
+		if (!tile) {
+			tile = [self dequeueTileForIndex:i];
+			self.visibleTiles[@(i)] = tile;
+			[self.grid addSubview:tile];
+			[self loadImageForSticker:self.stickers[(NSUInteger)i] into:tile];
+		}
+		tile.frame = frame;
+		UIView *emoji = [tile viewWithTag:3];
+		emoji.frame = CGRectMake(0, TGMetricStickerPreviewCell - TGMetricLineCaption,
+				TGMetricStickerPreviewCell, TGMetricLineCaption);
+	}
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+	(void)scrollView;
+	[self layoutGrid];
 }
 
 - (void)loadImageForSticker:(NSDictionary *)sticker into:(UIButton *)tile {
@@ -175,15 +219,20 @@
 		if (!path.length)
 			return;
 		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
-			UIImage *image = [UIImage imageWithContentsOfFile:path];
-			if (!image && [path.pathExtension.lowercaseString isEqualToString:@"webp"])
-				image = [UIImage convertFromWebP:path compressedData:nil error:nil];
-			if (!image)
-				return;
-			image = [TGIcons decodedImage:image
-					fittingSize:CGSizeMake(TGMetricStickerPreviewCell,
-										   TGMetricStickerPreviewCell)
-							 fill:NO scale:[UIScreen mainScreen].scale];
+			UIImage *image = nil;
+			if ([path.pathExtension.lowercaseString isEqualToString:@"webp"]) {
+				image = [UIImage convertFromWebP:path
+									maxPixelSize:TGMetricStickerPreviewCell * [UIScreen mainScreen].scale
+										hasAlpha:NULL];
+			} else {
+				image = [UIImage imageWithContentsOfFile:path];
+				if (image) {
+					image = [TGIcons decodedImage:image
+							fittingSize:CGSizeMake(TGMetricStickerPreviewCell,
+												   TGMetricStickerPreviewCell)
+									 fill:NO scale:[UIScreen mainScreen].scale];
+				}
+			}
 			if (!image)
 				return;
 			dispatch_async(dispatch_get_main_queue(), ^{

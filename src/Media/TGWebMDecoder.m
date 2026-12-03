@@ -2,6 +2,7 @@
 // TGWebMDecoder.m - Lightweight WebM VP9 video sticker decoder for iOS.
 //
 #import "TGWebMDecoder.h"
+#import "TGDevice.h"
 #include "nestegg/nestegg.h"
 #define VPX_CODEC_DISABLE_COMPAT 1
 #include "vpx/vpx_decoder.h"
@@ -67,7 +68,8 @@ static int64_t webm_io_tell(void *userdata) {
 /// Writes premultiplied BGRA, CoreAnimation's own pixel order: handed RGBA,
 /// it converts every frame of every playing sticker again before upload.
 static void ConvertYUV420ToRGBA(vpx_image_t *img, vpx_image_t *alphaImg, uint8_t *dstRgba,
-								unsigned int width, unsigned int height, size_t rgbaStride) {
+								unsigned int width, unsigned int height, size_t rgbaStride,
+								BOOL halfScale) {
 	if (!img || !dstRgba || width == 0 || height == 0)
 		return;
 
@@ -83,32 +85,53 @@ static void ConvertYUV420ToRGBA(vpx_image_t *img, vpx_image_t *alphaImg, uint8_t
 
 	const uint8_t *aPlane = (alphaImg ? alphaImg->planes[VPX_PLANE_Y] : NULL);
 	int aStride = (alphaImg ? alphaImg->stride[VPX_PLANE_Y] : 0);
-	if (alphaImg && (alphaImg->d_w < width || alphaImg->d_h < height || !aPlane)) {
+	unsigned int reqAlphaW = halfScale ? (width << 1) : width;
+	unsigned int reqAlphaH = halfScale ? (height << 1) : height;
+	if (alphaImg && (alphaImg->d_w < reqAlphaW || alphaImg->d_h < reqAlphaH || !aPlane)) {
 		aPlane = NULL;
 	}
 
 	for (unsigned int y = 0; y < height; y++) {
-		const uint8_t *py = yPlane + y * yStride;
-		const uint8_t *pu = uPlane + (y >> 1) * uStride;
-		const uint8_t *pv = vPlane + (y >> 1) * vStride;
-		const uint8_t *pa = aPlane ? (aPlane + y * aStride) : NULL;
+		unsigned int srcY = halfScale ? (y << 1) : y;
+		unsigned int uvY = halfScale ? y : (y >> 1);
+		const uint8_t *py = yPlane + srcY * yStride;
+		const uint8_t *pu = uPlane + uvY * uStride;
+		const uint8_t *pv = vPlane + uvY * vStride;
+		const uint8_t *pa = aPlane ? (aPlane + srcY * aStride) : NULL;
 		uint8_t *dst = dstRgba + y * rgbaStride;
 
 		unsigned int x = 0;
 
 #if defined(__ARM_NEON__) || defined(__ARM_NEON)
 		for (; x + 8 <= width; x += 8) {
-			uint8x8_t y_raw = vld1_u8(py + x);
+			uint8x8_t y_raw;
+			uint8x8_t u_raw;
+			uint8x8_t v_raw;
+			uint8x8_t a_raw;
+			if (halfScale) {
+				uint8x8x2_t y_pair = vld2_u8(py + (x << 1));
+				y_raw = vrhadd_u8(y_pair.val[0], y_pair.val[1]);
+				u_raw = vld1_u8(pu + x);
+				v_raw = vld1_u8(pv + x);
+				if (pa) {
+					uint8x8x2_t a_pair = vld2_u8(pa + (x << 1));
+					a_raw = vrhadd_u8(a_pair.val[0], a_pair.val[1]);
+				} else {
+					a_raw = vdup_n_u8(255);
+				}
+			} else {
+				y_raw = vld1_u8(py + x);
 
-			uint8x8_t u_4 = vld1_u8(pu + (x >> 1));
-			uint8x8x2_t u_zip = vzip_u8(u_4, u_4);
-			uint8x8_t u_raw = u_zip.val[0];
+				uint8x8_t u_4 = vld1_u8(pu + (x >> 1));
+				uint8x8x2_t u_zip = vzip_u8(u_4, u_4);
+				u_raw = u_zip.val[0];
 
-			uint8x8_t v_4 = vld1_u8(pv + (x >> 1));
-			uint8x8x2_t v_zip = vzip_u8(v_4, v_4);
-			uint8x8_t v_raw = v_zip.val[0];
+				uint8x8_t v_4 = vld1_u8(pv + (x >> 1));
+				uint8x8x2_t v_zip = vzip_u8(v_4, v_4);
+				v_raw = v_zip.val[0];
 
-			uint8x8_t a_raw = pa ? vld1_u8(pa + x) : vdup_n_u8(255);
+				a_raw = pa ? vld1_u8(pa + x) : vdup_n_u8(255);
+			}
 
 			uint8x8_t y_clamped = vqsub_u8(y_raw, vdup_n_u8(16));
 			int16x8_t c_16 = vreinterpretq_s16_u16(vmovl_u8(y_clamped));
@@ -162,10 +185,10 @@ static void ConvertYUV420ToRGBA(vpx_image_t *img, vpx_image_t *alphaImg, uint8_t
 #endif
 
 		for (; x < width; x++) {
-			int yVal = py[x];
-			int uVal = pu[x >> 1];
-			int vVal = pv[x >> 1];
-			int aVal = pa ? pa[x] : 255;
+			int yVal = halfScale ? ((py[x << 1] + py[(x << 1) + 1] + 1) >> 1) : py[x];
+			int uVal = halfScale ? pu[x] : pu[x >> 1];
+			int vVal = halfScale ? pv[x] : pv[x >> 1];
+			int aVal = pa ? (halfScale ? ((pa[x << 1] + pa[(x << 1) + 1] + 1) >> 1) : pa[x]) : 255;
 
 			int c = yVal - 16;
 			if (c < 0) c = 0;
@@ -206,6 +229,11 @@ static CGImageRef CreateCGImageFromVpxImages(vpx_image_t *img, vpx_image_t *alph
 	unsigned int height = img->d_h;
 	if (width == 0 || height == 0 || width > kTGWebMMaxSide || height > kTGWebMMaxSide)
 		return NULL;
+	BOOL halfScale = ([TGDevice tier] == TGDeviceTierVintage && width > 256 && height > 256);
+	if (halfScale) {
+		width >>= 1;
+		height >>= 1;
+	}
 
 	// Refuse bitmaps over the 16 MB cache ceiling or that overflow on 32-bit.
 	if ((uint64_t)width * (uint64_t)height * 4ull > kTGWebMMaxDecodedBytes)
@@ -217,7 +245,7 @@ static CGImageRef CreateCGImageFromVpxImages(vpx_image_t *img, vpx_image_t *alph
 	if (!rgba)
 		return NULL;
 
-	ConvertYUV420ToRGBA(img, alphaImg, rgba, width, height, rgbaStride);
+	ConvertYUV420ToRGBA(img, alphaImg, rgba, width, height, rgbaStride, halfScale);
 
 	CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
 	CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, rgba, dataLen, TGWebMReleaseDataCallback);
@@ -696,8 +724,13 @@ static dispatch_queue_t TGWebMDecodeQueue(void) {
 							nestegg_free_packet(pkt);
 							return _currentImage;
 						}
-						unsigned int w = (unsigned int)MIN(512, (int)img->d_w);
-						unsigned int h = (unsigned int)MIN(512, (int)img->d_h);
+						BOOL halfScale = ([TGDevice tier] == TGDeviceTierVintage && img->d_w > 256 && img->d_h > 256);
+						unsigned int w = halfScale ? (img->d_w >> 1) : (unsigned int)MIN(512, (int)img->d_w);
+						unsigned int h = halfScale ? (img->d_h >> 1) : (unsigned int)MIN(512, (int)img->d_h);
+						if (!halfScale) {
+							w = (unsigned int)MIN(512, (int)w);
+							h = (unsigned int)MIN(512, (int)h);
+						}
 						if (w > 0 && h > 0 && (uint64_t)w * (uint64_t)h * 4ull <= kTGWebMMaxDecodedBytes) {
 							_ringSlot = (_ringSlot + 1) % 3;
 							size_t rgbaStride = w * 4;
@@ -717,7 +750,7 @@ static dispatch_queue_t TGWebMDecodeQueue(void) {
 							}
 							uint8_t *slotBuf = slot->bytes;
 
-							ConvertYUV420ToRGBA(img, alphaImg, slotBuf, w, h, rgbaStride);
+							ConvertYUV420ToRGBA(img, alphaImg, slotBuf, w, h, rgbaStride, halfScale);
 
 							CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
 							OSAtomicIncrement32Barrier(&slot->refs);

@@ -86,7 +86,7 @@
 
 	[tuningRows addObject:TGSwitchRow(TGLocalized(@"Custom Emoji"),
 			[TGCapabilities customEmojiWanted], ^(BOOL on){
-		[TGCapabilities setCustomEmojiWanted:on];
+		[[TGSettingsStore shared] setCustomEmojiEnabled:on];
 		[weakSelf rebuildSections];
 	})];
 
@@ -111,6 +111,8 @@
 	[tuningRows addObject:TGSwitchRow(TGLocalized(@"Chat Wallpaper"),
 			[TGCapabilities wallpaperWanted], ^(BOOL on){
 		[TGCapabilities setWallpaperWanted:on];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAppearanceDefaultsChangedNotification object:nil];
 		[weakSelf rebuildSections];
 	})];
 

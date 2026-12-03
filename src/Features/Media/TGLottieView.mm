@@ -12,9 +12,11 @@
 #import "TGJson.h"
 #import "TGWebMDecoder.h"
 #import "TGCapabilities.h"
+#import "TGDevice.h"
 #import "TGStickerBudget.h"
 #import "TGChatThemeStore.h"
 #import "TGPerf.h"
+#include <libkern/OSAtomic.h>
 #include <zlib.h>
 #include <cmath>
 
@@ -165,7 +167,115 @@ static NSString *TGLottieKey(NSString *path, CGSize viewSize) {
 			viewSize.width > 0 ? viewSize.width : 130.0];
 }
 
-@interface TGLottieView ()
+typedef struct {
+	int32_t refs;
+	size_t size;
+	uint8_t bytes[];
+} TGStickerSlot;
+
+static void TGStickerSlotRelease(TGStickerSlot *slot) {
+	if (slot && OSAtomicDecrement32Barrier(&slot->refs) == 0)
+		free(slot);
+}
+
+static void TGStickerSlotProviderRelease(void *info, const void *data, size_t size) {
+	(void)data; (void)size;
+	TGStickerSlotRelease((TGStickerSlot *)info);
+}
+
+static inline BOOL TGStickerUseStreaming(void) {
+	return [TGDevice tier] <= TGDeviceTierVintage;
+}
+
+@interface TGStickerClock : NSObject
++ (instancetype)shared;
+- (void)addView:(TGLottieView *)view;
+- (void)removeView:(TGLottieView *)view;
+@end
+
+@implementation TGStickerClock {
+	NSHashTable *_views;
+#if TARGET_OS_IPHONE
+	CADisplayLink *_link;
+#else
+	NSTimer *_timer;
+#endif
+}
+
++ (instancetype)shared {
+	static TGStickerClock *clock;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{ clock = [[TGStickerClock alloc] init]; });
+	return clock;
+}
+
+- (instancetype)init {
+	if ((self = [super init])) {
+		_views = [NSHashTable weakObjectsHashTable];
+		[[NSNotificationCenter defaultCenter] addObserver:self
+				selector:@selector(syncLink)
+					name:TGAppActivityChangedNotification object:nil];
+	}
+	return self;
+}
+
+- (void)addView:(TGLottieView *)view {
+	if (!view) return;
+	[_views addObject:view];
+	[self syncLink];
+}
+
+- (void)removeView:(TGLottieView *)view {
+	if (!view) return;
+	[_views removeObject:view];
+	[self syncLink];
+}
+
+- (void)syncLink {
+	BOOL want = _views.count > 0 && !TGAppInBackground();
+#if TARGET_OS_IPHONE
+	if (want && !_link) {
+		_link = [CADisplayLink displayLinkWithTarget:self selector:@selector(fire)];
+		_link.frameInterval = TGStickerUseStreaming() ? 4 : 3;
+		[_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+	} else if (!want && _link) {
+		[_link invalidate];
+		_link = nil;
+	}
+#else
+	if (want && !_timer) {
+		_timer = [NSTimer scheduledTimerWithTimeInterval:(TGStickerUseStreaming() ? 1.0 / 15.0 : 1.0 / 20.0)
+													target:self selector:@selector(fire)
+												  userInfo:nil repeats:YES];
+	} else if (!want && _timer) {
+		[_timer invalidate];
+		_timer = nil;
+	}
+#endif
+}
+
+- (void)fire {
+	if (TGAppInBackground()) {
+		[self syncLink];
+		return;
+	}
+	NSArray *snapshot = _views.allObjects;
+	if (!snapshot.count) {
+		[self syncLink];
+		return;
+	}
+	for (TGLottieView *v in snapshot)
+		[v performSelector:@selector(tick)];
+}
+
+@end
+
+@interface TGLottieView () {
+	TGStickerSlot *_streamSlots[2];
+	int _streamSlotIdx;
+	CGImageRef _streamImage;
+	BOOL _streamingDecode;
+}
 @property (nonatomic, copy) NSString *loadedPath;
 /// The file this view asked for while its model was still being built.
 @property (nonatomic, copy) NSString *waitingPath;
@@ -175,7 +285,7 @@ static NSString *TGLottieKey(NSString *path, CGSize viewSize) {
 @property (nonatomic, copy) NSString *webMPlayerPendingPath;
 @property (nonatomic, assign) NSUInteger currentFrameIndex;
 @property (nonatomic, assign) double currentFrame;
-@property (nonatomic, strong) NSTimer *timer;
+@property (nonatomic, assign) CGSize targetPxSize;
 @property (nonatomic, assign) BOOL loaded;
 @property (nonatomic, assign) BOOL isPlaying;
 /// Stop after the loop now running.
@@ -237,23 +347,22 @@ static NSString *TGLottieKey(NSString *path, CGSize viewSize) {
 - (void)dealloc {
 	[[NSNotificationCenter defaultCenter] removeObserver:self
 			name:TGAppActivityChangedNotification object:nil];
+	[[TGStickerClock shared] removeView:self];
 	[_webMPlayer stop];
 	_webMPlayer = nil;
-	[_timer invalidate];
+	if (_streamImage) {
+		CGImageRelease(_streamImage);
+		_streamImage = NULL;
+	}
+	for (int i = 0; i < 2; i++) {
+		TGStickerSlotRelease(_streamSlots[i]);
+		_streamSlots[i] = NULL;
+	}
 }
 
 - (void)startTimer {
-	if (self.timer || !self.loaded || TGAppInBackground()) return;
-	double fps = self.model.isWebM ? self.model.frameRate : 20.0;
-	if (fps < 10.0) fps = 15.0;
-	if (fps > 30.0) fps = 30.0;
-
-	self.timer = [NSTimer timerWithTimeInterval:1.0 / fps
-										 target:self
-									   selector:@selector(tick)
-									   userInfo:nil
-										repeats:YES];
-	[[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSRunLoopCommonModes];
+	if (!self.loaded || TGAppInBackground()) return;
+	[[TGStickerClock shared] addView:self];
 }
 
 /// The window stays when the app leaves the screen, so a loop kept a 30 fps
@@ -275,15 +384,15 @@ static NSString *TGLottieKey(NSString *path, CGSize viewSize) {
 		} else if (self.isPlaying && self.loaded && self.model.isWebM) {
 			[self ensureWebMPlayer];
 			[self.webMPlayer play];
-		} else if (self.isPlaying && self.loaded && !self.timer) {
+		} else if (self.isPlaying && self.loaded) {
+			[self ensureLoopRasterizedIfNeeded];
 			[self startTimer];
 		}
 	} else {
 		if (self.webMPlayer) {
 			[self.webMPlayer pause];
 		}
-		[self.timer invalidate];
-		self.timer = nil;
+		[[TGStickerClock shared] removeView:self];
 	}
 }
 
@@ -478,23 +587,13 @@ static BOOL sBuildsDeferred = NO;
 - (BOOL)loadStickerFileInner:(NSString *)path {
 	if (!path.length) return NO;
 	if ([self.loadedPath isEqualToString:path] && self.loaded && !self.model.blank) {
-		TGLottieModel *shown = self.model;
-		if (!shown.isWebM && !shown.cachedFrames.count && !shown.isRasterizing && !sBuildsDeferred) {
-			// Its loop was held while the table scrolled: the reload after
-			// the scroll settles is the time to raster it. The rest of the
-			// load is idempotent; only the held last frame must survive it.
-			BOOL wantsLast = self.wantsLastFrame;
-			self.loadedPath = nil;
-			BOOL ok = [self loadStickerFileInner:path];
-			self.wantsLastFrame = wantsLast;
-			return ok;
-		}
 		if (self.isPlaying) {
 			if (self.model.isWebM) {
 				[self ensureWebMPlayer];
 				if (!TGAppInBackground())
 					[self.webMPlayer play];
-			} else if (!self.timer) {
+			} else {
+				[self ensureLoopRasterizedIfNeeded];
 				[self startTimer];
 			}
 		}
@@ -559,109 +658,110 @@ static BOOL sBuildsDeferred = NO;
 	CGSize targetPxSize = CGSizeMake(
 			MIN((CGFloat)budget.pixelSideCap, viewSize.width * screenScale),
 			MIN((CGFloat)budget.pixelSideCap, viewSize.height * screenScale));
+	self.targetPxSize = targetPxSize;
 
 	if (model.isWebM) {
-		// The demuxer and the codec initialise only when the sticker is told
-		// to play (-play), not on every cell the file happened to pass
-		// through - including the reuse of a cell that had just shown it.
 		if (model.firstFrame)
 			self.layer.contents = (__bridge id)model.firstFrame.CGImage;
 	} else if (model.cachedFrames.count > 0) {
-		// Instantly show frame 0 with hardware layer
 		CGImageRef first = (__bridge CGImageRef)model.cachedFrames[0];
 		self.layer.contents = (__bridge id)first;
 	} else {
-		// Rasterize frame 0 synchronously so the user sees the sticker
-		// immediately - but only once: it was recomputed on every reuse for
-		// as long as the background pass ran, because nothing kept it.
-		// Frame 0 comes from the background build; without it the loop
-		// below fills the layer, never a raster on this thread.
+		// Show firstFrame immediately; loop pre-rasterization (Legacy+) or
+		// 2-slot streaming (Vintage) starts only when -startPlaying runs.
 		if (model.firstFrame)
 			self.layer.contents = (__bridge id)model.firstFrame.CGImage;
-
-		// Asynchronously pre-rasterize the animation loop on a background thread.
-		// Not while a single core scrolls: each loop is 0.5 s or more of
-		// raster, and the stickers coming into view during the first scroll
-		// of a chat took ~2 s of the CPU the scroll and backboardd needed.
-		// Frame 0 shows meanwhile; the row reload after the scroll settles
-		// comes back here.
-		if (!model.isRasterizing && !sBuildsDeferred) {
-			model.isRasterizing = YES;
-			__weak typeof(self) weakSelf = self;
-			dispatch_async(TGLottieRasterQueue(YES), ^{
-				pthread_setname_np("tg.sticker-loop");
-				double targetFps = 18.0;
-				double duration = (model.outPoint - model.inPoint) / (model.frameRate ?: 60.0);
-				if (duration <= 0.05) duration = 2.0;
-				int totalFrames = (int)ceil(duration * targetFps);
-				if (totalFrames < 1) totalFrames = 1;
-				// The budget, not a guess, name the biggest loop this device
-				// may hold: the frame count is what decides the bytes.
-				if (totalFrames > budget.frameCap) totalFrames = budget.frameCap;
-				// tlottie counts a file that never moves as one frame: one
-				// picture, not 36 copies of it.
-				if (model.tlottie && model.outPoint - model.inPoint <= 1.0) totalFrames = 1;
-
-				double frameStep = (model.outPoint - model.inPoint) / (double)totalFrames;
-				NSMutableArray *rendered = [NSMutableArray arrayWithCapacity:totalFrames];
-				double loopStart = TGPerfNow();
-
-				for (int i = 0; i < totalFrames; i++) {
-					double f = model.inPoint + i * frameStep;
-					CGImageRef img = [model newFrame:f size:targetPxSize];
-					if (img) {
-						[rendered addObject:CFBridgingRelease(img)];
-					}
-				}
-
-				TGPerfReport("sticker loop", [model kind], loopStart, 500.0);
-				BOOL blank = TGLottieFramesAreBlank(rendered);
-				dispatch_async(dispatch_get_main_queue(), ^{
-					model.cachedFrames = rendered;
-					model.isRasterizing = NO;
-					if (blank) {
-						// A pin emoji drew nothing in any of its frames and
-						// sat in the message as an empty space, looping.
-						model.blank = YES;
-						NSLog(@"TGLottie: %@ renders blank, keeping the still",
-								path.lastPathComponent);
-						TGLottieView *me = weakSelf;
-						if ([me.loadedPath isEqualToString:path]) {
-							[me stop];
-							me.loaded = NO;
-							me.loadedPath = nil;
-							if (me.onStickerReady)
-								me.onStickerReady();
-						}
-						return;
-					}
-					// The real cost is known only now that the loop is done:
-					// re-inserting lets the cache evict what it overpaid for.
-					if (rendered.count > 0) {
-						CGImageRef f0 = (__bridge CGImageRef)rendered[0];
-						size_t cost = TGStickerFrameBytes(CGImageGetWidth(f0),
-														  CGImageGetHeight(f0),
-														  (int)rendered.count);
-						[TGLottieStickerCache() setObject:model forKey:key cost:cost];
-					}
-					if ([weakSelf.loadedPath isEqualToString:path]) {
-						if (rendered.count > 0 && weakSelf.wantsLastFrame && !weakSelf.isPlaying)
-							weakSelf.layer.contents = rendered.lastObject;
-						else if (rendered.count > 0 && !weakSelf.layer.contents) {
-							weakSelf.layer.contents = (__bridge id)(__bridge CGImageRef)rendered[0];
-						}
-					}
-				});
-			});
-		}
 	}
 
 	if (self.isPlaying) {
-		if (self.webMPlayer && !TGAppInBackground()) [self.webMPlayer play];
-		else if (!self.timer) [self startTimer];
+		if (self.model.isWebM) {
+			[self ensureWebMPlayer];
+			if (!TGAppInBackground()) [self.webMPlayer play];
+		} else {
+			[self ensureLoopRasterizedIfNeeded];
+			[self startTimer];
+		}
 	}
 
 	return self.loaded;
+}
+
+- (void)ensureLoopRasterizedIfNeeded {
+	TGLottieModel *model = self.model;
+	if (!model || model.isWebM || model.blank || model.cachedFrames.count > 0 ||
+		model.isRasterizing || sBuildsDeferred)
+		return;
+	// Vintage streams frames on demand into 2 reusable BGRA slots (0.3 MB)
+	// instead of pre-rasterizing 32 frames (4.7 MB) into NSCache.
+	if (TGStickerUseStreaming())
+		return;
+
+	NSString *path = model.path;
+	NSString *key = TGLottieKey(path, self.bounds.size);
+	CGSize targetPxSize = self.targetPxSize;
+	if (targetPxSize.width <= 0 || targetPxSize.height <= 0)
+		targetPxSize = CGSizeMake(192, 192);
+	TGStickerBudget budget = TGStickerBudgetForMemory([TGCapabilities memoryMB]);
+
+	model.isRasterizing = YES;
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(TGLottieRasterQueue(YES), ^{
+		pthread_setname_np("tg.sticker-loop");
+		double targetFps = 18.0;
+		double duration = (model.outPoint - model.inPoint) / (model.frameRate ?: 60.0);
+		if (duration <= 0.05) duration = 2.0;
+		int totalFrames = (int)ceil(duration * targetFps);
+		if (totalFrames < 1) totalFrames = 1;
+		if (totalFrames > budget.frameCap) totalFrames = budget.frameCap;
+		if (model.tlottie && model.outPoint - model.inPoint <= 1.0) totalFrames = 1;
+
+		double frameStep = (model.outPoint - model.inPoint) / (double)totalFrames;
+		NSMutableArray *rendered = [NSMutableArray arrayWithCapacity:totalFrames];
+		double loopStart = TGPerfNow();
+
+		for (int i = 0; i < totalFrames; i++) {
+			double f = model.inPoint + i * frameStep;
+			CGImageRef img = [model newFrame:f size:targetPxSize];
+			if (img) {
+				[rendered addObject:CFBridgingRelease(img)];
+			}
+		}
+
+		TGPerfReport("sticker loop", [model kind], loopStart, 500.0);
+		BOOL blank = TGLottieFramesAreBlank(rendered);
+		dispatch_async(dispatch_get_main_queue(), ^{
+			model.cachedFrames = rendered;
+			model.isRasterizing = NO;
+			if (blank) {
+				model.blank = YES;
+				NSLog(@"TGLottie: %@ renders blank, keeping the still",
+						path.lastPathComponent);
+				TGLottieView *me = weakSelf;
+				if ([me.loadedPath isEqualToString:path]) {
+					[me stop];
+					me.loaded = NO;
+					me.loadedPath = nil;
+					if (me.onStickerReady)
+						me.onStickerReady();
+				}
+				return;
+			}
+			if (rendered.count > 0) {
+				CGImageRef f0 = (__bridge CGImageRef)rendered[0];
+				size_t cost = TGStickerFrameBytes(CGImageGetWidth(f0),
+												  CGImageGetHeight(f0),
+												  (int)rendered.count);
+				[TGLottieStickerCache() setObject:model forKey:key cost:cost];
+			}
+			if ([weakSelf.loadedPath isEqualToString:path]) {
+				if (rendered.count > 0 && weakSelf.wantsLastFrame && !weakSelf.isPlaying)
+					weakSelf.layer.contents = rendered.lastObject;
+				else if (rendered.count > 0 && !weakSelf.layer.contents) {
+					weakSelf.layer.contents = (__bridge id)(__bridge CGImageRef)rendered[0];
+				}
+			}
+		});
+	});
 }
 
 - (void)play {
@@ -732,7 +832,8 @@ static BOOL sBuildsDeferred = NO;
 		if (!TGAppInBackground())
 			[self.webMPlayer play];
 		[self armOnceTimer];
-	} else if (self.loaded && !self.model.isWebM && !self.timer) {
+	} else if (self.loaded && !self.model.isWebM) {
+		[self ensureLoopRasterizedIfNeeded];
 		[self startTimer];
 	}
 }
@@ -776,15 +877,15 @@ static BOOL sBuildsDeferred = NO;
 	if (self.webMPlayer) {
 		[self.webMPlayer stop];
 	}
-	[self.timer invalidate];
-	self.timer = nil;
+	[[TGStickerClock shared] removeView:self];
 }
 
 - (void)tick {
-	if (!self.window || self.hidden || !self.loaded)
+	if (!self.window || self.hidden || !self.loaded || !self.isPlaying)
 		return;
 
-	NSArray *frames = self.model.cachedFrames;
+	TGLottieModel *model = self.model;
+	NSArray *frames = model.cachedFrames;
 	if (frames.count > 0) {
 		self.currentFrameIndex = (self.currentFrameIndex + 1) % frames.count;
 		if (self.once && self.currentFrameIndex == 0) {
@@ -798,9 +899,99 @@ static BOOL sBuildsDeferred = NO;
 		return;
 	}
 
-	// Until the background pass delivers the loop, frame 0 stays up. The
-	// old fallback re-rendered the vector frame in drawRect: 18 times a
-	// second on the main thread - the custom emoji freeze.
+	if (!TGStickerUseStreaming() || model.isWebM)
+		return;
+	// Static 1-frame sticker needs no per-tick render.
+	if (model.tlottie && model.outPoint - model.inPoint <= 1.0)
+		return;
+
+	double step = (model.frameRate > 0 ? model.frameRate : 60.0) / 15.0;
+	double nextFrame = self.currentFrame + step;
+	if (nextFrame >= model.outPoint) {
+		if (self.once) {
+			[self finishOnce];
+			return;
+		}
+		nextFrame = model.inPoint;
+	}
+	self.currentFrame = nextFrame;
+
+	if (_streamingDecode)
+		return;
+	_streamingDecode = YES;
+
+	NSString *path = model.path;
+	CGSize targetSize = self.targetPxSize;
+	if (targetSize.width <= 0 || targetSize.height <= 0)
+		targetSize = CGSizeMake(192, 192);
+
+	int slotIdx = (_streamSlotIdx + 1) % 2;
+	_streamSlotIdx = slotIdx;
+	TGStickerSlot *existingSlot = _streamSlots[slotIdx];
+	TGStickerSlot **slotPtr = &_streamSlots[slotIdx];
+
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(TGLottieRasterQueue(YES), ^{
+		CGImageRef img = NULL;
+		if (model.tlottie) {
+			CGSize fitted = TGTLottieFittedSize(model.tlottie, targetSize);
+			size_t w = (size_t)fitted.width;
+			size_t h = (size_t)fitted.height;
+			size_t need = w * h * 4u;
+			if (w > 0 && h > 0) {
+				TGStickerSlot *slot = existingSlot;
+				if (!slot || slot->size < need) {
+					slot = (TGStickerSlot *)malloc(sizeof(TGStickerSlot) + need);
+					if (slot) {
+						slot->refs = 1;
+						slot->size = need;
+					}
+				}
+				if (slot && TGTLottieRenderInto(model.tlottie, nextFrame - model.inPoint,
+						w, h, (uint32_t *)slot->bytes, 0.75f, NULL)) {
+					CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+					OSAtomicIncrement32Barrier(&slot->refs);
+					CGDataProviderRef provider = CGDataProviderCreateWithData(slot, slot->bytes, need,
+							TGStickerSlotProviderRelease);
+					img = CGImageCreate(w, h, 8, 32, w * 4, space,
+							(CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little,
+							provider, NULL, false, kCGRenderingIntentDefault);
+					CGDataProviderRelease(provider);
+					CGColorSpaceRelease(space);
+				}
+				if (slot != existingSlot && slot) {
+					dispatch_async(dispatch_get_main_queue(), ^{
+						TGLottieView *me = weakSelf;
+						if (me) {
+							TGStickerSlotRelease(*slotPtr);
+							*slotPtr = slot;
+						} else {
+							TGStickerSlotRelease(slot);
+						}
+					});
+				}
+			}
+		} else if (model.scene) {
+			img = [model newFrame:nextFrame size:targetSize];
+		}
+
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGLottieView *me = weakSelf;
+			if (!me) {
+				if (img) CGImageRelease(img);
+				return;
+			}
+			me->_streamingDecode = NO;
+			if (img && me.isPlaying && [me.loadedPath isEqualToString:path]) {
+				if (me->_streamImage)
+					CGImageRelease(me->_streamImage);
+				me->_streamImage = img;
+				me.layer.contents = (__bridge id)img;
+			} else if (img) {
+				CGImageRelease(img);
+			}
+		});
+	});
 }
 
 @end
