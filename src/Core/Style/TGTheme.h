@@ -209,6 +209,7 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 
 
 - (void)styleGroupedCell:(UITableViewCell *)cell forRow:(NSInteger)row totalRows:(NSInteger)total;
+- (void)styleGroupedCardBackground:(UITableViewCell *)cell forRow:(NSInteger)row totalRows:(NSInteger)total;
 
 @end
 

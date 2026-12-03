@@ -441,6 +441,8 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 	self.window.backgroundColor = [[TGTheme shared] listBackgroundColour];
 	// Signed out, the auth state picks login; the chat list waits for one
 	// that was signed in before.
+	if (TGHasAuthorizedSession())
+		[[TGClient shared] restoreCachedMe];
 	[self showScreen:TGLaunchScreenForSession(TGHasAuthorizedSession(),
 			TGAuthShowcaseStandsIn(TGDevShowcaseBuild(), self.signedOutOfAccount))];
 	TGPerfReport("launch", "showMainUI", stepStart, 100.0);
@@ -708,6 +710,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	// The caches belong to the account that just signed out; the new client
 	// starts at WaitPhoneNumber and must not draw them.
 	[TGAccountSession shared].onSignedOut = ^{
+		[[TGClient shared] clearCachedMe];
 		[[TGAccountStore shared] resetStateForAccountSwitch];
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccountDidSwitchNotification object:[TGClient shared]];

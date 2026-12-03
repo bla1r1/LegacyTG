@@ -370,7 +370,7 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 		if (cell.backgroundView)
 			cell.backgroundView.backgroundColor = [self cardBackgroundColour];
 	} else {
-		cell.backgroundColor = nil;
+		cell.backgroundColor = [self cardBackgroundColour];
 		cell.contentView.backgroundColor = nil;
 		cell.textLabel.textColor = system.textLabel.textColor;
 		cell.detailTextLabel.textColor = system.detailTextLabel.textColor;
@@ -390,15 +390,16 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 	// theme while the navigation bar beside it was black.
 	bar.barStyle = [self isDark] ? UIBarStyleBlack : UIBarStyleDefault;
 	if ([TGTheme drawsSkeuomorphicChrome]){
+		bar.backgroundColor = nil;
 		bar.tintColor = [self barColour];
 	} else {
 		bar.tintColor = [self barButtonColour];
 		if ([bar respondsToSelector:@selector(setBarTintColor:)])
 			bar.barTintColor = [self barColour];
+		bar.backgroundColor = nil;
+		if ([bar respondsToSelector:@selector(setBackgroundImage:)])
+			[bar setBackgroundImage:nil];
 	}
-	bar.backgroundColor = nil;
-	if ([bar respondsToSelector:@selector(setBackgroundImage:)])
-		[bar setBackgroundImage:nil];
 }
 
 - (void)styleBarStrip:(UIToolbar *)strip segments:(UISegmentedControl *)segments {

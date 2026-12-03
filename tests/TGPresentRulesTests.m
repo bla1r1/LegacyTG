@@ -78,10 +78,10 @@
 	XCTAssertEqualObjects(TGBarRoleLabel(TGBarRoleSearch), @"Search");
 }
 
-/// Only Add Story stands bare in the bar; every other glyph gets the border.
-- (void)testBare_OnlyAddStory {
+/// Every glyph in the bar gets the iOS 6 border, including Add Story.
+- (void)testBare_AllRolesGetBorder {
 	for (NSInteger i = 0; i < TGBarRoleCount; i++)
-		XCTAssertEqual(TGBarRoleIsBare((TGBarRole)i), i == TGBarRoleAddStory,
+		XCTAssertFalse(TGBarRoleIsBare((TGBarRole)i),
 				@"%@", TGBarRoleName((TGBarRole)i));
 }
 

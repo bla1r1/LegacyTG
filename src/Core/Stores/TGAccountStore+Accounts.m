@@ -167,6 +167,7 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 												  forKey:TGActiveAccountSlotKey];
 		[[NSUserDefaults standardUserDefaults] synchronize];
 		[self resetStateForAccountSwitch];
+		[[TGClient shared] restoreCachedMe];
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccountDidSwitchNotification object:[TGClient shared]];
 		[[TGClient shared] resumeFromBackground];

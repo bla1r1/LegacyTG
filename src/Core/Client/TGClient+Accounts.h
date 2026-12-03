@@ -57,8 +57,15 @@ FOUNDATION_EXPORT NSString *TGAccountDefaultsKey(NSString *base);
 /// Clears every in-memory value that belongs to one account - chats, users,
 /// folders, unread totals, me, the auth state, pending requests, the outbox
 /// and the rest - so the account that resumes starts clean.
-/// Records the active account's title and phone in accountSlots. Called when
-/// TDLib answers getMe, which is the first moment both are known.
+/// Records the active account's title and phone in accountSlots, and caches
+/// `me` per slot so Settings renders the signed-in account before getMe returns.
 - (void)recordActiveAccountFromMe:(NSDictionary *)me;
+
+/// Restores the active slot's cached `me` dictionary into `self.me` if `me`
+/// is not already populated.
+- (void)restoreCachedMe;
+
+/// Removes the active slot's cached `me` dictionary and clears `self.me`.
+- (void)clearCachedMe;
 
 @end

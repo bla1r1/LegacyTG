@@ -134,9 +134,12 @@ static BOOL TGNotificationsWarning(void) {
 		TGRow(TGKindProfile, @""),
 	])];
 	NSMutableArray *accountRows = [NSMutableArray array];
-	// Logged out or still connecting there is no account to show or edit;
-	// the one useful row is the way back in.
-	if ([TGAccountStore shared].authState != TGAuthStateReady){
+	// Logged out or still connecting with no cached account there is no account
+	// to show or edit; the one useful row is the way back in.
+	BOOL signedIn = ([TGAccountStore shared].authState == TGAuthStateReady) ||
+			([me[@"id"] longLongValue] != 0 &&
+			 [TGAccountStore shared].authState == TGAuthStateUnknown);
+	if (!signedIn){
 		[accountRows addObject:TGIconRow(@"Log in to Telegram", @"privacy", TGIconTileAzure(), ^{
 			[[AppDelegate sharedDelegate] showLoginUI];
 		})];
@@ -151,10 +154,10 @@ static BOOL TGNotificationsWarning(void) {
 			[weakSelf openMyProfile];
 		})];
 		if (!username.length)
-			[accountRows addObject:TGIconOpenRow(@"Set Username", @"contacts", TGIconTileAzure(), ^{
+			[accountRows addObject:TGIconOpenRow(@"Set Username", @"mention", TGIconTileAzure(), ^{
 				[weakSelf openUsername];
 			})];
-		[accountRows addObject:TGIconOpenRow(TGLocalized(@"Emoji Status"), @"star", TGIconTileGold(), ^{
+		[accountRows addObject:TGIconOpenRow(TGLocalized(@"Emoji Status"), @"react", TGIconTileGold(), ^{
 			TGEmojiStatusViewController *status =
 					[[TGEmojiStatusViewController alloc] init];
 			status.target = TGEmojiStatusTargetSelf;
@@ -168,13 +171,13 @@ static BOOL TGNotificationsWarning(void) {
 
 	if (proxyDetail.length)
 		[sections addObject:TGSection(nil, nil, @[
-			TGIconTapOpenRow(TGLocalized(@"Proxy"), proxyDetail, @"data", TGIconTileGrey(), ^{
+			TGIconTapOpenRow(TGLocalized(@"Proxy"), proxyDetail, @"wifi", TGIconTileGrey(), ^{
 				[weakSelf openPage:TGSettingsPageProxy];
 			}),
 		])];
 
 	[sections addObject:TGSection(nil, nil, @[
-		TGIconOpenRow(TGLocalized(@"Saved Messages"), @"folder", TGIconTileSky(), ^{
+		TGIconOpenRow(TGLocalized(@"Saved Messages"), @"savedMessagesAvatar", TGIconTileSky(), ^{
 			[weakSelf openSavedMessages];
 		}),
 		TGIconOpenRow(TGLocalized(@"Recent Calls"), @"call", TGIconTileGreen(), ^{
@@ -204,7 +207,7 @@ static BOOL TGNotificationsWarning(void) {
 		TGIconTapOpenRow(TGLocalized(@"Data and Storage"), cacheDetail, @"data", TGIconTileGreen(), ^{
 			[weakSelf openPage:TGSettingsPageData];
 		}),
-		TGIconOpenRow(TGLocalized(@"Appearance"), @"chat", TGIconTileSky(), ^{
+		TGIconOpenRow(TGLocalized(@"Appearance"), @"gallery", TGIconTileSky(), ^{
 			[weakSelf openPage:TGSettingsPageAppearance];
 		}),
 		TGIconTapOpenRow(TGLocalized(@"Power Saving"),
@@ -240,12 +243,12 @@ static BOOL TGNotificationsWarning(void) {
 		TGIconRow(TGLocalized(@"Telegram FAQ"), @"faq", TGIconTileCyan(), ^{
 			[weakSelf openFAQ];
 		}),
-		TGIconRow(TGLocalized(@"Telegram Features"), @"star", TGIconTileGold(), ^{
+		TGIconRow(TGLocalized(@"Telegram Features"), @"flash", TGIconTileGold(), ^{
 			[weakSelf openTelegramTips];
 		}),
 	])];
 	[sections addObject:TGSection(nil, nil, @[
-		TGIconTapOpenRow(TGLocalized(@"Device"), [TGDevice tierName], @"devices", TGIconTileSlate(), ^{
+		TGIconTapOpenRow(TGLocalized(@"Device"), [TGDevice tierName], @"settings", TGIconTileSlate(), ^{
 			TGDeviceViewController *device = [[TGDeviceViewController alloc] init];
 			device.hidesBottomBarWhenPushed = YES;
 			[weakSelf.navigationController pushViewController:device animated:YES];
@@ -288,7 +291,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Notifications and Sounds",
 			@"subtitle": @"Settings > Notifications",
-			@"icon": @"bell",
+			@"icon": @"notifications",
 			@"kw": @"notifications sounds alert ringtone vibration badge reply tone",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageNotifications]; }
 		},
@@ -309,14 +312,14 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Data and Storage",
 			@"subtitle": @"Settings > Data and Storage",
-			@"icon": @"storage",
+			@"icon": @"data",
 			@"kw": @"data storage cache usage clear memory network usage disk bandwidth download",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageData]; }
 		},
 		@{
 			@"title": @"Storage Usage",
 			@"subtitle": @"Settings > Data and Storage > Storage",
-			@"icon": @"storage",
+			@"icon": @"data",
 			@"kw": @"storage cache clean clear disk usage keep media maximum size",
 			@"action": ^{
 				TGStorageViewController *storage = [[TGStorageViewController alloc] init];
@@ -327,21 +330,21 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Appearance",
 			@"subtitle": @"Settings > Appearance",
-			@"icon": @"star",
+			@"icon": @"gallery",
 			@"kw": @"appearance theme night mode dark mode auto-night color wallpaper chat themes font size text size",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageAppearance]; }
 		},
 		@{
 			@"title": @"Auto-Night Theme",
 			@"subtitle": @"Settings > Appearance > Auto-Night",
-			@"icon": @"star",
+			@"icon": @"gallery",
 			@"kw": @"auto-night night dark scheduled theme schedule sunset sunrise time",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageAutoNight]; }
 		},
 		@{
 			@"title": @"Chat Wallpaper",
 			@"subtitle": @"Settings > Appearance > Wallpaper",
-			@"icon": @"star",
+			@"icon": @"gallery",
 			@"kw": @"wallpaper background chat wallpaper photo image",
 			@"action": ^{
 				TGBackgroundsViewController *bg = [[TGBackgroundsViewController alloc] init];
@@ -352,14 +355,14 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Chat Themes",
 			@"subtitle": @"Settings > Appearance > Chat Themes",
-			@"icon": @"star",
+			@"icon": @"gallery",
 			@"kw": @"chat themes emoji themes bubble color palette custom classic",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageChatThemes]; }
 		},
 		@{
 			@"title": @"Your Color",
 			@"subtitle": @"Settings > Appearance > Your Color",
-			@"icon": @"star",
+			@"icon": @"gallery",
 			@"kw": @"your color profile color name color accent reply color",
 			@"action": ^{
 				TGProfileAppearanceViewController *colours = [[TGProfileAppearanceViewController alloc] init];
@@ -377,7 +380,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Devices",
 			@"subtitle": @"Settings > Devices",
-			@"icon": @"laptop",
+			@"icon": @"devices",
 			@"kw": @"devices sessions active sessions terminate link desktop qr login web mac windows",
 			@"action": ^{
 				TGSessionsViewController *sessions = [[TGSessionsViewController alloc] init];
@@ -388,7 +391,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Language",
 			@"subtitle": @"Settings > Language",
-			@"icon": @"globe",
+			@"icon": @"language",
 			@"kw": @"language translate interface english russian pack translation",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageLanguage]; }
 		},
@@ -402,7 +405,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Stickers and Emoji",
 			@"subtitle": @"Settings > Stickers",
-			@"icon": @"star",
+			@"icon": @"sticker",
 			@"kw": @"stickers emoji animated stickers sticker packs trending custom emoji reactions",
 			@"action": ^{
 				TGStickerPacksViewController *packs = [[TGStickerPacksViewController alloc] init];
@@ -413,7 +416,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Saved Messages",
 			@"subtitle": @"Cloud storage",
-			@"icon": @"pin",
+			@"icon": @"savedMessagesAvatar",
 			@"kw": @"saved messages cloud notes bookmarks files personal",
 			@"action": ^{
 				int64_t savedId = [[TGProfileStore shared] savedMessagesChatId];
@@ -429,14 +432,14 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Recent Calls",
 			@"subtitle": @"Settings > Recent Calls",
-			@"icon": @"phone",
+			@"icon": @"call",
 			@"kw": @"recent calls phone missed history audio video call",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageRecentCalls]; }
 		},
 		@{
 			@"title": @"Proxy Settings",
 			@"subtitle": @"Settings > Data and Storage > Proxy",
-			@"icon": @"storage",
+			@"icon": @"wifi",
 			@"kw": @"proxy socks5 mtproto network connection bypass vpn",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageProxy]; }
 		},

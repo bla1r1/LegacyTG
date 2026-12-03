@@ -198,6 +198,37 @@ NSString *TGAccountDefaultsKey(NSString *base) {
 		[slots addObject:@{@"slot" : @(slot), @"title" : title ?: @"",
 						   @"phone" : phone ?: @""}];
 	TGStoreAccountSlots(slots);
+
+	int64_t userId = [me[@"id"] longLongValue];
+	if (userId != 0){
+		NSString *lastName = [me[@"last_name"] isKindOfClass:NSString.class]
+				? me[@"last_name"] : @"";
+		NSDictionary *cached = @{
+			@"id"         : @(userId),
+			@"first_name" : firstName,
+			@"last_name"  : lastName,
+			@"username"   : username,
+			@"phone"      : phone,
+		};
+		[[NSUserDefaults standardUserDefaults] setObject:cached
+												  forKey:TGAccountDefaultsKey(@"TGCachedMe")];
+		[[NSUserDefaults standardUserDefaults] synchronize];
+	}
+}
+
+- (void)restoreCachedMe {
+	if ([self.me[@"id"] longLongValue] != 0)
+		return;
+	NSDictionary *cached = [[NSUserDefaults standardUserDefaults]
+			dictionaryForKey:TGAccountDefaultsKey(@"TGCachedMe")];
+	if ([cached isKindOfClass:NSDictionary.class] && [cached[@"id"] longLongValue] != 0)
+		self.me = cached;
+}
+
+- (void)clearCachedMe {
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:TGAccountDefaultsKey(@"TGCachedMe")];
+	[[NSUserDefaults standardUserDefaults] synchronize];
+	self.me = nil;
 }
 
 @end

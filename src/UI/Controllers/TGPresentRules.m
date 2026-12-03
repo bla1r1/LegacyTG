@@ -47,7 +47,7 @@ NSString *TGBarRoleGlyph(TGBarRole role) { return TGString(TGRule(role)->glyph);
 NSString *TGBarRoleLabel(TGBarRole role) { return TGString(TGRule(role)->label); }
 NSString *TGBarRoleName(TGBarRole role) { return TGString(TGRule(role)->name); }
 BOOL TGBarRoleIsPrimary(TGBarRole role) { return TGRule(role)->primary; }
-BOOL TGBarRoleIsBare(TGBarRole role) { return role == TGBarRoleAddStory; }
+BOOL TGBarRoleIsBare(TGBarRole role) { (void)role; return NO; }
 
 BOOL TGBarRoleIsSystemItem(TGBarRole role) {
 	return role == TGBarRoleAdd || role == TGBarRoleSearch || role == TGBarRoleCompose;

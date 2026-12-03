@@ -31,6 +31,8 @@ static TGClient *SlotsClient(void) {
 @implementation TGClientAccountSlotsTests {
 	id _savedSlots;
 	id _savedActive;
+	id _savedCachedMe0;
+	id _savedCachedMe1;
 }
 
 - (void)setUp {
@@ -38,8 +40,12 @@ static TGClient *SlotsClient(void) {
 	NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
 	_savedSlots = [d objectForKey:@"TGAccountSlots"];
 	_savedActive = [d objectForKey:@"TGActiveAccountSlot"];
+	_savedCachedMe0 = [d objectForKey:@"TGCachedMe"];
+	_savedCachedMe1 = [d objectForKey:@"TGCachedMe-1"];
 	[d removeObjectForKey:@"TGAccountSlots"];
 	[d removeObjectForKey:@"TGActiveAccountSlot"];
+	[d removeObjectForKey:@"TGCachedMe"];
+	[d removeObjectForKey:@"TGCachedMe-1"];
 }
 
 - (void)tearDown {
@@ -52,6 +58,14 @@ static TGClient *SlotsClient(void) {
 		[d setObject:_savedActive forKey:@"TGActiveAccountSlot"];
 	else
 		[d removeObjectForKey:@"TGActiveAccountSlot"];
+	if (_savedCachedMe0)
+		[d setObject:_savedCachedMe0 forKey:@"TGCachedMe"];
+	else
+		[d removeObjectForKey:@"TGCachedMe"];
+	if (_savedCachedMe1)
+		[d setObject:_savedCachedMe1 forKey:@"TGCachedMe-1"];
+	else
+		[d removeObjectForKey:@"TGCachedMe-1"];
 	[super tearDown];
 }
 
@@ -242,6 +256,65 @@ static TGClient *SlotsClient(void) {
 	XCTAssertNil(c.me);
 	XCTAssertEqual(c.chatsById.count, (NSUInteger)0);
 	XCTAssertEqual(c.usersById.count, (NSUInteger)0);
+}
+
+// ─── cachedMe ────────────────────────────────────────────────────────────────
+
+- (void)testCachedMe_RestoresPerSlotAndClearsOnLogout {
+	TGClient *c = SlotsClient();
+	c.me = nil;
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"TGActiveAccountSlot"];
+
+	[c recordActiveAccountFromMe:@{
+		@"id" : @42, @"first_name" : @"Bob", @"last_name" : @"Smith",
+		@"username" : @"bob", @"phone" : @"15550001"
+	}];
+
+	c.me = nil;
+	[c restoreCachedMe];
+	XCTAssertEqual([c.me[@"id"] longLongValue], 42LL);
+	XCTAssertEqualObjects(c.me[@"first_name"], @"Bob");
+	XCTAssertEqualObjects(c.me[@"username"], @"bob");
+
+	// Slot 0 has no cached me and must not read slot 1's cache.
+	c.me = nil;
+	[[NSUserDefaults standardUserDefaults] setInteger:0 forKey:@"TGActiveAccountSlot"];
+	[c restoreCachedMe];
+	XCTAssertNil(c.me);
+
+	// Switching back to slot 1 and clearing removes its cached me.
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"TGActiveAccountSlot"];
+	[c restoreCachedMe];
+	XCTAssertEqual([c.me[@"id"] longLongValue], 42LL);
+	[c clearCachedMe];
+	XCTAssertNil(c.me);
+	[c restoreCachedMe];
+	XCTAssertNil(c.me);
+}
+
+- (void)testGetMe_PostsMeChangedNotification {
+	TGClient *c = SlotsClient();
+	c.me = nil;
+	__block BOOL notified = NO;
+	id token = [[NSNotificationCenter defaultCenter]
+			addObserverForName:TGAccountMeChangedNotification
+						object:c
+						 queue:nil
+					usingBlock:^(NSNotification *note){
+		(void)note;
+		notified = YES;
+	}];
+
+	[c handleUpdate:@{
+		@"@type" : @"user",
+		@"id" : @777,
+		@"first_name" : @"Eve",
+		@"phone_number" : @"15559999",
+	}];
+
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	XCTAssertTrue(notified);
+	XCTAssertEqual([c.me[@"id"] longLongValue], 777LL);
 }
 
 @end

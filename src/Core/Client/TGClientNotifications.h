@@ -187,3 +187,6 @@ extern NSString *const TGSuggestedActionsChangedNotification;
 /// account's in-memory state is cleared and before the new client resumes, so
 /// the app drops its old screens before the next auth state rebuilds them.
 extern NSString *const TGAccountDidSwitchNotification;
+
+/// Posted on the main queue when getMe populates or updates `client.me`.
+extern NSString *const TGAccountMeChangedNotification;

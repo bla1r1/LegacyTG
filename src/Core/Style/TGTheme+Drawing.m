@@ -1167,14 +1167,75 @@ static NSUInteger sButtonImageCount;
 	[ring stroke];
 }
 
+static UIImage *TGSkeuomorphicGroupedCardImage(NSInteger pos, UIColor *fill) {
+	// pos: 0 = single, 1 = top, 2 = middle, 3 = bottom
+	static NSMutableDictionary *cache = nil;
+	if (!cache) cache = [NSMutableDictionary dictionary];
+	NSNumber *key = @(pos);
+	UIImage *cached = cache[key];
+	if (cached) return cached;
+
+	const CGFloat r = 10.0f;
+	const CGFloat w = r * 2.0f + 4.0f;
+	const CGFloat h = r * 2.0f + 4.0f;
+	CGFloat scale = [UIScreen mainScreen].scale ?: 1.0f;
+	CGFloat px = 1.0f / scale;
+
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(w, h), NO, scale);
+	UIRectCorner corners = 0;
+	if (pos == 0) corners = UIRectCornerAllCorners;
+	else if (pos == 1) corners = UIRectCornerTopLeft | UIRectCornerTopRight;
+	else if (pos == 3) corners = UIRectCornerBottomLeft | UIRectCornerBottomRight;
+
+	CGRect rect = CGRectMake(px * 0.5f, px * 0.5f, w - px, h - px);
+	UIBezierPath *path = corners
+			? [UIBezierPath bezierPathWithRoundedRect:rect
+									byRoundingCorners:corners
+										  cornerRadii:CGSizeMake(r, r)]
+			: [UIBezierPath bezierPathWithRect:rect];
+	[fill setFill];
+	[path fill];
+	[[UIColor colorWithWhite:0.75f alpha:1.0f] setStroke];
+	path.lineWidth = px;
+	[path stroke];
+
+	if (pos == 1 || pos == 2){
+		[[UIColor colorWithWhite:0.82f alpha:1.0f] setFill];
+		CGFloat inset = px * 2.0f;
+		UIRectFill(CGRectMake(px, h - px, w - inset, px));
+	}
+
+	UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	UIImage *resizable = [img resizableImageWithCapInsets:UIEdgeInsetsMake(r + 1.0f, r + 1.0f, r + 1.0f, r + 1.0f)];
+	if (resizable) cache[key] = resizable;
+	return resizable;
+}
+
+- (void)styleGroupedCardBackground:(UITableViewCell *)cell forRow:(NSInteger)row totalRows:(NSInteger)total {
+	if (!cell) return;
+	if ([TGTheme drawsSkeuomorphicChrome] && ![self isDark] && total > 0){
+		NSInteger pos = 2;
+		if (total == 1) pos = 0;
+		else if (row == 0) pos = 1;
+		else if (row == total - 1) pos = 3;
+		UIImageView *bg = [cell.backgroundView isKindOfClass:UIImageView.class]
+				? (UIImageView *)cell.backgroundView
+				: [[UIImageView alloc] initWithFrame:cell.bounds];
+		bg.image = TGSkeuomorphicGroupedCardImage(pos, [self cardBackgroundColour]);
+		cell.backgroundView = bg;
+		cell.backgroundColor = [UIColor clearColor];
+		cell.contentView.backgroundColor = [UIColor clearColor];
+	}
+}
+
 /// The system's rounded grouped cell, coloured by the theme: UIKit draws the
 /// card, its corners and its selection. The drawn card images it replaced
 /// imitated exactly that, and only iOS 6's version of it.
 - (void)styleGroupedCell:(UITableViewCell *)cell forRow:(NSInteger)row totalRows:(NSInteger)total {
 	if (!cell) return;
-	// The cell's own background view is left alone: on iOS 6 it is the
-	// rounded card, and taking it away left bare labels on the table.
 	[self styleCell:cell];
+	[self styleGroupedCardBackground:cell forRow:row totalRows:total];
 }
 
 

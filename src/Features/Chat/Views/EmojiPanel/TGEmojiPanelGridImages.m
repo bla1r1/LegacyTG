@@ -338,7 +338,7 @@ static UIImage *TGPanelDecode(NSString *path) {
 			[items addObject:@{@"title" : @"Remove", @"icon" : @"delete",
 							   @"destructive" : @YES}];
 			[actions addObject:@"unset"];
-			[items addObject:@{@"title" : @"Archived Stickers", @"icon" : @"folder"}];
+			[items addObject:@{@"title" : @"Archived Stickers", @"icon" : @"archive"}];
 			[actions addObject:@"archived"];
 		}
 		// Filing and outline are facts about the sticker, not about the set

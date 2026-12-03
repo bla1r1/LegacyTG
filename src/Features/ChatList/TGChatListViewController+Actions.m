@@ -91,9 +91,9 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 	if (pinned && !self.showsArchive && at != NSNotFound) {
 		NSMutableArray *more = [items mutableCopy];
 		if (at > 0)
-			[more insertObject:@{@"title" : @"Move Up", @"icon" : @"pin"} atIndex:1];
+			[more insertObject:@{@"title" : @"Move Up", @"icon" : @"chevronUp"} atIndex:1];
 		if (at + 1 < pinnedIds.count)
-			[more insertObject:@{@"title" : @"Move Down", @"icon" : @"pin"} atIndex:(at > 0 ? 2 : 1)];
+			[more insertObject:@{@"title" : @"Move Down", @"icon" : @"chevronDown"} atIndex:(at > 0 ? 2 : 1)];
 		items = more;
 	}
 

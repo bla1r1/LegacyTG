@@ -76,6 +76,7 @@ NSString *const TGChatRevenueChangedNotification = @"TGChatRevenueChangedNotific
 NSString *const TGStarRevenueChangedNotification = @"TGStarRevenueChangedNotification";
 NSString *const TGQuickRepliesChangedNotification = @"TGQuickRepliesChangedNotification";
 NSString *const TGSuggestedActionsChangedNotification = @"TGSuggestedActionsChangedNotification";
+NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotification";
 
 @implementation TGChatListener
 @end
@@ -549,8 +550,10 @@ NSDictionary *TGFormattedText(NSString *text) {
 		if (!TGAppInBackground())
 			[self send:TGOnlineOptionRequest(YES)];
 	}
-	if (s == TGAuthStateWaitPhoneNumber)
+	if (s == TGAuthStateWaitPhoneNumber){
+		[self clearCachedMe];
 		[self flushPendingPhoneNumber];
+	}
 	if (self.onAuthState)
 		self.onAuthState(s);
 }

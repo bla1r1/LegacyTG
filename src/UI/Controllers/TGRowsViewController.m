@@ -89,6 +89,11 @@
 	[super tableView:tableView willDisplayCell:cell forRowAtIndexPath:indexPath];
 	if ([self tg_whiteRowsOnPage])
 		cell.backgroundColor = [[TGTheme shared] cardBackgroundColour];
+	else if (tableView.style == UITableViewStyleGrouped &&
+			 ![cell isKindOfClass:TGProfileHeaderRowCell.class]){
+		NSInteger total = [tableView numberOfRowsInSection:indexPath.section];
+		[[TGTheme shared] styleGroupedCardBackground:cell forRow:indexPath.row totalRows:total];
+	}
 }
 
 - (void)setSections:(NSArray *)sections {

@@ -186,6 +186,14 @@
 	[TGObservers observe:TGLanguagePackStringsChangedNotification owner:self usingBlock:^(NSNotification *note){
 		[weakSelf languagePackStringsChanged:note.userInfo[@"packId"]];
 	}];
+	[TGObservers observe:TGAccountMeChangedNotification owner:self usingBlock:^(NSNotification *note){
+		if (weakSelf.page == TGSettingsPageRoot)
+			[weakSelf rebuild];
+	}];
+	[TGObservers observe:TGAccountDidSwitchNotification owner:self usingBlock:^(NSNotification *note){
+		if (weakSelf.page == TGSettingsPageRoot)
+			[weakSelf rebuild];
+	}];
 }
 
 - (void)dealloc {

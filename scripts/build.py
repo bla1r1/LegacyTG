@@ -293,7 +293,7 @@ def generate_ninja(dev=False):
     # Object rules for both architectures
     arch_objs = {}
     for arch in ("armv7", "arm64"):
-        obj_dir = f"build/{arch}/obj{dev_suffix}"
+        obj_dir = f"build/obj/{arch}/obj{dev_suffix}"
         objs = []
 
         def emit_obj(src, rule):

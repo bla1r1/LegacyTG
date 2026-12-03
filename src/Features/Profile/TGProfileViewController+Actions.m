@@ -297,8 +297,8 @@
 		if (self.isContact && self.phoneNumber.length)
 			[items addObject:@{@"title" : @"Share Contact", @"icon" : @"forward"}];
 		if (self.userId == [[TGProfileStore shared].me[@"id"] longLongValue])
-			[items addObject:@{@"title" : @"Copy Link", @"icon" : @"forward"}];
-		[items addObject:@{@"title" : @"QR Code", @"icon" : @"settings"}];
+			[items addObject:@{@"title" : @"Copy Link", @"icon" : @"copy"}];
+		[items addObject:@{@"title" : @"QR Code", @"icon" : @"qr"}];
 		// Bots cannot have secret chats.
 		if (!self.isBot)
 			[items addObject:@{@"title" : @"Start Secret Chat", @"icon" : @"privacy"}];
@@ -308,10 +308,10 @@
 	// link opens with. The note row is added once, below, so it routes to the
 	// note editor rather than the local-message branch.
 	if (self.userId && self.userId != [[TGProfileStore shared].me[@"id"] longLongValue]){
-		[items addObject:@{@"title" : @"Suggest as Profile Photo", @"icon" : @"react"}];
+		[items addObject:@{@"title" : @"Suggest as Profile Photo", @"icon" : @"gallery"}];
 		[items addObject:@{@"title" : @"Suggest Birthday", @"icon" : @"star"}];
 		[items addObject:@{@"title" : (self.hasPersonalPhoto
-				? @"Change Profile Photo" : @"Set Profile Photo"), @"icon" : @"user"}];
+				? @"Change Profile Photo" : @"Set Profile Photo"), @"icon" : @"contacts"}];
 		if (self.hasPersonalPhoto)
 			[items addObject:@{@"title" : @"Remove Photo", @"icon" : @"delete",
 							   @"destructive" : @YES}];
@@ -319,8 +319,8 @@
 			[items addObject:@{@"title" : @"Reset Wallpaper", @"icon" : @"delete",
 							   @"destructive" : @YES}];
 		if (self.canSendGift)
-			[items addObject:@{@"title" : @"Send a Gift", @"icon" : @"star"}];
-		[items addObject:@{@"title" : @"Share", @"icon" : @"folder"}];
+			[items addObject:@{@"title" : @"Send a Gift", @"icon" : @"gift"}];
+		[items addObject:@{@"title" : @"Share", @"icon" : @"forward"}];
 	}
 	// A group's own management lives on one screen now. The menu keeps the
 	// way in and the rows that are not group management (a note, the date
@@ -347,7 +347,7 @@
 	// A bot's own record is editable by the account that owns it, and its
 	// commands carry the Settings / Help / Privacy rows official offers.
 	if (self.userId && (self.isBot || [[TGProfileStore shared] userIsBot:self.userId])){
-		[items addObject:@{@"title" : @"Bot Settings", @"icon" : @"data"}];
+		[items addObject:@{@"title" : @"Bot Settings", @"icon" : @"settings"}];
 		[items addObject:@{@"title" : @"Help", @"icon" : @"faq"}];
 		[items addObject:@{@"title" : @"Privacy Policy", @"icon" : @"policy"}];
 	}
@@ -359,7 +359,7 @@
 	if ([[TGProfileStore shared] chatIsSavedMessages:self.chatId])
 		[items insertObject:@{@"title" : @"Topics", @"icon" : @"folder"} atIndex:0];
 	if (self.onJumpToDateTapped)
-		[items addObject:@{@"title" : @"Jump to Date", @"icon" : @"folder"}];
+		[items addObject:@{@"title" : @"Jump to Date", @"icon" : @"recent"}];
 	if (self.userId || !self.isChannel || self.canManage)
 		[items addObject:@{@"title" : @"Auto-Delete Messages", @"icon" : @"delete"}];
 	if (self.userId && self.chatId && self.chatId != self.userId)

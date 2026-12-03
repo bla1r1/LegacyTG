@@ -93,7 +93,7 @@ static const CGFloat kTabStripLine = 2.0f;
 	UIColor *secondary = self.row[TGRowTabStripSecondaryColour] ?:
 			[theme secondaryTextColour];
 	UIColor *background = self.row[TGRowTabStripBackgroundColour] ?:
-			[theme groupedBackgroundColour];
+			[UIColor clearColor];
 	self.scrollView.backgroundColor = background;
 	self.backgroundColor = background;
 	self.contentView.backgroundColor = background;

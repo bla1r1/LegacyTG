@@ -84,7 +84,7 @@ static NSString *TGDefaultBackgroundDetail(NSDictionary *state) {
 	[messageRows addObject:TGOpenRow(@"Animations", nil, ^{
 		[weakSelf openPage:TGSettingsPagePowerSaving];
 	})];
-	[messageRows addObject:TGIconTapOpenRow(@"Stickers and Emoji", nil, @"star",
+	[messageRows addObject:TGIconTapOpenRow(@"Stickers and Emoji", nil, @"sticker",
 			TGIconTileViolet(), ^{
 		TGStickerPacksViewController *packs =
 				[[TGStickerPacksViewController alloc] init];

@@ -965,7 +965,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 					headingArrow.tag = 91827;
 					headingArrow.userInteractionEnabled = NO;
 					headingArrow.contentMode = UIViewContentModeScaleAspectFit;
-					headingArrow.image = [TGIcons menuGlyphNamed:@"up"];
+					headingArrow.image = [TGIcons menuGlyphNamed:@"chevronUp"];
 					[cell.bubble addSubview:headingArrow];
 				}
 				[TGIcons tintImageView:headingArrow colour:[locTheme accentColour]];
