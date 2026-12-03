@@ -15,7 +15,7 @@ if command -v ccache &>/dev/null; then
   export CCACHE_CPP2=1
 fi
 
-# Run root Makefile build
-make ipa
+# Run unified build.sh (Ninja)
+./build.sh ipa
 
 echo "[+] Build completed successfully!"

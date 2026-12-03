@@ -23,8 +23,8 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE_ID="org.legacy.itg"
-IPA="$ROOT/build/ipa/LegacyTG-armv7-dev.ipa"
-LOGDIR="$ROOT/build/devlogs"
+IPA="$ROOT/build/out/LegacyTG-armv7-dev.ipa"
+LOGDIR="$ROOT/build/logs/devlogs"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 SECONDS_TO_LOG=60
@@ -95,7 +95,7 @@ wait_for_device() {
 # ------------------------------------------------------------------ build ---
 build() {
 	say "building armv7"
-	if ! make -j"$(sysctl -n hw.ncpu)" -C "$ROOT" DEV=1 ipa-armv7 > "$LOGDIR/build-$STAMP.log" 2>&1; then
+	if ! DEV=1 "$ROOT/build.sh" ipa-armv7 > "$LOGDIR/build-$STAMP.log" 2>&1; then
 		echo "BUILD FAILED - see $LOGDIR/build-$STAMP.log" >&2
 		grep -iE "error:|fixup error|Undefined symbols" "$LOGDIR/build-$STAMP.log" | head -20 >&2
 		return 1
@@ -127,7 +127,7 @@ install_ipa() {
 # the fake signature amfid wants; the bundle has none of its own.
 install_over_ssh() {
 	ssh_ready || { echo "no ideviceinstaller and no ssh - cannot install" >&2; return 1; }
-	local app="$ROOT/build/armv7/app-dev/LegacyTG.app"
+	local app="$ROOT/build/obj/armv7/app-dev/LegacyTG.app"
 	[ -d "$app" ] || { echo "no app bundle at $app" >&2; return 1; }
 	say "installing over SSH into /Applications"
 	# tar over the pipe: the device has tar and gzip but no rsync, and scp of a

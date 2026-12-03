@@ -3,14 +3,14 @@
 #
 # Ubuntu's GNUstep packages sit on GCC's libobjc, which has no ARC and rejects
 # clang's GNUstep ABI, so this builds the stack clang expects into
-# build/gnustep: libobjc2, libdispatch, gnustep-make, -base (Foundation),
+# build/deps/gnustep: libobjc2, libdispatch, gnustep-make, -base (Foundation),
 # -gui and -back (AppKit drawing on cairo, run under Xvfb), -corebase
 # (CoreFoundation) and -opal (CoreGraphics, CoreText). About 15 min on 8 cores.
 # Pinned tags; libs-corebase and libs-opal have no releases, so their head.
 set -eu
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-P=$ROOT/build/gnustep
-SRC=$ROOT/build/gnustep-src
+P=$ROOT/build/deps/gnustep
+SRC=$ROOT/build/deps/src/gnustep-src
 mkdir -p "$SRC" "$P"
 export CC=clang CXX=clang++
 FLAGS=(CPPFLAGS="-I$P/include" LDFLAGS="-L$P/lib -Wl,-rpath,$P/lib")

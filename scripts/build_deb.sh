@@ -1,7 +1,7 @@
 #!/bin/bash
 # build_deb.sh - the Cydia package from the universal IPA.
 #
-#   scripts/build_deb.sh                 build/ipa/LegacyTG.ipa -> build/ipa/<pkg>.deb
+#   scripts/build_deb.sh                 build/out/LegacyTG.ipa -> build/out/<pkg>.deb
 #   scripts/build_deb.sh path/to.ipa
 #
 # The deb carries the same app as the IPA under /Applications, and refreshes
@@ -10,9 +10,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IPA="${1:-$ROOT/build/ipa/LegacyTG.ipa}"
+IPA="${1:-$ROOT/build/out/LegacyTG.ipa}"
 PKG=org.legacy.itg
-[ -f "$IPA" ] || { echo "no IPA at $IPA (make ipa first)" >&2; exit 1; }
+[ -f "$IPA" ] || { echo "no IPA at $IPA (./build.sh ipa first)" >&2; exit 1; }
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -23,8 +23,7 @@ APP="$(ls -d "$WORK"/ipa/Payload/*.app | head -1)"
 cp -R "$APP" "$WORK/data/Applications/"
 
 PLIST="$APP/Info.plist"
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$PLIST")"
-BUILD="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$PLIST")"
+read -r VERSION BUILD < <(python3 -c 'import plistlib,sys; p=plistlib.load(open(sys.argv[1],"rb")); print(p["CFBundleShortVersionString"], p["CFBundleVersion"])' "$PLIST")
 DEBVER="$VERSION-$BUILD"
 
 cat > "$WORK/control/control" <<EOF

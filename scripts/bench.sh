@@ -10,7 +10,7 @@
 #                                     whichever comes first and may disagree
 #   ./scripts/bench.sh --only chat    open the first chat (CHAT=n for another) and scroll it twice;
 #                                     skips contacts and the three opens (~40 s)
-#   ./scripts/bench.sh --swap         put build/armv7/app-dev's binary into the
+#   ./scripts/bench.sh --swap         put build/obj/armv7/app-dev's binary into the
 #                                     installed app first. No uicache, so no
 #                                     SpringBoard restart: on the iPod touch 4
 #                                     that restart is what set off the watchdog
@@ -31,9 +31,9 @@
 
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT="$ROOT/build/bench/$(date +%Y%m%d-%H%M%S)"
+OUT="$ROOT/build/logs/bench/$(date +%Y%m%d-%H%M%S)"
 SSH="ssh -o ConnectTimeout=6 -o BatchMode=yes itgphone"
-BIN="$ROOT/build/armv7/app-dev/LegacyTG.app/LegacyTG"
+BIN="$ROOT/build/obj/armv7/app-dev/LegacyTG.app/LegacyTG"
 LAUNCH=1
 PROF=""
 UOPT=""

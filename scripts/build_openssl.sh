@@ -5,16 +5,16 @@
 # AES and SHA-256 in plain C, on every packet and every file part. ios-xcrun is
 # the same version line with aes-armv4, bsaes and the NEON SHA and GHASH.
 #
-# Output: build/armv7/openssl/{libcrypto,libssl}.a and include/, which
+# Output: build/deps/armv7/openssl/{libcrypto,libssl}.a and include/, which
 # build_tdlib_dylib.sh prefers when they exist.
 set -e
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION=1.1.1w
 SHA256=cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
-WORK="${ROOT_DIR}/build/openssl-src"
-OUT="${ROOT_DIR}/build/armv7/openssl"
-SDK_PATH="${ROOT_DIR}/build/sdks/iPhoneOS12.4.sdk"
+WORK="${ROOT_DIR}/build/deps/src/openssl-src"
+OUT="${ROOT_DIR}/build/deps/armv7/openssl"
+SDK_PATH="${ROOT_DIR}/build/deps/sdks/iPhoneOS12.4.sdk"
 
 mkdir -p "${WORK}" "${OUT}"
 TARBALL="${WORK}/openssl-${VERSION}.tar.gz"

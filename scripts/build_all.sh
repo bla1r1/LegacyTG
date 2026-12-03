@@ -31,8 +31,8 @@ step() { # step <output that marks it done> <command...>
 	"$@" > "$log" 2>&1 || { echo "[-] failed, see $log"; tail -20 "$log"; exit 1; }
 }
 
-mkdir -p "$B"
-make -s "$B/tools/machofix"   # build_tdlib_dylib.sh runs it on the dylib
+mkdir -p "$B/tools"
+[ -x "$B/tools/machofix" ] || cc -O2 -Wall -o "$B/tools/machofix" "$ROOT/tools/machofix.c"   # build_tdlib_dylib.sh runs it on the dylib
 step "$B/sdks/iPhoneOS15.6.sdk"                 "$S/setup_sdk.sh"
 step "$B/libs/libcrypto.a"                      "$S/build_deps.sh"
 step "$B/armv7/openssl/libcrypto.a"             "$S/build_openssl.sh"
@@ -50,8 +50,8 @@ mkdir -p "$B/logs"
 echo "[+] release check"
 "$S/check_release.sh" > "$B/logs/check-release.log" 2>&1 || { echo "[-] see $B/logs/check-release.log"; grep -m5 -E 'error:|FOUND' "$B/logs/check-release.log"; exit 1; }
 tail -1 "$B/logs/check-release.log"
-echo "[+] make ipa (DEV=0)"
-make -j"$(sysctl -n hw.logicalcpu)" DEV=0 ipa > "$B/logs/make-ipa.log" 2>&1 || { echo "[-] see $B/logs/make-ipa.log"; grep -m5 -E 'error:' "$B/logs/make-ipa.log"; exit 1; }
+echo "[+] build.sh ipa (DEV=0)"
+DEV=0 "$ROOT/build.sh" ipa > "$B/logs/make-ipa.log" 2>&1 || { echo "[-] see $B/logs/make-ipa.log"; grep -m5 -E 'error:' "$B/logs/make-ipa.log"; exit 1; }
 
 cd "$B/ipa"
 for f in LegacyTG-armv7.ipa LegacyTG-arm64.ipa LegacyTG.ipa; do

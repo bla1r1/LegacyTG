@@ -4,7 +4,7 @@
 # No Xcode or ld64 on Linux, so this stops at -fsyntax-only: it catches what
 # the compiler catches (types, selectors, unguarded iOS 7+ API) and nothing
 # the linker or a device would. SDKs come from scripts/setup_sdk.sh
-# (theos/sdks in build/sdks); TDLib headers from the tdlib/td submodule.
+# (theos/sdks in build/deps/sdks); TDLib headers from the tdlib/td submodule.
 #
 #   scripts/linux_check.sh                 files changed against HEAD
 #   scripts/linux_check.sh FILE...         those files
@@ -16,21 +16,21 @@ cd "$ROOT" || exit 1
 
 SDK=""
 for s in iPhoneOS12.4 iPhoneOS9.3 iPhoneOS15.6; do
-  [ -d "build/sdks/$s.sdk" ] && { SDK="build/sdks/$s.sdk"; break; }
+  [ -d "build/deps/sdks/$s.sdk" ] && { SDK="build/deps/sdks/$s.sdk"; break; }
 done
-[ -n "$SDK" ] || { echo "no iOS SDK in build/sdks: run bash scripts/setup_sdk.sh"; exit 2; }
+[ -n "$SDK" ] || { echo "no iOS SDK in build/deps/sdks: run bash scripts/setup_sdk.sh"; exit 2; }
 [ -f tdlib/td/td/generate/scheme/td_api.tl ] || git submodule update --init --depth 1 tdlib/td
 
 # tg_api_key.h is generated from the private tg_config.h; a zero stub is
 # enough to type-check the code that includes it.
-STUB=build/linux-check
+STUB=build/obj/linux-check
 mkdir -p "$STUB"
 [ -f vendor/include/tg_api_key.h ] || [ -f "$STUB/tg_api_key.h" ] || cat > "$STUB/tg_api_key.h" <<'H'
 #define TG_API_HASH_LEN 32
 static const int kTGApiIdMasked = 0, kTGApiIdMask = 0;
 static const unsigned char kTGApiHashMasked[TG_API_HASH_LEN] = {0}, kTGApiHashMask[TG_API_HASH_LEN] = {0};
 H
-CXXINC=$(ls -d build/sdks/*/usr/include/c++/v1 2>/dev/null | head -1)
+CXXINC=$(ls -d build/deps/sdks/*/usr/include/c++/v1 2>/dev/null | head -1)
 INC=(-Ivendor/include -Isrc/Compat -I"$STUB")
 while IFS= read -r d; do INC+=("-I$d"); done < <(find src -type d)
 INC+=(-Ithird_party -Ithird_party/nanosvg -Ithird_party/libvpx/include -Ithird_party/nestegg/include

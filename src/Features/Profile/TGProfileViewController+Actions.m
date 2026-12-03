@@ -650,7 +650,7 @@
 		bots.hidesBottomBarWhenPushed = YES;
 		[TGPresent openController:bots from:self];
 #else
-		[self openChat:self.chatId ?: self.userId title:self.chatTitle message:0];
+		[self openChat:self.chatId ?: self.userId title:self.title message:0];
 #endif
 		return;
 	}

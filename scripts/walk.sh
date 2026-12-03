@@ -10,7 +10,7 @@
 #
 # Exit 1 on SIGABRT, "unrecognized selector", "Terminating app", a new crash
 # report from LegacyTG or a LowMemory report naming it. The screenshots in
-# build/devlogs/walk-<stamp>/ are for a person; the exit code is the gate.
+# build/logs/devlogs/walk-<stamp>/ are for a person; the exit code is the gate.
 #
 # Sends nothing from the account: no send/, no call/, only screens that change
 # nothing until something on them is tapped. The run leaves the phone on
@@ -19,7 +19,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="$ROOT/build/devlogs/walk-$STAMP"
+OUT="$ROOT/build/logs/devlogs/walk-$STAMP"
 SSH_HOST=itgphone
 SSH_OPTS="-o ConnectTimeout=6 -o BatchMode=yes"
 CRASH='SIGABRT|unrecognized selector|Terminating app'

@@ -1,7 +1,7 @@
 #!/bin/bash
 # tlottie, the official client's Lottie renderer (Rust, MIT, third_party/tlottie),
-# as static libraries: build/armv7/libs/libtlottie.a, build/arm64/libs/libtlottie.a
-# and build/host/libtlottie.a for the host tests.
+# as static libraries: build/deps/armv7/libs/libtlottie.a, build/deps/arm64/libs/libtlottie.a
+# and build/deps/host/libtlottie.a for the host tests.
 #
 # iOS builds are no_std with tlottie's own C runtime (malloc allocator, panic ->
 # abort), so they ask nothing of the OS past libc and run on iOS 6. That needs
@@ -16,7 +16,7 @@ set -euo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/third_party/tlottie"
-TARGET_DIR="$ROOT/build/tlottie"
+TARGET_DIR="$ROOT/build/obj/tlottie"
 FEATURES="cpu,c-api,no-std"
 export CARGO_PROFILE_RELEASE_NOSTD_LTO=false
 
@@ -38,7 +38,7 @@ ios ./armv7-apple-ios6.json armv7 6.0
 ios aarch64-apple-ios arm64 7.0
 
 CARGO_TARGET_DIR="$TARGET_DIR" cargo build --locked --release --features c-api
-mkdir -p "$ROOT/build/host"
-cp "$TARGET_DIR/release/libtlottie.a" "$ROOT/build/host/libtlottie.a"
+mkdir -p "$ROOT/build/deps/host"
+cp "$TARGET_DIR/release/libtlottie.a" "$ROOT/build/deps/host/libtlottie.a"
 
-ls -la "$ROOT"/build/{armv7,arm64}/libs/libtlottie.a "$ROOT/build/host/libtlottie.a"
+ls -la "$ROOT"/build/{armv7,arm64}/libs/libtlottie.a "$ROOT/build/deps/host/libtlottie.a"

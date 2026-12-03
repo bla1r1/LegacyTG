@@ -15,7 +15,7 @@ for arg in "$@"; do
 done
 
 echo "[+] Building armv7 binary..."
-make DEV=1 ipa-armv7
+DEV=1 "$ROOT/build.sh" ipa-armv7
 
 DEVICE_UDID="$(idevice_id -l 2>/dev/null | head -1)"
 if [ -z "$DEVICE_UDID" ]; then
@@ -36,7 +36,7 @@ SCP_CMD="sshpass -p alpine scp -O -P 2222 -o UserKnownHostsFile=/dev/null -o Hos
 
 if [ "$DO_FULL" -eq 1 ]; then
     echo "[+] Performing full IPA install via ideviceinstaller..."
-    ideviceinstaller -u "$DEVICE_UDID" install "$ROOT/build/ipa/LegacyTG-armv7-dev.ipa"
+    ideviceinstaller -u "$DEVICE_UDID" install "$ROOT/build/out/LegacyTG-armv7-dev.ipa"
     echo "[+] Full install complete!"
     exit 0
 fi
@@ -46,7 +46,7 @@ REMOTE_APP_DIR="$($SSH_CMD "find /var/containers/Bundle/Application /var/mobile/
 
 if [ -z "$REMOTE_APP_DIR" ]; then
     echo "[!] App not found on device. Performing first-time full install..."
-    ideviceinstaller -u "$DEVICE_UDID" install "$ROOT/build/ipa/LegacyTG-armv7-dev.ipa"
+    ideviceinstaller -u "$DEVICE_UDID" install "$ROOT/build/out/LegacyTG-armv7-dev.ipa"
     echo "[+] Installed!"
     exit 0
 fi
@@ -57,13 +57,13 @@ REMOTE_EXE_NAME="${REMOTE_APP_NAME%.app}"
 echo "[+] Target app directory: $REMOTE_APP_DIR (executable: $REMOTE_EXE_NAME)"
 if [ "$DO_SYNC" -eq 1 ]; then
     echo "[+] Syncing full app bundle (binary, images, plists)..."
-    $SCP_CMD -r "$ROOT/build/armv7/app-dev/LegacyTG.app/"* "mobile@localhost:$REMOTE_APP_DIR/"
+    $SCP_CMD -r "$ROOT/build/obj/armv7/app-dev/LegacyTG.app/"* "mobile@localhost:$REMOTE_APP_DIR/"
     if [ "$REMOTE_EXE_NAME" != "LegacyTG" ]; then
         $SSH_CMD "cp '$REMOTE_APP_DIR/LegacyTG' '$REMOTE_APP_DIR/$REMOTE_EXE_NAME'" 2>/dev/null || true
     fi
 else
     echo "[+] Copying fresh executable over SSH..."
-    $SCP_CMD "$ROOT/build/armv7/app-dev/LegacyTG.app/LegacyTG" "mobile@localhost:$REMOTE_APP_DIR/$REMOTE_EXE_NAME"
+    $SCP_CMD "$ROOT/build/obj/armv7/app-dev/LegacyTG.app/LegacyTG" "mobile@localhost:$REMOTE_APP_DIR/$REMOTE_EXE_NAME"
 fi
 
 echo "[+] Restarting app process & waking screen..."

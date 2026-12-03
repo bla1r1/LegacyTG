@@ -9,13 +9,13 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION=v1.17.0
 SRC="$ROOT/build/src/libvpx"
-SDK="$ROOT/build/sdks/iPhoneOS15.6.sdk"
+SDK="$ROOT/build/deps/sdks/iPhoneOS15.6.sdk"
 [ -d "$SDK" ] || { echo "[-] $SDK missing: run scripts/setup_sdk.sh"; exit 1; }
 [ -d "$SRC" ] || git clone --depth 1 --branch "$VERSION" https://chromium.googlesource.com/webm/libvpx "$SRC"
 
 # configure ignores --libc on darwin and asks `xcrun --sdk iphoneos` for the
 # sysroot; Xcode's current SDK has no armv7 libSystem, so answer with ours.
-SHIM="$ROOT/build/libvpx-xcrun"
+SHIM="$ROOT/build/deps/src/libvpx-xcrun"
 mkdir -p "$SHIM"
 cat > "$SHIM/xcrun" <<EOF
 #!/bin/sh
@@ -38,4 +38,4 @@ for arch in armv7 arm64; do
 	make -j"$(sysctl -n hw.logicalcpu)" libvpx.a > make.log
 	cp -f libvpx.a "$ROOT/build/$arch/libs/libvpx.a"
 done
-lipo -info "$ROOT/build/armv7/libs/libvpx.a" "$ROOT/build/arm64/libs/libvpx.a"
+lipo -info "$ROOT/build/deps/armv7/libs/libvpx.a" "$ROOT/build/deps/arm64/libs/libvpx.a"

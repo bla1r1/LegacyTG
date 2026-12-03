@@ -20,7 +20,7 @@ ensure_notifypost() {
 	if device 'test -x /usr/bin/notifypost' 2>/dev/null; then
 		return
 	fi
-	local sdk="$ROOT/build/sdks/iPhoneOS15.6.sdk"
+	local sdk="$ROOT/build/deps/sdks/iPhoneOS15.6.sdk"
 	[ -d "$sdk" ] || sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
 	xcrun -sdk iphoneos clang -arch armv7 -mno-thumb -isysroot "$sdk" \
 		-mios-version-min=6.0 -Wl,-no_pie -framework CoreFoundation \

@@ -18,10 +18,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLI="${CALL_BENCH_CLI:-$HOME/.crew/calls/Telegram-iOS/bazel-bin/submodules/TgVoipWebrtc/tgcalls/tools/cli/tgcalls_cli}"
 REFLECTOR="${CALL_BENCH_REFLECTOR:-91.108.13.2:598}"
 DURATION="${CALL_BENCH_SECONDS:-12}"
-LOGS="$ROOT/build/call_bench"
+LOGS="$ROOT/build/logs/call_bench"
 mkdir -p "$LOGS"
-make -C "$ROOT" -f tests/Makefile bench > "$LOGS/build.log" 2>&1 || { tail -20 "$LOGS/build.log"; exit 1; }
-BENCH="$ROOT/build/tests/call_bench"
+"$ROOT/build.sh" bench > "$LOGS/build.log" 2>&1 || { tail -20 "$LOGS/build.log"; exit 1; }
+BENCH="$ROOT/build/obj/tests/call_bench"
 PORT=47100
 [ $# -gt 0 ] && VERSIONS="$*" || VERSIONS="5.0.0 2.7.7"
 for version in $VERSIONS; do

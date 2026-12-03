@@ -22,7 +22,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT="${ROOT}/build/catalyst"
+OUT="${ROOT}/build/obj/catalyst"
 APP="${OUT}/LegacyTG.app"
 OBJ="${OUT}/obj"
 DEPLOY_TARGET="14.0"          # AVCaptureDeviceInput is macCatalyst 14.0+

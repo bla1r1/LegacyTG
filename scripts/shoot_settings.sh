@@ -18,7 +18,7 @@ SSH_HOST=itgphone
 SSH_PORT=2222
 SSH_OPTS="-o ConnectTimeout=6 -o BatchMode=yes"
 BUNDLE_ID="org.legacy.itg"
-IPA="$ROOT/build/ipa/LegacyTG-armv7.ipa"
+IPA="$ROOT/build/out/LegacyTG-armv7.ipa"
 
 DO_BUILD=1
 THEMES="day night"
@@ -93,7 +93,7 @@ PAGES=(
 
 if [ "$DO_BUILD" = 1 ]; then
 	say "building"
-	make -C "$ROOT" ipa-armv7 > /tmp/itg-build.log 2>&1 || {
+	"$ROOT/build.sh" ipa-armv7 > /tmp/itg-build.log 2>&1 || {
 		grep -iE "error:" /tmp/itg-build.log | head; exit 1; }
 	grep "machofix:" /tmp/itg-build.log
 	say "installing"

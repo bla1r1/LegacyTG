@@ -58,6 +58,11 @@ vendor/libs/libtgvoip
 /WiFi
 /Retired
 /home
+CLAUDE.md
+GEMINI.md
+.claude/
+__pycache__/
+*.pyc
 /.vscode
 
 # Python cache

@@ -41,8 +41,8 @@ fi
 
 echo "[check_release] selector audit: iOS 7+ guard coverage"
 # All three packages: the entitlement check below reads every IPA.
-make -C "$ROOT" -j8 DEV=0 ipa >/dev/null
-APP="$ROOT/build/armv7/app/LegacyTG.app"
+DEV=0 "$ROOT/build.sh" ipa >/dev/null
+APP="$ROOT/build/obj/armv7/app/LegacyTG.app"
 BIN="$APP/LegacyTG"
 
 DANGEROUS_SELECTORS="
@@ -197,7 +197,7 @@ done
 #    the database key and passcode were never stored. IPA_DIR=<dir> checks
 #    another set of packages.
 # -----------------------------------------------------------------
-IPA_DIR="${IPA_DIR:-$ROOT/build/ipa}"
+IPA_DIR="${IPA_DIR:-$ROOT/build/out}"
 # scripts/gen_api_key.py masks the hash; a plain copy back in a slice means
 # something compiled tg_config.h's TG_API_HASH in directly.
 API_HASH=$(sed -nE 's/^#define[[:space:]]+TG_API_HASH[[:space:]]+"([^"]+)".*/\1/p' "$ROOT/vendor/include/tg_config.h")

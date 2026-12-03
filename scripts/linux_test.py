@@ -4,12 +4,12 @@
 The macOS suite (make -f tests/Makefile test) links AppKit, CoreGraphics and
 VideoToolbox. On Linux, GNUstep (Foundation and AppKit on libobjc2 and
 libdispatch, the cairo backend under Xvfb; scripts/linux_setup.sh builds it
-into build/gnustep) stands in, through the same tests/shim UIKit-to-AppKit
+into build/deps/gnustep) stands in, through the same tests/shim UIKit-to-AppKit
 mapping the Mac run uses. Text is measured by cairo and FreeType rather than
 Core Text, so a test that pins exact point widths can differ by a point.
 
 Every source of the client binary (CLIENT_OBJC_SRCS and helpers in
-tests/Makefile) is compiled once into build/linux-test/obj, again only when it
+tests/Makefile) is compiled once into build/obj/linux-test/obj, again only when it
 or a header it reads changed. Then each test file gets its own binary - a
 main that #imports it, linked with the objects that compiled - and runs. A
 test file that does not compile or link on Linux is reported as such, not
@@ -21,7 +21,7 @@ as a failure; a failing assertion is a failure.
 
 Exit status 1 when an assertion fails or a test file crashes.
 """
-import concurrent.futures, os, re, subprocess, sys
+import concurrent.futures, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -33,17 +33,8 @@ DISPLAY = ':%d' % (90 + os.getpid() % 100)
 
 
 def makefile_list(name):
-    text = open('tests/Makefile').read()
-    m = re.search(r'^%s\s*:=\s*((?:.*\\\n)*.*)$' % name, text, re.M)
-    if not m:
-        return []
-    items = re.split(r'\s+', m.group(1).replace('\\\n', ' ').strip())
-    out = []
-    for item in items:
-        item = item.replace('$(SRC)', 'src').replace('$(TESTS)', 'tests').replace('$(ROOT)/', '')
-        if item and not item.startswith('$('):
-            out.append(item)
-    return out
+    with open('scripts/sources.json') as f:
+        return list(json.load(f).get('tests', {}).get(name, []))
 
 
 def gnustep(flag):
@@ -53,7 +44,7 @@ def gnustep(flag):
 
 def flags():
     objc = [f for f in gnustep('--objc-flags') if f not in ('-MMD', '-MP', '-Wall', '-O2')]
-    inc = ['-Itests/linux', '-Itests/shim', '-Ivendor/include', '-Isrc/Compat', '-Ibuild/linux-check']
+    inc = ['-Itests/linux', '-Itests/shim', '-Ivendor/include', '-Isrc/Compat', '-Ibuild/obj/linux-check']
     for d, _, _ in os.walk('src'):
         inc.append('-I' + d)
     inc += ['-Ithird_party', '-Ithird_party/nanosvg', '-Ivendor/libs', '-Ithird_party/libtgvoip', '-Itests']
@@ -100,17 +91,17 @@ def main():
         if a.startswith('-j'):
             jobs = int(a[2:] or jobs)
     if not os.path.exists(os.path.join(PREFIX, 'lib', 'libgnustep-base.so')):
-        sys.exit('no GNUstep in build/gnustep: run scripts/linux_setup.sh')
+        sys.exit('no GNUstep in build/deps/gnustep: run scripts/linux_setup.sh')
     # tg_config.h is private. Without it the example's values stand in, and
     # tg_api_key.h is generated from them as the Makefile does, so the key
     # round-trip test checks two files that agree.
     if not os.path.exists('vendor/include/tg_config.h'):
-        os.makedirs('build/linux-check', exist_ok=True)
-        config = 'build/linux-check/tg_config.h'
+        os.makedirs('build/obj/linux-check', exist_ok=True)
+        config = 'build/obj/linux-check/tg_config.h'
         example = open('vendor/include/tg_config.h.example').read()
         if not os.path.exists(config) or open(config).read() != example:
             open(config, 'w').write(example)
-        key = 'build/linux-check/tg_api_key.h'
+        key = 'build/obj/linux-check/tg_api_key.h'
         if not os.path.exists(key) or os.path.getmtime(key) < os.path.getmtime(config) \
                 or 'kTGApiIdMasked = 0,' in open(key).read():
             subprocess.check_call([sys.executable, 'scripts/gen_api_key.py', config, key])

@@ -26,14 +26,14 @@ done
 [ -n "$NAME" ] || { echo "usage: scripts/devcall.sh [--no-build] [--seconds N] [--udid UDID] NAME"; exit 2; }
 UOPT=${UDID:+-u $UDID}
 SSH="ssh -o ConnectTimeout=8 -o BatchMode=yes itgphone"
-LOG="$ROOT/build/devlogs/devcall-$(date +%Y%m%d-%H%M%S).log"
-BIN="$ROOT/build/armv7/app-dev/LegacyTG.app/LegacyTG"
-mkdir -p "$ROOT/build/devlogs"
+LOG="$ROOT/build/logs/devlogs/devcall-$(date +%Y%m%d-%H%M%S).log"
+BIN="$ROOT/build/obj/armv7/app-dev/LegacyTG.app/LegacyTG"
+mkdir -p "$ROOT/build/logs/devlogs"
 
 if [ "$BUILD" = 1 ]; then
-	echo "[+] make DEV=1 ipa-armv7"
-	make -C "$ROOT" -j"$(sysctl -n hw.logicalcpu)" DEV=1 ipa-armv7 > "$ROOT/build/devcall-build.log" 2>&1 ||
-		{ grep -m5 'error:' "$ROOT/build/devcall-build.log"; exit 1; }
+	echo "[+] build.sh ipa-armv7 --dev"
+	DEV=1 "$ROOT/build.sh" ipa-armv7 > "$ROOT/build/logs/devcall-build.log" 2>&1 ||
+		{ grep -m5 'error:' "$ROOT/build/logs/devcall-build.log"; exit 1; }
 fi
 
 if ! timeout 12 $SSH true 2>/dev/null; then

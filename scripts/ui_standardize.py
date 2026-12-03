@@ -650,24 +650,29 @@ def update_tgui_and_makefile(root_dir):
                 f.write("\n".join(inserts) + "\n" + content)
             print("Updated TGUI.h")
 
-    makefile = os.path.join(root_dir, "Makefile")
-    if os.path.exists(makefile):
-        with open(makefile, "r") as f:
-            mcontent = f.read()
-        needle = "\tsrc/UI/Controllers/TGListViewController.m \\\n"
-        if needle in mcontent:
+    sources_json = os.path.join(root_dir, "scripts", "sources.json")
+    if os.path.exists(sources_json):
+        import json
+        with open(sources_json, "r") as f:
+            sdata = json.load(f)
+        app_m = sdata.get("app", {}).get("APP_SRC_M", [])
+        needle = "src/UI/Controllers/TGListViewController.m"
+        if needle in app_m:
             new_objs = [
-                "\tsrc/UI/Controllers/TGViewController.m \\\n",
-                "\tsrc/UI/Controllers/TGTableViewController.m \\\n",
-                "\tsrc/UI/Controls/TGTableViewCell.m \\\n",
-                "\tsrc/UI/Controllers/TGFormViewController.m \\\n",
+                "src/UI/Controllers/TGViewController.m",
+                "src/UI/Controllers/TGTableViewController.m",
+                "src/UI/Controls/TGTableViewCell.m",
+                "src/UI/Controllers/TGFormViewController.m",
             ]
-            add_str = "".join([o for o in new_objs if o not in mcontent])
-            if add_str:
-                mcontent = mcontent.replace(needle, needle + add_str)
-                with open(makefile, "w") as f:
-                    f.write(mcontent)
-                print("Updated Makefile")
+            to_add = [o for o in new_objs if o not in app_m]
+            if to_add:
+                idx = app_m.index(needle) + 1
+                app_m[idx:idx] = to_add
+                sdata["app"]["APP_SRC_M"] = app_m
+                with open(sources_json, "w") as f:
+                    json.dump(sdata, f, indent=2)
+                    f.write("\n")
+                print("Updated sources.json")
 
 
 def refactor_controller(header_path, impl_path):

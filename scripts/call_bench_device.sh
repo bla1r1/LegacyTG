@@ -11,7 +11,7 @@ VERSION="${1:-5.0.0}"
 SECONDS_LONG="${2:-20}"
 PORT=47300
 HOST_DEV="${CALL_BENCH_DEVICE:-itgphone}"
-LOGS="$ROOT/build/call_bench"
+LOGS="$ROOT/build/logs/call_bench"
 mkdir -p "$LOGS"
 KEY=$(openssl rand -hex 256)
 TAG=$(openssl rand -hex 16)

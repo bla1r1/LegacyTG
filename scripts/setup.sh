@@ -4,7 +4,7 @@
 #   scripts/setup.sh            everything (cold: ~1 h, mostly TDLib; reruns skip what is done)
 #   scripts/setup.sh --no-emu   without the iPhone 4 emulator
 #
-# Then: make -j8 ipa-armv7, make -j8 -f tests/Makefile test, scripts/emu.sh test.
+# Then: ./build.sh ipa-armv7, ./build.sh test, scripts/emu.sh test.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -35,7 +35,7 @@ scripts/build_all.sh --deps
 
 echo "[+] host tests"
 mkdir -p build/logs   # build_all.sh makes it only when a step actually runs
-make -j"$(sysctl -n hw.logicalcpu)" -f tests/Makefile test > build/logs/setup-tests.log 2>&1 ||
+"$ROOT/build.sh" test > build/logs/setup-tests.log 2>&1 ||
 	{ grep -E '^not ok' build/logs/setup-tests.log | head; die "host tests failed, build/logs/setup-tests.log"; }
 grep -E '^# [0-9]+ passed' build/logs/setup-tests.log
 
@@ -44,4 +44,4 @@ if [ "${1:-}" != "--no-emu" ]; then
 	if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then scripts/emu.sh setup
 	else echo "[!] emulator skipped: it builds on Apple Silicon only"; fi
 fi
-echo "[+] ready: make -j8 ipa-armv7 / make -j8 DEV=1 / scripts/emu.sh test"
+echo "[+] ready: ./build.sh ipa-armv7 / ./build.sh ipa-armv7 --dev / scripts/emu.sh test"

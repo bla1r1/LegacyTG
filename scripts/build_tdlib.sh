@@ -17,8 +17,8 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TDLIB_SRC="${ROOT_DIR}/tdlib/td"
-TDLIB_BUILD="${ROOT_DIR}/build/tdlib/build"
-TDLIB_INSTALL="${ROOT_DIR}/build/tdlib"
+TDLIB_BUILD="${ROOT_DIR}/build/deps/tdlib/build"
+TDLIB_INSTALL="${ROOT_DIR}/build/deps/tdlib"
 
 # Prefer Xcode SDK over theos SDK (Xcode provides full C++ stdlib headers)
 XCODE_DEV="/Applications/Xcode-beta.app/Contents/Developer"
@@ -29,9 +29,9 @@ if [ -d "${XCODE_DEV}/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk" ]
   CMAKE_CXX_COMPILER="${XCODE_TOOLCHAIN}/clang++"
 else
   # Fall back to theos SDK (requires Xcode or LLVM with full libc++ headers)
-  SDK_PATH="${ROOT_DIR}/build/sdks/iPhoneOS12.4.sdk"
+  SDK_PATH="${ROOT_DIR}/build/deps/sdks/iPhoneOS12.4.sdk"
   if [ ! -d "${SDK_PATH}" ]; then
-    SDK_PATH="${ROOT_DIR}/build/sdks/iPhoneOS9.3.sdk"
+    SDK_PATH="${ROOT_DIR}/build/deps/sdks/iPhoneOS9.3.sdk"
   fi
   CMAKE_C_COMPILER="$(which clang)"
   CMAKE_CXX_COMPILER="$(which clang++)"
@@ -94,8 +94,8 @@ cmake "${TDLIB_SRC}" \
   -DCMAKE_C_FLAGS="-Wno-error" \
   -DOPENSSL_ROOT_DIR="${OPENSSL_ROOT}" \
   -DOPENSSL_INCLUDE_DIR="${ROOT_DIR}/vendor/include" \
-  -DOPENSSL_CRYPTO_LIBRARY="${ROOT_DIR}/build/libs/libcrypto.a" \
-  -DOPENSSL_SSL_LIBRARY="${ROOT_DIR}/build/libs/libssl.a" \
+  -DOPENSSL_CRYPTO_LIBRARY="${ROOT_DIR}/build/deps/libs/libcrypto.a" \
+  -DOPENSSL_SSL_LIBRARY="${ROOT_DIR}/build/deps/libs/libssl.a" \
   -DBUILD_SHARED_LIBS=OFF \
   -DTD_ENABLE_LTO=OFF \
   -DCMAKE_POLICY_DEFAULT_CMP0074=NEW
@@ -109,7 +109,7 @@ cp -rf "${TDLIB_SRC}/td/telegram/"*.h "${TDLIB_INSTALL}/include/td/telegram/" 2>
 cp -rf "${ROOT_DIR}/tdlib/install/include/td/telegram/"*.h "${TDLIB_INSTALL}/include/td/telegram/" 2>/dev/null || true
 find "${TDLIB_BUILD}" -name "*.h" -exec cp {} "${TDLIB_INSTALL}/include/td/telegram/" \; 2>/dev/null || true
 
-# Clean up temporary CMake objects directory to keep build/tdlib clean
+# Clean up temporary CMake objects directory to keep build/deps/tdlib clean
 rm -rf "${TDLIB_BUILD}"
 
 echo ""

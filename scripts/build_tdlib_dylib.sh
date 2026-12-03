@@ -9,7 +9,7 @@
 # Splitting TDLib into its own image keeps each __TEXT under the limit. This is
 # also how TDLib normally ships.
 #
-# Output: build/armv7/tdlib/lib/libtdjson.dylib, install_name set so the app
+# Output: build/deps/armv7/tdlib/lib/libtdjson.dylib, install_name set so the app
 # can carry it inside the bundle.
 #
 # armv7 needs our patches on top of the submodule: scripts/tdlib_patches/*.patch.
@@ -27,9 +27,9 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TDLIB_SRC="${ROOT_DIR}/tdlib/td"
-BUILD_DIR="${ROOT_DIR}/build/tdlib-dylib-armv7"
-SHIP_DIR="${ROOT_DIR}/build/armv7/tdlib/lib"
-OUT_DIR="${ROOT_DIR}/build/armv7/tdlib/candidate"
+BUILD_DIR="${ROOT_DIR}/build/deps/src/tdlib-dylib-armv7"
+SHIP_DIR="${ROOT_DIR}/build/deps/armv7/tdlib/lib"
+OUT_DIR="${ROOT_DIR}/build/deps/armv7/tdlib/candidate"
 PATCH_DIR="${SCRIPT_DIR}/tdlib_patches"
 
 INSTALL=0
@@ -37,7 +37,7 @@ INSTALL=0
 
 XCODE_DEV="/Applications/Xcode-beta.app/Contents/Developer"
 [ -d "${XCODE_DEV}" ] || XCODE_DEV="$(xcode-select -p)"
-SDK_PATH="${ROOT_DIR}/build/sdks/iPhoneOS12.4.sdk"
+SDK_PATH="${ROOT_DIR}/build/deps/sdks/iPhoneOS12.4.sdk"
 [ -d "${SDK_PATH}" ] || SDK_PATH="${XCODE_DEV}/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
 TOOLCHAIN="${XCODE_DEV}/Toolchains/XcodeDefault.xctoolchain/usr/bin"
 
@@ -92,10 +92,10 @@ echo "[+] ios7 compat shims: ${COMPAT_O}"
 
 # scripts/build_openssl.sh gives AES and SHA-256 their assembly: on the iPod touch
 # 4 AES-IGE goes from 11 to 19 MB/s and SHA-256 from 17 to 49 MB/s.
-OPENSSL_LIBS="${ROOT_DIR}/build/armv7/openssl"
+OPENSSL_LIBS="${ROOT_DIR}/build/deps/armv7/openssl"
 OPENSSL_INC="${OPENSSL_LIBS}/include"
 if [ ! -f "${OPENSSL_LIBS}/libcrypto.a" ]; then
-	OPENSSL_LIBS="${ROOT_DIR}/build/armv7/libs"
+	OPENSSL_LIBS="${ROOT_DIR}/build/deps/armv7/libs"
 	OPENSSL_INC="${ROOT_DIR}/include"
 	echo "[!] no assembly OpenSSL, using ${OPENSSL_LIBS}"
 fi
@@ -164,7 +164,7 @@ install_name_tool -id "@executable_path/libtdjson.dylib" "${OUT_DIR}/libtdjson.d
 
 # Same broken armv7 linker, same lost Thumb bits - a dylib full of C++ vtables
 # needs the fixup at least as much as the app does.
-MACHOFIX="${ROOT_DIR}/build/tools/machofix"
+MACHOFIX="${ROOT_DIR}/build/obj/tools/machofix"
 [ -x "${MACHOFIX}" ] || cc -O2 -o "${MACHOFIX}" "${ROOT_DIR}/tools/machofix.c"
 "${MACHOFIX}" "${OUT_DIR}/libtdjson.dylib"
 ldid -S "${OUT_DIR}/libtdjson.dylib" 2>/dev/null || true

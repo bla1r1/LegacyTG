@@ -9,16 +9,16 @@
 # extract the members, thin them to arm64, and libtool them back.
 #
 # Usage: scripts/repack_arm64_libs.sh
-#   Needs build/tdlib/lib/lib*.a (from scripts/build_tdlib.sh) plus
+#   Needs build/deps/tdlib/lib/lib*.a (from scripts/build_tdlib.sh) plus
 #   tdlib/native-build/tdtl/libtdtl.a, and vendor/libs/WebP.framework.
-#   Writes build/arm64/tdlib64/lib*.a and build/arm64/libs/libwebp.a.
+#   Writes build/deps/arm64/tdlib64/lib*.a and build/deps/arm64/libs/libwebp.a.
 set -e
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AR="${AR:-/opt/homebrew/opt/llvm/bin/llvm-ar}"
 LIPO="${LIPO:-/opt/homebrew/opt/llvm/bin/llvm-lipo}"
-OUT="${ROOT_DIR}/build/arm64/tdlib64"
-WOUT="${ROOT_DIR}/build/arm64/libs"
+OUT="${ROOT_DIR}/build/deps/arm64/tdlib64"
+WOUT="${ROOT_DIR}/build/deps/arm64/libs"
 mkdir -p "${OUT}" "${WOUT}"
 
 cd "$(mktemp -d "${TMPDIR:-/tmp}/repack.XXXXXX")"
@@ -58,7 +58,7 @@ extract_occurrences() {
   rm -f "$seen"
 }
 
-for lib in "${ROOT_DIR}/build/tdlib/lib/"lib*.a; do
+for lib in "${ROOT_DIR}/build/deps/tdlib/lib/"lib*.a; do
   name="$(basename "$lib" .a)"; name="${name#lib}"
   rm -rf "$name"
   extract_occurrences "$lib" "$name"

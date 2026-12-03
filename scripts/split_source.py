@@ -260,24 +260,26 @@ def rel(p: str | Path) -> str:
 
 
 def update_refs(old_rel: str, new_paths: list[str], offsets: dict[int, tuple[str, int]]) -> None:
-    """Replace paths in Makefiles/docs and rewrite docs line references."""
+    """Replace paths in sources.json/docs and rewrite docs line references."""
+    import json
     new_paths = [rel(p) for p in new_paths]
-    for name in ("Makefile", "tests/Makefile"):
-        p = ROOT / name
-        if not p.exists():
-            continue
-        src = p.read_text().splitlines()
-        out, changed = [], False
-        for line in src:
-            if old_rel in line:
-                indent = line[:len(line) - len(line.lstrip())]
-                tail = " \\" if line.rstrip().endswith("\\") else ""
-                out.extend(f"{indent}{path}{tail}" for path in new_paths)
-                changed = True
-            else:
-                out.append(line)
+    sj = ROOT / "scripts" / "sources.json"
+    if sj.exists():
+        data = json.loads(sj.read_text())
+        changed = False
+        for sect in data.values():
+            for key, items in sect.items():
+                if old_rel in items:
+                    out = []
+                    for item in items:
+                        if item == old_rel:
+                            out.extend(new_paths)
+                        else:
+                            out.append(item)
+                    sect[key] = list(dict.fromkeys(out))
+                    changed = True
         if changed:
-            p.write_text("\n".join(out) + "\n")
+            sj.write_text(json.dumps(data, indent=2) + "\n")
     doc_old = old_rel[4:] if old_rel.startswith("src/") else old_rel
     for p in (ROOT / "docs").rglob("*.md"):
         t = p.read_text()

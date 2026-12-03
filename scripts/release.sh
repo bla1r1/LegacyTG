@@ -11,7 +11,7 @@
 # notes start "build: N" (the update bot reads it) followed by the version's
 # CHANGELOG.md section, and the deb into the Cydia repository on gh-pages.
 # The Telegram channel post is left to a person: its text is written to
-# build/ipa/telegram-post.txt.
+# build/out/telegram-post.txt.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -39,8 +39,8 @@ git fetch -q origin main gh-pages
 git merge-base --is-ancestor origin/main HEAD || die "main is behind origin/main: pull first"
 ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "tag $TAG exists: bump CFBundleShortVersionString"
 ! gh release view "$TAG" >/dev/null 2>&1 || die "GitHub already has release $TAG"
-NOTES=build/ipa/release-notes.md
-mkdir -p build/ipa
+NOTES=build/out/release-notes.md
+mkdir -p build/out
 { printf 'build: %s\n\n' "$BUILD"
   awk -v head="## $VER ($BUILD)" 'index($0, head) == 1 {on = 1} on && /^## / && index($0, head) != 1 {exit} on' CHANGELOG.md
 } > "$NOTES"
@@ -48,7 +48,7 @@ grep -q "^## $VER ($BUILD)" "$NOTES" || die "CHANGELOG.md has no \"## $VER ($BUI
 
 scripts/build_all.sh
 for f in LegacyTG.ipa LegacyTG-armv7.ipa LegacyTG-arm64.ipa; do
-	v=$(unzip -p "build/ipa/$f" Payload/LegacyTG.app/Info.plist | plutil -extract CFBundleVersion raw -)
+	v=$(unzip -p "build/out/$f" Payload/LegacyTG.app/Info.plist | plutil -extract CFBundleVersion raw -)
 	[ "$v" = "$BUILD" ] || die "$f is build $v, not $BUILD"
 done
 
@@ -61,7 +61,7 @@ if [ "$EMU" = 1 ]; then
 fi
 
 scripts/build_deb.sh
-DEB=build/ipa/org.legacy.itg_${VER}-${BUILD}_iphoneos-arm.deb
+DEB=build/out/org.legacy.itg_${VER}-${BUILD}_iphoneos-arm.deb
 [ -f "$DEB" ] || die "no $DEB"
 
 echo
@@ -79,7 +79,7 @@ fi
 
 git tag "$TAG"
 git push origin main "refs/tags/$TAG"
-gh release create "$TAG" build/ipa/LegacyTG.ipa build/ipa/SHA256SUMS \
+gh release create "$TAG" build/out/LegacyTG.ipa build/out/SHA256SUMS \
 	--title "LegacyTG v$VER" --notes-file "$NOTES" --target main
 URL=$(gh release view "$TAG" --json url --jq .url)
 
@@ -93,7 +93,7 @@ git -C "$WT" commit -q -m "cydia: $VER ($BUILD)"
 git -C "$WT" push -q origin HEAD:gh-pages
 git worktree remove "$WT"
 
-POST=build/ipa/telegram-post.txt
+POST=build/out/telegram-post.txt
 { echo "LegacyTG $VER"
   echo
   sed -n '/^- /p' "$NOTES" | tr -d '`'
@@ -101,4 +101,4 @@ POST=build/ipa/telegram-post.txt
   echo "$URL"
 } > "$POST"
 echo "[+] published: $URL"
-echo "[+] channel post: $POST, the IPA to attach: build/ipa/LegacyTG.ipa"
+echo "[+] channel post: $POST, the IPA to attach: build/out/LegacyTG.ipa"

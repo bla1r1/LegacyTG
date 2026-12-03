@@ -11,7 +11,7 @@
 #                                  DEV build, then one boot per [section] of FILE (default
 #                                  scripts/walk/emu_screens.txt) that opens each step's
 #                                  itglegacy:// routes and shoots it; PNGs in
-#                                  build/devlogs/emuwalk-<stamp>/<section>/ (~4 min a section)
+#                                  build/logs/devlogs/emuwalk-<stamp>/<section>/ (~4 min a section)
 #
 # Covers the Vintage tier only (armv7, iOS 6): no arm64, no iOS 8-12, no timing. It does not
 # replace the real-device check. Never kill a running session: the NAND is left dirty and the
@@ -227,11 +227,11 @@ walk_() {
 	[ -f "$file" ] || die "no walk file $file"
 	local id; id=$(dev_id); [ -n "$id" ] || die "no usable device: scripts/emu.sh prepare"
 	local planner=$ROOT/scripts/walk/emu_walk.py dest
-	dest=$ROOT/build/devlogs/emuwalk-$(date +%Y%m%d-%H%M%S)
-	echo "[+] make DEV=1 ipa-armv7"
-	make -C "$ROOT" -j"$(sysctl -n hw.logicalcpu)" DEV=1 ipa-armv7 > "$ROOT/build/emu-ipa.log" 2>&1 ||
-		{ grep -m5 'error:' "$ROOT/build/emu-ipa.log"; die "build failed, build/emu-ipa.log"; }
-	local ipa=$ROOT/build/ipa/LegacyTG-armv7-dev.ipa sec secs want failed=
+	dest=$ROOT/build/logs/devlogs/emuwalk-$(date +%Y%m%d-%H%M%S)
+	echo "[+] build.sh ipa-armv7 --dev"
+	DEV=1 "$ROOT/build.sh" ipa-armv7 > "$ROOT/build/logs/emu-ipa.log" 2>&1 ||
+		{ grep -m5 'error:' "$ROOT/build/logs/emu-ipa.log"; die "build failed, build/logs/emu-ipa.log"; }
+	local ipa=$ROOT/build/out/LegacyTG-armv7-dev.ipa sec secs want failed=
 	for sec in $(python3 -I "$planner" sections "$file"); do
 		if [ $# -gt 0 ]; then want=; for w in "$@"; do [ "$w" = "$sec" ] && want=1; done; [ -n "$want" ] || continue; fi
 		mkdir -p "$OUT" "$dest/$sec"; rm -rf "$OUT/crashes" "$OUT"/shot-* "$OUT"/*.bmp "$OUT/run.log" "$OUT/syslog.txt" "$OUT/.ended" "$OUT/stage"
@@ -275,12 +275,12 @@ setup)     build; [ -n "$(env_; dev_id)" ] || prepare; echo "[+] emulator ready:
 prepare)   prepare ;;
 install)   [ -f "${2:-}" ] || die "usage: scripts/emu.sh install App.ipa"; install_ "$2" ;;
 open)      open_ "${2:-240}"; report ;;
-test)      echo "[+] make ipa-armv7"; make -C "$ROOT" -j"$(sysctl -n hw.logicalcpu)" ipa-armv7 > "$ROOT/build/emu-ipa.log" 2>&1 ||
-		{ grep -m5 'error:' "$ROOT/build/emu-ipa.log"; die "build failed, build/emu-ipa.log"; }
-	   install_ "$ROOT/build/ipa/LegacyTG-armv7.ipa"; open_ "${2:-240}"; report ;;
-test-fast) echo "[+] make ipa-armv7"; make -C "$ROOT" -j"$(sysctl -n hw.logicalcpu)" ipa-armv7 > "$ROOT/build/emu-ipa.log" 2>&1 ||
-		{ grep -m5 'error:' "$ROOT/build/emu-ipa.log"; die "build failed, build/emu-ipa.log"; }
-	   fast_test_ "$ROOT/build/ipa/LegacyTG-armv7.ipa" "${2:-118}"; report ;;
+test)      echo "[+] build.sh ipa-armv7"; "$ROOT/build.sh" ipa-armv7 > "$ROOT/build/logs/emu-ipa.log" 2>&1 ||
+		{ grep -m5 'error:' "$ROOT/build/logs/emu-ipa.log"; die "build failed, build/logs/emu-ipa.log"; }
+	   install_ "$ROOT/build/out/LegacyTG-armv7.ipa"; open_ "${2:-240}"; report ;;
+test-fast) echo "[+] build.sh ipa-armv7"; "$ROOT/build.sh" ipa-armv7 > "$ROOT/build/logs/emu-ipa.log" 2>&1 ||
+		{ grep -m5 'error:' "$ROOT/build/logs/emu-ipa.log"; die "build failed, build/logs/emu-ipa.log"; }
+	   fast_test_ "$ROOT/build/out/LegacyTG-armv7.ipa" "${2:-118}"; report ;;
 gui)       env_; lighttouch ;;
 walk)      shift; walk_ "$@" ;;
 *)         sed -n 2,19p "$0"; exit 2 ;;
