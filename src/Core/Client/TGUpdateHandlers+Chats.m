@@ -9,7 +9,6 @@
 #import "TGTransport.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
-#import "TGJson.h"
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
@@ -21,6 +20,14 @@
 @end
 
 @implementation TGUpdateHandlers (Chats)
+
+- (void)applyUnreadMessageCount:(NSInteger)count isMainList:(BOOL)mainList {
+	if (!mainList)
+		return;
+	[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGUnreadTotalChangedNotification object:self
+						userInfo:@{@"count" : @(count)}];
+}
 
 - (BOOL)handleChatsUpdates:(NSString *)type kind:(TGUpdateType)kind obj:(NSDictionary *)obj {
 	switch (kind){
@@ -136,11 +143,7 @@
 		BOOL mainList = !list || [list isKindOfClass:[NSNull class]];
 		if (!mainList && [list isKindOfClass:NSDictionary.class])
 			mainList = [list[@"@type"] isEqualToString:@"chatListMain"];
-		if (!mainList)
-			return YES;
-		[[NSNotificationCenter defaultCenter]
-				postNotificationName:TGUnreadTotalChangedNotification object:self
-							userInfo:@{@"count" : obj[@"unread_unmuted_count"] ?: @0}];
+		[self applyUnreadMessageCount:[obj[@"unread_unmuted_count"] integerValue] isMainList:mainList];
 		return YES;
 	}
 	case TGUpdateSavedMessagesTopic:
@@ -194,6 +197,423 @@
 		break;
 	}
 	return NO;
+}
+
+- (NSMutableDictionary *)ensureChatRowForId:(int64_t)chatId {
+	if (chatId == 0)
+		return nil;
+	NSNumber *key = @(chatId);
+	NSMutableDictionary *info = self.client.chatsById[key];
+	if (!info) {
+		info = [NSMutableDictionary dictionary];
+		info[@"id"] = key;
+		self.client.chatsById[key] = info;
+	}
+	return info;
+}
+
+- (void)finishChatRowUpdate:(int64_t)chatId {
+	if (chatId == 0)
+		return;
+	if (self.client.updateCoalescer) {
+		[self.client.updateCoalescer markChatDirty:chatId];
+		[self.client.updateCoalescer markOrderDirty];
+	}
+	[self.client rebuildChats];
+}
+
+- (BOOL)handleNativeChatsEvent:(TGNativeTypeId)typeId data:(const void *)data {
+	switch (typeId) {
+	case TG_TYPE_updateChatTitle: {
+		const TGNative_updateChatTitle *u = (const TGNative_updateChatTitle *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info && u->title)
+			info[@"title"] = @(u->title);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatPhoto: {
+		const TGNative_updateChatPhoto *u = (const TGNative_updateChatPhoto *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->photo.small.id > 0)
+				info[@"photoFileId"] = @(u->photo.small.id);
+			else
+				[info removeObjectForKey:@"photoFileId"];
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatIsMarkedAsUnread: {
+		const TGNative_updateChatIsMarkedAsUnread *u = (const TGNative_updateChatIsMarkedAsUnread *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"markedUnread"] = @(u->is_marked_as_unread != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatReadInbox: {
+		const TGNative_updateChatReadInbox *u = (const TGNative_updateChatReadInbox *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			info[@"unread"] = @(u->unread_count);
+			info[@"readInbox"] = @(u->last_read_inbox_message_id);
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatReadOutbox: {
+		const TGNative_updateChatReadOutbox *u = (const TGNative_updateChatReadOutbox *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"readOutbox"] = @(u->last_read_outbox_message_id);
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGChatReadOutboxChangedNotification
+							  object:self.client
+							userInfo:@{@"chatId" : @(u->chat_id)}];
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatPosition: {
+		const TGNative_updateChatPosition *u = (const TGNative_updateChatPosition *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->position.list.type_id == TG_TYPE_chatListArchive) {
+				info[@"archiveOrder"] = @(u->position.order);
+			} else if (u->position.list.type_id == TG_TYPE_chatListMain) {
+				info[@"order"] = @(u->position.order);
+				info[@"isPinned"] = @(u->position.is_pinned != 0);
+				info[@"archiveOrder"] = @0;
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatRemovedFromList: {
+		const TGNative_updateChatRemovedFromList *u = (const TGNative_updateChatRemovedFromList *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->chat_list.type_id == TG_TYPE_chatListArchive)
+				info[@"archiveOrder"] = @0;
+			else if (u->chat_list.type_id == TG_TYPE_chatListMain)
+				info[@"order"] = @0;
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatAddedToList: {
+		const TGNative_updateChatAddedToList *u = (const TGNative_updateChatAddedToList *)data;
+		[self ensureChatRowForId:u->chat_id];
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatUnreadMentionCount: {
+		const TGNative_updateChatUnreadMentionCount *u = (const TGNative_updateChatUnreadMentionCount *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"unreadMentions"] = @(u->unread_mention_count);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatUnreadReactionCount: {
+		const TGNative_updateChatUnreadReactionCount *u = (const TGNative_updateChatUnreadReactionCount *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"unreadReactions"] = @(u->unread_reaction_count);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatUnreadPollVoteCount: {
+		const TGNative_updateChatUnreadPollVoteCount *u = (const TGNative_updateChatUnreadPollVoteCount *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"unreadPollVotes"] = @(u->unread_poll_vote_count);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatMessageAutoDeleteTime: {
+		const TGNative_updateChatMessageAutoDeleteTime *u = (const TGNative_updateChatMessageAutoDeleteTime *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"autoDeleteTime"] = @(u->message_auto_delete_time);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatOnlineMemberCount: {
+		const TGNative_updateChatOnlineMemberCount *u = (const TGNative_updateChatOnlineMemberCount *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"onlineMembers"] = @(u->online_member_count);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatHasProtectedContent: {
+		const TGNative_updateChatHasProtectedContent *u = (const TGNative_updateChatHasProtectedContent *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"hasProtectedContent"] = @(u->has_protected_content != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatHasScheduledMessages: {
+		const TGNative_updateChatHasScheduledMessages *u = (const TGNative_updateChatHasScheduledMessages *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"hasScheduledMessages"] = @(u->has_scheduled_messages != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatViewAsTopics: {
+		const TGNative_updateChatViewAsTopics *u = (const TGNative_updateChatViewAsTopics *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"viewAsTopics"] = @(u->view_as_topics != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatIsTranslatable: {
+		const TGNative_updateChatIsTranslatable *u = (const TGNative_updateChatIsTranslatable *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"isTranslatable"] = @(u->is_translatable != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatHasWelcomeMessages: {
+		const TGNative_updateChatHasWelcomeMessages *u = (const TGNative_updateChatHasWelcomeMessages *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"hasWelcomeMessages"] = @(u->has_welcome_messages != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateMessageReaction: {
+		const TGNative_updateMessageReaction *u = (const TGNative_updateMessageReaction *)data;
+		if (self.client.updateCoalescer)
+			[self.client.updateCoalescer markMessageDirty:u->message_id inChat:u->chat_id];
+		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateMessageReactions: {
+		const TGNative_updateMessageReactions *u = (const TGNative_updateMessageReactions *)data;
+		if (self.client.updateCoalescer)
+			[self.client.updateCoalescer markMessageDirty:u->message_id inChat:u->chat_id];
+		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateMessageLiveLocationViewed: {
+		const TGNative_updateMessageLiveLocationViewed *u =
+				(const TGNative_updateMessageLiveLocationViewed *)data;
+		if (self.client.updateCoalescer)
+			[self.client.updateCoalescer markMessageDirty:u->message_id inChat:u->chat_id];
+		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateAnimatedEmojiMessageClicked: {
+		const TGNative_updateAnimatedEmojiMessageClicked *u =
+				(const TGNative_updateAnimatedEmojiMessageClicked *)data;
+		if (self.client.updateCoalescer)
+			[self.client.updateCoalescer markMessageDirty:u->message_id inChat:u->chat_id];
+		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateActiveLiveLocationMessages: {
+		const TGNative_updateActiveLiveLocationMessages *u =
+				(const TGNative_updateActiveLiveLocationMessages *)data;
+		for (size_t i = 0; i < u->messages_count; ++i) {
+			if (self.client.updateCoalescer)
+				[self.client.updateCoalescer markMessageDirty:u->messages[i].id
+													   inChat:u->messages[i].chat_id];
+		}
+		return YES;
+	}
+	case TG_TYPE_updateChatAccentColors: {
+		const TGNative_updateChatAccentColors *u = (const TGNative_updateChatAccentColors *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"accentColorId"] = @(u->accent_color_id);
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatNotificationSettings: {
+		const TGNative_updateChatNotificationSettings *u =
+				(const TGNative_updateChatNotificationSettings *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"isMuted"] = @(u->notification_settings.mute_for > 0);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatBlockList: {
+		const TGNative_updateChatBlockList *u = (const TGNative_updateChatBlockList *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->block_list.type_id == TG_TYPE_blockListMain)
+				info[@"blockList"] = @{@"@type" : @"blockListMain"};
+			else if (u->block_list.type_id == TG_TYPE_blockListStories)
+				info[@"blockList"] = @{@"@type" : @"blockListStories"};
+			else
+				[info removeObjectForKey:@"blockList"];
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatVideoChat: {
+		const TGNative_updateChatVideoChat *u = (const TGNative_updateChatVideoChat *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->video_chat.group_call_id > 0) {
+				info[@"videoChat"] = @{
+					@"group_call_id" : @(u->video_chat.group_call_id),
+					@"has_participants" : @(u->video_chat.has_participants != 0),
+				};
+			} else {
+				[info removeObjectForKey:@"videoChat"];
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatPermissions: {
+		const TGNative_updateChatPermissions *u = (const TGNative_updateChatPermissions *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			const TGNative_chatPermissions *p = &u->permissions;
+			info[@"permissions"] = @{
+				@"can_send_basic_messages" : @(p->can_send_basic_messages != 0),
+				@"can_send_audios"         : @(p->can_send_audios != 0),
+				@"can_send_documents"      : @(p->can_send_documents != 0),
+				@"can_send_photos"         : @(p->can_send_photos != 0),
+				@"can_send_videos"         : @(p->can_send_videos != 0),
+				@"can_send_video_notes"    : @(p->can_send_video_notes != 0),
+				@"can_send_voice_notes"    : @(p->can_send_voice_notes != 0),
+				@"can_send_polls"          : @(p->can_send_polls != 0),
+				@"can_send_other_messages" : @(p->can_send_other_messages != 0),
+				@"can_add_link_previews"   : @(p->can_add_link_previews != 0),
+				@"can_change_info"         : @(p->can_change_info != 0),
+				@"can_invite_users"        : @(p->can_invite_users != 0),
+				@"can_pin_messages"        : @(p->can_pin_messages != 0),
+				@"can_create_topics"       : @(p->can_create_topics != 0),
+			};
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatMessageSender: {
+		const TGNative_updateChatMessageSender *u = (const TGNative_updateChatMessageSender *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->message_sender_id.type_id == TG_TYPE_messageSenderUser) {
+				info[@"messageSender"] = @{@"@type" : @"messageSenderUser",
+				                           @"user_id" : @(u->message_sender_id.as.messageSenderUser.user_id)};
+			} else if (u->message_sender_id.type_id == TG_TYPE_messageSenderChat) {
+				info[@"messageSender"] = @{@"@type" : @"messageSenderChat",
+				                           @"chat_id" : @(u->message_sender_id.as.messageSenderChat.chat_id)};
+			} else {
+				[info removeObjectForKey:@"messageSender"];
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatTheme: {
+		const TGNative_updateChatTheme *u = (const TGNative_updateChatTheme *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->theme.type_id == TG_TYPE_chatThemeEmoji && u->theme.as.chatThemeEmoji.name) {
+				info[@"chatTheme"] = @{@"@type" : @"chatThemeEmoji",
+				                       @"name" : @(u->theme.as.chatThemeEmoji.name)};
+			} else if (u->theme.type_id == TG_TYPE_chatThemeGift) {
+				info[@"chatTheme"] = @{@"@type" : @"chatThemeGift"};
+			} else {
+				[info removeObjectForKey:@"chatTheme"];
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatBackground: {
+		const TGNative_updateChatBackground *u = (const TGNative_updateChatBackground *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->background.background.id != 0) {
+				info[@"chatBackground"] = @{@"dark_theme_dimming" : @(u->background.dark_theme_dimming)};
+			} else {
+				[info removeObjectForKey:@"chatBackground"];
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateChatAvailableReactions: {
+		const TGNative_updateChatAvailableReactions *u = (const TGNative_updateChatAvailableReactions *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->available_reactions.type_id == TG_TYPE_chatAvailableReactionsAll) {
+				info[@"availableReactions"] = @{@"@type" : @"chatAvailableReactionsAll",
+				                                @"max_reaction_count" : @(u->available_reactions.as.chatAvailableReactionsAll.max_reaction_count)};
+			} else if (u->available_reactions.type_id == TG_TYPE_chatAvailableReactionsSome) {
+				info[@"availableReactions"] = @{@"@type" : @"chatAvailableReactionsSome",
+				                                @"max_reaction_count" : @(u->available_reactions.as.chatAvailableReactionsSome.max_reaction_count)};
+			} else {
+				[info removeObjectForKey:@"availableReactions"];
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateSavedMessagesTopicCount:
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGSavedTopicsChangedNotification object:self];
+		return YES;
+	default:
+		return NO;
+	}
 }
 
 @end

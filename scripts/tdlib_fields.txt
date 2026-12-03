@@ -23,11 +23,6 @@ skip  -         attachmentMenuBot.macos_icon  macOS icons
 skip  -         attachmentMenuBot.macos_side_menu_icon  macOS icons
 skip  -         attachmentMenuBot.show_disclaimer_in_side_menu  the side menu exists only in official Android and desktop
 skip  -         attachmentMenuBot.show_in_side_menu  the side menu exists only in official Android and desktop
-skip  -         authorizationStateWaitEmailAddress.allow_apple_id  Sign in with Apple and Google need iOS 13 and later
-skip  -         authorizationStateWaitEmailAddress.allow_google_id  Sign in with Apple and Google need iOS 13 and later
-skip  -         authorizationStateWaitEmailCode.allow_apple_id  Sign in with Apple and Google need iOS 13 and later
-skip  -         authorizationStateWaitEmailCode.allow_google_id  Sign in with Apple and Google need iOS 13 and later
-skip  -         authorizationStateWaitPassword.has_passport_data  official's password step does not carry it (AuthorizationUI AuthorizationSequenceController.swift, .passwordEntry(hint, number, code, suggestReset, syncContacts)); nothing warns about Passport data
 skip  -         botInfo.web_app_background_dark_color  Mini Apps open in the system browser; no web view header to colour
 skip  -         botInfo.web_app_background_light_color  Mini Apps open in the system browser; no web view header to colour
 skip  -         botInfo.web_app_header_dark_color  Mini Apps open in the system browser; no web view header to colour
@@ -108,7 +103,6 @@ skip  -         oauthLinkInfo.request_ton_wallet_access  TON Connect and app OAu
 skip  -         oauthLinkInfo.ton_connect_manifest_url  TON Connect and app OAuth are not offered
 skip  -         oauthLinkInfo.ton_proof_payload  TON Connect and app OAuth are not offered
 skip  -         oauthLinkInfo.verified_app_name  TON Connect and app OAuth are not offered
-skip  -         passwordState.has_passport_data  Telegram Passport is not offered
 skip  -         photoSize.progressive_sizes  progressive JPEG sizes; the whole file is decoded
 skip  -         pollMediaVideo.storyboards  scrubbing storyboards are not drawn
 skip  -         premiumPaymentOption.discount_percentage  Premium is bought outside this client
@@ -277,3 +271,22 @@ skip  -         widgetQueryTypeSignData.sign_data  part of a widget query, which
 skip  -         widgetQueryTypeSignData.wallet  part of a widget query, which only bots receive
 skip  -         widgetQueryWallet.public_key  part of a widget query, which only bots receive
 skip  -         widgetQueryWallet.state_init  part of a widget query, which only bots receive
+open  -  chat.text_composition_parameters
+open  -  chatActionBarBotInvite.owner_user_id
+open  -  giftOnChainPurchaseOfferStateCanceled.fine_amount
+open  -  giftOnChainPurchaseOfferStateCanceled.refund_amount
+open  -  giftOnChainPurchaseOfferStateDeclined.refund_amount
+open  -  giftOnChainPurchaseOfferStateExpired.refund_amount
+open  -  giftResaleParameters.is_fixed_on_chain
+open  -  messageTonWalletTransfer.on_ramp_provider_name
+open  -  messageUpgradedGift.mint_date
+open  -  messageUpgradedGiftOnChainPurchaseOffer.fee_basis_points
+open  -  messageUpgradedGiftOnChainPurchaseOffer.is_buyer
+open  -  messageUpgradedGiftOnChainPurchaseOffer.offer_address
+open  -  receivedGift.mint_date
+open  -  textCompositionParameters.fix_text
+open  -  updateChatTextCompositionParameters.text_composition_parameters
+open  -  upgradedGift.fee_basis_points
+open  -  upgradedGift.min_on_chain_purchase_offer_gram_amount
+open  -  upgradedGift.uses_on_chain_resale
+open  -  upgradedGiftValueInfo.min_price

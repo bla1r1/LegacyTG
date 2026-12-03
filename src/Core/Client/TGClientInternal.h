@@ -1,4 +1,5 @@
 #import "TGClient.h"
+#import "TGNativeBridge.h"
 #import "TGUpdateBatcher.hpp"
 #import "TGImageLruCache.h"
 
@@ -216,7 +217,9 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 // Internal methods shared across categories
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *))completion;
 - (void)handleUpdate:(NSDictionary *)obj;
+- (void)handleNativeEvent:(int32_t)typeId requestId:(uint64_t)requestId data:(const void *)data;
 - (void)handleAuthState:(NSDictionary *)state;
+- (void)handleNativeAuthState:(const TGNative_AuthorizationState *)state;
 - (void)applyRuntimeOptions;
 - (void)sendTdlibParameters;
 - (void)flushPendingPhoneNumber;

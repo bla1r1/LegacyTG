@@ -4,7 +4,11 @@
 #import "TGTransport.h"
 #import "TGDevice.h"
 #import "TGGhostMode.h"
+#import "TGNativeDict.h"
+#import "TGNativeFuncPack.h"
+#if TG_DEV
 #import "TGJson.h"
+#endif
 #include <dlfcn.h>
 
 /// Every request in the log is 340 lines at launch, up to 65 a second, each one
@@ -39,14 +43,31 @@ static int64_t TGIdlePollNanoseconds(void) {
 @property (nonatomic, assign) dispatch_semaphore_t outboxSignal;
 #endif
 @property (nonatomic, strong) NSMutableDictionary *pendingRequests;
+@property (nonatomic, strong) NSMutableDictionary *nativeExtraById;
+@property (nonatomic, strong) NSMutableDictionary *nativeCallbacksById;
 @property (nonatomic, assign) unsigned long requestSeq;
+@property (nonatomic, assign) uint64_t nativeRequestSeq;
 @property (nonatomic, assign) void *handle;
-@property (nonatomic, assign) void *client;
-@property (nonatomic, assign) td_send_fn td_send;
-@property (nonatomic, assign) td_recv_fn td_recv;
+@property (nonatomic, assign) int32_t clientId;
+@property (nonatomic, assign) BOOL useNativeBridge;
 @property (nonatomic, assign) td_exec_fn td_exec;
+@property (nonatomic, assign) tg_td_send_fn tg_send;
+@property (nonatomic, assign) tg_td_receive_fn tg_receive;
+@property (nonatomic, assign) tg_td_execute_fn tg_execute;
+@property (nonatomic, assign) tg_td_event_free_fn tg_event_free;
 @property (nonatomic, assign) BOOL available;
 @property (nonatomic, assign) BOOL running;
+@end
+
+@interface TGNativeOutboxEntry : NSObject
+@property (nonatomic, assign) uint64_t requestId;
+@property (nonatomic, assign) int32_t fnId;
+@property (nonatomic, strong) NSData *argsData;
+@property (nonatomic, assign) const void *fnArgs;
+@property (nonatomic, strong) TGNativePackArena *arena;
+@end
+
+@implementation TGNativeOutboxEntry
 @end
 
 @implementation TGTransport
@@ -58,6 +79,8 @@ static int64_t TGIdlePollNanoseconds(void) {
 		transport = [[TGTransport alloc] init];
 		transport.outbox = [NSMutableArray array];
 		transport.pendingRequests = [NSMutableDictionary dictionary];
+		transport.nativeExtraById = [NSMutableDictionary dictionary];
+		transport.nativeCallbacksById = [NSMutableDictionary dictionary];
 		transport.outboxLock = [[NSLock alloc] init];
 		transport.outboxSignal = dispatch_semaphore_create(0);
 	});
@@ -94,22 +117,24 @@ static int64_t TGIdlePollNanoseconds(void) {
 		      (long long)(target / (1024 * 1024)), (long long)(old / (1024 * 1024)));
 	}
 
-	td_create_fn create = dlsym(lookup, "td_json_client_create");
-	td_exec_fn   exec   = dlsym(lookup, "td_json_client_execute");
-	self.td_exec = exec;
-	self.td_send = dlsym(lookup, "td_json_client_send");
-	self.td_recv = dlsym(lookup, "td_json_client_receive");
-	if (!create || !self.td_send || !self.td_recv){
-		NSLog(@"TGClient: missing td_json_client_* symbols");
+	tg_td_create_client_id_fn tgCreate = dlsym(lookup, "tg_td_create_client_id");
+	self.tg_send = dlsym(lookup, "tg_td_send");
+	self.tg_receive = dlsym(lookup, "tg_td_receive");
+	self.tg_execute = dlsym(lookup, "tg_td_execute");
+	self.tg_event_free = dlsym(lookup, "tg_td_event_free");
+	tg_td_set_log_verbosity_fn tgLog = dlsym(lookup, "tg_td_set_log_verbosity");
+
+	if (!tgCreate || !self.tg_send || !self.tg_receive || !self.tg_event_free) {
+		NSLog(@"TGClient: missing tg_td_* symbols");
 		return NO;
 	}
 
-	if (exec)
-		exec(NULL, "{\"@type\":\"setLogVerbosityLevel\",\"new_verbosity_level\":1}");
-
-	self.client = create();
-	if (!self.client){
-		NSLog(@"TGClient: td_json_client_create returned NULL");
+	self.useNativeBridge = YES;
+	if (tgLog)
+		tgLog(1);
+	self.clientId = tgCreate();
+	if (self.clientId <= 0) {
+		NSLog(@"TGClient: tg_td_create_client_id returned %d", self.clientId);
 		return NO;
 	}
 
@@ -117,12 +142,59 @@ static int64_t TGIdlePollNanoseconds(void) {
 	self.running = YES;
 
 	// TDLib runs single-threaded on armv7 (no thread-local storage), so its
-	// scheduler only advances while we are inside td_json_client_receive.
+	// scheduler only advances while we are inside tg_td_receive.
 	// Keep one thread parked in it.
 	[NSThread detachNewThreadSelector:@selector(receiveLoop) toTarget:self withObject:nil];
 
 	NSLog(@"TGClient: started");
 	return YES;
+}
+
+- (void)dispatchNativeEvent:(TGNativeEvent *)ev {
+	if (ev->type_id != 0) {
+		void (^cb)(int32_t, const void *) = nil;
+		NSString *extra = nil;
+		if (ev->request_id != 0) {
+			NSNumber *key = @(ev->request_id);
+			[self.outboxLock lock];
+			cb = self.nativeCallbacksById[key];
+			if (cb) {
+				[self.nativeCallbacksById removeObjectForKey:key];
+			} else {
+				extra = self.nativeExtraById[key];
+				if (extra)
+					[self.nativeExtraById removeObjectForKey:key];
+			}
+			[self.outboxLock unlock];
+		}
+		int32_t typeId = ev->type_id;
+		uint64_t reqId = ev->request_id;
+		const void *data = ev->data;
+		__block TGNativeEvent owned = *ev;
+		memset(ev, 0, sizeof(*ev));
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (cb) {
+				cb(typeId, data);
+			} else if (extra) {
+				NSDictionary *dict = TGNativeObjectToDict((TGNativeTypeId)typeId, data);
+				if (dict) {
+					NSMutableDictionary *mut = [dict mutableCopy];
+					mut[@"@extra"] = extra;
+					if (self.onUpdateBatch)
+						self.onUpdateBatch(@[mut]);
+				} else if (self.onNativeEvent) {
+					self.onNativeEvent(typeId, reqId, data);
+				}
+			} else if (self.onNativeEvent) {
+				self.onNativeEvent(typeId, reqId, data);
+			}
+			if (self.tg_event_free)
+				self.tg_event_free(&owned);
+		});
+		return;
+	}
+	if (self.tg_event_free)
+		self.tg_event_free(ev);
 }
 
 - (void)receiveLoop {
@@ -131,12 +203,8 @@ static int64_t TGIdlePollNanoseconds(void) {
 		@autoreleasepool {
 			[self drainOutbox];
 
-			// The single-threaded client ignores this timeout and comes back at
-			// once, so without the wait this thread spins on the only core. Poll
-			// at 50 Hz: a send cuts the wait short, and a socket is read on the
-			// next round, which is too soon for anyone to notice.
-			const char *res = self.td_recv(self.client, 0.02);
-			if (!res){
+			TGNativeEvent ev;
+			if (!self.tg_receive || !self.tg_receive(0.02, &ev)) {
 				while (dispatch_semaphore_wait(self.outboxSignal, DISPATCH_TIME_NOW) == 0)
 					;
 				dispatch_semaphore_wait(self.outboxSignal,
@@ -144,42 +212,25 @@ static int64_t TGIdlePollNanoseconds(void) {
 				continue;
 			}
 
-			NSMutableArray *batch = [NSMutableArray arrayWithCapacity:32];
+			if (ev.type_id != 0)
+				[self dispatchNativeEvent:&ev];
+			else if (self.tg_event_free)
+				self.tg_event_free(&ev);
 
-			NSError *err = nil;
-			size_t resLen = strlen(res);
-			NSDictionary *obj = TGJsonParseUpdate(res, resLen, &err);
-			if ([obj isKindOfClass:NSDictionary.class]){
-				[batch addObject:obj];
-			} else if (err){
-				NSLog(@"TGClient: bad JSON: %@", err);
-			}
-
-			while (batch.count < 64 && self.running){
-				const char *next = self.td_recv(self.client, 0.002);
-				if (!next)
+			NSUInteger drained = 1;
+			while (drained < 64 && self.running) {
+				TGNativeEvent nextEv;
+				if (!self.tg_receive(0.002, &nextEv))
 					break;
-				size_t nextLen = strlen(next);
-				NSDictionary *nextObj = TGJsonParseUpdate(next, nextLen, nil);
-				if ([nextObj isKindOfClass:NSDictionary.class]){
-					[batch addObject:nextObj];
-				}
-			}
-
-			if (batch.count > 0){
-				NSArray *updates = [batch copy];
-				dispatch_async(dispatch_get_main_queue(), ^{
-					if (self.onUpdateBatch)
-						self.onUpdateBatch(updates);
-				});
+				if (nextEv.type_id != 0)
+					[self dispatchNativeEvent:&nextEv];
+				else if (self.tg_event_free)
+					self.tg_event_free(&nextEv);
+				drained++;
 			}
 		}
 	}
 
-	void (*destroy)(void *) = dlsym(self.handle ?: RTLD_DEFAULT, "td_json_client_destroy");
-	if (destroy && self.client)
-		destroy(self.client);
-	self.client = NULL;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		if (self.onClosed)
 			self.onClosed();
@@ -189,21 +240,39 @@ static int64_t TGIdlePollNanoseconds(void) {
 - (void)send:(NSDictionary *)request {
 	if (TGGhostModeOn() && TGGhostModeBlocks(request))
 		return;
-	NSMutableData *z = TGJsonSerializeForSend(request);
-	if (!z){
+	if (!self.tg_send) {
+#if TG_DEV
+		NSMutableData *z = TGJsonSerializeForSend(request);
+		if (z) {
+			[self.outboxLock lock];
+			[self.outbox addObject:z];
+			[self.outboxLock unlock];
+			dispatch_semaphore_signal(self.outboxSignal);
+		}
+#endif
+		return;
+	}
+	TGNativePackArena *arena = [[TGNativePackArena alloc] init];
+	int32_t fnId = 0;
+	const void *args = NULL;
+	if (!TGNativePackFunctionFromDict(request, &fnId, &args, arena)) {
 		NSLog(@"TGClient: cannot encode %@", request[@"@type"]);
 		return;
 	}
-
+	TGNativeOutboxEntry *entry = [[TGNativeOutboxEntry alloc] init];
+	entry.fnId = fnId;
+	entry.fnArgs = args;
+	entry.arena = arena;
 	[self.outboxLock lock];
-	[self.outbox addObject:z];
+	entry.requestId = ++self.nativeRequestSeq;
+	[self.outbox addObject:entry];
 	[self.outboxLock unlock];
 	dispatch_semaphore_signal(self.outboxSignal);
 }
 
 /// Runs on the receive thread only.
 - (void)drainOutbox {
-	if (!self.available)
+	if (!self.available || !self.tg_send)
 		return;
 
 	NSArray *pending;
@@ -212,11 +281,8 @@ static int64_t TGIdlePollNanoseconds(void) {
 	[self.outbox removeAllObjects];
 	[self.outboxLock unlock];
 
-	for (NSData *d in pending) {
-		if (TGTransportVerboseLog())
-			NSLog(@"TGClient: >>> SEND: %@",
-					[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]);
-		self.td_send(self.client, d.bytes);
+	for (TGNativeOutboxEntry *entry in pending) {
+		self.tg_send(self.clientId, entry.requestId, entry.fnId, entry.fnArgs ?: entry.argsData.bytes);
 	}
 }
 
@@ -237,14 +303,59 @@ static int64_t TGIdlePollNanoseconds(void) {
 			request[@"@type"] ?: @""];
 	self.pendingRequests[extra] = [completion copy];
 
-	NSMutableDictionary *withExtra = [request mutableCopy];
-	withExtra[@"@extra"] = extra;
-	[self send:withExtra];
+	if (!self.tg_send) {
+#if TG_DEV
+		NSMutableDictionary *withExtra = [request mutableCopy];
+		withExtra[@"@extra"] = extra;
+		[self send:withExtra];
+#else
+		[self.pendingRequests removeObjectForKey:extra];
+#endif
+		return;
+	}
+
+	TGNativePackArena *arena = [[TGNativePackArena alloc] init];
+	int32_t fnId = 0;
+	const void *args = NULL;
+	if (!TGNativePackFunctionFromDict(request, &fnId, &args, arena)) {
+		NSLog(@"TGClient: cannot encode %@", request[@"@type"]);
+		[self.pendingRequests removeObjectForKey:extra];
+		return;
+	}
+
+	TGNativeOutboxEntry *entry = [[TGNativeOutboxEntry alloc] init];
+	entry.fnId = fnId;
+	entry.fnArgs = args;
+	entry.arena = arena;
+	[self.outboxLock lock];
+	uint64_t reqId = ++self.nativeRequestSeq;
+	entry.requestId = reqId;
+	self.nativeExtraById[@(reqId)] = extra;
+	[self.outbox addObject:entry];
+	[self.outboxLock unlock];
+	dispatch_semaphore_signal(self.outboxSignal);
+}
+
+- (void)sendNativeFn:(int32_t)fnId bytes:(const void *)bytes length:(size_t)length completion:(void (^)(int32_t, const void *))completion {
+	if (!self.useNativeBridge || !self.tg_send)
+		return;
+	TGNativeOutboxEntry *entry = [[TGNativeOutboxEntry alloc] init];
+	entry.fnId = fnId;
+	if (bytes && length > 0)
+		entry.argsData = [NSData dataWithBytes:bytes length:length];
+	[self.outboxLock lock];
+	uint64_t reqId = ++self.nativeRequestSeq;
+	entry.requestId = reqId;
+	if (completion)
+		self.nativeCallbacksById[@(reqId)] = [completion copy];
+	[self.outbox addObject:entry];
+	[self.outboxLock unlock];
+	dispatch_semaphore_signal(self.outboxSignal);
 }
 
 #if TG_DEV
-- (void)testSetReceive:(td_recv_fn)recv running:(BOOL)running available:(BOOL)available {
-	self.td_recv = recv;
+- (void)testSetNativeReceive:(tg_td_receive_fn)recv running:(BOOL)running available:(BOOL)available {
+	self.tg_receive = recv;
 	self.running = running;
 	self.available = available;
 }
@@ -271,6 +382,9 @@ static int64_t TGIdlePollNanoseconds(void) {
 	self.requestSeq = 0;
 	[self.outboxLock lock];
 	[self.outbox removeAllObjects];
+	[self.nativeExtraById removeAllObjects];
+	[self.nativeCallbacksById removeAllObjects];
+	self.nativeRequestSeq = 0;
 	[self.outboxLock unlock];
 }
 
@@ -289,16 +403,34 @@ static int64_t TGIdlePollNanoseconds(void) {
 }
 
 - (NSDictionary *)executeSynchronously:(NSDictionary *)request {
-	if (!self.td_exec || !request)
+	if (!request)
 		return nil;
-	NSMutableData *json = TGJsonSerializeForSend(request);
-	if (!json.length)
-		return nil;
-	const char *answer = self.td_exec(NULL, (const char *)json.bytes);
-	if (!answer)
-		return nil;
-	id parsed = TGJsonParse(answer, strlen(answer), nil);
-	return [parsed isKindOfClass:NSDictionary.class] ? parsed : nil;
+	if (self.useNativeBridge && self.tg_execute && self.tg_event_free) {
+		TGNativePackArena *arena = [[TGNativePackArena alloc] init];
+		int32_t fnId = 0;
+		const void *args = NULL;
+		if (TGNativePackFunctionFromDict(request, &fnId, &args, arena)) {
+			TGNativeEvent ev;
+			if (!self.tg_execute(fnId, args, &ev))
+				return nil;
+			id parsed = (ev.type_id != 0) ? TGNativeObjectToDict((TGNativeTypeId)ev.type_id, ev.data) : nil;
+			self.tg_event_free(&ev);
+			return [parsed isKindOfClass:NSDictionary.class] ? parsed : nil;
+		}
+	}
+#if TG_DEV
+	if (self.td_exec) {
+		NSMutableData *json = TGJsonSerializeForSend(request);
+		if (!json.length)
+			return nil;
+		const char *answer = self.td_exec(NULL, (const char *)json.bytes);
+		if (!answer)
+			return nil;
+		id parsed = TGJsonParse(answer, strlen(answer), nil);
+		return [parsed isKindOfClass:NSDictionary.class] ? parsed : nil;
+	}
+#endif
+	return nil;
 }
 
 @end

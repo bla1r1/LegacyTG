@@ -1,6 +1,7 @@
 #import "TGClient+ChatMembers.h"
 #import "TGErrorText.h"
 #import "TGClientInternal.h"
+#import "TGTransport.h"
 #import "TGVideoAvatar.h"
 #ifndef typeof
 #define typeof __typeof__
@@ -351,6 +352,13 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 }
 
 - (void)openChat:(int64_t)chatId {
+	TGTransport *transport = [TGTransport shared];
+	if (transport.useNativeBridge) {
+		TGNative_fn_openChat fn = {};
+		fn.chat_id = chatId;
+		[transport sendNativeFn:TG_FN_openChat bytes:&fn length:sizeof(fn) completion:nil];
+		return;
+	}
 	[self send:@{
 		@"@type"   : @"openChat",
 		@"chat_id" : @(chatId),

@@ -9,7 +9,6 @@
 #import "TGTransport.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
-#import "TGJson.h"
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
@@ -351,6 +350,273 @@
 		return YES;
 	}
 	return NO;
+}
+
+- (BOOL)handleNativeAccountEvent:(TGNativeTypeId)typeId data:(const void *)data {
+	switch (typeId) {
+	case TG_TYPE_updateDefaultReactionType: {
+		const TGNative_updateDefaultReactionType *u = (const TGNative_updateDefaultReactionType *)data;
+		if (u->reaction_type.type_id == TG_TYPE_reactionTypeEmoji &&
+		    u->reaction_type.as.reactionTypeEmoji.emoji &&
+		    u->reaction_type.as.reactionTypeEmoji.emoji[0]) {
+			self.client.reactionDefaultEmoji = @(u->reaction_type.as.reactionTypeEmoji.emoji);
+		}
+		return YES;
+	}
+	case TG_TYPE_updateAnimationSearchParameters: {
+		const TGNative_updateAnimationSearchParameters *u =
+				(const TGNative_updateAnimationSearchParameters *)data;
+		if (u->provider && u->provider[0])
+			self.client.gifSearchProvider = @(u->provider);
+		NSMutableArray *emojis = [NSMutableArray arrayWithCapacity:u->emojis_count];
+		for (size_t i = 0; i < u->emojis_count; ++i) {
+			if (u->emojis[i])
+				[emojis addObject:@(u->emojis[i])];
+		}
+		self.client.gifSearchEmojis = emojis;
+		return YES;
+	}
+	case TG_TYPE_updateUserPrivacySettingRules:
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGPrivacyRulesChangedNotification object:self];
+		return YES;
+	case TG_TYPE_updateUnconfirmedSession:
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGSessionsChangedNotification object:self];
+		return YES;
+	case TG_TYPE_updateApplicationVerificationRequired: {
+		const TGNative_updateApplicationVerificationRequired *u =
+				(const TGNative_updateApplicationVerificationRequired *)data;
+		NSString *nonce = (u->nonce && u->nonce[0]) ? @(u->nonce) : @"";
+		[self.client noteApplicationVerificationWithId:u->verification_id nonce:nonce];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGApplicationVerificationRequiredNotification
+							  object:self
+							userInfo:@{@"verificationId" : @(u->verification_id),
+									   @"nonce" : nonce}];
+		return YES;
+	}
+	case TG_TYPE_updateFreezeState: {
+		const TGNative_updateFreezeState *u = (const TGNative_updateFreezeState *)data;
+		self.client.freezeStateValue = @{
+			@"is_frozen"     : @(u->is_frozen != 0),
+			@"freezing_date" : @(u->freezing_date),
+			@"deletion_date" : @(u->deletion_date),
+			@"appeal_link"   : (u->appeal_link && u->appeal_link[0]) ? @(u->appeal_link) : @"",
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccountStatusChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateApplicationRecaptchaVerificationRequired: {
+		const TGNative_updateApplicationRecaptchaVerificationRequired *u =
+				(const TGNative_updateApplicationRecaptchaVerificationRequired *)data;
+		self.client.recaptchaVerificationRequestValue = @{
+			@"verification_id"  : @(u->verification_id),
+			@"action"           : (u->action && u->action[0]) ? @(u->action) : @"",
+			@"recaptcha_key_id" : (u->recaptcha_key_id && u->recaptcha_key_id[0]) ? @(u->recaptcha_key_id) : @"",
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccountStatusChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateUserSubscription: {
+		const TGNative_updateUserSubscription *u = (const TGNative_updateUserSubscription *)data;
+		NSNumber *userId = @(u->user_id);
+		NSMutableDictionary *record = [@{
+			@"payload"           : (u->payload && u->payload[0]) ? @(u->payload) : @"",
+			@"is_canceled"       : @(u->is_canceled != 0),
+			@"is_restored"       : @(u->is_restored != 0),
+			@"is_payment_failed" : @(u->is_payment_failed != 0),
+		} mutableCopy];
+		if (!self.client.userSubscriptionsById)
+			self.client.userSubscriptionsById = [NSMutableDictionary dictionary];
+		self.client.userSubscriptionsById[userId] = record;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccountStatusChangedNotification object:self
+							userInfo:@{@"userId" : userId}];
+		return YES;
+	}
+	case TG_TYPE_updateAvailableMessageEffects: {
+		const TGNative_updateAvailableMessageEffects *u =
+				(const TGNative_updateAvailableMessageEffects *)data;
+		NSMutableArray *rxIds = [NSMutableArray arrayWithCapacity:u->reaction_effect_ids_count];
+		for (size_t i = 0; i < u->reaction_effect_ids_count; ++i)
+			[rxIds addObject:@(u->reaction_effect_ids[i])];
+		NSMutableArray *stIds = [NSMutableArray arrayWithCapacity:u->sticker_effect_ids_count];
+		for (size_t i = 0; i < u->sticker_effect_ids_count; ++i)
+			[stIds addObject:@(u->sticker_effect_ids[i])];
+		self.client.reactionMessageEffectIds = rxIds;
+		self.client.stickerMessageEffectIds = stIds;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGMessageEffectsChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateStopMessageDraft: {
+		const TGNative_updateStopMessageDraft *u = (const TGNative_updateStopMessageDraft *)data;
+		NSNumber *chatId = @(u->chat_id);
+		NSString *previous = self.client.chatsById[chatId][@"draft"];
+		if (![previous isKindOfClass:NSString.class])
+			previous = @"";
+		NSMutableDictionary *row = self.client.chatsById[chatId];
+		if (row) {
+			row[@"draft"] = @"";
+			[self.client markChatRowDirty:u->chat_id];
+		}
+		NSDictionary *state = @{
+			@"chat_id"        : chatId,
+			@"forum_topic_id" : @(u->forum_topic_id),
+			@"draft_id"       : @(u->draft_id),
+			@"draft_text"     : previous,
+		};
+		self.client.stoppedMessageDraftValue = state;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGChatDraftStoppedNotification object:self
+							userInfo:state];
+		return YES;
+	}
+	case TG_TYPE_updateAllowedBotUsernamePremiumSuffixes: {
+		const TGNative_updateAllowedBotUsernamePremiumSuffixes *u =
+				(const TGNative_updateAllowedBotUsernamePremiumSuffixes *)data;
+		NSMutableArray *suffixes = [NSMutableArray arrayWithCapacity:u->suffixes_count];
+		for (size_t i = 0; i < u->suffixes_count; ++i) {
+			if (u->suffixes[i])
+				[suffixes addObject:@(u->suffixes[i])];
+		}
+		self.client.allowedBotUsernameSuffixesValue = suffixes;
+		return YES;
+	}
+	case TG_TYPE_updateServiceNotification: {
+		const TGNative_updateServiceNotification *u = (const TGNative_updateServiceNotification *)data;
+		NSString *text = nil;
+		if (u->content.type_id == TG_TYPE_messageText &&
+		    u->content.as.messageText.text.text &&
+		    u->content.as.messageText.text.text[0]) {
+			text = @(u->content.as.messageText.text.text);
+		} else if (u->type && u->type[0]) {
+			text = @(u->type);
+		}
+		if (text.length) {
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGServiceNotificationReceivedNotification
+								  object:self userInfo:@{@"text" : text}];
+		}
+		return YES;
+	}
+	case TG_TYPE_updateTermsOfService: {
+		const TGNative_updateTermsOfService *u = (const TGNative_updateTermsOfService *)data;
+		if (!u->terms_of_service_id || !u->terms_of_service_id[0])
+			return YES;
+		NSString *termsId = @(u->terms_of_service_id);
+		if (u->terms_of_service.show_popup) {
+			NSString *text = (u->terms_of_service.text.text && u->terms_of_service.text.text[0])
+					? @(u->terms_of_service.text.text) : @"";
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGTermsOfServiceReceivedNotification
+								  object:self
+								userInfo:@{@"id" : termsId,
+										   @"text" : text,
+										   @"minAge" : @(u->terms_of_service.min_user_age)}];
+		} else {
+			[self.client acceptTermsOfService:termsId completion:nil];
+		}
+		return YES;
+	}
+	case TG_TYPE_updateContactCloseBirthdays: {
+		const TGNative_updateContactCloseBirthdays *u =
+				(const TGNative_updateContactCloseBirthdays *)data;
+		NSMutableArray *rows = [NSMutableArray arrayWithCapacity:u->close_birthday_users_count];
+		for (size_t i = 0; i < u->close_birthday_users_count; ++i) {
+			const TGNative_closeBirthdayUser *e = &u->close_birthday_users[i];
+			[rows addObject:@{
+				@"userId" : @(e->user_id),
+				@"day"    : @(e->birthdate.day),
+				@"month"  : @(e->birthdate.month),
+				@"year"   : @(e->birthdate.year),
+			}];
+		}
+		self.client.contactCloseBirthdays = rows;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGContactCloseBirthdaysChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateAccentColors: {
+		const TGNative_updateAccentColors *u = (const TGNative_updateAccentColors *)data;
+		NSMutableArray *ids = [NSMutableArray arrayWithCapacity:u->available_accent_color_ids_count];
+		for (size_t i = 0; i < u->available_accent_color_ids_count; ++i)
+			[ids addObject:@(u->available_accent_color_ids[i])];
+		self.client.accentColorIds = ids;
+		NSMutableArray *colors = [NSMutableArray arrayWithCapacity:u->colors_count];
+		for (size_t i = 0; i < u->colors_count; ++i) {
+			const TGNative_accentColor *c = &u->colors[i];
+			NSMutableArray *light = [NSMutableArray arrayWithCapacity:c->light_theme_colors_count];
+			for (size_t j = 0; j < c->light_theme_colors_count; ++j)
+				[light addObject:@(c->light_theme_colors[j])];
+			NSMutableArray *dark = [NSMutableArray arrayWithCapacity:c->dark_theme_colors_count];
+			for (size_t j = 0; j < c->dark_theme_colors_count; ++j)
+				[dark addObject:@(c->dark_theme_colors[j])];
+			[colors addObject:@{
+				@"id" : @(c->id),
+				@"built_in_accent_color_id" : @(c->built_in_accent_color_id),
+				@"light_theme_colors" : light,
+				@"dark_theme_colors" : dark,
+				@"min_channel_chat_boost_level" : @(c->min_channel_chat_boost_level),
+			}];
+		}
+		self.client.accentColors = colors;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccentColorsChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateProfileAccentColors: {
+		const TGNative_updateProfileAccentColors *u = (const TGNative_updateProfileAccentColors *)data;
+		NSMutableArray *ids = [NSMutableArray arrayWithCapacity:u->available_accent_color_ids_count];
+		for (size_t i = 0; i < u->available_accent_color_ids_count; ++i)
+			[ids addObject:@(u->available_accent_color_ids[i])];
+		self.client.profileAccentColorIds = ids;
+		NSMutableArray *parsed = [NSMutableArray arrayWithCapacity:u->colors_count];
+		for (size_t i = 0; i < u->colors_count; ++i) {
+			const TGNative_profileAccentColor *c = &u->colors[i];
+			NSMutableArray *bg = [NSMutableArray arrayWithCapacity:c->light_theme_colors.background_colors_count];
+			for (size_t j = 0; j < c->light_theme_colors.background_colors_count; ++j)
+				[bg addObject:@(c->light_theme_colors.background_colors[j])];
+			NSMutableArray *st = [NSMutableArray arrayWithCapacity:c->light_theme_colors.story_colors_count];
+			for (size_t j = 0; j < c->light_theme_colors.story_colors_count; ++j)
+				[st addObject:@(c->light_theme_colors.story_colors[j])];
+			[parsed addObject:@{
+				@"id" : @(c->id),
+				@"backgroundColors" : bg,
+				@"storyColors" : st,
+				@"minChannelBoostLevel" : @(c->min_channel_chat_boost_level),
+				@"minSupergroupBoostLevel" : @(c->min_supergroup_chat_boost_level),
+			}];
+		}
+		self.client.profileAccentColors = parsed;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccentColorsChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateAgeVerificationParameters: {
+		const TGNative_updateAgeVerificationParameters *u =
+				(const TGNative_updateAgeVerificationParameters *)data;
+		if (u->parameters.min_age > 0 ||
+		    (u->parameters.verification_bot_username && u->parameters.verification_bot_username[0])) {
+			self.client.ageVerificationParametersValue = @{
+				@"min_age" : @(u->parameters.min_age),
+				@"verification_bot_username" : (u->parameters.verification_bot_username && u->parameters.verification_bot_username[0])
+						? @(u->parameters.verification_bot_username) : @"",
+				@"country" : (u->parameters.country && u->parameters.country[0]) ? @(u->parameters.country) : @"",
+			};
+		} else {
+			self.client.ageVerificationParametersValue = nil;
+		}
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccountStatusChangedNotification object:self];
+		return YES;
+	}
+	default:
+		return NO;
+	}
 }
 
 @end

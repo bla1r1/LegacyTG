@@ -15,7 +15,6 @@ NSString *const TGFileGenerationUpdateNotification = @"TGFileGenerationUpdateNot
 #import "TGTransport.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
-#import "TGJson.h"
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
@@ -71,44 +70,66 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 
 @implementation TGUpdateHandlers (Misc)
 
+- (void)applyFileUpdateId:(NSInteger)fid
+             expectedSize:(double)expected
+      isDownloadingActive:(BOOL)dlActive
+           downloadedSize:(double)got
+   isDownloadingCompleted:(BOOL)dlDone
+                localPath:(NSString *)path
+        isUploadingActive:(BOOL)ulActive
+             uploadedSize:(double)uploaded
+               legacyFile:(NSDictionary *)file {
+	if (self.client.onFileProgress && dlActive){
+		if (expected > 0){
+			float fraction = (float)(got / expected);
+			if (TGProgressWorthTelling(sDownloadMarks, fid, fraction))
+				self.client.onFileProgress(fid, fraction);
+		}
+	}
+	if (ulActive){
+		float fraction = expected > 0 ? (float)(uploaded / expected) : 0.0f;
+		// Nothing below is allocated for a step nobody would see.
+		if (TGProgressWorthTelling(sUploadMarks, fid, fraction)){
+			if (self.client.onFileUploadProgress && expected > 0)
+				self.client.onFileUploadProgress(fid, fraction);
+			NSDictionary *filePayload = file ?: @{
+				@"id" : @(fid),
+				@"expected_size" : @((int64_t)expected),
+				@"remote" : @{
+					@"is_uploading_active" : @YES,
+					@"uploaded_size" : @((int64_t)uploaded)
+				}
+			};
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGFileUploadProgressNotification object:self
+								  userInfo:@{@"fileId" : @(fid), @"file" : filePayload}];
+			if (expected > 0)
+				[self.client noteUploadProgress:fid fraction:fraction];
+		}
+	}
+	if (dlDone && path.length){
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFileDownloadedNotification
+							  object:self
+							userInfo:@{@"fileId" : @(fid), @"path" : path}];
+	}
+}
+
 - (BOOL)handleMiscUpdates:(NSString *)type kind:(TGUpdateType)kind obj:(NSDictionary *)obj {
 	switch (kind){
 	case TGUpdateFile: {
 		NSDictionary *file = obj[@"file"];
-		NSInteger fid = [file[@"id"] integerValue];
 		NSDictionary *local = file[@"local"];
-		if (self.client.onFileProgress && [local[@"is_downloading_active"] boolValue]){
-			double expected = [file[@"expected_size"] doubleValue];
-			double got = [local[@"downloaded_size"] doubleValue];
-			if (expected > 0){
-				float fraction = (float)(got / expected);
-				if (TGProgressWorthTelling(sDownloadMarks, fid, fraction))
-					self.client.onFileProgress(fid, fraction);
-			}
-		}
-		if ([file[@"remote"][@"is_uploading_active"] boolValue]){
-			double expected = [file[@"expected_size"] doubleValue];
-			double uploaded = [file[@"remote"][@"uploaded_size"] doubleValue];
-			float fraction = expected > 0 ? (float)(uploaded / expected) : 0.0f;
-			// Nothing below is allocated for a step nobody would see.
-			if (TGProgressWorthTelling(sUploadMarks, fid, fraction)){
-				if (self.client.onFileUploadProgress && expected > 0)
-					self.client.onFileUploadProgress(fid, fraction);
-				[[NSNotificationCenter defaultCenter]
-						postNotificationName:TGFileUploadProgressNotification object:self
-									  userInfo:@{@"fileId" : @(fid), @"file" : file}];
-				if (expected > 0)
-					[self.client noteUploadProgress:fid fraction:fraction];
-			}
-		}
-		BOOL done = [local[@"is_downloading_completed"] boolValue];
-		NSString *path = local[@"path"];
-		if (done && path.length){
-			[[NSNotificationCenter defaultCenter]
-					postNotificationName:TGFileDownloadedNotification
-								  object:self
-								userInfo:@{@"fileId" : @(fid), @"path" : path}];
-		}
+		NSDictionary *remote = file[@"remote"];
+		[self applyFileUpdateId:[file[@"id"] integerValue]
+		           expectedSize:[file[@"expected_size"] doubleValue]
+		    isDownloadingActive:[local[@"is_downloading_active"] boolValue]
+		         downloadedSize:[local[@"downloaded_size"] doubleValue]
+		 isDownloadingCompleted:[local[@"is_downloading_completed"] boolValue]
+		              localPath:local[@"path"]
+		      isUploadingActive:[remote[@"is_uploading_active"] boolValue]
+		           uploadedSize:[remote[@"uploaded_size"] doubleValue]
+		             legacyFile:file];
 		return YES;
 	}
 
@@ -395,6 +416,287 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 		return YES;
 	}
 	return NO;
+}
+
+- (BOOL)handleNativeMiscEvent:(TGNativeTypeId)typeId data:(const void *)data {
+	switch (typeId) {
+	case TG_TYPE_updateSpeechRecognitionTrial: {
+		const TGNative_updateSpeechRecognitionTrial *u =
+				(const TGNative_updateSpeechRecognitionTrial *)data;
+		self.client.speechTrialLeftValue = @(u->left_count);
+		self.client.speechTrialWeekly = u->weekly_count;
+		self.client.speechTrialResetDate = (double)u->next_reset_date;
+		return YES;
+	}
+	case TG_TYPE_updateChatAction: {
+		const TGNative_updateChatAction *u = (const TGNative_updateChatAction *)data;
+		NSString *phrase = nil;
+		switch (u->action.type_id) {
+		case TG_TYPE_chatActionTyping:
+			phrase = @"typing...";
+			break;
+		case TG_TYPE_chatActionRecordingVoiceNote:
+			phrase = @"recording audio...";
+			break;
+		case TG_TYPE_chatActionRecordingVideoNote:
+		case TG_TYPE_chatActionRecordingVideo:
+			phrase = @"recording video...";
+			break;
+		case TG_TYPE_chatActionUploadingPhoto:
+			phrase = @"sending a photo...";
+			break;
+		case TG_TYPE_chatActionUploadingVideo:
+		case TG_TYPE_chatActionUploadingVoiceNote:
+		case TG_TYPE_chatActionUploadingDocument:
+		case TG_TYPE_chatActionUploadingVideoNote:
+			phrase = @"sending a file...";
+			break;
+		default:
+			break;
+		}
+		int64_t actingChat = u->chat_id;
+		int64_t actor = (u->sender_id.type_id == TG_TYPE_messageSenderUser)
+				? u->sender_id.as.messageSenderUser.user_id : 0;
+		NSMutableDictionary *acting = self.client.chatsById[@(actingChat)];
+		if (phrase && actor && [acting[@"isGroup"] boolValue] &&
+				actor != [self.client.me[@"id"] longLongValue]) {
+			NSString *name = [self.client nameForUserId:actor];
+			if (name.length)
+				phrase = [NSString stringWithFormat:@"%@: %@", name, phrase];
+		}
+		if (acting) {
+			acting[@"action"] = phrase ?: @"";
+			[self.client markChatRowDirty:actingChat];
+		}
+		[self.client tellChat:actingChat action:phrase];
+		return YES;
+	}
+	case TG_TYPE_updateSupergroup: {
+		const TGNative_updateSupergroup *u = (const TGNative_updateSupergroup *)data;
+		NSNumber *groupId = @(u->supergroup.id);
+		BOOL isForum = (u->supergroup.is_forum != 0);
+		NSInteger ringVal = 0;
+		switch (u->supergroup.active_story_state.type_id) {
+		case TG_TYPE_activeStoryStateRead:
+			ringVal = 1;
+			break;
+		case TG_TYPE_activeStoryStateUnread:
+		case TG_TYPE_activeStoryStateLive:
+			ringVal = 2;
+			break;
+		default:
+			break;
+		}
+		NSNumber *ring = @(ringVal);
+		BOOL forumSame = [self.client.forumSupergroups[groupId] boolValue] == isForum &&
+				self.client.forumSupergroups[groupId];
+		self.client.forumSupergroups[groupId] = @(isForum);
+		for (NSMutableDictionary *chat in self.client.chatsById.allValues) {
+			if (![chat[@"supergroupId"] isEqual:groupId])
+				continue;
+			if (forumSame && [chat[@"storyRing"] isEqual:ring])
+				continue;
+			chat[@"isForum"] = @(isForum);
+			chat[@"storyRing"] = ring;
+			[self.client markChatRowDirty:[chat[@"id"] longLongValue]];
+		}
+		return YES;
+	}
+	case TG_TYPE_updateChatFolders: {
+		const TGNative_updateChatFolders *u = (const TGNative_updateChatFolders *)data;
+		NSMutableArray *out = [NSMutableArray arrayWithCapacity:u->chat_folders_count];
+		for (size_t i = 0; i < u->chat_folders_count; ++i) {
+			const TGNative_chatFolderInfo *f = &u->chat_folders[i];
+			NSString *title = (f->name.text.text && f->name.text.text[0]) ? @(f->name.text.text) : @"";
+			[out addObject:@{@"id" : @(f->id), @"title" : title}];
+		}
+		self.client.folders = out;
+		NSLog(@"TGClient: %lu folders", (unsigned long)out.count);
+		[self.client chatsChanged];
+		return YES;
+	}
+	case TG_TYPE_updateUnreadChatCount: {
+		const TGNative_updateUnreadChatCount *u = (const TGNative_updateUnreadChatCount *)data;
+		NSLog(@"TGClient: updateUnreadChatCount total=%d list=%d", u->total_count, u->chat_list.type_id);
+		return YES;
+	}
+	case TG_TYPE_updateFileGenerationStart: {
+		const TGNative_updateFileGenerationStart *u = (const TGNative_updateFileGenerationStart *)data;
+		NSDictionary *upd = @{
+			@"@type" : @"updateFileGenerationStart",
+			@"generation_id" : @(u->generation_id),
+			@"original_path" : (u->original_path && u->original_path[0]) ? @(u->original_path) : @"",
+			@"destination_path" : (u->destination_path && u->destination_path[0]) ? @(u->destination_path) : @"",
+			@"conversion" : (u->conversion && u->conversion[0]) ? @(u->conversion) : @"",
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFileGenerationUpdateNotification object:self
+							userInfo:@{@"update" : upd}];
+		return YES;
+	}
+	case TG_TYPE_updateFileGenerationStop: {
+		const TGNative_updateFileGenerationStop *u = (const TGNative_updateFileGenerationStop *)data;
+		NSDictionary *upd = @{
+			@"@type" : @"updateFileGenerationStop",
+			@"generation_id" : @(u->generation_id),
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFileGenerationUpdateNotification object:self
+							userInfo:@{@"update" : upd}];
+		return YES;
+	}
+	case TG_TYPE_updateStakeDiceState: {
+		const TGNative_updateStakeDiceState *u = (const TGNative_updateStakeDiceState *)data;
+		NSMutableArray *suggested = [NSMutableArray arrayWithCapacity:u->state.suggested_stake_gram_amounts_count];
+		for (size_t i = 0; i < u->state.suggested_stake_gram_amounts_count; ++i)
+			[suggested addObject:@(u->state.suggested_stake_gram_amounts[i])];
+		NSMutableArray *prizes = [NSMutableArray arrayWithCapacity:u->state.prize_per_mille_count];
+		for (size_t i = 0; i < u->state.prize_per_mille_count; ++i)
+			[prizes addObject:@(u->state.prize_per_mille[i])];
+		self.client.stakeDiceStateValue = @{
+			@"stateHash" : (u->state.state_hash && u->state.state_hash[0]) ? @(u->state.state_hash) : @"",
+			@"stakeAmount" : @(u->state.stake_gram_amount),
+			@"suggestedAmounts" : suggested,
+			@"currentStreak" : @(u->state.current_streak),
+			@"prizePerMille" : prizes,
+			@"streakPrizePerMille" : @(u->state.streak_prize_per_mille),
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGStakeDiceStateChangedNotification object:self.client];
+		return YES;
+	}
+	case TG_TYPE_updateTextCompositionStyles: {
+		const TGNative_updateTextCompositionStyles *u = (const TGNative_updateTextCompositionStyles *)data;
+		NSMutableArray *rows = [NSMutableArray arrayWithCapacity:u->styles_count];
+		for (size_t i = 0; i < u->styles_count; ++i) {
+			const TGNative_textCompositionStyle *s = &u->styles[i];
+			[rows addObject:@{
+				@"name" : (s->name && s->name[0]) ? @(s->name) : @"",
+				@"customEmojiId" : @(s->custom_emoji_id),
+				@"title" : (s->title && s->title[0]) ? @(s->title) : @"",
+			}];
+		}
+		self.client.textCompositionStylesValue = rows;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGTextCompositionStylesChangedNotification object:self.client];
+		return YES;
+	}
+	case TG_TYPE_updateGroupCallMessagesDeleted: {
+		const TGNative_updateGroupCallMessagesDeleted *u =
+				(const TGNative_updateGroupCallMessagesDeleted *)data;
+		NSMutableArray *mids = [NSMutableArray arrayWithCapacity:u->message_ids_count];
+		for (size_t i = 0; i < u->message_ids_count; ++i)
+			[mids addObject:@(u->message_ids[i])];
+		NSDictionary *upd = @{
+			@"@type" : @"updateGroupCallMessagesDeleted",
+			@"group_call_id" : @(u->group_call_id),
+			@"message_ids" : mids,
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGCallUpdateNotification object:self
+							userInfo:@{@"update" : upd}];
+		return YES;
+	}
+	case TG_TYPE_updateGroupCallMessageSendFailed: {
+		const TGNative_updateGroupCallMessageSendFailed *u =
+				(const TGNative_updateGroupCallMessageSendFailed *)data;
+		NSDictionary *upd = @{
+			@"@type" : @"updateGroupCallMessageSendFailed",
+			@"group_call_id" : @(u->group_call_id),
+			@"message_id" : @(u->message_id),
+			@"error" : @{
+				@"code" : @(u->error.code),
+				@"message" : (u->error.message && u->error.message[0]) ? @(u->error.message) : @"",
+			},
+		};
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGCallUpdateNotification object:self
+							userInfo:@{@"update" : upd}];
+		return YES;
+	}
+	case TG_TYPE_updateChatEmojiStatus: {
+		const TGNative_updateChatEmojiStatus *u = (const TGNative_updateChatEmojiStatus *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info) {
+			if (u->emoji_status.type.type_id == TG_TYPE_emojiStatusTypeCustomEmoji) {
+				int64_t cid = u->emoji_status.type.as.emojiStatusTypeCustomEmoji.custom_emoji_id;
+				info[@"emojiStatusId"] = @(cid);
+			} else if (u->emoji_status.type.type_id == TG_TYPE_emojiStatusTypeUpgradedGift) {
+				int64_t cid = u->emoji_status.type.as.emojiStatusTypeUpgradedGift.model_custom_emoji_id;
+				info[@"emojiStatusId"] = @(cid);
+			} else {
+				[info removeObjectForKey:@"emojiStatus"];
+				[info removeObjectForKey:@"emojiStatusId"];
+			}
+		}
+		[self finishChatRowUpdate:u->chat_id];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"chat", @"id" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateUserStatus: {
+		const TGNative_updateUserStatus *u = (const TGNative_updateUserStatus *)data;
+		int64_t userId = u->user_id;
+		NSDictionary *cached = self.client.rawUsersById[@(userId)];
+		if (cached) {
+			NSMutableDictionary *cachedUser = [cached mutableCopy];
+			switch (u->status.type_id) {
+			case TG_TYPE_userStatusOnline:
+				cachedUser[@"status"] = @{@"@type" : @"userStatusOnline",
+				                          @"expires" : @(u->status.as.userStatusOnline.expires)};
+				break;
+			case TG_TYPE_userStatusOffline:
+				cachedUser[@"status"] = @{@"@type" : @"userStatusOffline",
+				                          @"was_online" : @(u->status.as.userStatusOffline.was_online)};
+				break;
+			case TG_TYPE_userStatusRecently:
+				cachedUser[@"status"] = @{@"@type" : @"userStatusRecently"};
+				break;
+			case TG_TYPE_userStatusLastWeek:
+				cachedUser[@"status"] = @{@"@type" : @"userStatusLastWeek"};
+				break;
+			case TG_TYPE_userStatusLastMonth:
+				cachedUser[@"status"] = @{@"@type" : @"userStatusLastMonth"};
+				break;
+			default:
+				cachedUser[@"status"] = @{@"@type" : @"userStatusEmpty"};
+				break;
+			}
+			self.client.rawUsersById[@(userId)] = cachedUser;
+		}
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGUserStatusChangedNotification
+							  object:nil
+							userInfo:@{@"userId" : @(userId)}];
+		NSMutableDictionary *chat = self.client.chatsById[@(userId)];
+		if (!chat)
+			return YES;
+		NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+		BOOL online = (u->status.type_id == TG_TYPE_userStatusOnline &&
+		               (double)u->status.as.userStatusOnline.expires > now);
+		NSTimeInterval expires = online ? (double)u->status.as.userStatusOnline.expires : 0;
+		chat[@"onlineUntil"] = @(expires);
+		if (expires > now) {
+			TGClient *client = self.client;
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((expires - now + 1) * NSEC_PER_SEC)),
+					dispatch_get_main_queue(), ^{
+				NSMutableDictionary *row = client.chatsById[@(userId)];
+				if (![row[@"onlineUntil"] isEqual:@(expires)] || ![row[@"isOnline"] boolValue])
+					return;
+				row[@"isOnline"] = @NO;
+				[client markChatRowDirty:userId];
+			});
+		}
+		if ([chat[@"isOnline"] boolValue] == online)
+			return YES;
+		chat[@"isOnline"] = @(online);
+		[self.client markChatRowDirty:userId];
+		return YES;
+	}
+	default:
+		return NO;
+	}
 }
 
 @end

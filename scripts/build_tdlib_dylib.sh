@@ -90,6 +90,22 @@ COMPAT_O="${BUILD_DIR}/ios7_compat.o"
 	-miphoneos-version-min=6.0 -c "${ROOT_DIR}/src/Compat/ios7_compat.c" -o "${COMPAT_O}"
 echo "[+] ios7 compat shims: ${COMPAT_O}"
 
+BRIDGE_PACK_INC="${ROOT_DIR}/src/Core/Client/Bridge/TGNativePack.inc"
+if [ ! -f "${BRIDGE_PACK_INC}" ] || [ "${ROOT_DIR}/scripts/gen_td_bridge.py" -nt "${BRIDGE_PACK_INC}" ] || [ "${TDLIB_SRC}/td/generate/scheme/td_api.tl" -nt "${BRIDGE_PACK_INC}" ]; then
+	python3 "${ROOT_DIR}/scripts/gen_td_bridge.py"
+fi
+
+BRIDGE_O="${BUILD_DIR}/TGNativeBridge.o"
+"${TOOLCHAIN}/clang++" -arch armv7 -mthumb -std=c++17 -DNDEBUG -Wno-error ${OPT_FLAGS} \
+	-isysroot "${SDK_PATH}" -miphoneos-version-min=6.0 ${CXX_STDLIB_INC} \
+	-I"${TDLIB_SRC}" -I"${TDLIB_SRC}/td/generate/auto" \
+	-I"${TDLIB_SRC}/tdutils" -I"${BUILD_DIR}/tdutils" -I"${TDLIB_SRC}/tdtl" \
+	-I"${ROOT_DIR}/src/Core/Client/Bridge" \
+	-c "${ROOT_DIR}/src/Core/Client/Bridge/TGNativeBridge.cpp" -o "${BRIDGE_O}"
+echo "[+] native bridge: ${BRIDGE_O}"
+
+BRIDGE_EXPORTS="-Wl,-exported_symbol,_tg_td_create_client_id -Wl,-exported_symbol,_tg_td_send -Wl,-exported_symbol,_tg_td_receive -Wl,-exported_symbol,_tg_td_execute -Wl,-exported_symbol,_tg_td_event_free -Wl,-exported_symbol,_tg_td_set_log_verbosity"
+
 # scripts/build_openssl.sh gives AES and SHA-256 their assembly: on the iPod touch
 # 4 AES-IGE goes from 11 to 19 MB/s and SHA-256 from 17 to 49 MB/s.
 OPENSSL_LIBS="${ROOT_DIR}/build/deps/armv7/openssl"
@@ -141,7 +157,7 @@ cmake "${TDLIB_SRC}" \
 	-DCMAKE_C_FLAGS_MINSIZEREL="-DNDEBUG" \
 	-DCMAKE_CXX_FLAGS_MINSIZEREL="-DNDEBUG" \
 	-DCMAKE_CXX_FLAGS="-Wno-error -mthumb ${OPT_FLAGS} ${CXX_STDLIB_INC}" \
-	-DCMAKE_SHARED_LINKER_FLAGS="-install_name @executable_path/libtdjson.dylib ${COMPAT_O}" \
+	-DCMAKE_SHARED_LINKER_FLAGS="-install_name @executable_path/libtdjson.dylib ${COMPAT_O} ${BRIDGE_O} ${BRIDGE_EXPORTS}" \
 	-DOPENSSL_INCLUDE_DIR="${OPENSSL_INC}" \
 	-DOPENSSL_CRYPTO_LIBRARY="${OPENSSL_LIBS}/libcrypto.a" \
 	-DOPENSSL_SSL_LIBRARY="${OPENSSL_LIBS}/libssl.a" \

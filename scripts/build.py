@@ -10,6 +10,7 @@ Usage:
     python3 build.py --gen-only [--compdb]
 """
 import argparse
+import glob
 import json
 import os
 import platform
@@ -29,9 +30,33 @@ APP_NAME = "LegacyTG"
 HOST_OS = platform.system()
 
 
+def ensure_td_bridge():
+    types_h = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativeTypes.h")
+    gen_py = os.path.join(ROOT, "scripts/gen_td_bridge.py")
+    tl_path = os.path.join(ROOT, "tdlib/td/td/generate/scheme/td_api.tl")
+    need = not os.path.exists(types_h)
+    if not need:
+        out_mtime = os.path.getmtime(types_h)
+        for dep in (gen_py, tl_path):
+            if os.path.exists(dep) and os.path.getmtime(dep) > out_mtime:
+                need = True
+                break
+    if need:
+        subprocess.run([sys.executable, gen_py], check=True)
+
+
 def load_sources():
+    ensure_td_bridge()
     with open(SOURCES_JSON, encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    bridge_m = sorted(
+        os.path.relpath(p, ROOT)
+        for pat in ("src/Core/Client/Bridge/Dict/*.m", "src/Core/Client/Bridge/Pack/*.m")
+        for p in glob.glob(os.path.join(ROOT, pat))
+    )
+    data["app"]["APP_SRC_M"] = list(data["app"]["APP_SRC_M"]) + bridge_m
+    data["tests"]["CLIENT_OBJC_SRCS"] = list(data["tests"]["CLIENT_OBJC_SRCS"]) + bridge_m
+    return data
 
 
 def find_sdk():
@@ -588,12 +613,41 @@ def package_arch(arch, dev=False):
             "-o", bin_path,
         ]
     else:
+        bridge_o = os.path.join(obj_dir, "src/Core/Client/Bridge/TGNativeBridge.o")
+        os.makedirs(os.path.dirname(bridge_o), exist_ok=True)
+        bridge_src = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativeBridge.cpp")
+        if not os.path.exists(bridge_o) or os.path.getmtime(bridge_src) > os.path.getmtime(bridge_o):
+            cxx_cmd = [
+                tc["clangxx"],
+                *target_flags,
+                *tc["ld_flags"],
+                "-std=c++17", "-Os", "-DNDEBUG", "-Wno-error",
+                "-isysroot", sdk_path,
+                "-miphoneos-version-min=6.0",
+                f"-I{ROOT}/tdlib/td",
+                f"-I{ROOT}/tdlib/td/td/generate/auto",
+                f"-I{ROOT}/tdlib/td/tdutils",
+                f"-I{ROOT}/tdlib/td/tdtl",
+                f"-I{ROOT}/src/Core/Client/Bridge",
+                f"-I{DEPS_DIR}/tdlib/include/td/telegram",
+                f"-I{ROOT}/src/Core/Client",
+                "-c", bridge_src, "-o", bridge_o,
+            ]
+            subprocess.run(cxx_cmd, check=True)
         tdlib_keep = [
             "-Wl,-u,_td_json_client_create",
             "-Wl,-u,_td_json_client_send",
             "-Wl,-u,_td_json_client_receive",
             "-Wl,-u,_td_json_client_execute",
             "-Wl,-u,_td_json_client_destroy",
+            "-Wl,-u,_tg_td_create_client_id",
+            "-Wl,-u,_tg_td_send",
+            "-Wl,-u,_tg_td_send_json",
+            "-Wl,-u,_tg_td_receive",
+            "-Wl,-u,_tg_td_execute",
+            "-Wl,-u,_tg_td_execute_json",
+            "-Wl,-u,_tg_td_event_free",
+            "-Wl,-u,_tg_td_set_log_verbosity",
         ]
         tdlib_libs = [
             "-ltdjson_static", "-ltdjson_private", "-ltdclient", "-ltdcore",
@@ -611,6 +665,7 @@ def package_arch(arch, dev=False):
             f"-L{DEPS_DIR}/arm64/tdlib64",
             f"-L{ROOT}/third_party/opus/lib",
             *objs,
+            bridge_o,
             *fw_flags,
             f"-L{DEPS_DIR}/arm64/libs", "-lwebp",
             *tdlib_keep, *tdlib_libs,

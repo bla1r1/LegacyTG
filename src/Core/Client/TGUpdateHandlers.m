@@ -1,6 +1,8 @@
 //
 // TGUpdateHandlers.m - one place for every update* branch.
 //
+#import "TGOptions.h"
+#import "TGNativeDict.h"
 #import "TGUpdateHandlers.h"
 #import "TGErrorText.h"
 #import "TGClient.h"
@@ -9,7 +11,6 @@
 #import "TGTransport.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
-#import "TGJson.h"
 #include "TGUpdateType.h"
 #import "TGOptions.h"
 #import "TGBase64.h"
@@ -120,6 +121,108 @@
 		return;
 	}
 
+}
+
+- (void)handleNativeEvent:(int32_t)typeId requestId:(uint64_t)requestId data:(const void *)data {
+	(void)requestId;
+	if (!data)
+		return;
+	switch ((TGNativeTypeId)typeId) {
+	case TG_TYPE_updateConnectionState: {
+		const TGNative_updateConnectionState *u = (const TGNative_updateConnectionState *)data;
+		TGConnectionState state = TGConnectionStateUnknown;
+		NSString *text = nil;
+		switch (u->state.type_id) {
+		case TG_TYPE_connectionStateWaitingForNetwork:
+			state = TGConnectionStateWaitingForNetwork; text = @"Waiting for network";
+			break;
+		case TG_TYPE_connectionStateConnecting:
+		case TG_TYPE_connectionStateConnectingToProxy:
+			state = TGConnectionStateConnecting; text = @"Connecting";
+			break;
+		case TG_TYPE_connectionStateUpdating:
+			state = TGConnectionStateUpdating; text = @"Updating...";
+			break;
+		case TG_TYPE_connectionStateReady:
+			state = TGConnectionStateReady; text = nil;
+			break;
+		default:
+			break;
+		}
+		[self applyConnectionState:state text:text];
+		break;
+	}
+	case TG_TYPE_updateOption: {
+		const TGNative_updateOption *u = (const TGNative_updateOption *)data;
+		if (!u->name || !u->name[0])
+			break;
+		switch (u->value.type_id) {
+		case TG_TYPE_optionValueBoolean:
+			TGOptionSetBoolean(u->name, u->value.as.optionValueBoolean.value != 0);
+			break;
+		case TG_TYPE_optionValueInteger:
+			TGOptionSetInteger(u->name, u->value.as.optionValueInteger.value);
+			break;
+		case TG_TYPE_optionValueString:
+			TGOptionSetString(u->name, u->value.as.optionValueString.value ?: "");
+			break;
+		default:
+			TGOptionClear(u->name);
+			break;
+		}
+		break;
+	}
+	case TG_TYPE_updateFile: {
+		const TGNative_updateFile *u = (const TGNative_updateFile *)data;
+		const TGNative_file *f = &u->file;
+		NSString *path = (f->local.path && f->local.path[0]) ? @(f->local.path) : nil;
+		[self applyFileUpdateId:f->id
+		           expectedSize:(double)f->expected_size
+		    isDownloadingActive:(f->local.is_downloading_active != 0)
+		         downloadedSize:(double)f->local.downloaded_size
+		 isDownloadingCompleted:(f->local.is_downloading_completed != 0)
+		              localPath:path
+		      isUploadingActive:(f->remote.is_uploading_active != 0)
+		           uploadedSize:(double)f->remote.uploaded_size
+		             legacyFile:nil];
+		break;
+	}
+	case TG_TYPE_updateUnreadMessageCount: {
+		const TGNative_updateUnreadMessageCount *u = (const TGNative_updateUnreadMessageCount *)data;
+		BOOL mainList = (u->chat_list.type_id == TG_TYPE_NONE ||
+		                 u->chat_list.type_id == TG_TYPE_chatListMain);
+		[self applyUnreadMessageCount:u->unread_unmuted_count isMainList:mainList];
+		break;
+	}
+	case TG_TYPE_error: {
+		const TGNative_error *err = (const TGNative_error *)data;
+		NSLog(@"TGClient: <<< ERROR code=%d msg=%s", err->code, err->message ?: "");
+		if (err->code == 404)
+			break;
+		if (self.client.onError && err->message)
+			self.client.onError(@(err->message));
+		break;
+	}
+	default:
+		if ([self handleNativeCoreEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		if ([self handleNativeFilesEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		if ([self handleNativeNotificationsEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		if ([self handleNativeStoriesEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		if ([self handleNativeAccountEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		if ([self handleNativeMiscEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		if ([self handleNativeChatsEvent:(TGNativeTypeId)typeId data:data])
+			return;
+		NSDictionary *dict = TGNativeObjectToDict((TGNativeTypeId)typeId, data);
+		if (dict)
+			[self handleUpdate:dict];
+		break;
+	}
 }
 
 @end

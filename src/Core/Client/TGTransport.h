@@ -2,14 +2,12 @@
 // TGTransport.h - the TDLib runtime: one client, one receive loop, one outbox.
 //
 // Nothing above this file talks to libtdjson. TGClient owns the caches and
-// the update fan-out; this class only carries JSON in and out and matches an
-// answer to the request that asked for it.
+// the update fan-out; this class talks to TDLib over the typed C-ABI bridge
+// and matches each answer to the request that asked for it.
 //
 #import <Foundation/Foundation.h>
+#import "TGNativeBridge.h"
 
-typedef void *(*td_create_fn)(void);
-typedef void  (*td_send_fn)(void *client, const char *request);
-typedef const char *(*td_recv_fn)(void *client, double timeout);
 typedef const char *(*td_exec_fn)(void *client, const char *request);
 
 @interface TGTransport : NSObject
@@ -23,6 +21,9 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 /// Runs on the receive thread only: every parsed object batch is handed to
 /// this block on the main queue.
 @property (nonatomic, copy) void (^onUpdateBatch)(NSArray *batch);
+/// Called on the main queue for typed C-ABI events (type_id != 0) when
+/// TGNativeBridge is active.
+@property (nonatomic, copy) void (^onNativeEvent)(int32_t typeId, uint64_t requestId, const void *data);
 /// Called on the main queue after TDLib closed the client.
 @property (nonatomic, copy) void (^onClosed)(void);
 
@@ -30,6 +31,9 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 - (void)send:(NSDictionary *)request;
 /// Queues a request and keeps its completion until the answer with @extra.
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *))completion;
+/// Queues a typed C-ABI request without JSON/NSDictionary.
+- (void)sendNativeFn:(int32_t)fnId bytes:(const void *)bytes length:(size_t)length completion:(void (^)(int32_t typeId, const void *data))completion;
+@property (nonatomic, readonly) BOOL useNativeBridge;
 /// td_json_client_execute, for the few functions that answer synchronously.
 - (NSDictionary *)executeSynchronously:(NSDictionary *)request;
 
@@ -49,7 +53,7 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 
 #if TG_DEV
 /// Test hook: point the receive loop at a counting reader without TDLib.
-- (void)testSetReceive:(td_recv_fn)recv running:(BOOL)running available:(BOOL)available;
+- (void)testSetNativeReceive:(tg_td_receive_fn)recv running:(BOOL)running available:(BOOL)available;
 - (void)testStop;
 - (void)testSetExecute:(td_exec_fn)exec;
 - (void)testSetAvailable:(BOOL)available;

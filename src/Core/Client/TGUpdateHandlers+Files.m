@@ -9,7 +9,6 @@
 #import "TGTransport.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
-#import "TGJson.h"
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
@@ -20,6 +19,17 @@
 @end
 
 @implementation TGUpdateHandlers (Files)
+
+- (void)applyConnectionState:(TGConnectionState)state text:(NSString *)text {
+	self.client.connectionState = state;
+	if (self.client.onConnectionState)
+		self.client.onConnectionState(state, text);
+	[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGConnectionStateChangedNotification
+						  object:nil
+						userInfo:@{@"state" : @(state),
+								   @"text"  : text ?: @""}];
+}
 
 - (BOOL)handleFilesUpdates:(NSString *)type kind:(TGUpdateType)kind obj:(NSDictionary *)obj {
 	switch (kind){
@@ -109,14 +119,7 @@
 			state = TGConnectionStateReady; text = nil;
 		}
 
-		self.client.connectionState = state;
-		if (self.client.onConnectionState)
-			self.client.onConnectionState(state, text);
-		[[NSNotificationCenter defaultCenter]
-				postNotificationName:TGConnectionStateChangedNotification
-							  object:nil
-							userInfo:@{@"state" : @(state),
-									   @"text"  : text ?: @""}];
+		[self applyConnectionState:state text:text];
 		return YES;
 	}
 	// The state of a secret chat - whether the other device has answered
@@ -155,6 +158,98 @@
 		break;
 	}
 	return NO;
+}
+
+- (BOOL)handleNativeFilesEvent:(TGNativeTypeId)typeId data:(const void *)data {
+	switch (typeId) {
+	case TG_TYPE_updateSpeedLimitNotification: {
+		const TGNative_updateSpeedLimitNotification *u = (const TGNative_updateSpeedLimitNotification *)data;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGSpeedLimitNotification object:self
+							userInfo:@{@"upload" : @(u->is_upload != 0)}];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGDownloadsChangedNotification object:self];
+		return YES;
+	}
+	case TG_TYPE_updateFileAddedToDownloads:
+	case TG_TYPE_updateFileDownload:
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGSpeedLimitNotification object:self
+							userInfo:@{@"upload" : @NO}];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGDownloadsChangedNotification object:self];
+		return YES;
+	case TG_TYPE_updateFileDownloads: {
+		const TGNative_updateFileDownloads *u = (const TGNative_updateFileDownloads *)data;
+		self.client.fileDownloadsTotalSizeValue = u->total_size;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGSpeedLimitNotification object:self
+							userInfo:@{@"upload" : @NO}];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGDownloadsChangedNotification object:self];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:@"TGFileDownloadsUpdatedNotification" object:self
+							userInfo:@{@"totalSize" : @(u->total_size),
+									   @"totalCount" : @(u->total_count),
+									   @"downloadedSize" : @(u->downloaded_size)}];
+		return YES;
+	}
+	case TG_TYPE_updateFileRemovedFromDownloads:
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGDownloadsChangedNotification object:self];
+		return YES;
+	case TG_TYPE_updateUserFullInfo: {
+		const TGNative_updateUserFullInfo *u = (const TGNative_updateUserFullInfo *)data;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"user", @"id" : @(u->user_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateBasicGroup: {
+		const TGNative_updateBasicGroup *u = (const TGNative_updateBasicGroup *)data;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"basicGroup", @"id" : @(u->basic_group.id)}];
+		return YES;
+	}
+	case TG_TYPE_updateBasicGroupFullInfo: {
+		const TGNative_updateBasicGroupFullInfo *u = (const TGNative_updateBasicGroupFullInfo *)data;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"basicGroup", @"id" : @(u->basic_group_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateSupergroupFullInfo: {
+		const TGNative_updateSupergroupFullInfo *u = (const TGNative_updateSupergroupFullInfo *)data;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGFullInfoChangedNotification object:self
+							userInfo:@{@"kind" : @"supergroup", @"id" : @(u->supergroup_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateSecretChat: {
+		const TGNative_updateSecretChat *u = (const TGNative_updateSecretChat *)data;
+		NSString *word = @"unknown";
+		switch (u->secret_chat.state.type_id) {
+		case TG_TYPE_secretChatStatePending: word = @"pending"; break;
+		case TG_TYPE_secretChatStateReady:   word = @"ready"; break;
+		case TG_TYPE_secretChatStateClosed:  word = @"closed"; break;
+		default: break;
+		}
+		[self.client tellSecretChat:(NSInteger)u->secret_chat.id state:word];
+		return YES;
+	}
+	case TG_TYPE_updateNewCallSignalingData: {
+		const TGNative_updateNewCallSignalingData *u =
+				(const TGNative_updateNewCallSignalingData *)data;
+		NSData *sigData = (u->data.data && u->data.len > 0)
+				? [NSData dataWithBytes:u->data.data length:u->data.len]
+				: [NSData data];
+		[[TGCall shared] handleSignalingData:sigData];
+		return YES;
+	}
+	default:
+		return NO;
+	}
 }
 
 @end

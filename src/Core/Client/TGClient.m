@@ -13,7 +13,6 @@
 #import "TGOptions.h"
 #import "TGMessageEntityTools.h"
 #import "TGCall.h"
-#import "TGJson.h"
 #include "TGUpdateType.h"
 #include <dlfcn.h>
 #include "api_id.h"
@@ -316,6 +315,9 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 	transport.onUpdateBatch = ^(NSArray *batch){
 		[[TGUpdateRouter shared] routeBatch:batch];
 	};
+	transport.onNativeEvent = ^(int32_t typeId, uint64_t requestId, const void *data){
+		[weakSelf handleNativeEvent:typeId requestId:requestId data:data];
+	};
 	transport.onClosed = ^{
 		[weakSelf clientClosed];
 	};
@@ -324,12 +326,32 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 
 	// The single-threaded ClientManager creates its scheduler lazily, on the
 	// first request - without this nothing ever runs and no update arrives.
-	[self send:@{@"@type" : @"getAuthorizationState"}];
+	if (transport.useNativeBridge) {
+		TGNative_fn_getAuthorizationState fn = {};
+		[transport sendNativeFn:TG_FN_getAuthorizationState bytes:&fn length:sizeof(fn) completion:nil];
+	} else {
+		[self send:@{@"@type" : @"getAuthorizationState"}];
+	}
 	[self applyRuntimeOptions];
 	return YES;
 }
 
 - (void)applyRuntimeOptions {
+	TGTransport *transport = [TGTransport shared];
+	if (transport.useNativeBridge) {
+		TGNative_fn_setOption opt1 = {};
+		opt1.name = "localization_target";
+		opt1.value.type_id = TG_TYPE_optionValueString;
+		opt1.value.as.optionValueString.value = "ios";
+		[transport sendNativeFn:TG_FN_setOption bytes:&opt1 length:sizeof(opt1) completion:nil];
+
+		TGNative_fn_setOption opt2 = {};
+		opt2.name = "disable_animated_emoji";
+		opt2.value.type_id = TG_TYPE_optionValueBoolean;
+		opt2.value.as.optionValueBoolean.value = ![TGCapabilities customEmojiWanted] ? 1 : 0;
+		[transport sendNativeFn:TG_FN_setOption bytes:&opt2 length:sizeof(opt2) completion:nil];
+		return;
+	}
 	// TDLib refuses every language-pack call until a localization target is
 	// named, and this client's only target is the one iOS packs carry.
 	[self send:@{@"@type" : @"setOption",
@@ -474,6 +496,11 @@ NSDictionary *TGFormattedText(NSString *text) {
 	[[TGUpdateHandlers shared] handleUpdate:obj];
 }
 
+- (void)handleNativeEvent:(int32_t)typeId requestId:(uint64_t)requestId data:(const void *)data {
+	[TGUpdateHandlers shared].client = self;
+	[[TGUpdateHandlers shared] handleNativeEvent:typeId requestId:requestId data:data];
+}
+
 /// With no coalescer the rebuild stays immediate, so nothing silently waits
 /// on a main-queue timer that may never fire.
 - (void)markChatRowDirty:(int64_t)chatId {
@@ -481,6 +508,128 @@ NSDictionary *TGFormattedText(NSString *text) {
 		[self.updateCoalescer markChatDirty:chatId];
 	else
 		[self rebuildChats];
+}
+
+- (void)finishAuthState:(TGAuthState)s {
+	self.authState = s;
+	if (s == TGAuthStateReady){
+		self.readyAt = [NSDate date].timeIntervalSince1970;
+		[self loadChats];
+		if ([TGTransport shared].useNativeBridge) {
+			TGNative_fn_getMe gm = {};
+			[[TGTransport shared] sendNativeFn:TG_FN_getMe bytes:&gm length:sizeof(gm) completion:nil];
+		} else {
+			[self send:@{@"@type" : @"getMe"}];
+		}
+		if ([TGCapabilities databaseEncryptionWanted])
+			[self encryptDatabaseIfNeeded];
+		else
+			[self decryptDatabaseIfNeeded];
+		[self optimizeStorageIfNeeded];
+		if (!TGAppInBackground())
+			[self send:TGOnlineOptionRequest(YES)];
+	}
+	if (s == TGAuthStateWaitPhoneNumber){
+		[self clearCachedMe];
+		[self flushPendingPhoneNumber];
+	}
+	if (self.onAuthState)
+		self.onAuthState(s);
+}
+
+- (void)handleNativeAuthState:(const TGNative_AuthorizationState *)state {
+	if (!state)
+		return;
+	TGAuthState s = TGAuthStateUnknown;
+	switch (state->type_id) {
+	case TG_TYPE_authorizationStateWaitTdlibParameters:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitTdlibParameters");
+		[self sendTdlibParameters];
+		return;
+	case TG_TYPE_authorizationStateWaitPhoneNumber:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitPhoneNumber");
+		s = TGAuthStateWaitPhoneNumber;
+		break;
+	case TG_TYPE_authorizationStateWaitCode: {
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitCode");
+		s = TGAuthStateWaitCode;
+		const TGNative_authenticationCodeInfo *ci = &state->as.authorizationStateWaitCode.code_info;
+		self.codeInfo = @{
+			@"phone_number" : (ci->phone_number && ci->phone_number[0]) ? @(ci->phone_number) : @"",
+			@"timeout" : @(ci->timeout),
+		};
+		break;
+	}
+	case TG_TYPE_authorizationStateWaitPassword: {
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitPassword");
+		s = TGAuthStateWaitPassword;
+		const TGNative_authorizationStateWaitPassword *wp = &state->as.authorizationStateWaitPassword;
+		self.loginPasswordInfo = @{
+			@"@type" : @"authorizationStateWaitPassword",
+			@"password_hint" : (wp->password_hint && wp->password_hint[0]) ? @(wp->password_hint) : @"",
+			@"has_recovery_email_address" : @(wp->has_recovery_email_address != 0),
+			@"has_passport_data" : @(wp->has_passport_data != 0),
+			@"recovery_email_address_pattern" : (wp->recovery_email_address_pattern && wp->recovery_email_address_pattern[0])
+					? @(wp->recovery_email_address_pattern) : @"",
+		};
+		break;
+	}
+	case TG_TYPE_authorizationStateWaitEmailAddress:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitEmailAddress");
+		s = TGAuthStateWaitEmailAddress;
+		break;
+	case TG_TYPE_authorizationStateWaitEmailCode: {
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitEmailCode");
+		s = TGAuthStateWaitEmailCode;
+		const TGNative_authorizationStateWaitEmailCode *we = &state->as.authorizationStateWaitEmailCode;
+		self.emailCodeInfo = @{
+			@"@type" : @"authorizationStateWaitEmailCode",
+			@"allow_apple_id" : @(we->allow_apple_id != 0),
+			@"allow_google_id" : @(we->allow_google_id != 0),
+			@"code_info" : @{
+				@"email_address_pattern" : (we->code_info.email_address_pattern && we->code_info.email_address_pattern[0])
+						? @(we->code_info.email_address_pattern) : @"",
+				@"length" : @(we->code_info.length),
+			},
+		};
+		break;
+	}
+	case TG_TYPE_authorizationStateWaitPremiumPurchase:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitPremiumPurchase");
+		return;
+	case TG_TYPE_authorizationStateWaitRegistration: {
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitRegistration");
+		s = TGAuthStateWaitRegistration;
+		const char *txt = state->as.authorizationStateWaitRegistration.terms_of_service.text.text;
+		self.registrationTermsText = (txt && txt[0]) ? @(txt) : @"";
+		break;
+	}
+	case TG_TYPE_authorizationStateWaitOtherDeviceConfirmation: {
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitOtherDeviceConfirmation");
+		s = TGAuthStateWaitOtherDeviceConfirmation;
+		const char *lnk = state->as.authorizationStateWaitOtherDeviceConfirmation.link;
+		self.qrCodeLink = (lnk && lnk[0]) ? @(lnk) : @"";
+		break;
+	}
+	case TG_TYPE_authorizationStateReady:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateReady");
+		s = TGAuthStateReady;
+		break;
+	case TG_TYPE_authorizationStateLoggingOut:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateLoggingOut");
+		s = TGAuthStateLoggingOut;
+		break;
+	case TG_TYPE_authorizationStateClosed:
+		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateClosed");
+		[[TGTransport shared] markClosed];
+		if (self.pausing)
+			return;
+		s = TGAuthStateClosed;
+		break;
+	default:
+		return;
+	}
+	[self finishAuthState:s];
 }
 
 - (void)handleAuthState:(NSDictionary *)state {
@@ -537,25 +686,7 @@ NSDictionary *TGFormattedText(NSString *text) {
 		return;                       // encryption-key states etc.
 	}
 
-	self.authState = s;
-	if (s == TGAuthStateReady){
-		self.readyAt = [NSDate date].timeIntervalSince1970;
-		[self loadChats];
-		[self send:@{@"@type" : @"getMe"}];
-		if ([TGCapabilities databaseEncryptionWanted])
-			[self encryptDatabaseIfNeeded];
-		else
-			[self decryptDatabaseIfNeeded];
-		[self optimizeStorageIfNeeded];
-		if (!TGAppInBackground())
-			[self send:TGOnlineOptionRequest(YES)];
-	}
-	if (s == TGAuthStateWaitPhoneNumber){
-		[self clearCachedMe];
-		[self flushPendingPhoneNumber];
-	}
-	if (self.onAuthState)
-		self.onAuthState(s);
+	[self finishAuthState:s];
 }
 
 - (void)sendTdlibParameters {

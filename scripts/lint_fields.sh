@@ -43,7 +43,8 @@ for line in funcs.splitlines():
         ret[m.group(1)] = m.group(3)
 
 src = '\n'.join(open(f, errors='ignore').read()
-                for f in glob.glob('src/**/*.m', recursive=True) + glob.glob('src/**/*.mm', recursive=True))
+                for f in glob.glob('src/**/*.m', recursive=True) + glob.glob('src/**/*.mm', recursive=True)
+                if '/Bridge/' not in f)
 read = set(re.findall(r'"([a-z][a-z0-9_]*)"', src))
 roots = set(re.findall(r'@"@type"\s*:\s*@"(\w+)"', src)) | set(re.findall(r'"(update\w+)"', src))
 

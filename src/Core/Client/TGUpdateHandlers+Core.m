@@ -9,7 +9,6 @@
 #import "TGTransport.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
-#import "TGJson.h"
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
@@ -143,6 +142,36 @@
 		break;
 	}
 	return NO;
+}
+
+- (BOOL)handleNativeCoreEvent:(TGNativeTypeId)typeId data:(const void *)data {
+	switch (typeId) {
+	case TG_TYPE_updateAuthorizationState: {
+		const TGNative_updateAuthorizationState *u = (const TGNative_updateAuthorizationState *)data;
+		[self.client handleNativeAuthState:&u->authorization_state];
+		return YES;
+	}
+	case TG_TYPE_updateMessageContent: {
+		const TGNative_updateMessageContent *u = (const TGNative_updateMessageContent *)data;
+		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateDeleteMessages: {
+		const TGNative_updateDeleteMessages *u = (const TGNative_updateDeleteMessages *)data;
+		if (u->is_permanent) {
+			for (size_t i = 0; i < u->message_ids_count; ++i) {
+				int64_t mid = u->message_ids[i];
+				[self.client noteSendFinished:mid sent:YES];
+				[self.client tellChat:u->chat_id message:nil deletedId:mid];
+			}
+			[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
+		}
+		return YES;
+	}
+	default:
+		return NO;
+	}
 }
 
 @end

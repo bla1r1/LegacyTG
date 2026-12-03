@@ -1,5 +1,6 @@
 #import "TGClient+Chats.h"
 #import "TGClientInternal.h"
+#import "TGTransport.h"
 #import "TGChatPageCache.h"
 #ifndef typeof
 #define typeof __typeof__
@@ -54,6 +55,32 @@
 	if (isMain)
 		self.loadChatsAttempts++;
 	__weak typeof(self) weakSelf = self;
+	TGTransport *transport = [TGTransport shared];
+	if (transport.useNativeBridge) {
+		TGNative_fn_loadChats fn = {};
+		fn.chat_list.type_id = [listType isEqualToString:@"chatListArchive"]
+				? TG_TYPE_chatListArchive : TG_TYPE_chatListMain;
+		fn.limit = 100;
+		[transport sendNativeFn:TG_FN_loadChats bytes:&fn length:sizeof(fn)
+					 completion:^(int32_t typeId, const void *data) {
+			TGClient *me = weakSelf;
+			if (!me)
+				return;
+			if (typeId == TG_TYPE_error && data) {
+				const TGNative_error *err = (const TGNative_error *)data;
+				if (isMain && err->code == 404) {
+					me.chatListComplete = YES;
+					int64_t slotKey = (int64_t)[TGClient activeAccountSlot] + 1;
+					[TGChatPageCache saveChats:me.chatsById.allValues account:slotKey];
+					NSLog(@"TGClient: chat list complete (%lu)",
+							(unsigned long)me.chatsById.count);
+				}
+				return;
+			}
+			[me loadNextChatsInList:listType];
+		}];
+		return;
+	}
 	// An account switch empties pendingRequests, which ends the chain.
 	[self request:@{
 		@"@type"     : @"loadChats",

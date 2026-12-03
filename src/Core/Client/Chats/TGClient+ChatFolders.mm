@@ -1,5 +1,6 @@
 #import "TGClient+ChatFolders.h"
 #import "TGClientInternal.h"
+#import "TGTransport.h"
 #include <vector>
 #include <algorithm>
 #ifndef typeof
@@ -134,6 +135,13 @@ static NSNumber *TGChatPreviewFileId(NSDictionary *last) {
 /// "description" and "folder", the last being ready for createChatFolder.
 /// Adopts one of those suggestions as it stands.
 - (void)closeChat:(int64_t)chatId {
+	TGTransport *transport = [TGTransport shared];
+	if (transport.useNativeBridge) {
+		TGNative_fn_closeChat fn = {};
+		fn.chat_id = chatId;
+		[transport sendNativeFn:TG_FN_closeChat bytes:&fn length:sizeof(fn) completion:nil];
+		return;
+	}
 	[self send:@{
 		@"@type"   : @"closeChat",
 		@"chat_id" : @(chatId),
