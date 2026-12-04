@@ -92,8 +92,7 @@
 - (void)testDecoration_EachPartAddsItsHeight {
 	NSDictionary *m = @{ @"forward": @"Bob", @"canComment": @YES,
 			@"inlineRows": @[ @[], @[] ] };
-	CGFloat expected = TGMetricQuoteForwardLine + kQuoteBlock + kCommentsBar +
-			2 * (TGMetricBotButtonHeight + TGMetricBotButtonGap) + TGMetricBotButtonGap;
+	CGFloat expected = TGMetricQuoteForwardLine + kQuoteBlock + kCommentsBar;
 	XCTAssertEqual(TGMessageDecorationHeight(m, YES), expected);
 	XCTAssertEqual(TGMessageDecorationHeight(m, NO), expected - kQuoteBlock);
 }

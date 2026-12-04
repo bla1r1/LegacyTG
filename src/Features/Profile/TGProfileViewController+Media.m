@@ -18,6 +18,11 @@
 #import "TGMusicPlayer.h"
 #import "TGUIFormat.h"
 #import "TGPresent.h"
+#import "TGTLottie.h"
+#import "TGLottieSupport.h"
+#import "TGWebMDecoder.h"
+
+FOUNDATION_EXPORT NSData *TGLottieGunzip(NSData *data);
 
 static NSString *TGProfileFileSizeText(NSNumber *bytes) {
 	return [bytes longLongValue] > 0 ? TGBytes([bytes longLongValue]) : nil;
@@ -143,6 +148,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				if (totalCount > 0)
 					me.mediaCounts[@"gifts"] = @(totalCount);
 				done(gifts);
+				[me buildHeader];
 			}];
 		} else {
 			done(@[]);
@@ -353,6 +359,28 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 						TGMetricProfilePhotoSide)
 						 fill:YES
 						scale:[UIScreen mainScreen].scale];
+		if (!image) {
+			NSData *raw = [NSData dataWithContentsOfFile:path];
+			if (raw.length >= 2) {
+				const uint8_t *bytes = (const uint8_t *)raw.bytes;
+				if (bytes[0] == 0x1f && bytes[1] == 0x8b) {
+					NSData *json = TGLottieGunzip(raw);
+					TGTLottie *anim = json ? TGTLottieCreate(json, path.lastPathComponent) : NULL;
+					if (anim) {
+						CGFloat scale = [UIScreen mainScreen].scale;
+						CGFloat px = TGMetricProfilePhotoSide * scale;
+						CGImageRef cg = TGTLottieRender(anim, 0, CGSizeMake(px, px));
+						if (cg) {
+							image = [UIImage imageWithCGImage:cg scale:scale orientation:UIImageOrientationUp];
+							CGImageRelease(cg);
+						}
+						TGTLottieFree(anim);
+					}
+				} else if ([path.pathExtension.lowercaseString isEqualToString:@"webm"]) {
+					image = [TGWebMDecoder firstFrameFromFile:path];
+				}
+			}
+		}
 		if (!image)
 			return;
 		dispatch_async(dispatch_get_main_queue(), ^{
@@ -361,6 +389,15 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				return;
 			me.mediaImages[fileId] = image;
 			[me reloadTableDebounced];
+			for (NSDictionary *g in me.gifts) {
+				NSNumber *tid = [g[@"isCollectible"] boolValue]
+						? (g[@"modelThumbFileId"] ?: g[@"modelStickerFileId"])
+						: (g[@"thumbFileId"] ?: g[@"stickerFileId"]);
+				if ([tid isEqual:fileId]) {
+					[me buildHeader];
+					break;
+				}
+			}
 		});
 	}];
 }
@@ -409,8 +446,9 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	NSString *emoji = tile[@"emoji"];
 	if ([emoji isKindOfClass:NSString.class] && emoji.length)
 		item[TGGridItemEmoji] = emoji;
-	NSNumber *thumbId = collectible ? tile[@"modelThumbFileId"]
-			: tile[@"thumbFileId"];
+	NSNumber *thumbId = collectible
+			? (tile[@"modelThumbFileId"] ?: tile[@"modelStickerFileId"])
+			: (tile[@"thumbFileId"] ?: tile[@"stickerFileId"]);
 	UIImage *image = [thumbId isKindOfClass:NSNumber.class]
 			? self.mediaImages[thumbId] : nil;
 	if (image)

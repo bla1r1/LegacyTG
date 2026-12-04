@@ -94,6 +94,10 @@
 	}
 	[self request:@{@"@type" : @"getMessage", @"chat_id" : @(chatId), @"message_id" : @(messageId)}
 	   completion:^(NSDictionary *m){
+		if (![m[@"@type"] isEqualToString:@"message"]) {
+			if (completion) completion(nil);
+			return;
+		}
 		NSDictionary *keyboard = TGFlattenReplyMarkup(m[@"reply_markup"])[@"replyKeyboard"];
 		self.chatsById[@(chatId)][@"replyKeyboard"] = keyboard ?: [NSNull null];
 		if (completion) completion(keyboard);

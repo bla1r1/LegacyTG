@@ -557,10 +557,10 @@ BOOL TGAppleEmojiHasFlag(UTF32Char first, UTF32Char second) {
 }
 
 NSAttributedString *TGFlagFallbackText(NSString *text, UIFont *base, UIColor *colour) {
+	if (!text.length || !base)
+		return nil;
 	// iOS 7: every emoji, not only flags, as a picture from the bundled face.
 	if (TGEmojiPicturesActive()){
-		if (!text.length || !base)
-			return nil;
 		NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithObject:base
 				forKey:NSFontAttributeName];
 		if (colour)
@@ -568,20 +568,15 @@ NSAttributedString *TGFlagFallbackText(NSString *text, UIFont *base, UIColor *co
 		return TGEmojiPictureText([[NSAttributedString alloc] initWithString:text
 				attributes:attributes], base);
 	}
-	NSArray *ranges = TGUnsupportedFlagRanges(text, TGAppleEmojiHasFlag);
-	if (!ranges.count || !base)
+	// iOS 6: apply the bundled AppleColorEmojiCompat face to every emoji run
+	// (including flags), not only unsupported flags, so buttons and labels
+	// show the newer emoji set consistently everywhere.
+	NSAttributedString *styled = TGEmojiAttributedText(text, base);
+	if (!styled)
 		return nil;
-	// OpenMoji fills its whole em; at the text's size the flag stood well
-	// above the letters and the system emoji around it.
-	UIFont *emojiFont = TGEmojiFontOfSize(roundf(base.pointSize * kTGFlagFaceScale));
-	if (!emojiFont)
-		return nil;
-	NSMutableAttributedString *out = [[NSMutableAttributedString alloc] initWithString:text
-			attributes:@{ NSFontAttributeName : base }];
+	NSMutableAttributedString *out = [styled mutableCopy];
 	if (colour)
 		[out addAttribute:NSForegroundColorAttributeName value:colour range:NSMakeRange(0, out.length)];
-	for (NSValue *range in ranges)
-		[out addAttribute:NSFontAttributeName value:emojiFont range:range.rangeValue];
 	return out;
 }
 

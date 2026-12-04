@@ -389,9 +389,14 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 	// whole gradient, so the accent here turned the strip blue in the dark
 	// theme while the navigation bar beside it was black.
 	bar.barStyle = [self isDark] ? UIBarStyleBlack : UIBarStyleDefault;
-	if ([TGTheme drawsSkeuomorphicChrome]){
+	if (NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_6_1){
+		BOOL dark = [self isDark];
+		// On iOS 6 tintColor paints the search bar strip itself (not the iOS 7+
+		// Cancel button), so never pass barButtonColour (accentColour) here.
+		// Neutral dark grey when dark avoids iOS 6 brightening navy into blue.
+		bar.tintColor = dark ? [UIColor colorWithWhite:0.15f alpha:1.0f]
+				: [self importedColour:@"searchBarBackground"];
 		bar.backgroundColor = nil;
-		bar.tintColor = [self barColour];
 	} else {
 		bar.tintColor = [self barButtonColour];
 		if ([bar respondsToSelector:@selector(setBarTintColor:)])
@@ -438,7 +443,10 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 /// whenever the theme changed under it.
 static void TGThemeSetTableFill(UITableView *table, UIColor *fill) {
 	UIView *current = table.backgroundView;
-	if (current && ![current isMemberOfClass:UIView.class])
+	// Preserve a screen's own empty state or loading spinner, but replace
+	// UIKit's default grouped background view (private class on iOS 6).
+	if (current && ([NSStringFromClass(current.class) hasPrefix:@"TG"] ||
+			[current isKindOfClass:UIActivityIndicatorView.class]))
 		return;
 	if (!fill){
 		table.backgroundView = nil;

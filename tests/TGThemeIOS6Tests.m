@@ -488,4 +488,44 @@ static BOOL TGSimulateTabBarModern(id bar) {
     }), "styleTabBar: (iOS 7+ path, iOS 6 bar) must run clean");
 }
 
+- (void)testGroupedTableFillAndSearchBarTintContracts {
+    NSString *themePath = @"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Core/Style/TGTheme.m";
+    NSString *themeSrc = [NSString stringWithContentsOfFile:themePath
+                                                   encoding:NSUTF8StringEncoding error:nil];
+    XCTAssertNotNil(themeSrc);
+    // TGThemeSetTableFill must not bail on UIKit's private iOS 6 grouped backgroundView;
+    // it only preserves TG* custom views (like TGEmptyView) and UIActivityIndicatorView.
+    XCTAssertTrue([themeSrc containsString:@"hasPrefix:@\"TG\""]);
+    XCTAssertFalse([themeSrc containsString:@"if (current && ![current isMemberOfClass:UIView.class])"]);
+
+    // styleSearchBar: on iOS 6 must not tint the search bar with barColour (accent/header blue).
+    NSRange sbRange = [themeSrc rangeOfString:@"- (void)styleSearchBar:(UISearchBar *)bar {"];
+    XCTAssertNotEqual(sbRange.location, NSNotFound);
+    NSString *sbBody = [themeSrc substringWithRange:NSMakeRange(sbRange.location,
+            MIN(1200U, themeSrc.length - sbRange.location))];
+    XCTAssertTrue([sbBody containsString:@"NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_6_1"]);
+    XCTAssertTrue([sbBody containsString:@"importedColour:@\"searchBarBackground\""]);
+    XCTAssertFalse([sbBody containsString:@"bar.tintColor = [self barColour]"]);
+}
+
+- (void)testBotKeyboardUpdatesOnLiveThemeChange {
+    NSString *layoutSrc = [NSString stringWithContentsOfFile:
+            @"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Chat/Core/TGChatViewLayout.m"
+            encoding:NSUTF8StringEncoding error:nil];
+    XCTAssertNotNil(layoutSrc);
+    NSRange tc = [layoutSrc rangeOfString:@"- (void)themeChanged:(NSNotification *)note {"];
+    XCTAssertNotEqual(tc.location, NSNotFound);
+    NSString *tcBody = [layoutSrc substringWithRange:NSMakeRange(tc.location,
+            MIN(2500U, layoutSrc.length - tc.location))];
+    XCTAssertTrue([tcBody containsString:@"[self applyBotKeyboardTheme];"]);
+    XCTAssertTrue([tcBody containsString:@"[self.table reloadData];"]);
+
+    NSString *botsSrc = [NSString stringWithContentsOfFile:
+            @"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Chat/Composer/TGChatViewController+Bots.m"
+            encoding:NSUTF8StringEncoding error:nil];
+    XCTAssertNotNil(botsSrc);
+    XCTAssertTrue([botsSrc containsString:@"TGStyleBotKeyboardKey("]);
+    XCTAssertTrue([botsSrc containsString:@"self.botKeyboardPanel.backgroundColor = [theme inputBarColour];"]);
+}
+
 @end

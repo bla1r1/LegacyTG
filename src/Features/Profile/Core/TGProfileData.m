@@ -28,6 +28,39 @@
 
 
 
+static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictionary *record) {
+	if (!vc || ![record isKindOfClass:NSDictionary.class])
+		return;
+	NSDictionary *statusType = [record[@"emoji_status"] isKindOfClass:NSDictionary.class]
+			? record[@"emoji_status"][@"type"] : nil;
+	int64_t statusId = [statusType[@"custom_emoji_id"] longLongValue]
+			?: [statusType[@"model_custom_emoji_id"] longLongValue];
+	if (!statusId && [record[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
+		statusId = [record[@"upgraded_gift_colors"][@"symbol_custom_emoji_id"] longLongValue];
+	if (statusId && statusId != vc.emojiStatusId) {
+		vc.emojiStatusId = statusId;
+		[vc fetchEmojiStatusImage:statusId];
+	}
+	int64_t bgEmojiId = [record[@"profile_background_custom_emoji_id"] longLongValue];
+	if (!bgEmojiId)
+		bgEmojiId = [statusType[@"symbol_custom_emoji_id"] longLongValue];
+	if (!bgEmojiId && [record[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
+		bgEmojiId = [record[@"upgraded_gift_colors"][@"symbol_custom_emoji_id"] longLongValue];
+	if (bgEmojiId)
+		[vc fetchProfileBackgroundEmojiImage:bgEmojiId];
+	NSDictionary *backdrop = [statusType[@"backdrop_colors"] isKindOfClass:NSDictionary.class]
+			? statusType[@"backdrop_colors"] : nil;
+	NSNumber *centerRgb = backdrop[@"center_color"];
+	if ([centerRgb respondsToSelector:@selector(intValue)] && [centerRgb intValue] != 0)
+		vc.giftCoverColour = TGColourFromRGB([centerRgb intValue]);
+	NSNumber *edgeRgb = backdrop[@"edge_color"];
+	if ([edgeRgb respondsToSelector:@selector(intValue)] && [edgeRgb intValue] != 0)
+		vc.giftCoverEdgeColour = TGColourFromRGB([edgeRgb intValue]);
+	NSNumber *symbolRgb = backdrop[@"symbol_color"];
+	if ([symbolRgb respondsToSelector:@selector(intValue)] && [symbolRgb intValue] != 0)
+		vc.giftCoverSymbolColour = TGColourFromRGB([symbolRgb intValue]);
+}
+
 @implementation TGProfileViewController (TGProfileData)
 
 #pragma mark - profile data
@@ -54,8 +87,11 @@
 					   [chat[@"type"][@"is_channel"] boolValue];
 		me.chatPermissions = [chat[@"permissions"] isKindOfClass:NSDictionary.class]
 				? chat[@"permissions"] : @{};
+		if (!me.name.length && [chat[@"title"] isKindOfClass:NSString.class] && [chat[@"title"] length])
+			me.name = chat[@"title"];
 		me.profileAccentColorId = chat[@"profile_accent_color_id"]
 				? [chat[@"profile_accent_color_id"] integerValue] : -1;
+		TGApplyPeerEmojiStatusAndCover(me, chat);
 		[me updateGroupStatus];
 		[me buildHeader];
 		// A channel label built before this answer used the group words;
@@ -276,6 +312,7 @@
 		weakSelf.isPremium = [user[@"is_premium"] boolValue];
 		weakSelf.profileAccentColorId = user[@"profile_accent_color_id"]
 				? [user[@"profile_accent_color_id"] integerValue] : -1;
+		TGApplyPeerEmojiStatusAndCover(weakSelf, user);
 		weakSelf.isScam = [verification[@"is_scam"] boolValue];
 		weakSelf.isFake = [verification[@"is_fake"] boolValue];
 		[weakSelf fetchBotVerificationImage:
@@ -302,15 +339,6 @@
 		// The contact flag arrives with this answer and decides the Edit
 		// button, so the bar is rebuilt after it lands.
 		[weakSelf updateNavigationItem];
-		NSDictionary *statusType = user[@"emoji_status"][@"type"];
-		int64_t statusId = [statusType[@"custom_emoji_id"] longLongValue]
-				?: [statusType[@"model_custom_emoji_id"] longLongValue];
-		if (!statusId && [user[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
-			statusId = [user[@"upgraded_gift_colors"][@"symbol_custom_emoji_id"] longLongValue];
-		if (statusId && statusId != weakSelf.emojiStatusId){
-			weakSelf.emojiStatusId = statusId;
-			[weakSelf fetchEmojiStatusImage:statusId];
-		}
 		weakSelf.phoneNumber = user[@"phone_number"] ?: @"";
 		if (weakSelf.isOwnProfile &&
 				(!weakSelf.name.length || [weakSelf.name isEqualToString:@"."]))

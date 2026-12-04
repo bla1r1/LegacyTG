@@ -15,10 +15,15 @@ NSString *const TGProfileHeaderAvatar = @"avatar";
 NSString *const TGProfileHeaderInitials = @"initials";
 NSString *const TGProfileHeaderColourId = @"colourId";
 NSString *const TGProfileHeaderEmojiStatusId = @"emojiStatusId";
+NSString *const TGProfileHeaderEmojiStatusImage = @"emojiStatusImage";
 NSString *const TGProfileHeaderVerified = @"verified";
 NSString *const TGProfileHeaderPremium = @"premium";
 NSString *const TGProfileHeaderBotVerification = @"botVerification";
 NSString *const TGProfileHeaderCoverColour = @"coverColour";
+NSString *const TGProfileHeaderCoverEdgeColour = @"coverEdgeColour";
+NSString *const TGProfileHeaderCoverSymbolColour = @"coverSymbolColour";
+NSString *const TGProfileHeaderCoverEmoji = @"coverEmoji";
+NSString *const TGProfileHeaderGifts = @"gifts";
 NSString *const TGProfileHeaderStatus = @"status";
 NSString *const TGProfileHeaderStatusColour = @"statusColour";
 NSString *const TGProfileHeaderActions = @"actions";
@@ -50,6 +55,79 @@ static const CGFloat kHeaderMusicArtistTop = TGMetricPadSmall +
 static const CGFloat kHeaderMusicHeight = TGMetricRow;
 static const CGFloat kHeaderMusicGlyph = TGMetricSearchIconSize;
 static const CGFloat kHeaderMusicChevron = TGMetricGiftStar;
+static const CGFloat kHeaderGiftSide = TGMetricGiftAvatar;
+static const CGFloat kHeaderPatternSide = TGMetricEmojiHeader;
+static const CGFloat kHeaderPatternAlpha = 0.22f;
+
+static UIImage *TGSolidTintImage(UIImage *image, UIColor *tint) {
+	if (!image.CGImage || !tint)
+		return image;
+	UIGraphicsBeginImageContextWithOptions(image.size, NO, image.scale);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	CGContextTranslateCTM(ctx, 0, image.size.height);
+	CGContextScaleCTM(ctx, 1, -1);
+	CGRect r = CGRectMake(0, 0, image.size.width, image.size.height);
+	CGContextClipToMask(ctx, r, image.CGImage);
+	[tint setFill];
+	CGContextFillRect(ctx, r);
+	UIImage *tinted = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	return tinted ?: image;
+}
+
+/// Official PeerInfoCoverComponent draws a radial backdrop gradient centred on
+/// the avatar and rings of the symbol emoji tinted to symbol_color fading out
+/// toward the edges.
+static UIImage *TGHeaderCoverImage(CGFloat width, CGFloat height,
+		CGPoint avatarCenter, CGFloat avatarSide,
+		UIColor *centerColour, UIColor *edgeColour,
+		UIColor *symbolColour, UIImage *pattern) {
+	if (width <= 0 || height <= 0)
+		return nil;
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(width, height), NO, 0);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	if (centerColour) {
+		UIColor *outer = edgeColour ?: centerColour;
+		CGFloat radius = MAX(TGHalf(width), height - avatarCenter.y);
+		CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+		NSArray *colors = @[(id)centerColour.CGColor, (id)outer.CGColor,
+				(id)[outer colorWithAlphaComponent:TGAlphaTransparent].CGColor];
+		CGFloat locs[] = {0.0f, 0.72f, 1.0f};
+		CGGradientRef grad = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, locs);
+		CGContextDrawRadialGradient(ctx, grad, avatarCenter, 0, avatarCenter, radius,
+				kCGGradientDrawsAfterEndLocation);
+		CGGradientRelease(grad);
+		CGColorSpaceRelease(space);
+	}
+	if (pattern) {
+		UIImage *tinted = symbolColour ? TGSolidTintImage(pattern, symbolColour) : pattern;
+		CGFloat baseDist = TGHalf(avatarSide) + kHeaderPatternSide;
+		CGFloat rowStep = kHeaderPatternSide + TGMetricPadSmall;
+		CGFloat maxDist = MAX(TGHalf(width), height - avatarCenter.y);
+		for (NSInteger row = 0; row < 3; row++) {
+			CGFloat dist = baseDist + row * rowStep;
+			NSInteger count = 8 + row * 4;
+			CGFloat angleStep = (CGFloat)(2.0 * M_PI) / count;
+			for (NSInteger i = 0; i < count; i++) {
+				CGFloat angle = i * angleStep + (row % 2 ? angleStep * 0.5f : 0.0f);
+				CGFloat px = avatarCenter.x + cosf(angle) * dist;
+				CGFloat py = avatarCenter.y + sinf(angle) * dist;
+				if (px < TGMetricPadSmall || px > width - TGMetricPadSmall ||
+						py < TGMetricPadSmall || py > height - TGMetricPadSmall)
+					continue;
+				CGFloat fade = MAX(0.0f, 1.0f - dist / maxDist);
+				CGFloat alpha = kHeaderPatternAlpha + fade * 0.32f;
+				CGFloat itemSide = kHeaderPatternSide * (0.75f + 0.25f * ((i + row) % 2));
+				CGRect rect = CGRectMake(px - TGHalf(itemSide), py - TGHalf(itemSide),
+						itemSide, itemSide);
+				[tinted drawInRect:rect blendMode:kCGBlendModeNormal alpha:alpha];
+			}
+		}
+	}
+	UIImage *out = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	return out;
+}
 
 /// A 1 pt image of one colour, stretched by UIButton as its pressed background.
 static UIImage *TGHeaderSolidImage(UIColor *colour) {
@@ -109,16 +187,51 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 	self.music = [model[TGProfileHeaderMusic] isKindOfClass:NSDictionary.class]
 			? model[TGProfileHeaderMusic] : nil;
 
-	UIColor *coverColour = model[TGProfileHeaderCoverColour];
-	if ([coverColour isKindOfClass:UIColor.class]){
-		CGFloat coverHeight = kHeaderAvatarTop + side + TGMetricPadLarge;
-		CAGradientLayer *gradient = [CAGradientLayer layer];
-		gradient.frame = CGRectMake(0, 0, width, coverHeight);
-		gradient.colors = @[
-			(id)[coverColour colorWithAlphaComponent:TGAlphaHighlight].CGColor,
-			(id)[coverColour colorWithAlphaComponent:TGAlphaTransparent].CGColor,
-		];
-		[self.layer insertSublayer:gradient atIndex:0];
+	UIColor *coverColour = [model[TGProfileHeaderCoverColour] isKindOfClass:UIColor.class]
+			? model[TGProfileHeaderCoverColour] : nil;
+	UIColor *edgeColour = [model[TGProfileHeaderCoverEdgeColour] isKindOfClass:UIColor.class]
+			? model[TGProfileHeaderCoverEdgeColour] : nil;
+	UIColor *symbolColour = [model[TGProfileHeaderCoverSymbolColour] isKindOfClass:UIColor.class]
+			? model[TGProfileHeaderCoverSymbolColour] : nil;
+	UIImage *coverEmoji = [model[TGProfileHeaderCoverEmoji] isKindOfClass:UIImage.class]
+			? model[TGProfileHeaderCoverEmoji] : nil;
+	CGFloat coverHeight = kHeaderAvatarTop + side + kHeaderActionsTop;
+	if (coverColour || coverEmoji) {
+		CGPoint avatarCenter = CGPointMake(TGHalf(width), kHeaderAvatarTop + TGHalf(side));
+		UIImage *coverImg = TGHeaderCoverImage(width, coverHeight, avatarCenter, side,
+				coverColour, edgeColour, symbolColour, coverEmoji);
+		if (coverImg) {
+			UIImageView *coverView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, width, coverHeight)];
+			coverView.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+			coverView.image = coverImg;
+			[self addSubview:coverView];
+		}
+	}
+
+	NSArray *gifts = [model[TGProfileHeaderGifts] isKindOfClass:NSArray.class]
+			? model[TGProfileHeaderGifts] : nil;
+	if (gifts.count){
+		CGFloat cx = TGHalf(width);
+		CGFloat cy = kHeaderAvatarTop + TGHalf(side);
+		const CGFloat gdx[] = {-TGHalf(side) - TGMetricPadLarge, TGHalf(side) + TGMetricPadLarge,
+				-TGHalf(side) - TGMetricPadLarge - TGMetricPadMedium, TGHalf(side) + TGMetricPadLarge + TGMetricPadMedium,
+				-TGHalf(side) - TGMetricPadMedium, TGHalf(side) + TGMetricPadMedium};
+		const CGFloat gdy[] = {-TGMetricPadLarge, -TGMetricPadLarge,
+				TGMetricPadSmall, TGMetricPadSmall,
+				TGMetricPadLarge, TGMetricPadLarge};
+		NSUInteger limit = MIN(gifts.count, (NSUInteger)6);
+		for (NSUInteger i = 0; i < limit; i++){
+			UIImage *giftImg = gifts[i];
+			if (![giftImg isKindOfClass:UIImage.class])
+				continue;
+			UIImageView *gv = [[UIImageView alloc] initWithFrame:
+					CGRectMake(cx + gdx[i] - TGHalf(kHeaderGiftSide),
+							cy + gdy[i] - TGHalf(kHeaderGiftSide),
+							kHeaderGiftSide, kHeaderGiftSide)];
+			gv.image = giftImg;
+			gv.contentMode = UIViewContentModeScaleAspectFit;
+			[self addSubview:gv];
+		}
 	}
 
 	_avatarView = [[UIImageView alloc] initWithFrame:
@@ -152,9 +265,13 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 	_nameLabel.textAlignment = NSTextAlignmentCenter;
 	_nameLabel.backgroundColor = [UIColor clearColor];
 	_nameLabel.textColor = [theme primaryTextColour];
-	_nameLabel.attributedText = TGNameWithStatus(name,
-			[model[TGProfileHeaderEmojiStatusId] longLongValue], TGFontTitle(),
-			[theme primaryTextColour]);
+	if (NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_6_1) {
+		_nameLabel.text = name;
+	} else {
+		_nameLabel.attributedText = TGNameWithStatus(name,
+				[model[TGProfileHeaderEmojiStatusId] longLongValue], TGFontTitle(),
+				[theme primaryTextColour]);
+	}
 	[self addSubview:_nameLabel];
 
 	CGFloat measuredNameW = [name sizeWithFont:TGFontTitle()].width;
@@ -185,13 +302,23 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 		mark.contentMode = UIViewContentModeScaleAspectFit;
 		[self addSubview:mark];
 	}
+	UIImage *statusImage = [model[TGProfileHeaderEmojiStatusImage] isKindOfClass:UIImage.class]
+			? model[TGProfileHeaderEmojiStatusImage] : nil;
+	if (statusImage && NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_6_1){
+		UIImageView *statusView = [[UIImageView alloc] initWithFrame:
+				CGRectMake(markX, markY, kHeaderNameBadge, kHeaderNameBadge)];
+		statusView.image = statusImage;
+		statusView.contentMode = UIViewContentModeScaleAspectFit;
+		[self addSubview:statusView];
+		markX += kHeaderNameBadge + TGMetricPadSmall;
+	}
 	if ([model[TGProfileHeaderVerified] boolValue]){
 		UIImageView *badge = [[UIImageView alloc] initWithFrame:
 				CGRectMake(markX, markY, kHeaderNameBadge, kHeaderNameBadge)];
 		badge.image = [TGIcons verifiedBadge];
 		badge.contentMode = UIViewContentModeScaleAspectFit;
 		[self addSubview:badge];
-	} else if ([model[TGProfileHeaderPremium] boolValue]){
+	} else if (!statusImage && [model[TGProfileHeaderPremium] boolValue]){
 		UIImageView *badge = [[UIImageView alloc] initWithFrame:
 				CGRectMake(markX, markY, kHeaderNameBadge, kHeaderNameBadge)];
 		badge.image = [TGIcons glyphNamed:@"star" colour:[theme accentColour] side:kHeaderNameBadge];

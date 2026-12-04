@@ -328,6 +328,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)refreshReplyKeyboard;
 - (void)replyMarkupChanged:(NSNotification *)note;
 - (void)hideBotKeyboard;
+- (void)applyBotKeyboardTheme;
 /// The chat's bot commands and official's "/" key in the field that lists
 /// them over the composer.
 @property (nonatomic, strong) NSArray *botCommands;

@@ -17,10 +17,15 @@ extern NSString *const TGProfileHeaderAvatar;      // UIImage
 extern NSString *const TGProfileHeaderInitials;    // NSString fallback picture
 extern NSString *const TGProfileHeaderColourId;    // NSNumber avatar colour id
 extern NSString *const TGProfileHeaderEmojiStatusId; // NSNumber
+extern NSString *const TGProfileHeaderEmojiStatusImage; // UIImage, rendered beside the name on iOS 6
 extern NSString *const TGProfileHeaderVerified;    // NSNumber BOOL
 extern NSString *const TGProfileHeaderPremium;     // NSNumber BOOL
 extern NSString *const TGProfileHeaderBotVerification; // UIImage, a verifier bot's mark before the name
-extern NSString *const TGProfileHeaderCoverColour; // UIColor profile cover tint
+extern NSString *const TGProfileHeaderCoverColour; // UIColor profile cover center tint
+extern NSString *const TGProfileHeaderCoverEdgeColour; // UIColor profile cover outer/edge tint
+extern NSString *const TGProfileHeaderCoverSymbolColour; // UIColor pattern tint
+extern NSString *const TGProfileHeaderCoverEmoji;  // UIImage pattern on the profile cover
+extern NSString *const TGProfileHeaderGifts;       // NSArray<UIImage *> pinned gifts around avatar
 extern NSString *const TGProfileHeaderStatus;      // NSString
 extern NSString *const TGProfileHeaderStatusColour; // UIColor
 extern NSString *const TGProfileHeaderActions;     // NSArray of tile dicts

@@ -40,7 +40,7 @@
 		// A bot's keyboard arrived on a chat or was taken off it. The message
 		// rides along whole, so the keyboard is read from it here.
 		NSNumber *chatId = obj[@"chat_id"];
-		NSMutableDictionary *chat = chatId ? self.client.chatsById[chatId] : nil;
+		NSMutableDictionary *chat = chatId ? [self ensureChatRowForId:[chatId longLongValue]] : nil;
 		NSDictionary *message = [obj[@"reply_markup_message"] isKindOfClass:NSDictionary.class]
 				? obj[@"reply_markup_message"] : nil;
 		if (chat) {

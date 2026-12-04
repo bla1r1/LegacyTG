@@ -466,21 +466,22 @@ static char kTGReactionChipsShownKey;
 		[cell.bubble viewWithTag:0x9008].hidden = YES;
 	}
 
-	// 8c. A bot's inline buttons, rebuilt per message: they are rare enough
-	// that keeping a pool of them per cell is not worth its bookkeeping.
-	UIView *keys = [cell.bubble viewWithTag:0x9004];
+	// 8c. A bot's inline buttons sit under the bubble (on contentView),
+	// matching official Telegram's layout.
+	[[cell.bubble viewWithTag:0x9004] removeFromSuperview];
+	UIView *keys = [cell.contentView viewWithTag:0x9004];
 	NSArray *rows = m[@"inlineRows"];
 	if (rows.count) {
 		if (!keys) {
 			keys = [[UIView alloc] init];
 			keys.tag = 0x9004;
-			[cell.bubble addSubview:keys];
+			[cell.contentView addSubview:keys];
 		}
 		for (UIView *old in [keys.subviews copy])
 			[old removeFromSuperview];
-		CGFloat top = layout.bodyFrame.origin.y + layout.bodySize.height + TGMetricBotButtonGap;
-		CGFloat width = layout.bubbleFrame.size.width - TGDoubled(kPadH);
-		keys.frame = CGRectMake(kPadH, top, width,
+		CGFloat top = CGRectGetMaxY(layout.bubbleFrame) + TGMetricBotButtonGap;
+		CGFloat width = layout.bubbleFrame.size.width;
+		keys.frame = CGRectMake(layout.bubbleFrame.origin.x, top, width,
 				rows.count * (TGMetricBotButtonHeight + TGMetricBotButtonGap));
 		for (NSUInteger r = 0; r < rows.count; r++) {
 			NSArray *row = rows[r];
@@ -493,8 +494,12 @@ static char kTGReactionChipsShownKey;
 				key.tag = (NSInteger)(r * 16 + c);
 				BOOL works = ![b[@"kind"] isEqualToString:@"unsupported"];
 				NSString *btnStyle = [b[@"style"] isKindOfClass:NSString.class] ? b[@"style"] : @"";
-				UIColor *bgColour = [theme cardBackgroundColour];
-				UIColor *fgColour = works ? [theme accentColour] : [theme secondaryTextColour];
+				UIColor *bgColour = [theme isDark]
+						? [theme inputFieldColour]
+						: [theme cardBackgroundColour];
+				UIColor *fgColour = works
+						? ([theme isDark] ? [theme primaryTextColour] : [theme accentColour])
+						: [theme secondaryTextColour];
 				if ([btnStyle isEqualToString:@"buttonStylePrimary"]) {
 					bgColour = [theme accentColour];
 					fgColour = [theme onAccentColour];
@@ -506,8 +511,8 @@ static char kTGReactionChipsShownKey;
 					fgColour = [theme onAccentColour];
 				}
 				key.backgroundColor = bgColour;
-				key.layer.cornerRadius = TGMetricCornerSmall;
-				key.layer.borderWidth = TGMetricBorderWidth;
+				key.layer.cornerRadius = TGMetricCornerControl;
+				key.layer.borderWidth = [theme isDark] ? TGMetricBorderNone : TGMetricBorderWidth;
 				key.layer.borderColor = [theme separatorColour].CGColor;
 				key.titleLabel.font = TGFontCaptionStrong();
 				key.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;

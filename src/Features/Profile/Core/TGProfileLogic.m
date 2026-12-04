@@ -255,8 +255,10 @@ NSArray *TGProfileUserInfoRows(NSDictionary *info) {
 
 	NSDictionary *editLinks = [info[@"botEditLinks"] isKindOfClass:NSDictionary.class]
 			? info[@"botEditLinks"] : nil;
-	if (isBot && ([editLinks[@"settings"] length] || [editLinks[@"description"] length] ||
-				  [editLinks[@"commands"] length] || [editLinks[@"media"] length])) {
+	if (isBot && (TGProfileTrimmed(editLinks[@"settings"]).length ||
+				  TGProfileTrimmed(editLinks[@"description"]).length ||
+				  TGProfileTrimmed(editLinks[@"commands"]).length ||
+				  TGProfileTrimmed(editLinks[@"media"]).length)) {
 		[rows addObject:@{@"kind" : @"editBot", @"label" : @"", @"value" : TGLocalized(@"Edit Bot")}];
 	}
 	if (isBot && [info[@"botHasMediaPreviews"] boolValue])

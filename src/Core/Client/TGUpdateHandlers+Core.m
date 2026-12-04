@@ -12,6 +12,7 @@
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
+#import "TGLocalization.h"
 #include "TGUpdateType.h"
 
 @interface TGClient (TGUpdateHandlerPrivate)
@@ -34,20 +35,44 @@
 				self.client.rawUsersById = [[TGObjectLruCache alloc] initWithCapacity:TGRawUserCacheCap];
 			self.client.rawUsersById[u[@"id"]] = u;
 		}
-		NSString *name = [[NSString stringWithFormat:@"%@ %@",
-				u[@"first_name"] ?: @"", u[@"last_name"] ?: @""]
-				stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-		if (!name.length)
-			name = TGUFirstActiveUsername(u) ?: @"";
+		BOOL isDeleted = [u[@"type"][@"@type"] isEqualToString:@"userTypeDeleted"];
+		NSString *name = nil;
+		if (isDeleted) {
+			name = TGLocalized(@"Deleted Account");
+		} else {
+			name = [[NSString stringWithFormat:@"%@ %@",
+					u[@"first_name"] ?: @"", u[@"last_name"] ?: @""]
+					stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+			if (!name.length)
+				name = TGUFirstActiveUsername(u) ?: @"";
+		}
 		if (u[@"id"] && name.length)
 			self.client.usersById[u[@"id"]] = name;
 		[self.client cacheProfilePhoto:u];
 		NSMutableDictionary *privateChat = u[@"id"] ? self.client.chatsById[u[@"id"]] : nil;
+		BOOL dirty = NO;
+		if (privateChat) {
+			if (isDeleted) {
+				if (![privateChat[@"isDeleted"] boolValue] ||
+					![privateChat[@"title"] isEqualToString:name]) {
+					privateChat[@"isDeleted"] = @YES;
+					privateChat[@"title"] = name;
+					dirty = YES;
+				}
+			} else if ([privateChat[@"isDeleted"] boolValue]) {
+				[privateChat removeObjectForKey:@"isDeleted"];
+				if (name.length)
+					privateChat[@"title"] = name;
+				dirty = YES;
+			}
+		}
 		NSNumber *ring = @(TGUStoryRing(u[@"active_story_state"]));
 		if (privateChat && ![privateChat[@"storyRing"] isEqual:ring]){
 			privateChat[@"storyRing"] = ring;
-			[self.client markChatRowDirty:[u[@"id"] longLongValue]];
+			dirty = YES;
 		}
+		if (dirty)
+			[self.client markChatRowDirty:[u[@"id"] longLongValue]];
 		if (u[@"id"] && self.client.updateCoalescer) {
 			[self.client.updateCoalescer markUserDirty:[u[@"id"] longLongValue]];
 		}

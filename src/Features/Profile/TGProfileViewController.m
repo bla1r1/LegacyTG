@@ -2,6 +2,10 @@
 
 @implementation TGProfileViewController
 
+- (instancetype)init {
+	return [self initWithChatId:0 userId:0 title:nil];
+}
+
 - (instancetype)initWithChatId:(int64_t)chatId userId:(int64_t)userId title:(NSString *)title {
 	if ((self = [super init])){
 		_chatId = chatId;

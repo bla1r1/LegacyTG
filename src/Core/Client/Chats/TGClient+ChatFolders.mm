@@ -1,6 +1,7 @@
 #import "TGClient+ChatFolders.h"
 #import "TGClientInternal.h"
 #import "TGTransport.h"
+#import "TGLocalization.h"
 #include <vector>
 #include <algorithm>
 #ifndef typeof
@@ -462,6 +463,18 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		// A channel opens without a composer until TDLib says who may post.
 		info[@"isChannel"] = @([chatType isEqualToString:@"chatTypeSupergroup"] &&
 							   [chat[@"type"][@"is_channel"] boolValue]);
+		if ([chatType isEqualToString:@"chatTypePrivate"] ||
+			[chatType isEqualToString:@"chatTypeSecret"]) {
+			NSNumber *peerUserId = chat[@"type"][@"user_id"];
+			NSDictionary *peerUser = peerUserId ? self.rawUsersById[peerUserId] : nil;
+			BOOL deletedUser = [peerUser[@"type"][@"@type"] isEqualToString:@"userTypeDeleted"];
+			if (deletedUser || ![info[@"title"] length]) {
+				info[@"isDeleted"] = @YES;
+				info[@"title"] = TGLocalized(@"Deleted Account");
+			} else {
+				[info removeObjectForKey:@"isDeleted"];
+			}
+		}
 	}
 
 	// A forum keeps several threads in one chat, so it opens on a topic list
@@ -643,8 +656,15 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		self.chatsById[chatId] = info;
 	}
 
-	if (update[@"title"])
-		info[@"title"] = update[@"title"];
+	if (update[@"title"]) {
+		NSString *title = update[@"title"];
+		if ([title isKindOfClass:NSString.class] && !title.length && ![info[@"isGroup"] boolValue]) {
+			info[@"isDeleted"] = @YES;
+			info[@"title"] = TGLocalized(@"Deleted Account");
+		} else {
+			info[@"title"] = title;
+		}
+	}
 	if (update[@"unread_count"])
 		info[@"unread"] = update[@"unread_count"];
 	if (update[@"is_marked_as_unread"])

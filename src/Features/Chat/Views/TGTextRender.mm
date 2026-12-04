@@ -137,7 +137,7 @@ static CTFontRef TGRunFont(NSDictionary *attributes) {
 /// One laid-out line drawn at `origin` (CoreText coordinates): plates
 /// first, then each run in its own colour with its own decorations.
 static void TGDrawLine(CGContextRef ctx, CTLineRef line, CGPoint origin, CGFloat ascent, CGFloat descent,
-		CGFloat scale) {
+		CGFloat scale, CGFloat maxTop = 0) {
 	CFArrayRef runs = CTLineGetGlyphRuns(line);
 	CFIndex runCount = runs ? CFArrayGetCount(runs) : 0;
 	for (int pass = 0; pass < 2; pass++) {
@@ -162,9 +162,18 @@ static void TGDrawLine(CGContextRef ctx, CTLineRef line, CGPoint origin, CGFloat
 #if TARGET_OS_IPHONE
 				CGFloat side = [attributes[kTGEmojiSide] floatValue];
 				CGFloat descender = [attributes[kTGEmojiDescender] floatValue];
+				CGFloat drawY = origin.y + descender;
+				if (maxTop > 0) {
+					if (side > maxTop)
+						side = maxTop;
+					if (drawY + side > maxTop)
+						drawY = MAX((CGFloat)0, maxTop - side);
+					if (drawY < 0)
+						drawY = 0;
+				}
 				UIImage *pic = TGEmojiPicture(emojiSeq, side);
 				if (pic.CGImage)
-					CGContextDrawImage(ctx, CGRectMake(origin.x + x, origin.y + descender, side, side), pic.CGImage);
+					CGContextDrawImage(ctx, CGRectMake(origin.x + x, drawY, side, side), pic.CGImage);
 #endif
 			} else {
 				CGColorRef fill = TGTextColour(attributes[NSForegroundColorAttributeName]);
@@ -308,7 +317,8 @@ void TGTextRenderDrawLabel(CGContextRef ctx, NSAttributedString *text, CGRect bo
 			// ascent and the last line's foot out of the frame.
 			CGFloat baselineDown = lineHeight > 0 ? inset + i * lineHeight + faceAscent
 					: inset + (top - origins[(size_t)i].y);
-			TGDrawLine(ctx, line, CGPointMake(x, bounds.size.height - baselineDown), ascent, descent, scale);
+			TGDrawLine(ctx, line, CGPointMake(x, bounds.size.height - baselineDown), ascent, descent, scale,
+					bounds.size.height);
 			CFRelease(line);
 		}
 		CGContextRestoreGState(ctx);

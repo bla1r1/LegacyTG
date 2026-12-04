@@ -175,12 +175,46 @@ static void TGLeaveFlagMode(UILabel *label) {
 	}
 }
 
+static IMP sOrigButtonLabelDrawText;
+
+static void TGDrawFlagLabelText(UILabel *label) {
+	UIFont *face = objc_getAssociatedObject(label, &kTGFlagFontKey) ?: label.font;
+	TGTextRenderDrawLabel(UIGraphicsGetCurrentContext(), label.attributedText, label.bounds,
+			label.numberOfLines, label.textAlignment, ceilf(face.lineHeight),
+			face.ascender, [UIScreen mainScreen].scale);
+}
+
+static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
+	if (objc_getAssociatedObject(self, &kTGFlagSourceKey)) {
+		TGDrawFlagLabelText((UILabel *)self);
+		return;
+	}
+	if (sOrigButtonLabelDrawText)
+		((void (*)(id, SEL, CGRect))sOrigButtonLabelDrawText)(self, _cmd, rect);
+}
+
 @implementation UILabel (TGLocalization)
 + (void)load {
 	TGLocalizationSwap(self, @selector(setText:), @selector(tg_setText:));
 	TGLocalizationSwap(self, @selector(setTextColor:), @selector(tg_setTextColor:));
 	TGLocalizationSwap(self, @selector(setFont:), @selector(tg_setFont:));
 	TGLocalizationSwap(self, @selector(setAttributedText:), @selector(tg_setAttributedText:));
+	TGLocalizationSwap(self, @selector(drawTextInRect:), @selector(tg_drawTextInRect:));
+	Class btnLabel = NSClassFromString(@"UIButtonLabel");
+	if (btnLabel) {
+		Method m = class_getInstanceMethod(btnLabel, @selector(drawTextInRect:));
+		Method base = class_getInstanceMethod(self, @selector(drawTextInRect:));
+		if (m && m != base)
+			sOrigButtonLabelDrawText = method_setImplementation(m, (IMP)TGButtonLabelDrawText);
+	}
+}
+
+- (void)tg_drawTextInRect:(CGRect)rect {
+	if (objc_getAssociatedObject(self, &kTGFlagSourceKey)) {
+		TGDrawFlagLabelText(self);
+		return;
+	}
+	[self tg_drawTextInRect:rect];
 }
 
 - (void)tg_setText:(NSString *)text {

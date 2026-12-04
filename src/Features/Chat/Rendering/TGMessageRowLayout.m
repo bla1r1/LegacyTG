@@ -760,6 +760,16 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 	if ((isVoice || isTrack) && audioExtraH > TGMetricZero)
 		rowH = MAX(rowH, bubbleH);
 
+	// Inline buttons sit under the bubble rather than inside it, matching
+	// official Telegram: their height is added to rowH, not bubbleH.
+	NSUInteger inlineRowCount = [m[@"inlineRows"] count];
+	CGFloat inlineH = inlineRowCount
+			? (inlineRowCount * (TGMetricBotButtonHeight + TGMetricBotButtonGap))
+			: TGMetricZero;
+	if (inlineH > TGMetricZero) {
+		rowH = MAX(rowH, bubbleH) + inlineH;
+	}
+
 	// Reactions sit under the bubble rather than in it, the way Telegram draws
 	// them: the pill is its own object on the chat canvas. Their height is
 	// therefore added to the row, not to bubbleH.
@@ -772,7 +782,7 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 		CGFloat chipsW = MIN(bubbleMaxW, tableW - TGDoubled(TGMetricPad));
 		CGFloat chipsX = mine ? (tableW - TGMetricPad - chipsW) : x;
 		layout.reactionChipsFrame = CGRectMake(chipsX,
-				top + bubbleH + TGMetricReactionChipTop,
+				top + bubbleH + inlineH + TGMetricReactionChipTop,
 				chipsW, TGMetricReactionChipHeight);
 		rowH += TGMetricReactionChipHeight + TGMetricReactionChipTop;
 	} else {

@@ -489,6 +489,7 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 		self.recordPanel.backgroundColor = [theme inputBarColour];
 	}
 	[self.stickerPanel applyTheme];
+	[self applyBotKeyboardTheme];
 	[self applyChromeTheme:theme];
 	if (self.editToolbar) {
 		self.editToolbar.backgroundColor = [theme inputBarColour];

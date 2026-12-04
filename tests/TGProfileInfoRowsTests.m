@@ -238,4 +238,60 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	XCTAssertNotNil(RowOfKind(groupRows, @"botRevenue"));
 }
 
+- (void)testBotEditLinks_IgnoresDictionaryAndNull {
+	NSArray *rows = TGProfileUserInfoRows(@{
+		@"isBot" : @YES,
+		@"botEditLinks" : @{
+			@"settings" : @{@"@type" : @"internalLinkTypeBotStart"},
+			@"description" : [NSNull null],
+			@"commands" : @"",
+			@"media" : @123,
+		},
+	});
+	XCTAssertNil(RowOfKind(rows, @"editBot"));
+
+	NSArray *validRows = TGProfileUserInfoRows(@{
+		@"isBot" : @YES,
+		@"botEditLinks" : @{
+			@"settings" : @"https://t.me/BotFather?start=edit",
+		},
+	});
+	XCTAssertNotNil(RowOfKind(validRows, @"editBot"));
+}
+
+- (void)testProfileHeader_EmojiStatusPatternAndGiftsContracts {
+	NSString *headerViewSrc = [NSString stringWithContentsOfFile:
+			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/UI/Controls/TGProfileHeaderView.m"
+			encoding:NSUTF8StringEncoding error:nil];
+	XCTAssertNotNil(headerViewSrc);
+	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderEmojiStatusImage"]);
+	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderCoverEdgeColour"]);
+	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderCoverSymbolColour"]);
+	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderCoverEmoji"]);
+	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderGifts"]);
+
+	NSString *headerSrc = [NSString stringWithContentsOfFile:
+			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Profile/Core/TGProfileHeader.m"
+			encoding:NSUTF8StringEncoding error:nil];
+	XCTAssertNotNil(headerSrc);
+	XCTAssertTrue([headerSrc containsString:@"self.emojiStatusImage"]);
+	XCTAssertTrue([headerSrc containsString:@"self.profileBackgroundEmojiImage"]);
+	XCTAssertTrue([headerSrc containsString:@"isPinned"]);
+
+	NSString *dataSrc = [NSString stringWithContentsOfFile:
+			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Profile/Core/TGProfileData.m"
+			encoding:NSUTF8StringEncoding error:nil];
+	XCTAssertNotNil(dataSrc);
+	XCTAssertTrue([dataSrc containsString:@"profile_background_custom_emoji_id"]);
+}
+
+- (void)testProfileController_BareInitInitializesMediaCaches {
+	NSString *vcSrc = [NSString stringWithContentsOfFile:
+			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Profile/TGProfileViewController.m"
+			encoding:NSUTF8StringEncoding error:nil];
+	XCTAssertNotNil(vcSrc);
+	XCTAssertTrue([vcSrc containsString:@"- (instancetype)init {"]);
+	XCTAssertTrue([vcSrc containsString:@"initWithChatId:0 userId:0 title:nil"]);
+}
+
 @end

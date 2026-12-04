@@ -1199,4 +1199,37 @@ static NSDictionary *kNotFound(void) {
 			@"an incomplete list can be asked for again");
 }
 
+- (void)testDeletedUserChatShowsDeletedAccountTitle {
+	TGClient *c = T();
+	[c mergeChat:@{
+		@"@type" : @"chat",
+		@"id" : @777,
+		@"title" : @"",
+		@"type" : @{@"@type" : @"chatTypePrivate", @"user_id" : @777}
+	}];
+	NSDictionary *row = knownChat(c, 777);
+	XCTAssertEqualObjects(row[@"title"], @"Deleted Account");
+	XCTAssertEqualObjects(row[@"isDeleted"], @YES);
+
+	// Cached old title must also flip to Deleted Account when updateUser arrives with userTypeDeleted.
+	[c mergeChat:@{
+		@"@type" : @"chat",
+		@"id" : @888,
+		@"title" : @"Old Name",
+		@"type" : @{@"@type" : @"chatTypePrivate", @"user_id" : @888}
+	}];
+	[c handleUpdate:@{
+		@"@type" : @"updateUser",
+		@"user" : @{
+			@"id" : @888,
+			@"first_name" : @"",
+			@"last_name" : @"",
+			@"type" : @{@"@type" : @"userTypeDeleted"}
+		}
+	}];
+	XCTAssertEqualObjects(knownChat(c, 888)[@"title"], @"Deleted Account");
+	XCTAssertEqualObjects(knownChat(c, 888)[@"isDeleted"], @YES);
+	XCTAssertEqualObjects(c.usersById[@888], @"Deleted Account");
+}
+
 @end

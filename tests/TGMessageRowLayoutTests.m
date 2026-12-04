@@ -407,6 +407,10 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 	XCTAssertEqual(l.bodyFrame.size.width, measured);
 	XCTAssertEqual(l.bodyFrame.size.height,
 			TGTextSizeWithEntities(text, nil, TGFontAtSize(rlInput(@{}).fontSize), measured).height);
+	// Inline buttons sit below the bubble, so rowHeight includes them outside bubbleFrame.
+	TGMessageLayout *plain = TGMessageRowLayout(rlInput(@{ @"kind": @"messageText", @"text": text }));
+	XCTAssertEqual(l.bubbleFrame.size.height, plain.bubbleFrame.size.height);
+	XCTAssertTrue(l.rowHeight > CGRectGetMaxY(l.bubbleFrame));
 }
 
 - (void)testIPadDetail_ProportionalBubbleWidth {

@@ -78,6 +78,17 @@
 	}];
 }
 
+- (void)fetchProfileBackgroundEmojiImage:(int64_t)emojiId {
+	if (!emojiId || emojiId == self.profileBackgroundEmojiId)
+		return;
+	self.profileBackgroundEmojiId = emojiId;
+	__weak typeof(self) weakSelf = self;
+	[self fetchCustomEmojiImage:emojiId done:^(UIImage *image){
+		weakSelf.profileBackgroundEmojiImage = image;
+		[weakSelf buildHeader];
+	}];
+}
+
 /// The verifier bot's mark, the same custom emoji route as the status.
 - (void)fetchBotVerificationImage:(int64_t)emojiId {
 	if (!emojiId || emojiId == self.botVerificationIconId)

@@ -3,6 +3,7 @@
 //
 #import "TGNameWithStatus.h"
 #import "TGCustomEmojiStore.h"
+#import "TGMessageLayout.h"
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
@@ -19,6 +20,20 @@
 
 NSAttributedString *TGNameWithStatus(NSString *name, int64_t statusEmojiId, UIFont *font, UIColor *colour) {
 	return TGNameWithBadges(name, statusEmojiId, NO, NO, font, colour);
+}
+
+static NSMutableAttributedString *TGNameStyledMutable(NSString *name, UIFont *font, UIColor *colour) {
+	NSDictionary *baseAttrs = @{
+		NSFontAttributeName: font,
+		NSForegroundColorAttributeName: colour
+	};
+	NSAttributedString *emoji = TGEmojiAttributedText(name, font);
+	if (emoji) {
+		NSMutableAttributedString *out = [emoji mutableCopy];
+		[out addAttribute:NSForegroundColorAttributeName value:colour range:NSMakeRange(0, out.length)];
+		return out;
+	}
+	return [[NSMutableAttributedString alloc] initWithString:name attributes:baseAttrs];
 }
 
 NSAttributedString *TGNameWithBadges(NSString *name, int64_t statusEmojiId, BOOL verified, BOOL premium, UIFont *font, UIColor *colour) {
@@ -38,7 +53,7 @@ NSAttributedString *TGNameWithBadges(NSString *name, int64_t statusEmojiId, BOOL
 	};
 
 	if (statusEmojiId == 0 && !verified && !premium) {
-		return [[NSAttributedString alloc] initWithString:name attributes:baseAttrs];
+		return TGNameStyledMutable(name, font, colour);
 	}
 
 	Class attachmentClass = NSClassFromString(@"NSTextAttachment");
@@ -47,13 +62,13 @@ NSAttributedString *TGNameWithBadges(NSString *name, int64_t statusEmojiId, BOOL
 	if (!attachmentClass ||
 		![attachmentClass instancesRespondToSelector:@selector(setBounds:)] ||
 		![NSAttributedString respondsToSelector:@selector(attributedStringWithAttachment:)]) {
-		return [[NSAttributedString alloc] initWithString:name attributes:baseAttrs];
+		return TGNameStyledMutable(name, font, colour);
 	}
 
 	CGFloat side = font ? ceilf(font.lineHeight) : TGMetricLineBody;
 	CGFloat descender = font ? roundf(font.descender) : TGMetricZero;
 
-	NSMutableAttributedString *res = [[NSMutableAttributedString alloc] initWithString:name attributes:baseAttrs];
+	NSMutableAttributedString *res = TGNameStyledMutable(name, font, colour);
 
 	if (verified) {
 		UIImage *badge = [TGIcons verifiedBadge];

@@ -1473,4 +1473,50 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	[[TGTransport shared] testSetExecute:NULL];
 }
 
+- (void)testReplyKeyboard_EnsureChatRowOnUpdateAndDoNotCacheError {
+	TGClient *c = M();
+	int64_t chatId = 99887766;
+	[c.chatsById removeObjectForKey:@(chatId)];
+
+	// updateChatReplyMarkup arriving before mergeChat: still creates the chat row
+	// and stores the reply keyboard so opening the chat shows it.
+	[c handleUpdate:@{
+		@"@type" : @"updateChatReplyMarkup",
+		@"chat_id" : @(chatId),
+		@"reply_markup_message" : @{
+			@"@type" : @"message",
+			@"id" : @42,
+			@"reply_markup" : @{
+				@"@type" : @"replyMarkupShowKeyboard",
+				@"rows" : @[@[@{@"text" : @"Start"}]],
+			},
+		},
+	}];
+	XCTAssertNotNil(c.chatsById[@(chatId)]);
+	XCTAssertEqualObjects(c.chatsById[@(chatId)][@"replyMarkupMessageId"], @42);
+
+	__block NSDictionary *kb = nil;
+	[c replyKeyboardForChat:chatId completion:^(NSDictionary *keyboard) {
+		kb = keyboard;
+	}];
+	XCTAssertNotNil(kb);
+	XCTAssertEqualObjects(kb[@"rows"], (@[@[@"Start"]]));
+
+	// If replyKeyboard is not cached yet and getMessage returns an error,
+	// replyKeyboard must NOT be cached as NSNull so a retry can succeed later.
+	[c.chatsById[@(chatId)] removeObjectForKey:@"replyKeyboard"];
+	[c replyKeyboardForChat:chatId completion:nil];
+	NSData *rawReq = [[TGTransport shared].outbox lastObject];
+	NSDictionary *req = [rawReq isKindOfClass:NSData.class]
+			? [NSJSONSerialization JSONObjectWithData:rawReq options:0 error:nil]
+			: (NSDictionary *)rawReq;
+	[c handleUpdate:@{
+		@"@type" : @"error",
+		@"code" : @404,
+		@"message" : @"Not Found",
+		@"@extra" : req[@"@extra"] ?: @"",
+	}];
+	XCTAssertNil(c.chatsById[@(chatId)][@"replyKeyboard"]);
+}
+
 @end

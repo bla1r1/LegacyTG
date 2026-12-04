@@ -159,6 +159,7 @@ static inline BOOL TGColourIsDark(UIColor *colour) {
 	///< the page behind a settings list
 	UIColor *custom = [self importedColour:@"groupedBackground"];
 	if (custom) return custom;
+	if ([self isDark]) return [self listBackgroundColour];
 	if (![TGTheme drawsSkeuomorphicChrome])
 		return rgb(0xEF, 0xEF, 0xF4);
 	return [UIColor colorWithPatternImage:[TGTheme skeuomorphicPinstripePattern]];

@@ -175,10 +175,6 @@ CGFloat TGMessageDecorationHeight(NSDictionary *m, BOOL hasQuote) {
 	// The "12 Comments" footer under a channel post.
 	if ([m[@"canComment"] boolValue])
 		h += kCommentsBar;
-	// A bot's buttons, a row each.
-	NSUInteger rows = [m[@"inlineRows"] count];
-	if (rows)
-		h += rows * (TGMetricBotButtonHeight + TGMetricBotButtonGap) + TGMetricBotButtonGap;
 	return h;
 }
 

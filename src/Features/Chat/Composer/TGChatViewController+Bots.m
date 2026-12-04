@@ -255,10 +255,16 @@
 		NSString *placeholder = keyboard[@"placeholder"];
 		if (placeholder.length)
 			me.input.placeholder = placeholder;
-		// A persistent keyboard is open whenever the text one is not.
-		if ([keyboard[@"persistent"] boolValue] && ![me botKeyboardShown] &&
-			![me.input isFirstResponder])
+		// Show the bot's reply keyboard when it is active and the text keyboard
+		// is not up (not only when is_persistent is set, since bots rarely set it).
+		// If it is already open, rebuild it so new buttons from updateChatReplyMarkup appear.
+		if ([me botKeyboardShown]) {
+			[me.botKeyboardPanel removeFromSuperview];
+			me.botKeyboardPanel = nil;
 			[me toggleBotKeyboard];
+		} else if (![me.input isFirstResponder]) {
+			[me toggleBotKeyboard];
+		}
 	};
 #if TG_DEV
 	NSDictionary *fixture = [TGDevShowcase replyKeyboardForChatId:self.chatId];
@@ -277,6 +283,30 @@
 
 - (BOOL)botKeyboardShown {
 	return self.botKeyboardPanel && !self.botKeyboardPanel.hidden;
+}
+
+static void TGStyleBotKeyboardKey(UIButton *key, TGTheme *theme) {
+	key.backgroundColor = [theme isDark]
+			? [theme inputFieldColour]
+			: [theme cardBackgroundColour];
+	key.layer.cornerRadius = TGMetricCornerControl;
+	key.layer.borderWidth = [theme isDark] ? TGMetricBorderNone : TGMetricBorderWidth;
+	key.layer.borderColor = [theme separatorColour].CGColor;
+	key.titleLabel.font = TGFontBodyStrong();
+	[key setTitleColor:[theme primaryTextColour] forState:UIControlStateNormal];
+}
+
+- (void)applyBotKeyboardTheme {
+	TGTheme *theme = [TGTheme shared];
+	if (self.botKeyboardToggle)
+		[TGIcons tintButton:self.botKeyboardToggle colour:[theme secondaryTextColour]];
+	if (!self.botKeyboardPanel)
+		return;
+	self.botKeyboardPanel.backgroundColor = [theme inputBarColour];
+	for (UIView *sub in self.botKeyboardPanel.subviews) {
+		if ([sub isKindOfClass:UIButton.class])
+			TGStyleBotKeyboardKey((UIButton *)sub, theme);
+	}
 }
 
 - (void)toggleBotKeyboard {
@@ -301,7 +331,7 @@
 	panel.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
 	TGTheme *theme = [TGTheme shared];
 	panel.backgroundColor = [theme inputBarColour];
-	CGFloat gap = TGMetricBotButtonGap;
+	CGFloat gap = TGMetricPadSmall;
 	for (NSUInteger r = 0; r < rows.count; r++) {
 		NSArray *row = rows[r];
 		CGFloat w = (b.size.width - gap * (row.count + 1)) / row.count;
@@ -309,14 +339,9 @@
 			UIButton *key = [UIButton buttonWithType:UIButtonTypeCustom];
 			key.frame = CGRectMake(gap + c * (w + gap), gap + r * pitch,
 								   w, pitch - gap);
-			key.backgroundColor = [theme cardBackgroundColour];
-			key.layer.cornerRadius = TGMetricCornerSmall;
-			key.layer.borderWidth = TGMetricBorderWidth;
-			key.layer.borderColor = [theme separatorColour].CGColor;
-			key.titleLabel.font = TGFontBody();
+			TGStyleBotKeyboardKey(key, theme);
 			key.tag = (NSInteger)(r * 64 + c);
 			[key setTitle:row[c] forState:UIControlStateNormal];
-			[key setTitleColor:[theme primaryTextColour] forState:UIControlStateNormal];
 			[key addTarget:self action:@selector(botKeyTapped:) forControlEvents:UIControlEventTouchUpInside];
 			[panel addSubview:key];
 		}

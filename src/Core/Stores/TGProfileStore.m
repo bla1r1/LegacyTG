@@ -956,6 +956,14 @@ NSDictionary *raw = [TGClient shared].rawUsersById[@(userId)];
 	return [type[@"@type"] isEqualToString:@"userTypeBot"];
 }
 
+static NSString *TGProfileEditLinkURL(id raw) {
+	if ([raw isKindOfClass:NSString.class])
+		return raw;
+	if ([raw isKindOfClass:NSDictionary.class] && [raw[@"url"] isKindOfClass:NSString.class])
+		return raw[@"url"];
+	return @"";
+}
+
 - (void)userProfile:(int64_t)userId completion:(void (^)(NSDictionary *info))completion {
 	[[TGClient shared] request:@{@"@type" : @"getUserFullInfo", @"user_id" : @(userId)}
 	   completion:^(NSDictionary *full){
@@ -1022,10 +1030,10 @@ NSDictionary *raw = [TGClient shared].rawUsersById[@(userId)];
 					? (full[@"bot_verification"][@"custom_description"][@"text"] ?: @"") : @"",
 			@"botDescription"   : full[@"bot_info"][@"short_description"] ?: (full[@"bot_info"][@"description"] ?: @""),
 			@"botEditLinks"     : ([full[@"bot_info"] isKindOfClass:NSDictionary.class] ? @{
-				@"settings"    : full[@"bot_info"][@"edit_settings_link"] ?: @"",
-				@"description" : full[@"bot_info"][@"edit_description_link"] ?: @"",
-				@"commands"    : full[@"bot_info"][@"edit_commands_link"] ?: @"",
-				@"media"       : full[@"bot_info"][@"edit_description_media_link"] ?: @"",
+				@"settings"    : TGProfileEditLinkURL(full[@"bot_info"][@"edit_settings_link"]),
+				@"description" : TGProfileEditLinkURL(full[@"bot_info"][@"edit_description_link"]),
+				@"commands"    : TGProfileEditLinkURL(full[@"bot_info"][@"edit_commands_link"]),
+				@"media"       : TGProfileEditLinkURL(full[@"bot_info"][@"edit_description_media_link"]),
 			} : @{}),
 			@"botHasMediaPreviews" : full[@"bot_info"][@"has_media_previews"] ?: @NO,
 			@"botCanGetRevenueStatistics" : full[@"bot_info"][@"can_get_revenue_statistics"] ?: @NO,

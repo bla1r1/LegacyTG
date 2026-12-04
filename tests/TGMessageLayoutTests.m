@@ -747,4 +747,13 @@ static BOOL tlOnlyRussia(UTF32Char a, UTF32Char b) {
 	}
 }
 
+- (void)testFlagFallbackText_StylesAllEmojiRuns {
+	UIFont *base = [UIFont systemFontOfSize:15.0f];
+	UIColor *ink = [UIColor whiteColor];
+	NSAttributedString *styled = TGFlagFallbackText(@"🌐 Язык", base, ink);
+	XCTAssertNotNil(styled, @"non-flag emoji must also be styled so UILabels/UIButtons get AppleColorEmojiCompat");
+	XCTAssertEqualObjects(styled.string, @"🌐 Язык");
+	XCTAssertNil(TGFlagFallbackText(@"Plain text", base, ink));
+}
+
 @end

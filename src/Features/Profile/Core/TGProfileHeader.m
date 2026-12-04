@@ -97,10 +97,48 @@
 		TGProfileHeaderPremium : @(self.isPremium),
 		TGProfileHeaderActions : actions,
 	} mutableCopy];
-	if (self.profileAccentColorId >= 0){
-		UIColor *coverColour = [[TGProfileStore shared] accentColourForId:self.profileAccentColorId profile:YES];
-		if (coverColour)
-			model[TGProfileHeaderCoverColour] = coverColour;
+	UIColor *coverColour = nil;
+	if (self.profileAccentColorId >= 0)
+		coverColour = [[TGProfileStore shared] accentColourForId:self.profileAccentColorId profile:YES];
+	if (!coverColour && self.giftCoverColour)
+		coverColour = self.giftCoverColour;
+	if (coverColour)
+		model[TGProfileHeaderCoverColour] = coverColour;
+	if (self.giftCoverEdgeColour)
+		model[TGProfileHeaderCoverEdgeColour] = self.giftCoverEdgeColour;
+	if (self.giftCoverSymbolColour)
+		model[TGProfileHeaderCoverSymbolColour] = self.giftCoverSymbolColour;
+	if (self.emojiStatusImage)
+		model[TGProfileHeaderEmojiStatusImage] = self.emojiStatusImage;
+	if (self.profileBackgroundEmojiImage)
+		model[TGProfileHeaderCoverEmoji] = self.profileBackgroundEmojiImage;
+	if (self.gifts.count) {
+		NSMutableArray *pinned = [NSMutableArray array];
+		NSMutableArray *saved = [NSMutableArray array];
+		for (NSDictionary *g in self.gifts) {
+			if ([g[@"isPinned"] boolValue])
+				[pinned addObject:g];
+			else if ([g[@"isSaved"] boolValue])
+				[saved addObject:g];
+		}
+		NSArray *source = pinned.count ? pinned : saved;
+		NSMutableArray *giftImages = [NSMutableArray array];
+		for (NSDictionary *g in source) {
+			if (giftImages.count >= 6)
+				break;
+			NSNumber *thumbId = [g[@"isCollectible"] boolValue]
+					? (g[@"modelThumbFileId"] ?: g[@"modelStickerFileId"])
+					: (g[@"thumbFileId"] ?: g[@"stickerFileId"]);
+			if (![thumbId isKindOfClass:NSNumber.class] || thumbId.integerValue <= 0)
+				continue;
+			UIImage *img = self.mediaImages[thumbId];
+			if (img)
+				[giftImages addObject:img];
+			else
+				[self downloadMediaImage:thumbId];
+		}
+		if (giftImages.count)
+			model[TGProfileHeaderGifts] = giftImages;
 	}
 	if (self.avatarImage)
 		model[TGProfileHeaderAvatar] = self.avatarImage;

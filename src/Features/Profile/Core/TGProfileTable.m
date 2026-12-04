@@ -280,10 +280,10 @@ heightForHeaderInSection:(NSInteger)section {
 		NSMutableArray *titles = [NSMutableArray array];
 		NSMutableArray *urls = [NSMutableArray array];
 		NSDictionary *links = self.botEditLinks ?: @{};
-		if ([links[@"settings"] length]) { [titles addObject:@"Change Bot Settings"]; [urls addObject:links[@"settings"]]; }
-		if ([links[@"description"] length]) { [titles addObject:@"Edit Intro"]; [urls addObject:links[@"description"]]; }
-		if ([links[@"commands"] length]) { [titles addObject:@"Edit Commands"]; [urls addObject:links[@"commands"]]; }
-		if ([links[@"media"] length]) { [titles addObject:@"Edit Intro Media"]; [urls addObject:links[@"media"]]; }
+		if ([links[@"settings"] isKindOfClass:NSString.class] && [links[@"settings"] length]) { [titles addObject:@"Change Bot Settings"]; [urls addObject:links[@"settings"]]; }
+		if ([links[@"description"] isKindOfClass:NSString.class] && [links[@"description"] length]) { [titles addObject:@"Edit Intro"]; [urls addObject:links[@"description"]]; }
+		if ([links[@"commands"] isKindOfClass:NSString.class] && [links[@"commands"] length]) { [titles addObject:@"Edit Commands"]; [urls addObject:links[@"commands"]]; }
+		if ([links[@"media"] isKindOfClass:NSString.class] && [links[@"media"] length]) { [titles addObject:@"Edit Intro Media"]; [urls addObject:links[@"media"]]; }
 		if (titles.count) {
 			[TGAlertSheet showChoices:titles title:TGLocalized(@"Edit Bot")
 					 destructiveIndex:-1 inView:self.view onChoice:^(NSInteger idx){
