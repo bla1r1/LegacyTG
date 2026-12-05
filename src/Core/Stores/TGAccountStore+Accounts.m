@@ -2,6 +2,7 @@
 #import "TGState.h"
 #import "TGCallStore.h"
 #import "TGDownloadStore.h"
+#import "TGSendStore.h"
 //
 // TGClient+Accounts.m
 //
@@ -186,10 +187,12 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 	[[TGClient shared] noteApplicationVerificationWithId:0 nonce:@""];
 	[[TGClient shared] setPushReceiverId:0];
 
-	// A send still waiting on its upload is told it failed before the table
-	// that names it is emptied.
-	for (NSNumber *pending in [[TGClient shared].noteSendWaiters allKeys])
-		[[TGClient shared] noteSendFinished:pending.longLongValue sent:NO];
+	// A send still uploading is not failed: TDLib keeps it in this account's
+	// database and finishes it when the account is back. Told it failed, the
+	// chat holding the block rebuilt its rows on the emptied state and put up
+	// "not sent" over a screen leaving the window. TGState's reset below
+	// drops the waiters unanswered, and with them the chat.
+	[[TGSendStore shared] reset];
 	// Every cache TGState owns: chats, users, folders, communities, quick
 	// replies, revenue, the lot. One call, so a new cache cannot be missed.
 	[[TGState shared] reset];

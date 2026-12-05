@@ -1307,18 +1307,28 @@ void TGVideoNoteLayoutBottomBar(CGRect bubbleFrame,
 								CGRect *outDotFrame) {
 	CGFloat clockY = CGRectGetMaxY(bubbleFrame) + TGMetricPadSmall;
 
-	// Duration on the left side under the circle
+	// Duration on the left under the circle, and the unplayed dot in the same
+	// plate after it, as official's duration badge carries it. Kept with the
+	// clock, the dot hung outside that plate and pushed the plate in from the
+	// circle's right edge.
 	if (outDurFrame) {
 		*outDurFrame = CGRectMake(CGRectGetMinX(bubbleFrame) + TGMetricPadSmall,
 								  clockY,
 								  durWidth,
 								  TGMetricStampHeight);
 	}
+	if (outDotFrame) {
+		*outDotFrame = unplayed
+				? CGRectMake(CGRectGetMinX(bubbleFrame) + TGMetricPadSmall + durWidth + TGMetricPadSmall,
+							 clockY + TGCenteredOrigin(TGMetricStampHeight, TGMetricUnreadDotSide),
+							 TGMetricUnreadDotSide,
+							 TGMetricUnreadDotSide)
+				: CGRectZero;
+	}
 
-	// Time group on the right side under the circle: clock + ticks + unplayed dot
+	// Clock and ticks on the right under the circle.
 	CGFloat ticksW = mine ? (TGMetricPadSmall + TGMetricTicksWidth) : 0.0f;
-	CGFloat dotW = unplayed ? (TGMetricPadSmall + TGMetricUnreadDotSide) : 0.0f;
-	CGFloat groupW = clockWidth + ticksW + dotW;
+	CGFloat groupW = clockWidth + ticksW;
 	CGFloat groupX = CGRectGetMaxX(bubbleFrame) - groupW - TGMetricPadSmall;
 
 	if (outTimeFrame) {
@@ -1329,12 +1339,6 @@ void TGVideoNoteLayoutBottomBar(CGRect bubbleFrame,
 									clockY + TGCenteredOrigin(TGMetricStampHeight, TGMetricTicksHeight),
 									TGMetricTicksWidth,
 									TGMetricTicksHeight);
-	}
-	if (outDotFrame) {
-		*outDotFrame = CGRectMake(groupX + clockWidth + ticksW + TGMetricPadSmall,
-								  clockY + TGCenteredOrigin(TGMetricStampHeight, TGMetricUnreadDotSide),
-								  TGMetricUnreadDotSide,
-								  TGMetricUnreadDotSide);
 	}
 }
 

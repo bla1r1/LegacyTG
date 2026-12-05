@@ -377,13 +377,22 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 			return;
 		}
 
+		// The chat's photo, as the list row shows it: cached at once, or put
+		// in when the download lands. It was always nil here, so every banner
+		// showed initials.
+		UIImage *avatar = [[TGPeerStore shared] cachedAvatarForPeer:chatId side:TGMetricListAvatar];
 		[TGInAppNotificationBanner showForChatId:chatId
 										  title:title
 										   text:text
-										 avatar:nil
+										 avatar:avatar
 									   onTapped:^(int64_t targetChatId){
 			[AppDelegate openChatWithId:targetChatId];
 		}];
+		if (!avatar)
+			[[TGPeerStore shared] loadAvatarForPeer:chatId side:TGMetricListAvatar
+										completion:^(id image){
+				[TGInAppNotificationBanner setAvatar:image forChatId:chatId];
+			}];
 	}];
 
 	[[NSNotificationCenter defaultCenter]
@@ -415,6 +424,9 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 			addObserverForName:TGAccountDidSwitchNotification
 						object:nil queue:nil
 			usingBlock:^(NSNotification *n){
+		// Set before the resumed client's first auth state is routed.
+		weakSelf.signedOutOfAccount = TGAuthSignedOutAfterSwitch(
+				TGHasAuthorizedSession(), weakSelf.signedOutOfAccount);
 		dispatch_async(dispatch_get_main_queue(), ^{
 			AppDelegate *me = weakSelf;
 			if (!me)
@@ -720,9 +732,8 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 		dispatch_async(dispatch_get_main_queue(), ^{
 			AppDelegate *me = weakSelf;
 			[me.loginVC setBusy:NO];
-			if ([msg isEqualToString:@"Unauthorized"] || [msg hasPrefix:@"Unauthorized"]) {
+			if (!TGAuthErrorShowsAlert(msg))
 				return;
-			}
 			// This channel carries errors no completion claimed. During
 			// sign-in that is the answer to the step on screen - a wrong
 			// code, a flood wait - and the alert is how the user learns it.

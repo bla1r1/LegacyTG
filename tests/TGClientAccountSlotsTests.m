@@ -12,6 +12,7 @@
 #import "TGStoreTestSupport.h"
 #import "TGAccountStore.h"
 #import "TGState.h"
+#import "TGSendStore.h"
 #import <objc/runtime.h>
 
 @interface TGClientAccountSlotsTests : XCTestCase @end
@@ -256,6 +257,26 @@ static TGClient *SlotsClient(void) {
 	XCTAssertNil(c.me);
 	XCTAssertEqual(c.chatsById.count, (NSUInteger)0);
 	XCTAssertEqual(c.usersById.count, (NSUInteger)0);
+}
+
+/// A note still uploading when the account changed was told it failed: the
+/// chat that sent it, kept alive by that block, rebuilt its rows on the
+/// emptied state and raised "not sent" over a screen leaving the window.
+/// TDLib keeps the send in the old account's database and finishes it when
+/// that account is back, so the switch drops the waiter without an answer,
+/// and the send states of the old account go with it.
+- (void)testResetStateForAccountSwitch_DropsSendWaitersWithoutFailingThem {
+	TGClient *c = SlotsClient();
+	__block NSInteger answers = 0;
+	c.noteSendWaiters[@(900)] = [@{@"fileId" : @1, @"fraction" : @0,
+			@"completion" : [^(BOOL sent){ (void)sent; answers++; } copy]} mutableCopy];
+	[[TGSendStore shared] markSendingMessageId:900 chatId:5];
+
+	[[TGAccountStore shared] resetStateForAccountSwitch];
+
+	XCTAssertEqual(answers, (NSInteger)0);
+	XCTAssertEqual(c.noteSendWaiters.count, (NSUInteger)0);
+	XCTAssertEqual([[TGSendStore shared] stateForMessageId:900 inChat:5], TGSendStateUnknown);
 }
 
 // ─── cachedMe ────────────────────────────────────────────────────────────────

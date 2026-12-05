@@ -24,11 +24,16 @@ Device explains every missing button.
 
 iPads install the app and run the portrait iPhone layout.
 
-From 1.3 there is one download. `LegacyTG.ipa` (38 MB) carries the
+From 1.3 there is one download. `LegacyTG.ipa` (41 MB) carries the
 armv7 and arm64 app, so the same file installs on every device from iOS 6.0
 to 12.5.7. On a jailbroken device, add `https://bla1r1.github.io/LegacyTG` as
 a Cydia source and install LegacyTG from it; the package holds the same build.
 Every release lists the file's SHA-256.
+
+## Channel and bot
+
+- Channel: [t.me/legacytgclient](https://t.me/legacytgclient) — releases and news
+- Bot: [@LegacyTGbot](https://t.me/LegacyTGbot)
 
 ## Setup
 
@@ -45,7 +50,7 @@ and fill in `TG_API_ID` and `TG_API_HASH`. The file is git-ignored.
 Requirements: Xcode with the iOS SDK, and
 
 ```bash
-brew install cmake gperf ccache ldid llvm
+brew install cmake gperf ccache ldid llvm ninja
 ```
 
 ```bash
@@ -65,9 +70,9 @@ takes about an hour; a rerun skips what is done.
 `scripts/build_all.sh` then builds the release IPAs.
 
 `build_all.sh` goes from an empty `build/` to the release IPAs in
-`build/ipa/` with a `SHA256SUMS` file (`LegacyTG.ipa` is the one published;
+`build/out/` with a `SHA256SUMS` file (`LegacyTG.ipa` is the one published;
 the per-architecture ones are for testing a slice): SDK, OpenSSL, libvpx, FFmpeg, TDLib
-twice, the release check, then `make ipa`. A cold run takes 30–60 min; each
+twice, the release check, then `./build.sh ipa`. A cold run takes 30–60 min; each
 step is skipped when its output exists. `scripts/build_all.sh --deps` stops
 after the dependencies.
 
@@ -79,16 +84,16 @@ have to come from an earlier checkout.
 
 | Command | What it does |
 |---|---|
-| `make -j8 ipa` | All three packages |
-| `make -j8 ipa-armv7` | 32-bit IPA |
-| `make -j8 ipa-arm64` | 64-bit IPA |
-| `make -j8 DEV=1` | Dev build: dev menu, fixture chats, bench, automation URLs; never in a release |
-| `make clean` | Remove `build/armv7`, `build/arm64` and `build/ipa`, the per-architecture dependencies with them; run `build_all.sh` again after it |
-| `make -j8 -f tests/Makefile test` | Host test suite |
+| `./build.sh ipa` | All three packages, into `build/out/` |
+| `./build.sh ipa-armv7` | 32-bit IPA |
+| `./build.sh ipa-arm64` | 64-bit IPA |
+| `./build.sh ipa --dev` | Dev build: dev menu, fixture chats, bench, automation URLs; never in a release |
+| `./build.sh clean` | Remove the build output |
+| `./build.sh test` | Host test suite and the lints |
 | `scripts/emu.sh test` | armv7 IPA into the iPhone 4 / iOS 6.1.3 emulator: install, open, screenshots and syslog in `~/lt-emu/out`, auth and connection lines printed (~7 min). Vintage tier only; not a substitute for a device |
 | `scripts/devrun.sh` | Build, install, launch, log and screenshot on a device over SSH |
 | `scripts/check_release.sh` | Fails if anything behind `TG_DEV` reached a release build, on placeholder API keys, missing keychain entitlements or a plain API hash in a slice |
-| `scripts/release.sh` | The version in `Info.plist`, from build to published: checks, IPAs, emulator smoke, deb, then (after a question) tag, push, GitHub Release with the CHANGELOG section, Cydia repo. `--dry-run` stops before publishing. The channel post text lands in `build/ipa/telegram-post.txt` |
+| `scripts/release.sh` | The version in `Info.plist`, from build to published: checks, IPAs, emulator smoke, deb, then (after a question) tag, push, GitHub Release with the CHANGELOG section, Cydia repo. `--dry-run` stops before publishing. The channel post text lands in `build/out/telegram-post.txt` |
 
 ## Documentation
 

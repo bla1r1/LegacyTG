@@ -76,4 +76,24 @@
 	XCTAssertFalse(TGAuthShowcaseStandsIn(NO, NO));
 }
 
+/// Add Account in the dev build opened the fixture chats instead of login:
+/// the new slot never signed in, yet the showcase still stood in for it.
+- (void)testAddAccountOpensLoginEvenInTheDevBuild {
+	BOOL signedOut = TGAuthSignedOutAfterSwitch(NO, NO);
+	XCTAssertTrue(signedOut);
+	BOOL showcase = TGAuthShowcaseStandsIn(YES, signedOut);
+	XCTAssertEqual(TGAuthScreenForState(TGAuthStateWaitPhoneNumber, NO, showcase), TGAuthScreenLogin);
+	// Switching to an account that signed in before keeps the flag as it was.
+	XCTAssertFalse(TGAuthSignedOutAfterSwitch(YES, NO));
+}
+
+/// An account switch closes TDLib, which answers every open request with
+/// "Request aborted"; that came up as an alert over the next account.
+- (void)testClosingClientsAbortedRequestsRaiseNoAlert {
+	XCTAssertFalse(TGAuthErrorShowsAlert(@"Request aborted"));
+	XCTAssertFalse(TGAuthErrorShowsAlert(@"Unauthorized"));
+	XCTAssertFalse(TGAuthErrorShowsAlert(@""));
+	XCTAssertTrue(TGAuthErrorShowsAlert(@"PHONE_CODE_INVALID"));
+}
+
 @end

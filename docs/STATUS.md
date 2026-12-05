@@ -4,8 +4,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ### Overall Summary
 - **Done:** 630
-- **Partial:** 215
-- **Missing:** 125
+- **Partial:** 216
+- **Missing:** 124
 - **Dev-only:** 14
 - **Total tracked features:** 984
 
@@ -64,7 +64,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Header hierarchy | `partial` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Story strip, search and pills all live in `tableHeaderView`; `parkOffset` is zero, so the stack scrolls away. |
 | Unread badge on the Chats tab | `done` | ``App/RootViewController.m`` | `TGChatListStoreChangedNotification` updates the Chats tab badge. |
 | Folder list on the title chevron | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Lists folders plus "Mark All Read". |
-| Folder tabs with counts | `partial` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Pills draw without a per-folder unread count or edit/delete. |
+| Folder tabs with counts | `partial` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Pills draw without a per-folder unread count or edit/delete. The strip keeps its scroll across a switch (`TGFolderStripOffset`); no Archived pill, the archive is the row on top of All chats. |
 | Folder bar stays pinned and capsule-selected | `missing` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | The strip scrolls away and the selected pill is a solid accent fill. |
 | Title stays "Chats" | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | Title remains "Chats" (or "Archived Chats") across folder switches. |
 | Long-press folder reorder | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Drags the strip and persists the order. |
@@ -104,7 +104,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Member tag under the sender | `done` | ``src/Features/Chat/Rendering/TGMessageRowLayout.m`` | At the end of the name line: a purple pill for the owner, a green one for an administrator, a grey word for a member's tag. |
 | Incoming/outgoing bubble colours | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | Fill comes from `bubbleMineColour` / `bubbleTheirsColour`; tails are always hidden. |
 | Time and "edited" stamp | `done` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | `TGMessageStamp` puts "edited" after the clock. |
-| Sent/read ticks | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `state` selects single or double ticks. |
+| Sent/read ticks | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `TGTickKindFor`: read when the id is at or below the chat's last read outbox id, Saved Messages always read; the baked sticker stamp is keyed on the same kind. |
 | Sending clock | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `sending` replaces the ticks with a clock. |
 | Failed delivery mark | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | Error glyph from `TGSendStore`; tap on the bubble resends and the hold menu keeps Retry. |
 | Reply block and swipe-to-reply | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | Quote strip draws author and text; pan on a bubble starts a reply. |
@@ -112,7 +112,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Forward attribution line | `done` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | "Forwarded from …" is drawn above the body. |
 | Link preview card | `partial` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | Title, site and description only; `linkPreview.type` picture is never fetched. |
 | Spoiler text reveal | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | Per-message reveal set drives `TGAttributedMessageTextRevealing`. |
-| Reaction chips under a bubble | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | One reactor shows their face; more show emoji and count. |
+| Reaction chips under a bubble | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | One reactor shows their face; more show emoji and count. Under an own message they sit at the bubble's right edge (`TGReactionChipsShift`). |
 | Reaction picker and send | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Bar sends `addMessageReaction`; holding a reaction makes it default. |
 | Custom emoji in text | `done` | ``Features/Chat/Views/TGMessageLayout.mm` (`TGCustomEmojiSpacer`, `TGCustomEmojiRectsCoreText`)` | Picture inline on iOS 7+; on iOS 6 a clear "@" holds the place and the picture is drawn over it from CoreText's layout. Fixed 18 November 2026 on the iPod touch 4, Paul Durov's channel: pictures sat lines above or below their places in long posts. Three causes: the body frame was up to 18 pt wider than the width the text was measured at (UILabel centred the shorter text), CoreText got the label's UIFont, which iOS 6 does not bridge, and laid the text out in 12 pt, and the em space that stood in for the emoji hung past the margin in UIKit but wrapped in CoreText. Animated through the sticker pipeline where stickers animate, up to 3 per bubble; animation not yet checked on the 4S. Tests: `TGMessageRowLayoutTests.testWideBubble_BodyKeepsTheWidthItWasMeasuredAt`, `TGMessageCellFactoryTests.testCoreTextFonts_TurnsAForeignFontIntoACTFont`, `testCustomEmojiSpacer_IsNotWhitespace`; the line agreement between UIKit and CoreText is device-only, checked by screenshot. |
 | Composer text field and send | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Trimmed text goes through `TGSendStore sendFormattedText:…`; the store owns the send and its state. |
@@ -199,7 +199,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messagePhoto | `done` | ``Core/Model/TGMessageFlatten.m`` | Sized thumbnail, caption above/below, spoiler veil, album collage, viewer. |
 | messageSticker | `done` | ``Core/Model/TGMessageFlatten.m`` | WebP still, TGS/WebM playback, emoji fallback while the file loads. |
 | messageVideo | `done` | ``Core/Model/TGMessageFlatten.m`` | Thumbnail, disc, inline player and viewer; Vintage uses the software decoder. |
-| messageVideoNote | `done` | ``Core/Model/TGMessageFlatten.m`` | Round bubble, record/play, mute toggle. |
+| messageVideoNote | `done` | ``Core/Model/TGMessageFlatten.m`` | Round bubble, record/play, mute toggle. Under the circle: duration with the unplayed dot in one plate on the left, time and ticks on the right; plates rounded on iOS 7+ too. |
 | messageVoiceNote | `done` | ``Core/Model/TGMessageFlatten.m`` | Waveform, duration, play/pause, speed, transcription line. |
 | messageExpiredPhoto | `done` | ``Core/Model/TGServiceMessageText.m`` | "The photo has expired" service line; no tile remains. |
 | messageExpiredVideo | `done` | ``Core/Model/TGServiceMessageText.m`` | Service sentence. |
@@ -981,7 +981,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Story notifications | `done` | ``Features/Stories/TGStorySettingsViewController.m`` | Per-chat story notification exceptions. |
 | Reset all notifications | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Confirmed `resetAllNotificationSettings`. |
 | Active Notifications | `dev-only` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | The screen is reachable only from the `TG_DEV` debug section. |
-| In-app notification banner | `missing` | ``Features/Settings/TGActiveNotificationsViewController.m`` | Only the Active table; no banner while using the app. |
+| In-app notification banner | `partial` | ``UI/Overlays/TGInAppNotificationBanner.m`` | Banner with the chat's photo (initials until it loads) and title; no per-scope settings. |
 | Notification warning badge | `missing` | ``Features/Settings/TGSettingsViewController.m`` | No badge or warning. |
 | Push registration | `done` | ``Core/Client/TGClient+Auth.m`` | `registerDevice` on sign-in; needs the APNs certificate to deliver. |
 | Push opens the chat | `done` | ``Core/Client/TGClient+Auth.m`` | `processPushNotification` and `getPushReceiverId` route to the chat and message. |
@@ -1019,8 +1019,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Login email | `done` | ``Core/Client/TGClient+Auth.m`` | `setLoginEmailAddress` and `checkLoginEmailAddressCode`. |
 | Accounts switcher | `partial` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Action sheet of names with a check; no avatars, badges or per-account logout. |
 | Account slots | `partial` | ``Core/Client/TGClient+Accounts.m`` | Three slots for every account; each slot has its own TDLib directory. |
-| Add Account | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | `Add Account` creates a slot and switches to it. |
-| Switch account | `done` | ``Core/Client/TGClient+Accounts.m`` | `switchToAccountSlot:` restarts the client on that slot's database. |
+| Add Account | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | `Add Account` creates a slot and switches to it; a slot that never signed in opens login, in the dev build too. |
+| Switch account | `done` | ``Core/Client/TGClient+Accounts.m`` | `switchToAccountSlot:` restarts the client on that slot's database. Uploads in flight are left to TDLib, not failed; send states are reset; "Request aborted" from the closing client raises no alert. |
 | Notifications for inactive accounts | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | The sheet says so explicitly; only the active slot runs TDLib. |
 | Log out | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Confirmation, then `logOut`. |
 | Delete account | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Delete Account row with reason and password. |

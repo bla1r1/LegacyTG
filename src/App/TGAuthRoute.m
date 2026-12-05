@@ -37,3 +37,13 @@ BOOL TGAuthShowcaseStandsIn(BOOL devBuild, BOOL signedOut) {
 TGAuthScreen TGLaunchScreenForSession(BOOL authorized, BOOL devShowcase) {
 	return (authorized || devShowcase) ? TGAuthScreenMain : TGAuthScreenLoading;
 }
+
+BOOL TGAuthSignedOutAfterSwitch(BOOL slotAuthorized, BOOL signedOut) {
+	return signedOut || !slotAuthorized;
+}
+
+BOOL TGAuthErrorShowsAlert(NSString *message) {
+	if (!message.length)
+		return NO;
+	return ![message hasPrefix:@"Unauthorized"] && ![message hasPrefix:@"Request aborted"];
+}

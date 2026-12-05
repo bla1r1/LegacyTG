@@ -29,3 +29,14 @@ FOUNDATION_EXTERN BOOL TGAuthShowcaseStandsIn(BOOL devBuild, BOOL signedOut);
 /// account slot reached authorizationStateReady before. Without it the chat
 /// list would flash "Chats / Loading..." for ~1 s ahead of login.
 FOUNDATION_EXTERN TGAuthScreen TGLaunchScreenForSession(BOOL authorized, BOOL devShowcase);
+
+/// The signed-out flag after an account switch. A slot that never signed in
+/// (Add Account) counts as signed out, or the dev showcase stood in for its
+/// login and the new account opened on fixture chats it does not have.
+FOUNDATION_EXTERN BOOL TGAuthSignedOutAfterSwitch(BOOL slotAuthorized, BOOL signedOut);
+
+/// Whether an error no request claimed is put up as an alert. TDLib answers
+/// every request still open when a client closes with "Request aborted"
+/// (code 500); an account switch closes the client, and that answer came up
+/// as a modal over the next account's list.
+FOUNDATION_EXTERN BOOL TGAuthErrorShowsAlert(NSString *message);

@@ -1,4 +1,5 @@
 #import "TGChatCellLogic.h"
+#import "TGSettingsStore.h"
 #import "TGRenderedLabel.h"
 #import "TGTextRender.h"
 #import "TGBubbleBackImage.h"
@@ -672,12 +673,10 @@ static char kTGReactionChipsShownKey;
 	TGTheme *theme = [TGTheme shared];
 	BOOL hasEye = !CGRectIsEmpty(eyeFrame);
 	BOOL hasTicks = mine && !CGRectIsEmpty(ticksFrame);
-	NSInteger tickState = 0;
-	if (hasTicks) {
-		BOOL sent = [m[@"sent"] boolValue];
-		BOOL read = [m[@"read"] boolValue];
-		tickState = sent ? (read ? 3 : 2) : 1;
-	}
+	// The key names the mark that is drawn; keyed on flags the message does
+	// not carry, a sticker kept the clock or the single tick it was first
+	// baked with.
+	NSInteger tickState = hasTicks ? [self tickKindForMessage:m] + 1 : 0;
 
 	NSString *key = [NSString stringWithFormat:@"%.1fx%.1f|%@|%d|%ld|%d|%d",
 					 plate.size.width, plate.size.height,
@@ -724,30 +723,36 @@ static char kTGReactionChipsShownKey;
 	cell.ticks.hidden = YES;
 }
 
-- (UIImage *)ticksForMessage:(NSDictionary *)m white:(BOOL)white {
+- (TGTickKind)tickKindForMessage:(NSDictionary *)m {
 	// A message TDLib refused gets the mark the retry path explains, and the
 	// tap on it resends. The store is the live answer; the history's own
 	// "failed" flag covers a chat reopened before the store saw the update.
 	int64_t messageId = [m[@"id"] longLongValue];
 	TGSendState sendState = [[TGSendStore shared] stateForMessageId:messageId
 															 inChat:self.chatId];
-	BOOL failed = sendState == TGSendStateFailed || [m[@"failed"] boolValue];
-	if (failed){
-		TGTheme *theme = [TGTheme shared];
-		return [TGIcons glyphNamed:@"error"
-						   colour:(white ? [theme onMediaColour]
-										 : [theme destructiveColour])
-							 side:TGMetricTicksHeight];
+	return TGTickKindFor(sendState == TGSendStateFailed || [m[@"failed"] boolValue],
+			sendState == TGSendStateSending || [m[@"sending"] boolValue],
+			messageId, [[TGSettingsStore shared] lastReadOutboxForChat:self.chatId],
+			self.chatId == [[TGMessageStore shared] savedMessagesChatId]);
+}
+
+- (UIImage *)ticksForMessage:(NSDictionary *)m white:(BOOL)white {
+	TGTheme *theme = [TGTheme shared];
+	switch ([self tickKindForMessage:m]) {
+		case TGTickKindFailed:
+			return [TGIcons glyphNamed:@"error"
+							   colour:(white ? [theme onMediaColour] : [theme destructiveColour])
+								 side:TGMetricTicksHeight];
+		// Until Telegram has the message there is nothing to tick: their
+		// clients put a clock in the same place, on notes and voice alike.
+		case TGTickKindSending:
+			return [TGIcons clockTicksWhite:white];
+		case TGTickKindRead:
+			return white ? [TGIcons ticksWhite:YES] : [TGIcons ticksColour:[theme ticksColour] read:YES];
+		case TGTickKindSent:
+		default:
+			return white ? [TGIcons ticksWhite:NO] : [TGIcons ticksColour:[theme ticksColour] read:NO];
 	}
-	// Until Telegram has the message there is nothing to tick: their clients
-	// put a clock in the same place, on notes and voice alike.
-	if (sendState == TGSendStateSending || [m[@"sending"] boolValue])
-		return [TGIcons clockTicksWhite:white];
-	NSString *state = m[@"state"];
-	if ([state isEqualToString:@"read"]) {
-		return white ? [TGIcons ticksWhite:YES] : [TGIcons ticksColour:[[TGTheme shared] ticksColour] read:YES];
-	}
-	return white ? [TGIcons ticksWhite:NO] : [TGIcons ticksColour:[[TGTheme shared] ticksColour] read:NO];
 }
 
 - (void)configureCustomEmojiInCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout {
@@ -1296,7 +1301,26 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	}
 	UIImage *picture = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
-	holder.layer.contents = (__bridge id)picture.CGImage;
+	// The frame spans the widest bubble and the chips are drawn from its left
+	// edge; under an own message they belong at the right edge, under the
+	// bubble, so only the drawn part is kept and pinned right.
+	CGFloat shift = TGReactionChipsShift(layout.mine, x - TGMetricReactionChipGap, maxW);
+	holder.layer.contentsScale = picture.scale;
+	holder.layer.contentsGravity = shift > TGMetricZero ? kCAGravityRight : kCAGravityResize;
+	if (shift > TGMetricZero) {
+		CGImageRef used = CGImageCreateWithImageInRect(picture.CGImage, CGRectMake(0, 0,
+				ceil((maxW - shift) * picture.scale), CGImageGetHeight(picture.CGImage)));
+		holder.layer.contents = (__bridge id)used;
+		CGImageRelease(used);
+		for (NSUInteger i = 0; i < chips.count; i++) {
+			NSMutableDictionary *chip = [chips[i] mutableCopy];
+			chip[@"frame"] = [NSValue valueWithCGRect:
+					CGRectOffset([chip[@"frame"] CGRectValue], shift, TGMetricZero)];
+			chips[i] = chip;
+		}
+	} else {
+		holder.layer.contents = (__bridge id)picture.CGImage;
+	}
 	objc_setAssociatedObject(holder, &kTGReactionChipInfoKey, chips, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	if (complete)
 		objc_setAssociatedObject(holder, &kTGReactionChipsShownKey,

@@ -26,11 +26,16 @@ TDLib; если перевода нет, остаётся английский. 
 
 На iPad приложение ставится и работает в портретной раскладке iPhone.
 
-С версии 1.3 загрузка одна. `LegacyTG.ipa` (38 МБ) несёт приложение
+С версии 1.3 загрузка одна. `LegacyTG.ipa` (41 МБ) несёт приложение
 для armv7 и arm64, поэтому один и тот же файл ставится на любое устройство с
 iOS 6.0 по 12.5.7. На устройстве с джейлбрейком добавьте в Cydia источник
 `https://bla1r1.github.io/LegacyTG` и поставьте LegacyTG оттуда; в пакете та же
 сборка. У каждого релиза указан SHA-256 файла.
+
+## Канал и бот
+
+- Канал: [t.me/legacytgclient](https://t.me/legacytgclient) — релизы и новости
+- Бот: [@LegacyTGbot](https://t.me/LegacyTGbot)
 
 ## Настройка
 
@@ -47,7 +52,7 @@ cp vendor/include/tg_config.h.example vendor/include/tg_config.h
 Нужен Xcode с iOS SDK и
 
 ```bash
-brew install cmake gperf ccache ldid llvm
+brew install cmake gperf ccache ldid llvm ninja
 ```
 
 ```bash
@@ -67,9 +72,9 @@ libimobiledevice, тоже без обновления установленно�
 IPA потом собирает `scripts/build_all.sh`.
 
 `build_all.sh` проходит от пустого `build/` до релизных IPA в
-`build/ipa/` с файлом `SHA256SUMS` (публикуется `LegacyTG.ipa`; IPA под
+`build/out/` с файлом `SHA256SUMS` (публикуется `LegacyTG.ipa`; IPA под
 отдельные архитектуры нужны для проверки одного среза): SDK, OpenSSL, libvpx, FFmpeg, TDLib дважды,
-проверка релиза, затем `make ipa`. Сборка с нуля занимает 30–60 мин; шаг
+проверка релиза, затем `./build.sh ipa`. Сборка с нуля занимает 30–60 мин; шаг
 пропускается, если его результат уже есть. `scripts/build_all.sh --deps`
 останавливается после зависимостей.
 
@@ -81,16 +86,16 @@ IPA потом собирает `scripts/build_all.sh`.
 
 | Команда | Что делает |
 |---|---|
-| `make -j8 ipa` | Все три пакета |
-| `make -j8 ipa-armv7` | 32-битный IPA |
-| `make -j8 ipa-arm64` | 64-битный IPA |
-| `make -j8 DEV=1` | Dev-сборка: меню разработчика, тестовые чаты, бенч, URL автоматизации; в релиз не попадает |
-| `make clean` | Удаляет `build/armv7`, `build/arm64` и `build/ipa` вместе с зависимостями под архитектуры; после него снова `build_all.sh` |
-| `make -j8 -f tests/Makefile test` | Тесты на хосте |
+| `./build.sh ipa` | Все три пакета, в `build/out/` |
+| `./build.sh ipa-armv7` | 32-битный IPA |
+| `./build.sh ipa-arm64` | 64-битный IPA |
+| `./build.sh ipa --dev` | Dev-сборка: меню разработчика, тестовые чаты, бенч, URL автоматизации; в релиз не попадает |
+| `./build.sh clean` | Удаляет результаты сборки |
+| `./build.sh test` | Тесты на хосте и линтеры |
 | `scripts/emu.sh test` | armv7 IPA в эмулятор iPhone 4 / iOS 6.1.3: установка, запуск, скриншоты и syslog в `~/lt-emu/out`, строки авторизации и подключения в выводе (~7 мин). Только тир Vintage; устройство не заменяет |
 | `scripts/devrun.sh` | Сборка, установка, запуск, лог и скриншот на устройстве по SSH |
 | `scripts/check_release.sh` | Падает, если что-то из-под `TG_DEV` попало в релиз, на ключах API из примера, без keychain-entitlements или с открытым хэшем API в срезе |
-| `scripts/release.sh` | Версия из `Info.plist` от сборки до публикации: проверки, IPA, прогон в эмуляторе, deb, затем (после вопроса) тег, пуш, GitHub Release с секцией из CHANGELOG, Cydia-репозиторий. `--dry-run` останавливается до публикации. Текст поста для канала: `build/ipa/telegram-post.txt` |
+| `scripts/release.sh` | Версия из `Info.plist` от сборки до публикации: проверки, IPA, прогон в эмуляторе, deb, затем (после вопроса) тег, пуш, GitHub Release с секцией из CHANGELOG, Cydia-репозиторий. `--dry-run` останавливается до публикации. Текст поста для канала: `build/out/telegram-post.txt` |
 
 ## Документация
 

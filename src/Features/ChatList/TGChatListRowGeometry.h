@@ -107,6 +107,13 @@ BOOL TGChatListIsTouchInsideActionButton(UIView *view, UIView *cellContentView);
 /// renderable iOS 6 fallback emojis (🎉, 😊, 🍏, 🐊) so tofu boxes (□□□□) never render.
 NSString *TGChatListSafeEmojiFallback(NSString *emoji);
 
+/// Where the folder strip scrolls after it is rebuilt for a switch. The new
+/// strip started at 0, so a folder chosen past the screen's edge threw every
+/// pill sideways: the old offset is kept, moved only as far as it takes to
+/// show the chosen pill, and kept inside the strip's content.
+CGFloat TGFolderStripOffset(CGFloat previousOffset, CGFloat activeMinX,
+		CGFloat activeMaxX, CGFloat stripWidth, CGFloat contentWidth);
+
 #ifdef __cplusplus
 }
 #endif

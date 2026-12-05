@@ -21,6 +21,26 @@ static const CGFloat kSendRingLineWidth = 2.0f;
 static const CGFloat kSendRingMinimum = 0.2f;
 static const NSUInteger kMaxCustomEmojiViews = 3;
 
+/// The time and duration plates on photos and round notes. From iOS 7 a
+/// UILabel paints its background into its own contents, which cornerRadius
+/// does not round, so the plates came out square. The colour goes on the
+/// layer instead, which the radius does round, with no mask on a scrolling row.
+@interface TGPlateLabel : UILabel
+@end
+
+@implementation TGPlateLabel
+
+- (void)setBackgroundColor:(UIColor *)backgroundColor {
+	[super setBackgroundColor:[UIColor clearColor]];
+	self.layer.backgroundColor = backgroundColor.CGColor;
+}
+
+- (UIColor *)backgroundColor {
+	return self.layer.backgroundColor ? [UIColor colorWithCGColor:self.layer.backgroundColor] : nil;
+}
+
+@end
+
 @interface TGBubbleCell () {
 	CGSize     _waveSize;           // the box the bars were laid out in
 	// The views init built, in the order it stacked them, and their parents.
@@ -252,7 +272,7 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.forwardLabel.hidden = YES;
 	[self.bubble addSubview:self.forwardLabel];
 
-	self.mediaStamp = [[UILabel alloc] init];
+	self.mediaStamp = [[TGPlateLabel alloc] init];
 	// Clear, or iOS 6 paints the label's default white box.
 	self.mediaStamp.backgroundColor = [UIColor clearColor];
 	self.mediaStamp.font = TGFontMicro();

@@ -469,6 +469,24 @@ static BOOL TGTestOldFonts(UTF32Char c) {
 	XCTAssertTrue(fabs(leftMargin - rightMargin) < 0.01);
 }
 
+/// The unplayed dot hung outside the clock's plate and shifted that plate in
+/// from the circle's edge. It sits after the duration now, in the duration's
+/// plate, and the clock keeps the margin the duration has.
+- (void)testVideoNoteLayout_UnplayedDotRidesWithTheDuration {
+	CGRect bubble = CGRectMake(100, 10, 200, 200);
+	CGRect durFrame = CGRectZero, timeFrame = CGRectZero, ticksFrame = CGRectZero, dotFrame = CGRectZero;
+	TGVideoNoteLayoutBottomBar(bubble, 30.0f, 40.0f, NO, YES, &durFrame, &timeFrame, &ticksFrame, &dotFrame);
+
+	XCTAssertTrue(fabs(dotFrame.origin.x - (CGRectGetMaxX(durFrame) + TGMetricPadSmall)) < 0.01);
+	XCTAssertTrue(CGRectGetMaxX(dotFrame) < timeFrame.origin.x);
+	CGFloat leftMargin = durFrame.origin.x - bubble.origin.x;
+	CGFloat rightMargin = CGRectGetMaxX(bubble) - CGRectGetMaxX(timeFrame);
+	XCTAssertTrue(fabs(leftMargin - rightMargin) < 0.01);
+
+	TGVideoNoteLayoutBottomBar(bubble, 30.0f, 40.0f, NO, NO, &durFrame, &timeFrame, &ticksFrame, &dotFrame);
+	XCTAssertTrue(CGRectIsEmpty(dotFrame));
+}
+
 #pragma mark - C++ LRU layout cache tests
 
 - (void)testMessageLayoutCache_LruEvictionAndPromotion {

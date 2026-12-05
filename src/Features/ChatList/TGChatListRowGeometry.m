@@ -269,3 +269,14 @@ NSString *TGChatListSafeEmojiFallback(NSString *emoji) {
 		return mapped;
 	return @"✨";
 }
+
+CGFloat TGFolderStripOffset(CGFloat previousOffset, CGFloat activeMinX,
+		CGFloat activeMaxX, CGFloat stripWidth, CGFloat contentWidth) {
+	CGFloat offset = previousOffset;
+	if (activeMaxX > offset + stripWidth)
+		offset = activeMaxX - stripWidth;
+	if (activeMinX < offset)
+		offset = activeMinX;
+	CGFloat maxOffset = MAX(0, contentWidth - stripWidth);
+	return MAX(0, MIN(offset, maxOffset));
+}

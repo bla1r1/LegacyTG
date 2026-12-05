@@ -105,6 +105,11 @@ static const NSTimeInterval kBannerDisplayDuration = 3.5;
 	[self performSelector:@selector(dismissCurrentAfterDelay) withObject:nil afterDelay:kBannerDisplayDuration];
 }
 
++ (void)setAvatar:(UIImage *)avatar forChatId:(int64_t)chatId {
+	if (avatar && sCurrentBanner.chatId == chatId)
+		sCurrentBanner.avatarView.image = avatar;
+}
+
 + (void)dismissCurrentAfterDelay {
 	[self dismissCurrentAnimated:YES];
 }

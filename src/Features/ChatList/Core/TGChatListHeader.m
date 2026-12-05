@@ -20,8 +20,8 @@
 
 // Height of the folder pill strip above the chat list (official-style tabs).
 static const CGFloat kFolderTabRow = TGMetricFolderTabRow;
-/// The archive pill's tag, outside the folder indexes (100 + slot).
-static const NSInteger kFolderArchiveTag = 1000;
+/// The strip's tag, so a rebuild can read where the old one was scrolled.
+static const NSInteger kFolderStripTag = 0x9F01;
 /// A folder pill's side padding, its widest form and the gap to the next pill.
 static const CGFloat kFolderPillPad = 26.0f;
 static const CGFloat kFolderPillMax = 150.0f;
@@ -233,7 +233,12 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 /// the accent colour. Tapping one switches the list in place - no sheet,
 /// no navigation.
 - (void)buildFolderTabsInto:(UIView *)header atY:(CGFloat)y width:(CGFloat)width folders:(NSArray *)folders {
+	UIScrollView *previous = (UIScrollView *)[self.tableView.tableHeaderView viewWithTag:kFolderStripTag];
+	CGFloat previousOffset = [previous isKindOfClass:UIScrollView.class]
+			? previous.contentOffset.x : TGMetricZero;
+	CGRect activeFrame = CGRectZero;
 	UIScrollView *strip = [[UIScrollView alloc] initWithFrame:CGRectMake(0, y, width, kFolderTabRow)];
+	strip.tag = kFolderStripTag;
 	strip.showsHorizontalScrollIndicator = NO;
 	strip.alwaysBounceHorizontal = YES;
 	strip.backgroundColor = [UIColor clearColor];
@@ -275,6 +280,8 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 				CGRectMake(x, TGMetricFolderPillInset, w, pillHeight), shownActive,
 				self, @selector(folderTabTapped:));
 		pill.tag = 100 + i;
+		if (active)
+			activeFrame = pill.frame;
 		if (i > 0){
 			// A folder pill can be picked up and put elsewhere: held long
 			// enough it follows the finger, and wherever it drops is the
@@ -290,32 +297,14 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		x += w + kFolderPillGap;
 	}
 
-	// The archive is a list too, and the strip is where the folders are
-	// switched; leaving it out meant a small account had no archive at all
-	// until the list grew past the point that used to reveal the strip.
-	if ([TGChatListStore shared].archivedChats.count > 0){
-		NSString *label = TGLocalized(@"Archived");
-		CGFloat w = MIN([label sizeWithFont:font].width + kFolderPillPad, kFolderPillMax);
-		// The archive is never the chosen folder: it opens a list of its own.
-		CGFloat pillHeight = kFolderTabRow - TGDoubled(TGMetricFolderPillInset);
-		UIButton *pill = TGPillButton(label, font,
-				CGRectMake(x, TGMetricFolderPillInset, w, pillHeight), NO,
-				self, @selector(folderTabTapped:));
-		pill.tag = kFolderArchiveTag;
-		[strip addSubview:pill];
-		x += w + kFolderPillGap;
-	}
-
 	strip.contentSize = CGSizeMake(x, kFolderTabRow);
+	strip.contentOffset = CGPointMake(TGFolderStripOffset(previousOffset,
+			CGRectGetMinX(activeFrame), CGRectGetMaxX(activeFrame), width, x), TGMetricZero);
 }
 
-/// The archive pill carries a tag outside the folder indexes, so it never
-/// goes through runFolderChoice:; every other index is a regular switch.
+/// Official has no archive pill: the archive is the row at the top of All
+/// chats, and the strip holds the lists the account set up.
 - (void)folderTabTapped:(UIButton *)pill {
-	if (pill.tag == kFolderArchiveTag){
-		[self openArchive];
-		return;
-	}
 	NSLog(@"TGClient: B3 pill tag=%ld folders=%lu", (long)pill.tag,
 			(unsigned long)[TGChatListStore shared].folders.count);
 	NSInteger choice = pill.tag - 100;

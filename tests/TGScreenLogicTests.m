@@ -333,4 +333,23 @@
 	XCTAssertEqual(TGLoginCodeFocusedBox(7, 5), -1);
 }
 
+/// An own message's reaction drew at the left of a bubble-wide frame, far
+/// from a short bubble at the right edge.
+- (void)testOwnReactionChipsSitAtTheRightEdge {
+	XCTAssertEqual(TGReactionChipsShift(YES, 40, 200), (CGFloat)160);
+	XCTAssertEqual(TGReactionChipsShift(NO, 40, 200), (CGFloat)0);
+	XCTAssertEqual(TGReactionChipsShift(YES, 200, 200), (CGFloat)0);
+	XCTAssertEqual(TGReactionChipsShift(YES, 0, 200), (CGFloat)0);
+}
+
+/// Read ticks checked a "state" key no message carries, so an own message
+/// never showed two ticks. Read comes from the chat's last read outbox id.
+- (void)testOwnMessageTicksReadFromTheReadOutbox {
+	XCTAssertEqual(TGTickKindFor(NO, NO, 100, 100, NO), TGTickKindRead);
+	XCTAssertEqual(TGTickKindFor(NO, NO, 101, 100, NO), TGTickKindSent);
+	XCTAssertEqual(TGTickKindFor(NO, NO, 101, 0, YES), TGTickKindRead);
+	XCTAssertEqual(TGTickKindFor(NO, YES, 50, 100, NO), TGTickKindSending);
+	XCTAssertEqual(TGTickKindFor(YES, YES, 50, 100, NO), TGTickKindFailed);
+}
+
 @end

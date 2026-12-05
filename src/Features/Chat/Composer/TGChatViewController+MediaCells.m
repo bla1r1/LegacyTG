@@ -82,15 +82,28 @@ static CGFloat TGChatMediaCorner(void) {
 
 		// Duration and time sit on the wallpaper under the circle: each gets
 		// the plate a photo's stamp has, or a busy pattern swallows them.
-		CGRect plateInsets = CGRectInset(durFrame, -TGMetricPadSmall,
+		// The plate takes the dot's room on its right, so the text is set from
+		// the plate's left padding rather than centred over the whole plate.
+		CGRect durGroup = unplayedDot ? CGRectUnion(durFrame, dotFrame) : durFrame;
+		CGRect plateInsets = CGRectInset(durGroup, -TGMetricPadSmall,
 				-TGHalf(TGMetricLineCaption - TGMetricStampHeight));
 		[cell.contentView addSubview:cell.mediaStamp];
 		cell.mediaStamp.hidden = !durStr.length;
 		cell.mediaStamp.backgroundColor = [theme mediaStampColour];
 		cell.mediaStamp.textColor = [theme onMediaColour];
 		cell.mediaStamp.font = TGFontMicro();
-		cell.mediaStamp.text = durStr;
 		cell.mediaStamp.textAlignment = NSTextAlignmentCenter;
+		if (unplayedDot && durStr.length) {
+			NSMutableParagraphStyle *indent = [[NSMutableParagraphStyle alloc] init];
+			indent.firstLineHeadIndent = TGMetricPadSmall;
+			indent.alignment = NSTextAlignmentLeft;
+			cell.mediaStamp.attributedText = [[NSAttributedString alloc] initWithString:durStr
+					attributes:@{NSFontAttributeName : TGFontMicro(),
+								 NSForegroundColorAttributeName : [theme onMediaColour],
+								 NSParagraphStyleAttributeName : indent}];
+		} else {
+			cell.mediaStamp.text = durStr;
+		}
 		cell.mediaStamp.layer.cornerRadius = TGMetricCornerControl;
 		cell.mediaStamp.frame = plateInsets;
 
@@ -128,7 +141,8 @@ static CGFloat TGChatMediaCorner(void) {
 			[cell.contentView addSubview:cell.unreadDot];
 			cell.unreadDot.frame = dotFrame;
 			cell.unreadDot.layer.cornerRadius = TGHalf(TGMetricUnreadDotSide);
-			cell.unreadDot.backgroundColor = [theme accentColour];
+			// On the dark plate, in the plate's ink, as official's badge dot.
+			cell.unreadDot.backgroundColor = [theme onMediaColour];
 		}
 
 		return YES;

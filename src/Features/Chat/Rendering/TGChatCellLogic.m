@@ -23,3 +23,20 @@ NSUInteger TGCustomEmojiAnimationCap(NSInteger tier) {
 		return caps[0];
 	return caps[MIN((NSUInteger)tier, sizeof(caps) / sizeof(caps[0]) - 1)];
 }
+
+CGFloat TGReactionChipsShift(BOOL mine, CGFloat usedW, CGFloat frameW) {
+	if (!mine || usedW <= 0 || usedW >= frameW)
+		return 0;
+	return frameW - usedW;
+}
+
+TGTickKind TGTickKindFor(BOOL failed, BOOL sending, int64_t messageId,
+		int64_t lastReadOutbox, BOOL savedMessages) {
+	if (failed)
+		return TGTickKindFailed;
+	if (sending)
+		return TGTickKindSending;
+	if (savedMessages || (messageId > 0 && messageId <= lastReadOutbox))
+		return TGTickKindRead;
+	return TGTickKindSent;
+}

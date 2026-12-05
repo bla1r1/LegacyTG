@@ -278,4 +278,18 @@ static const CGFloat kGap = 8.0f;
 	XCTAssertEqualObjects(TGChatListSafeEmojiFallback(@"🪅"), @"✨");
 }
 
+/// The rebuilt folder strip started at 0: choosing a folder past the edge
+/// threw every pill sideways.
+- (void)testFolderStripKeepsItsScrollAcrossASwitch {
+	// Chosen pill already on screen: the strip stays where it was.
+	XCTAssertEqual(TGFolderStripOffset(120, 200, 260, 320, 700), (CGFloat)120);
+	// Chosen pill past the right edge: just far enough to show it.
+	XCTAssertEqual(TGFolderStripOffset(0, 400, 470, 320, 700), (CGFloat)150);
+	// Chosen pill off to the left: its left edge comes in.
+	XCTAssertEqual(TGFolderStripOffset(300, 8, 60, 320, 700), (CGFloat)8);
+	// Never past the content, never below 0.
+	XCTAssertEqual(TGFolderStripOffset(900, 650, 700, 320, 700), (CGFloat)380);
+	XCTAssertEqual(TGFolderStripOffset(50, 8, 60, 320, 200), (CGFloat)0);
+}
+
 @end

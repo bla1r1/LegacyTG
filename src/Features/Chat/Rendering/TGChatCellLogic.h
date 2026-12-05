@@ -2,6 +2,7 @@
 // TGChatCellLogic.h - the chat cell's decisions that need no view.
 //
 #import <Foundation/Foundation.h>
+#import <CoreGraphics/CoreGraphics.h>
 
 /// How long the table must have stood still before rows rebuilt for pictures
 /// that arrived meanwhile: each rebuild relaid every visible row, and a burst
@@ -42,3 +43,23 @@ FOUNDATION_EXPORT TGCustomEmojiShow TGCustomEmojiChoose(BOOL animatedAllowed,
 /// Official animates all of them; an A4 drops frames past three, a 5s
 /// plays ten without trouble.
 FOUNDATION_EXPORT NSUInteger TGCustomEmojiAnimationCap(NSInteger tier);
+
+/// How far right the drawn reaction chips move inside their frame. The frame
+/// spans the widest bubble; an own message's chips sit at its right edge, under
+/// the bubble, or a lone heart hung far left of a short message. `usedW` is the
+/// drawn width, `frameW` the frame's.
+FOUNDATION_EXPORT CGFloat TGReactionChipsShift(BOOL mine, CGFloat usedW, CGFloat frameW);
+
+typedef NS_ENUM(NSInteger, TGTickKind) {
+	TGTickKindSent = 0,
+	TGTickKindRead,
+	TGTickKindSending,
+	TGTickKindFailed
+};
+
+/// The mark an own message wears. Read is worked out from the chat's
+/// last_read_outbox_message_id, as official does: the message dictionary has no
+/// read flag, and a check for one left every message on a single tick.
+/// Saved Messages has nobody to read it, so it is read at once.
+FOUNDATION_EXPORT TGTickKind TGTickKindFor(BOOL failed, BOOL sending, int64_t messageId,
+		int64_t lastReadOutbox, BOOL savedMessages);
