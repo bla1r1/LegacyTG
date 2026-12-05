@@ -135,23 +135,31 @@
 		const TGNative_updateConnectionState *u = (const TGNative_updateConnectionState *)data;
 		TGConnectionState state = TGConnectionStateUnknown;
 		NSString *text = nil;
+		const char *name = "connectionStateUnknown";
 		switch (u->state.type_id) {
 		case TG_TYPE_connectionStateWaitingForNetwork:
+			name = "connectionStateWaitingForNetwork";
 			state = TGConnectionStateWaitingForNetwork; text = @"Waiting for network";
 			break;
 		case TG_TYPE_connectionStateConnecting:
 		case TG_TYPE_connectionStateConnectingToProxy:
+			name = "connectionStateConnecting";
 			state = TGConnectionStateConnecting; text = @"Connecting";
 			break;
 		case TG_TYPE_connectionStateUpdating:
+			name = "connectionStateUpdating";
 			state = TGConnectionStateUpdating; text = @"Updating...";
 			break;
 		case TG_TYPE_connectionStateReady:
+			name = "connectionStateReady";
 			state = TGConnectionStateReady; text = nil;
 			break;
 		default:
 			break;
 		}
+		// The bridge has no JSON dump any more; release.sh's emulator smoke and
+		// devrun read this line. Connection changes are a few per session.
+		NSLog(@"TGClient: <<< CONNECTION: %s", name);
 		[self applyConnectionState:state text:text];
 		break;
 	}

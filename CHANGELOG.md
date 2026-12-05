@@ -1,6 +1,30 @@
 # Changelog
 
-## 2.2 (8) - 2026-11-26
+## 2.2 (8) - 2026-12-05
+
+### Profile and bots
+- Profile editing: name, bio, username, birthday and personal channel; a new avatar from a photo, a trimmed video or an emoji on a background; the profile photo pager and grid.
+- Bot pages: the bot profile with its "..." menu, description limit and locked username; report flow, gift collections and Change Number.
+- Profiles show emoji status, covers and gifts; deleted accounts are handled in chats and the chat list.
+
+### Emoji and stickers
+- The Emoji tab is one feed as in official Telegram: the standard emoji groups first, then your custom emoji packs, with pack icons at the end of the strip.
+- Installed emoji and sticker packs in the avatar "Use an Emoji" picker and the emoji status picker.
+- Favourite stickers, saved GIFs and status lists load again.
+- Emoji on iOS 6 are drawn from the bundled colour font; stickers play faster (NEON Lottie, WebP decoded at display size).
+
+### Chats and media
+- Sending photos and albums fixed; picked photos send at once, with a separate Timer button for view-once and self-destruct.
+- Chat wallpapers from the server, blurred and dimmed in the dark theme; per-chat wallpapers.
+- Inline bot buttons sit below the bubble; reply keyboards update live and follow the theme; request-poll, request-chat and request-users buttons.
+- Mini apps (launcher, device access), business chat automation, contact import, story and gift features, group statistics and boosts, translation controls and text size.
+
+### Client and fixes
+- TDLib is called through a direct C bridge instead of JSON: no JSON parsing for updates and requests, less CPU and memory on armv7.
+- The app refuses a TDLib library built for another bridge layout at start, instead of crashing on the first update.
+- Settings shows the signed-in account immediately at launch.
+- iOS 6: settings cards no longer stay dark after switching from the dark theme to the light one.
+
 
 ### Chats, search and message actions
 - Message detail and TDLib fields: channel posts and forwarded messages display `author_signature` even without view counts, `forward_count` and `forwardSource` attribution, `via_bot_user_id`, `linkPreview` media, and all fields in Message Info.

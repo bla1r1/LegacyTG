@@ -367,9 +367,18 @@ def generate_ninja(dev=False):
     # app change left the old one in, and the bridge structs no longer matched.
     tdjson = "build/deps/armv7/tdlib/lib/libtdjson.dylib"
     tdjson_dep = f" {tdjson}" if os.path.exists(os.path.join(ROOT, tdjson)) else ""
-    lines.append(f"build {ipa_armv7}: package_arch {' '.join(arch_objs['armv7'])} | {machofix_bin} {tlottie_stamp}{tdjson_dep}")
+    # _package links with flags kept here, and on arm64 compiles the bridge from
+    # TGNativeTypes.h: both have to repackage, or a flag change ships unlinked.
+    pkg_dep = " scripts/build.py src/Core/Client/Bridge/TGNativeTypes.h"
+    # copy_bundle_resources copies resources/ (Info.plist's version among them).
+    for d, _, files in os.walk(os.path.join(ROOT, "resources")):
+        for f in files:
+            if not f.startswith("."):
+                rel = os.path.relpath(os.path.join(d, f), ROOT)
+                pkg_dep += " " + rel.replace("$", "$$").replace(" ", "$ ").replace(":", "$:")
+    lines.append(f"build {ipa_armv7}: package_arch {' '.join(arch_objs['armv7'])} | {machofix_bin} {tlottie_stamp}{tdjson_dep}{pkg_dep}")
     lines.append("  arch = armv7")
-    lines.append(f"build {ipa_arm64}: package_arch {' '.join(arch_objs['arm64'])} | {tlottie_stamp}")
+    lines.append(f"build {ipa_arm64}: package_arch {' '.join(arch_objs['arm64'])} | {tlottie_stamp}{pkg_dep}")
     lines.append("  arch = arm64")
     lines.append(f"build {ipa_fat}: package_fat {ipa_armv7} {ipa_arm64}")
     lines.append("")
@@ -645,8 +654,11 @@ def package_arch(arch, dev=False):
         os.makedirs(os.path.dirname(bridge_o), exist_ok=True)
         bridge_src = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativeBridge.cpp")
         bridge_inc = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativePack.inc")
+        # TGNativeTypes.h carries TG_NATIVE_LAYOUT_HASH; a stale object would refuse its own app.
+        bridge_types = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativeTypes.h")
         if (
             not os.path.exists(bridge_o)
+            or os.path.getmtime(bridge_types) > os.path.getmtime(bridge_o)
             or os.path.getmtime(bridge_src) > os.path.getmtime(bridge_o)
             or (os.path.exists(bridge_inc) and os.path.getmtime(bridge_inc) > os.path.getmtime(bridge_o))
         ):
@@ -679,6 +691,7 @@ def package_arch(arch, dev=False):
             "-Wl,-u,_tg_td_execute",
             "-Wl,-u,_tg_td_event_free",
             "-Wl,-u,_tg_td_set_log_verbosity",
+            "-Wl,-u,_tg_td_layout_hash",
         ]
         tdlib_libs = [
             "-ltdjson_static", "-ltdjson_private", "-ltdclient", "-ltdcore",

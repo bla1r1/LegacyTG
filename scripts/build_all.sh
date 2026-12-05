@@ -18,7 +18,7 @@ for tool in cmake gperf ccache ldid git perl /opt/homebrew/opt/llvm/bin/llvm-ar;
 done
 [ -d "$ROOT/tdlib/td/td" ] || git submodule update --init tdlib/td
 [ -f "$ROOT/vendor/include/tg_config.h" ] || { echo "[-] vendor/include/tg_config.h missing: copy tg_config.h.example and fill api_id/api_hash"; exit 1; }
-for f in vendor/libs/libcrypto-universal.a vendor/libs/libssl-universal.a vendor/libs/WebP.framework/WebP third_party/opus/lib/libopus.a; do
+for f in vendor/libs/WebP.framework/WebP third_party/opus/lib/libopus.a; do
 	[ -f "$ROOT/$f" ] || { echo "[-] $f missing: it is gitignored and has to come from a previous checkout"; exit 1; }
 done
 
@@ -31,17 +31,17 @@ step() { # step <output that marks it done> <command...>
 	"$@" > "$log" 2>&1 || { echo "[-] failed, see $log"; tail -20 "$log"; exit 1; }
 }
 
-mkdir -p "$B/tools"
-[ -x "$B/tools/machofix" ] || cc -O2 -Wall -o "$B/tools/machofix" "$ROOT/tools/machofix.c"   # build_tdlib_dylib.sh runs it on the dylib
-step "$B/sdks/iPhoneOS15.6.sdk"                 "$S/setup_sdk.sh"
-step "$B/libs/libcrypto.a"                      "$S/build_deps.sh"
-step "$B/armv7/openssl/libcrypto.a"             "$S/build_openssl.sh"
-step "$B/arm64/libs/libvpx.a"                   "$S/build_libvpx.sh"
-step "$B/armv7/ffmpeg/lib/libavcodec.a"         "$S/build_ffmpeg.sh"
-step "$B/armv7/libs/libtlottie.a"              "$S/build_tlottie.sh"
-step "$B/tdlib/lib/libtdcore.a"                 "$S/build_tdlib.sh"
-step "$B/arm64/tdlib64/libtdcore.a"             "$S/repack_arm64_libs.sh"
-step "$B/armv7/tdlib/lib/libtdjson.dylib"       "$S/build_tdlib_dylib.sh" --install
+# Since the Ninja move the dependencies live in build/deps and the IPAs in build/out.
+D="$B/deps"
+step "$D/sdks/iPhoneOS15.6.sdk"                 "$S/setup_sdk.sh"
+step "$D/libs/libcrypto.a"                      "$S/build_deps.sh"
+step "$D/armv7/openssl/libcrypto.a"             "$S/build_openssl.sh"
+step "$D/arm64/libs/libvpx.a"                   "$S/build_libvpx.sh"
+step "$D/armv7/ffmpeg/lib/libavcodec.a"         "$S/build_ffmpeg.sh"
+step "$D/armv7/libs/libtlottie.a"              "$S/build_tlottie.sh"
+step "$D/tdlib/lib/libtdcore.a"                 "$S/build_tdlib.sh"
+step "$D/arm64/tdlib64/libtdcore.a"             "$S/repack_arm64_libs.sh"
+step "$D/armv7/tdlib/lib/libtdjson.dylib"       "$S/build_tdlib_dylib.sh" --install
 
 [ "${1:-}" = "--deps" ] && { echo "[+] dependencies ready"; exit 0; }
 
@@ -53,7 +53,7 @@ tail -1 "$B/logs/check-release.log"
 echo "[+] build.sh ipa (DEV=0)"
 DEV=0 "$ROOT/build.sh" ipa > "$B/logs/make-ipa.log" 2>&1 || { echo "[-] see $B/logs/make-ipa.log"; grep -m5 -E 'error:' "$B/logs/make-ipa.log"; exit 1; }
 
-cd "$B/ipa"
+cd "$B/out"
 for f in LegacyTG-armv7.ipa LegacyTG-arm64.ipa LegacyTG.ipa; do
 	v="$(unzip -p "$f" Payload/LegacyTG.app/Info.plist | plutil -extract CFBundleShortVersionString raw -)"
 	echo "    $f  $(du -h "$f" | cut -f1)  v$v"
