@@ -8,6 +8,8 @@
 #import "TGProfileAudioViewController.h"
 #import "TGProfileLogic.h"
 #import "TGLocalization.h"
+#import "TGStatusText.h"
+#import "TGAlertSheet.h"
 
 @implementation TGProfileViewController (TGProfileHeader)
 
@@ -18,52 +20,50 @@
 		return @[];
 	NSMutableArray *tiles = [NSMutableArray array];
 	if (self.userId){
-		if (!self.onSearchTapped)
-			[tiles addObject:@{@"glyph" : @"chat", @"title" : @"Message",
-					@"key" : @"message"}];
-		if ((self.canCall || self.hasPrivateCalls) && !self.isBot)
-			[tiles addObject:@{@"glyph" : @"call", @"title" : @"call",
-					@"key" : @"call"}];
-		if (self.canCall && self.canVideoCall && !self.isBot &&
-				[TGCapabilities canEncodeVideoCall])
-			[tiles addObject:@{@"glyph" : @"video", @"title" : @"video",
-					@"key" : @"video"}];
-		if (self.isBot && !self.blocked)
-			[tiles addObject:@{@"glyph" : @"close", @"title" : @"stop",
-					@"key" : @"stop"}];
-		[tiles addObject:@{@"glyph" : (self.muted ? @"unmute" : @"mute"),
-				@"title" : (self.muted ? @"unmute" : @"mute"),
-				@"key" : (self.muted ? @"unmute" : @"mute")}];
-		if (self.onSearchTapped)
-			[tiles addObject:@{@"glyph" : @"search", @"title" : @"search",
-					@"key" : @"search"}];
-		[tiles addObject:@{@"glyph" : @"more", @"title" : @"more",
-				@"key" : @"more"}];
-	} else if (self.isChannel){
-		BOOL hasDM = (self.directMessagesChatId != 0) ||
-				self.hasDirectMessages || self.canManageDirectMessages;
-		if (hasDM)
-			[tiles addObject:@{@"glyph" : @"chat", @"title" : @"Message",
-					@"key" : @"message"}];
-		[tiles addObject:@{@"glyph" : (self.muted ? @"unmute" : @"mute"),
-				@"title" : (self.muted ? @"Unmute" : @"Mute"),
-				@"key" : (self.muted ? @"unmute" : @"mute")}];
-		[tiles addObject:@{@"glyph" : @"logout", @"title" : @"Leave",
-				@"key" : @"leave"}];
-		[tiles addObject:@{@"glyph" : @"more", @"title" : @"More",
-				@"key" : @"more"}];
+		NSDictionary *faces = @{
+			@"message" : @[@"chat", @"Message"],
+			@"call" : @[@"call", @"Call"],
+			@"video" : @[@"video", @"Video"],
+			@"stop" : @[@"block", @"Stop"],
+			@"mute" : self.muted ? @[@"unmute", @"Unmute"] : @[@"mute", @"Mute"],
+			@"search" : @[@"search", @"Search"],
+			@"more" : @[@"more", @"More"],
+		};
+		for (NSString *key in TGProfileUserTiles(@{
+			@"inChat" : @(self.onSearchTapped != nil),
+			@"isBot" : @(self.isBot),
+			@"isSupport" : @(self.isSupport),
+			@"isDeleted" : @(self.isDeletedUser),
+			@"canCall" : @(self.canCall || self.hasPrivateCalls),
+			@"canVideo" : @(self.canCall && self.canVideoCall && [TGCapabilities canEncodeVideoCall]),
+			@"blocked" : @(self.blocked),
+		}))
+			[tiles addObject:@{@"glyph" : faces[key][0], @"title" : faces[key][1],
+					@"key" : [key isEqualToString:@"mute"] && self.muted ? @"unmute" : key}];
 	} else {
-		if (self.canInvite)
-			[tiles addObject:@{@"glyph" : @"plus", @"title" : @"add",
-					@"key" : @"add"}];
-		[tiles addObject:@{@"glyph" : (self.muted ? @"unmute" : @"mute"),
-				@"title" : (self.muted ? @"unmute" : @"mute"),
-				@"key" : (self.muted ? @"unmute" : @"mute")}];
-		if (self.onSearchTapped)
-			[tiles addObject:@{@"glyph" : @"search", @"title" : @"search",
-					@"key" : @"search"}];
-		[tiles addObject:@{@"glyph" : @"more", @"title" : @"more",
-				@"key" : @"more"}];
+		BOOL owner = [self isOwner];
+		NSDictionary *faces = @{
+			@"voice" : @[@"videoChat", self.isChannel ? @"Live Stream" : @"Voice Chat"],
+			@"message" : @[@"chat", @"Message"],
+			@"mute" : self.muted ? @[@"unmute", @"Unmute"] : @[@"mute", @"Mute"],
+			@"discuss" : @[@"comments", @"Discuss"],
+			@"search" : @[@"search", @"Search"],
+			@"leave" : @[@"logout", @"Leave"],
+			@"more" : @[@"more", @"More"],
+		};
+		for (NSString *key in TGProfileChatTiles(@{
+			@"isChannel" : @(self.isChannel),
+			@"isSupergroup" : @(TGProfileIsSupergroup(self.chatId)),
+			@"hasVideoChat" : @(self.videoChatId != 0),
+			@"canStartVideoChat" : @(owner || [self.myRights[@"can_manage_video_chats"] boolValue]),
+			@"hasDirect" : @(self.directMessagesChatId != 0 || self.hasDirectMessages),
+			@"managesDirect" : @(self.canManageDirectMessages),
+			@"hasDiscussion" : @(self.linkedChatId != 0),
+			@"canSearch" : @(self.onSearchTapped != nil),
+			@"isMember" : @(self.myStatus && ![self.myStatus isEqualToString:@"left"]),
+			@"canManage" : @(self.canManage),
+		}))
+			[tiles addObject:@{@"glyph" : faces[key][0], @"title" : faces[key][1], @"key" : key}];
 	}
 	return tiles;
 }
@@ -88,30 +88,39 @@
 					: TGLocalized(@"Unknown artist"),
 		};
 	}
+	NSDictionary *marks = TGProfileNameMarks(@{
+		@"isFake" : @(self.isFake), @"isScam" : @(self.isScam),
+		@"isVerified" : @(self.isVerified), @"isPremium" : @(self.isPremium),
+		@"hasStatus" : @(self.emojiStatusId != 0),
+	});
+	BOOL hasStatus = [marks[@"status"] boolValue];
 	NSMutableDictionary *model = [@{
 		TGProfileHeaderName : self.name ?: @"",
 		TGProfileHeaderInitials : [TGIcons initialsForTitle:self.name],
 		TGProfileHeaderColourId : @(self.userId ?: self.chatId),
-		TGProfileHeaderEmojiStatusId : @(self.emojiStatusId),
-		TGProfileHeaderVerified : @(self.isVerified),
-		TGProfileHeaderPremium : @(self.isPremium),
+		TGProfileHeaderEmojiStatusId : @(hasStatus ? self.emojiStatusId : 0),
+		TGProfileHeaderVerified : marks[@"verified"],
+		TGProfileHeaderPremium : marks[@"premium"],
 		TGProfileHeaderActions : actions,
 	} mutableCopy];
-	UIColor *coverColour = nil;
-	if (self.profileAccentColorId >= 0)
-		coverColour = [[TGProfileStore shared] accentColourForId:self.profileAccentColorId profile:YES];
-	if (!coverColour && self.giftCoverColour)
-		coverColour = self.giftCoverColour;
-	if (coverColour)
-		model[TGProfileHeaderCoverColour] = coverColour;
-	if (self.giftCoverEdgeColour)
-		model[TGProfileHeaderCoverEdgeColour] = self.giftCoverEdgeColour;
-	if (self.giftCoverSymbolColour)
-		model[TGProfileHeaderCoverSymbolColour] = self.giftCoverSymbolColour;
-	if (self.emojiStatusImage)
+	NSDictionary *cover = [[TGProfileStore shared] profileCoverForRecord:self.coverRecord
+			dark:[[TGTheme shared] isDark]];
+	[self fetchProfileBackgroundEmojiImage:[cover[@"emojiId"] longLongValue]];
+	if (cover[@"topColour"])
+		model[TGProfileHeaderCoverTopColour] = cover[@"topColour"];
+	if (cover[@"bottomColour"])
+		model[TGProfileHeaderCoverBottomColour] = cover[@"bottomColour"];
+	if (cover[@"symbolColour"])
+		model[TGProfileHeaderCoverSymbolColour] = cover[@"symbolColour"];
+	if (self.isForum)
+		model[TGProfileHeaderForum] = @YES;
+	if (marks[@"tag"])
+		model[TGProfileHeaderTag] = [TGLocalized(marks[@"tag"]) uppercaseString];
+	if (self.emojiStatusImage && hasStatus)
 		model[TGProfileHeaderEmojiStatusImage] = self.emojiStatusImage;
 	if (self.profileBackgroundEmojiImage)
 		model[TGProfileHeaderCoverEmoji] = self.profileBackgroundEmojiImage;
+	NSMutableArray *shownGifts = [NSMutableArray array];
 	if (self.gifts.count) {
 		NSMutableArray *pinned = [NSMutableArray array];
 		NSMutableArray *saved = [NSMutableArray array];
@@ -132,9 +141,10 @@
 			if (![thumbId isKindOfClass:NSNumber.class] || thumbId.integerValue <= 0)
 				continue;
 			UIImage *img = self.mediaImages[thumbId];
-			if (img)
+			if (img){
 				[giftImages addObject:img];
-			else
+				[shownGifts addObject:g];
+			} else
 				[self downloadMediaImage:thumbId];
 		}
 		if (giftImages.count)
@@ -149,21 +159,40 @@
 	if (self.userRating)
 		model[TGProfileHeaderLevel] = self.userRating[@"level"] ?: @0;
 
+	if (self.photoPager)
+		model[TGProfileHeaderPhotoPager] = self.photoPager;
+	if (self.activeStories){
+		int32_t lastRead = [self.activeStories[@"maxReadStoryId"] intValue];
+		NSMutableArray *ring = [NSMutableArray array];
+		for (NSDictionary *story in self.activeStories[@"stories"])
+			[ring addObject:@([story[@"storyId"] intValue] > lastRead)];
+		model[TGProfileHeaderStoryRing] = ring;
+	}
+
 	CGFloat height = [TGProfileHeaderView heightForWidth:width model:model];
 	TGProfileHeaderView *header = [[TGProfileHeaderView alloc]
 			initWithFrame:CGRectMake(0, 0, width, height)];
 	__weak typeof(self) weakSelf = self;
 	header.avatarTap = ^{ [weakSelf avatarTapped]; };
+	header.avatarHold = ^{ [weakSelf openAvatarPhotos]; };
+	if (hasStatus || [marks[@"premium"] boolValue])
+		header.emojiStatusTap = ^{ [weakSelf emojiStatusTapped]; };
 	header.actionTap = ^(NSString *key){ [weakSelf handleActionKey:key]; };
 	header.musicTap = ^{ [weakSelf musicStripTapped]; };
+	header.giftTap = ^(NSInteger index){ [weakSelf openGift:shownGifts[(NSUInteger)index]]; };
+	if (self.statusHiddenByUs)
+		header.hiddenStatusTap = ^{ [weakSelf hiddenStatusTapped]; };
 	header.levelTap = ^{ [weakSelf levelBadgeTapped]; };
 	[header configureWithModel:model];
-	if (self.videoAvatarPath)
+	if (self.photoPager)
+		;   // the opened photo covers the small one
+	else if (self.videoAvatarPath)
 		[header playAvatarVideoAtPath:self.videoAvatarPath from:self.videoAvatarFrame];
 	else if (self.stickerAvatarPath)
 		[header playAvatarSticker:self.stickerAvatarPath colours:self.stickerAvatarColours];
 	self.headerView = header;
 	self.tableView.tableHeaderView = header;
+	[self updateBarTitle];
 	self.tableView.backgroundColor = [[TGTheme shared] groupedBackgroundColour];
 
 	// The status line listens to presence too: a status arriving while the
@@ -176,14 +205,8 @@
 		header.statusColour = [[TGTheme shared] accentColour];
 		[self statusLabelOwnerChanged:nil];
 	} else if (self.userId){
-		[[TGPeerStore shared] refreshPeerForId:self.userId
-									completion:^(TGPeer *peer){
-			if (!peer.lastSeenText.length)
-				return;
-			if (!weakSelf.isBot && !weakSelf.fixedStatus)
-				weakSelf.restingStatus = peer.lastSeenText;
-			[weakSelf statusLabelOwnerChanged:nil];
-		}];
+		[self statusLabelOwnerChanged:nil];
+		[self refreshPresence];
 	} else {
 		[self updateGroupStatus];
 		[[TGPeerStore shared] refreshPeerForId:self.chatId
@@ -196,7 +219,8 @@
 	}
 
 	int64_t peerId = self.userId ?: self.chatId;
-	if (!peerId)
+	// The store's pictures are circles; a forum brings its own.
+	if (!peerId || self.isForum)
 		return;
 	UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:peerId
 														   side:TGMetricProfileAvatar];
@@ -207,25 +231,102 @@
 	}
 	[[TGPeerStore shared] loadAvatarForPeer:peerId side:TGMetricProfileAvatar
 								 completion:^(UIImage *image){
-		if (!image)
+		if (!image || weakSelf.isForum)
 			return;
 		weakSelf.avatarImage = image;
 		weakSelf.headerView.avatarImage = image;
 	}];
 }
 
-- (void)updateGroupStatus {
-	if (self.userId || self.memberCount <= 0)
+- (void)loadForumAvatar {
+	__weak typeof(self) weakSelf = self;
+	[[TGProfileStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
+		NSDictionary *photo = [chat[@"photo"] isKindOfClass:NSDictionary.class] ? chat[@"photo"] : nil;
+		NSNumber *fileId = photo[@"small"][@"id"];
+		if (!fileId)
+			return;
+		[[TGProfileStore shared] downloadFile:fileId.integerValue priority:TGDownloadPriorityAvatar
+								   completion:^(NSString *path){
+			[weakSelf applyAvatarImageAtPath:path];
+		}];
+	}];
+}
+
+/// The line of a person: support, bot, or their last seen. A deleted account
+/// has none.
+- (void)refreshPresence {
+	if (!self.userId || self.isOwnProfile || [self showsSavedMessages])
 		return;
-	NSString *count = TGLocalizedPlural(
+	__weak typeof(self) weakSelf = self;
+	[[TGProfileStore shared] userInfo:self.userId completion:^(NSDictionary *user){
+		TGProfileViewController *me = weakSelf;
+		if (!me || !user)
+			return;
+		NSString *fixed = TGProfileFixedStatus(user);
+		BOOL hidden = !fixed && TGStatusHiddenByMyPrivacy(user[@"status"]);
+		me.restingStatus = fixed ?: TGStatusTextFromTDStatus(user[@"status"]);
+		BOOL online = !fixed && TGUserStatusOnlineAt(user[@"status"], [NSDate date].timeIntervalSince1970);
+		me.headerView.statusColour = online ? [[TGTheme shared] accentColour]
+				: [[TGTheme shared] secondaryTextColour];
+		[me statusLabelOwnerChanged:nil];
+		if (hidden != me.statusHiddenByUs){
+			me.statusHiddenByUs = hidden;
+			[me buildHeader];
+		}
+	}];
+}
+
+- (void)presenceChanged:(NSNotification *)note {
+	if (self.userId && [note.userInfo[@"userId"] longLongValue] == self.userId)
+		[self refreshPresence];
+}
+
+/// Once the name has gone under the bar, the bar says whose page this is.
+- (void)updateBarTitle {
+	CGFloat top = self.tableView.contentOffset.y + self.tableView.contentInset.top;
+	NSString *title = self.headerView && top > self.headerView.nameBottom ? self.name ?: @"" : @"";
+	if (![self.navigationItem.title ?: @"" isEqualToString:title])
+		self.navigationItem.title = title;
+}
+
+/// Official's PremiumPrivacyScreen without the Premium half: their last seen
+/// comes back once ours is shown.
+- (void)hiddenStatusTapped {
+	__weak typeof(self) weakSelf = self;
+	NSString *text = [TGLocalizedFormat(
+			@"To see **%@'s** Last Seen time, either start showing your own Last Seen Time...", self.name ?: @"")
+			stringByReplacingOccurrencesOfString:@"**" withString:@""];
+	// A sheet: the action is too long for half an alert.
+	[TGAlertSheet showChoices:@[TGLocalized(@"Show My Last Seen to Everyone")]
+						title:TGLocalized(@"Show Your Last Seen") message:text
+			 destructiveIndex:-1 inView:self.view onChoice:^(NSInteger index){
+		[[TGProfileStore shared] setPrivacyRule:@"ShowStatus" to:@"everybody"
+									 completion:^(BOOL ok, NSString *error){
+			dispatch_async(dispatch_get_main_queue(), ^{
+				if (!ok && error.length)
+					[TGAlertSheet showMessage:error title:nil inView:weakSelf.view];
+			});
+		}];
+	}];
+}
+
+- (void)updateGroupStatus {
+	if (self.userId)
+		return;
+	if (self.memberCount <= 0){
+		self.restingStatus = TGLocalized(self.isChannel ? @"channel" : @"group");
+		[self statusLabelOwnerChanged:nil];
+		return;
+	}
+	NSString *count = TGStatusGroupDigits(TGLocalizedPlural(
 			self.isChannel ? @"%d subscriber" : @"%d member",
 			self.isChannel ? @"%d subscribers" : @"%d members",
-			self.memberCount);
+			self.memberCount), self.memberCount);
 	self.restingStatus = self.onlineCount > 0 && !self.isChannel
 			? [NSString stringWithFormat:@"%@, %@",
-					count, TGLocalizedFormat(@"%@ online",
-							[NSString stringWithFormat:@"%ld",
-									(long)self.onlineCount])]
+					count, TGStatusGroupDigits(TGLocalizedFormat(@"%@ online",
+							[NSString stringWithFormat:@"%ld", (long)self.onlineCount]),
+							self.onlineCount)]
 			: count;
 	[self statusLabelOwnerChanged:nil];
 }

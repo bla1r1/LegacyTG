@@ -1,3 +1,4 @@
+#import "TGStatusText.h"
 #import "TGPerf.h"
 #import "TGChatCellLogic.h"
 #import "TGLocalization.h"
@@ -794,12 +795,13 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		NSInteger count = [known[@"memberCount"] integerValue];
 		if (count > 0){
 			self.restingSubtitle = isChannel
-					? TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count)
-					: TGLocalizedPlural(@"%d member", @"%d members", count);
+					? TGStatusGroupDigits(TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count), count)
+					: TGStatusGroupDigits(TGLocalizedPlural(@"%d member", @"%d members", count), count);
 			[self titleSubtitleOwnerChanged:nil];
 		}
 		[self applyPostingRightsForGroup:YES channel:isChannel member:isMember];
 	}
+	[self loadMemberRanks];
 	__weak typeof(self) weakSelf = self;
 	int64_t memoChatId = self.chatId;
 	[[TGMessageStore shared] chatKindForChat:self.chatId completion:^(NSDictionary *kind){
@@ -821,6 +823,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		// far took no sender line or group spacing.
 		if (me.isGroup != isGroup){
 			me.isGroup = isGroup;
+			[me loadMemberRanks];
 			[me.table reloadData];
 		}
 
@@ -834,8 +837,8 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 			}];
 		} else if (count > 0){
 			NSString *members = isChannel
-					? TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count)
-					: TGLocalizedPlural(@"%d member", @"%d members", count);
+					? TGStatusGroupDigits(TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count), count)
+					: TGStatusGroupDigits(TGLocalizedPlural(@"%d member", @"%d members", count), count);
 			NSInteger onlineCount = 0;
 			for (NSDictionary *row in [TGMessageStore shared].chats){
 				if ([row[@"id"] longLongValue] == me.chatId){
@@ -1060,7 +1063,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	}
 }
 
-- (void)docRowTapped:(UIButton *)sender {
+- (void)docRowTapped:(UIControl *)sender {
 	UIView *view = sender;
 	while (view && ![view isKindOfClass:TGBubbleCell.class])
 		view = view.superview;
@@ -1080,6 +1083,10 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	NSArray *docs = [message[@"isAlbum"] boolValue] && [message[@"albumMessages"] isKindOfClass:NSArray.class]
 			? message[@"albumMessages"] : @[message];
 	NSDictionary *doc = (index >= 0 && index < (NSInteger)docs.count) ? docs[(NSUInteger)index] : message;
+	if ([message[@"sending"] boolValue]){
+		[self cancelSendingRow:message];
+		return;
+	}
 	[self downloadAndPresentDocument:doc fromCell:cell];
 }
 

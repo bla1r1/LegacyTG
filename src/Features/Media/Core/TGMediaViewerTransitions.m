@@ -57,23 +57,12 @@ static CGAffineTransform TGTransformOnto(CGRect resting, CGRect target) {
 	return [source isKindOfClass:UIImageView.class] ? (UIImageView *)source : nil;
 }
 
-- (void)setEdgeChromeAlpha:(CGFloat)alpha {
-	self.topBar.alpha = alpha;
-	self.bottomBar.alpha = alpha;
-	self.thumbStrip.alpha = alpha;
-	self.statusPlate.alpha = alpha;
-}
-
 /// The chrome comes in after the picture has landed, so the eye has one thing
 /// to follow at a time.
 - (void)fadeInChrome {
 	self.backdrop.userInteractionEnabled = YES;
 	[UIView animateWithDuration:TGAnimationDurationNormal animations:^{
-		CGFloat alpha = self.chromeHidden ? TGAlphaTransparent : TGAlphaOpaque;
-		self.topBar.alpha = alpha;
-		self.bottomBar.alpha = alpha;
-		self.thumbStrip.alpha = alpha;
-		self.statusPlate.alpha = TGAlphaOpaque;
+		[self setChromeAlpha:self.chromeHidden ? TGAlphaTransparent : TGAlphaOpaque];
 	}];
 }
 
@@ -86,7 +75,7 @@ static CGAffineTransform TGTransformOnto(CGRect resting, CGRect target) {
 			source.window && !source.hidden &&
 			CGRectIntersectsRect(from, self.backdrop.bounds);
 
-	[self setEdgeChromeAlpha:TGAlphaTransparent];
+	[self setChromeAlpha:TGAlphaTransparent];
 	// Touches during the 250 ms would meet a viewer that is half built.
 	self.backdrop.userInteractionEnabled = NO;
 
@@ -188,6 +177,7 @@ static CGAffineTransform TGTransformOnto(CGRect resting, CGRect target) {
 	self.dismissing = YES;
 	self.backdrop.userInteractionEnabled = NO;
 	[self stopMovie];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self];
 	[[UIApplication sharedApplication] setStatusBarHidden:self.statusBarWasHidden
 											withAnimation:UIStatusBarAnimationFade];
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
@@ -223,7 +213,7 @@ static CGAffineTransform TGTransformOnto(CGRect resting, CGRect target) {
 					 animations:^{
 		ghost.transform = TGTransformOnto(resting, target);
 		backdrop.backgroundColor = [UIColor clearColor];
-		[self setEdgeChromeAlpha:TGAlphaTransparent];
+		[self setChromeAlpha:TGAlphaTransparent];
 	} completion:^(BOOL done){
 		// The ghost is a squashed copy with square corners; the bubble is the
 		// real thing. Letting one dissolve into the other hides the join.

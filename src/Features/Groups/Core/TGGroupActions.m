@@ -67,8 +67,6 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 
 - (void)runAction:(NSString *)action {
 	if ([action isEqualToString:@"photo"])        { [self editPhoto]; return; }
-	if ([action isEqualToString:@"name"])         { [self editName]; return; }
-	if ([action isEqualToString:@"description"])  { [self editDescription]; return; }
 	if ([action isEqualToString:@"invite"])       { [self showInviteLink]; return; }
 	if ([action isEqualToString:@"tab"])          { [self chooseMainTab]; return; }
 	if ([action isEqualToString:@"upgrade"])      { [self confirmUpgrade]; return; }

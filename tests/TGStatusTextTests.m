@@ -130,6 +130,22 @@ static NSDictionary *offlineDays(NSInteger days){
 	XCTAssertTrue([TGStatusTextFromTDStatus(lapsed) hasPrefix:@"last seen"]);
 }
 
+/// A rename or a new picture reached no open screen; presence alone must
+/// not rebuild them.
+- (void)testUserLooksChanged {
+	NSDictionary *was = @{@"first_name" : @"Ann", @"profile_photo" : @{@"id" : @1},
+						  @"status" : @{@"@type" : @"userStatusOffline"}};
+	XCTAssertTrue(TGUUserLooksChanged(nil, was));
+	NSMutableDictionary *now = [was mutableCopy];
+	now[@"status"] = @{@"@type" : @"userStatusOnline"};
+	XCTAssertFalse(TGUUserLooksChanged(was, now));
+	now[@"first_name"] = @"Anna";
+	XCTAssertTrue(TGUUserLooksChanged(was, now));
+	now = [was mutableCopy];
+	[now removeObjectForKey:@"profile_photo"];
+	XCTAssertTrue(TGUUserLooksChanged(was, now));
+}
+
 - (void)testStoryRing_FromActiveStoryState {
 	XCTAssertEqual(TGUStoryRing(nil), 0);
 	XCTAssertEqual(TGUStoryRing(@{ @"@type" : @"activeStoryStateRead" }), 1);

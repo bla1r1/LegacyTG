@@ -21,8 +21,7 @@
 typedef NS_ENUM(NSInteger, TGEmojiPanelTab) {
 	TGEmojiPanelTabEmoji = 0,
 	TGEmojiPanelTabStickers,
-	TGEmojiPanelTabGIFs,
-	TGEmojiPanelTabCustomEmoji
+	TGEmojiPanelTabGIFs
 };
 
 @interface TGEmojiPanel : UIView
@@ -37,5 +36,9 @@ typedef NS_ENUM(NSInteger, TGEmojiPanelTab) {
 
 - (void)selectTab:(TGEmojiPanelTab)tab;
 - (void)applyTheme;
+#if TG_DEV
+/// A strip entry as a finger would tap it; negative counts from the end.
+- (void)tapStripEntry:(NSInteger)index;
+#endif
 
 @end

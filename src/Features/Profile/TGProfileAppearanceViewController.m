@@ -17,6 +17,12 @@
 #import "TGBarItem.h"
 #import "TGSegmentedControl.h"
 #import "TGLabel.h"
+#import "TGCustomEmojiStore.h"
+#import "TGPeerStore.h"
+#import "TGPresent.h"
+#import "TGProfileHeaderView.h"
+#import "TGEmojiStatusViewController.h"
+#import <QuartzCore/QuartzCore.h>
 
 /// Telegram's swatch is 44 pt on a phone, per the parity spec; the gap and
 /// gutter come from the spacing scale.
@@ -38,44 +44,39 @@ static const CGFloat kSwatchRow = kSwatchSide + TGMetricPadMedium;
 static const NSInteger kTabProfile = 0;
 static const NSInteger kTabName = 1;
 
-/// One swatch: the account colour filled into a rounded tile, with a selection
-/// ring and a baked checkmark over it. The ring is the theme's accent, not the
-/// swatch colour, so a selection is visible on any palette entry.
-static UIImage *TGAppearanceSwatch(UIColor *colour, BOOL selected) {
+/// One swatch as official draws it: a disc split on the diagonal between the
+/// palette's first two colours (one colour fills it whole). The chosen one
+/// shrinks inside a ring of its own colour instead of carrying a tick.
+/// ponytail: a third palette colour is not drawn; official adds it as a
+/// narrow band, add it if a three-colour palette looks wrong.
+static UIImage *TGAppearanceSwatch(NSArray *colours, BOOL selected) {
 	UIGraphicsBeginImageContextWithOptions(CGSizeMake(kSwatchSide, kSwatchSide), NO, 0);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
 	CGRect rect = CGRectMake(0, 0, kSwatchSide, kSwatchSide);
-	UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:rect
-													cornerRadius:TGMetricCornerControl];
-	[colour setFill];
-	[path fill];
-	if (selected) {
-		UIBezierPath *ring = [UIBezierPath bezierPathWithRoundedRect:
-				CGRectInset(rect, TGMetricBorderWidth, TGMetricBorderWidth)
-				cornerRadius:TGMetricCornerControl];
+	UIColor *first = colours.firstObject ?: [[TGTheme shared] fileTileColour];
+	CGRect disc = selected ? CGRectInset(rect, TGMetricPadSmall + TGMetricBorderThick,
+			TGMetricPadSmall + TGMetricBorderThick) : rect;
+	if (selected){
+		UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:
+				CGRectInset(rect, TGMetricBorderWidth, TGMetricBorderWidth)];
 		ring.lineWidth = TGMetricBorderThick;
-		[[[TGTheme shared] accentColour] setStroke];
+		[first setStroke];
 		[ring stroke];
-		UIImage *tick = [TGIcons ticksColour:[[TGTheme shared] onAccentColour] read:NO];
-		[tick drawInRect:CGRectMake(TGCenteredOrigin(kSwatchSide, TGMetricTicksWidth),
-				TGCenteredOrigin(kSwatchSide, TGMetricTicksHeight),
-				TGMetricTicksWidth, TGMetricTicksHeight)];
 	}
-	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-	UIGraphicsEndImageContext();
-	return image;
-}
-
-/// The avatar with a 2 pt ring in the profile colour, baked so the preview row
-/// never needs a masked layer over a scrolling table.
-static UIImage *TGAppearanceAvatar(UIImage *avatar, UIColor *ring) {
-	UIGraphicsBeginImageContextWithOptions(avatar.size, NO, 0);
-	CGRect rect = CGRectMake(0, 0, avatar.size.width, avatar.size.height);
-	[avatar drawInRect:rect];
-	UIBezierPath *ringPath = [UIBezierPath bezierPathWithOvalInRect:
-			CGRectInset(rect, TGMetricBorderWidth, TGMetricBorderWidth)];
-	ringPath.lineWidth = TGMetricBorderThick;
-	[ring setStroke];
-	[ringPath stroke];
+	CGContextSaveGState(ctx);
+	[[UIBezierPath bezierPathWithOvalInRect:disc] addClip];
+	[first setFill];
+	UIRectFill(disc);
+	if (colours.count > 1){
+		UIBezierPath *half = [UIBezierPath bezierPath];
+		[half moveToPoint:CGPointMake(CGRectGetMaxX(disc), CGRectGetMinY(disc))];
+		[half addLineToPoint:CGPointMake(CGRectGetMaxX(disc), CGRectGetMaxY(disc))];
+		[half addLineToPoint:CGPointMake(CGRectGetMinX(disc), CGRectGetMaxY(disc))];
+		[half closePath];
+		[(UIColor *)colours[1] setFill];
+		[half fill];
+	}
+	CGContextRestoreGState(ctx);
 	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
 	return image;
@@ -119,7 +120,10 @@ static const NSInteger kSwatchButtonTag = 8100;
 @implementation TGProfileAppearanceViewController
 
 - (id)init {
-	return [super initWithStyle:UITableViewStyleGrouped];
+	self = [super initWithStyle:UITableViewStyleGrouped];
+	if (self)
+		_pendingProfileId = -1;   // none until getMe answers, not the first swatch
+	return self;
 }
 
 - (instancetype)initWithProfileTab:(BOOL)profileTab {
@@ -159,6 +163,19 @@ static const NSInteger kSwatchButtonTag = 8100;
 			name:TGAccentColorsChangedNotification object:nil];
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme)
 			name:TGThemeChangedNotification object:nil];
+	// The pattern and the icon row draw custom emoji that arrive later.
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(emojiLoaded:)
+			name:TGCustomEmojiLoadedNotification object:nil];
+}
+
+/// Every screen's emoji arrive here; a rebuild for each one reloaded the
+/// table under the finger and the tap on the icon row was lost.
+- (void)emojiLoaded:(NSNotification *)note {
+	NSSet *ids = note.userInfo[@"ids"] ?: (note.userInfo[@"id"] ? [NSSet setWithObject:note.userInfo[@"id"]] : nil);
+	if (ids && ![ids containsObject:@(self.backgroundEmojiId)]
+			&& ![ids containsObject:@(self.profileBackgroundEmojiId)])
+		return;
+	[self rebuildSections];
 }
 
 - (void)applyTheme {
@@ -180,6 +197,8 @@ static const NSInteger kSwatchButtonTag = 8100;
 /// ids and the two background-emoji ids from getMe. The emoji ids are what a
 /// colour write has to hand back so picking a colour never erases the pattern.
 - (void)loadColours {
+	// Swatches drawn before the palette arrived were plain black.
+	[self.swatchCache removeAllObjects];
 	self.accentIds = [[TGProfileStore shared] availableAccentColorIds];
 	self.profileIds = [[TGProfileStore shared] availableProfileAccentColorIds];
 
@@ -201,28 +220,7 @@ static const NSInteger kSwatchButtonTag = 8100;
 /// The one place the page's rows are built. A tab switch, a palette update and
 /// a chosen swatch all replace the list here and reload once.
 - (void)rebuildSections {
-	// D21: the preview is the profile header the colour lands on (official
-	// PeerNameColorScreen previews the profile), not a one-line person row
-	// where a short name such as "." was lost.
-	NSDictionary *me = [TGProfileStore shared].me;
-	NSString *name = [me[@"first_name"] length] ? me[@"first_name"]
-			: TGLocalized(@"Name");
-	if ([me[@"last_name"] length])
-		name = [NSString stringWithFormat:@"%@ %@", name, me[@"last_name"]];
-	UIImage *avatar = [TGIcons avatarWithInitials:[TGIcons initialsForTitle:name]
-											 size:TGMetricProfileAvatar
-										 colourId:[me[@"id"] longLongValue]];
-	UIColor *profileColour = [[TGProfileStore shared] accentColourForId:self.pendingProfileId
-														  profile:YES];
-	NSMutableDictionary *preview = TGProfileHeaderRow(me[@"id"], name,
-			TGLocalized(@"online"),
-			TGAppearanceAvatar(avatar, profileColour ?: [[TGTheme shared] separatorColour]),
-			nil, nil);
-	UIColor *nameColour = [[TGProfileStore shared] accentColourForId:self.pendingAccentId
-															 profile:NO];
-	if (nameColour)
-		preview[TGRowTitleColour] = nameColour;
-
+	NSDictionary *preview = self.tab == kTabProfile ? [self profilePreviewRow] : [self namePreviewRow];
 	NSArray *ids = self.activeIds;
 	NSInteger count = (NSInteger)ids.count;
 	NSInteger rowCount = (count + kSwatchColumns - 1) / kSwatchColumns;
@@ -259,36 +257,157 @@ static const NSInteger kSwatchButtonTag = 8100;
 			? @"Choose a color for your profile"
 			: @"Your name and replies to your messages will be shown in the selected color.",
 			swatchRows)];
-	if (self.tab == kTabProfile){
-		__weak typeof(self) weakSelf = self;
-		int64_t currentBgEmoji = self.profileBackgroundEmojiId;
-		NSString *bgEmojiText = currentBgEmoji > 0
-				? [NSString stringWithFormat:@"#%lld", currentBgEmoji] : TGLocalized(@"None");
-		[sections addObject:TGSection(nil, nil, @[
-			TGTapRow(TGLocalized(@"Background Emoji"), bgEmojiText, ^{
-				[TGAlertSheet showInput:TGLocalized(@"Background Emoji")
-								message:TGLocalized(@"Enter custom emoji ID or 0 to clear")
-							placeholder:@"0"
-								   text:(currentBgEmoji > 0 ? [NSString stringWithFormat:@"%lld", currentBgEmoji] : @"")
-								 action:TGLocalized(@"Set")
-								 inView:weakSelf.view
-							   onSubmit:^(NSString *typed){
-					int64_t eid = [typed longLongValue];
-					weakSelf.profileBackgroundEmojiId = eid;
-					weakSelf.profileChanged = YES;
-					[weakSelf rebuildSections];
-				}];
-			}),
-			TGCentredDestructiveRow(TGLocalized(@"Reset Profile Color"), ^{
-				weakSelf.pendingProfileId = -1;
-				weakSelf.profileBackgroundEmojiId = 0;
-				weakSelf.profileChanged = YES;
-				[weakSelf rebuildSections];
-			}),
-		])];
-	}
+	// Official's icon row under the colours: the pattern on the profile cover,
+	// or the one behind replies; it opens the same icon grid for both.
+	__weak typeof(self) weakSelf = self;
+	BOOL profile = self.tab == kTabProfile;
+	int64_t icon = profile ? self.profileBackgroundEmojiId : self.backgroundEmojiId;
+	NSMutableDictionary *icons = [TGOpenRow(icon ? TGLocalized(@"Replace Icons")
+			: TGLocalized(profile ? @"Add Icons to Profile" : @"Add Icons to Replies"), nil, ^{
+		[weakSelf pickIconsForProfile:profile];
+	}) mutableCopy];
+	UIImage *iconImage = icon ? [[TGCustomEmojiStore shared] imageForId:icon side:TGMetricRowIconSide] : nil;
+	if (iconImage)
+		icons[TGRowTrailingImage] = iconImage;
+	NSMutableArray *iconRows = [NSMutableArray arrayWithObject:icons];
+	if (profile && (self.pendingProfileId >= 0 || self.profileBackgroundEmojiId))
+		[iconRows addObject:TGCentredDestructiveRow(TGLocalized(@"Reset Profile Color"), ^{
+			weakSelf.pendingProfileId = -1;
+			weakSelf.profileBackgroundEmojiId = 0;
+			weakSelf.profileChanged = YES;
+			[weakSelf rebuildSections];
+		})];
+	[sections addObject:TGSection(nil, nil, iconRows)];
 	self.sections = sections;
 	[self reloadRows];
+}
+
+/// The profile header the colour lands on: the same view the profile draws,
+/// with the cover, the pattern and our own picture, so what is chosen here is
+/// what the profile shows.
+- (NSDictionary *)profilePreviewRow {
+	NSDictionary *me = [TGProfileStore shared].me;
+	NSString *name = [self myName];
+	NSMutableDictionary *record = [NSMutableDictionary dictionary];
+	if (self.pendingProfileId >= 0)
+		record[@"profile_accent_color_id"] = @(self.pendingProfileId);
+	record[@"profile_background_custom_emoji_id"] = @(self.profileBackgroundEmojiId);
+	NSDictionary *cover = [[TGProfileStore shared] profileCoverForRecord:record
+			dark:[[TGTheme shared] isDark]];
+	NSMutableDictionary *model = [@{
+		TGProfileHeaderName : name,
+		TGProfileHeaderInitials : [TGIcons initialsForTitle:name],
+		TGProfileHeaderColourId : me[@"id"] ?: @0,
+		TGProfileHeaderStatus : TGLocalized(@"online"),
+		TGProfileHeaderActions : @[],
+	} mutableCopy];
+	for (NSString *key in @[@"topColour", @"bottomColour", @"symbolColour"]){
+		NSString *modelKey = [key isEqualToString:@"topColour"] ? TGProfileHeaderCoverTopColour
+				: [key isEqualToString:@"bottomColour"] ? TGProfileHeaderCoverBottomColour
+				: TGProfileHeaderCoverSymbolColour;
+		if (cover[key])
+			model[modelKey] = cover[key];
+	}
+	UIImage *pattern = self.profileBackgroundEmojiId ? [[TGCustomEmojiStore shared]
+			imageForId:self.profileBackgroundEmojiId side:TGMetricEmojiCell] : nil;
+	if (pattern)
+		model[TGProfileHeaderCoverEmoji] = pattern;
+	UIImage *avatar = [[TGPeerStore shared] cachedAvatarForPeer:[me[@"id"] longLongValue]
+			side:TGMetricProfileAvatar];
+	if (avatar)
+		model[TGProfileHeaderAvatar] = avatar;
+	CGFloat width = TGAppearanceContentWidth(self.tableView);
+	CGFloat height = [TGProfileHeaderView heightForWidth:width model:model];
+	TGProfileHeaderView *header = [[TGProfileHeaderView alloc]
+			initWithFrame:CGRectMake(0, 0, width, height)];
+	[header configureWithModel:model];
+	header.statusColour = [[TGTheme shared] accentColour];
+	header.userInteractionEnabled = NO;
+	header.clipsToBounds = YES;   // the cover reaches up for overscroll; here it sat under the tabs
+	NSMutableDictionary *row = TGRow(TGKindHost, @"");
+	row[TGRowView] = header;
+	row[TGRowHeight] = @(height);
+	return row;
+}
+
+/// A message of ours as a chat shows it: the name in the colour, and a reply
+/// to it quoting under a bar of the same colour, as official's preview has.
+- (NSDictionary *)namePreviewRow {
+	NSString *name = [self myName];
+	UIColor *colour = [[TGProfileStore shared] accentColourForId:self.pendingAccentId profile:NO]
+			?: [[TGTheme shared] accentColour];
+	TGTheme *theme = [TGTheme shared];
+	CGFloat width = TGAppearanceContentWidth(self.tableView);
+	CGFloat inner = width - TGDoubled(TGMetricGutter);
+	UIView *card = [[UIView alloc] initWithFrame:CGRectZero];
+	card.backgroundColor = [UIColor clearColor];
+	card.userInteractionEnabled = NO;
+	CGFloat y = TGMetricPadMedium;
+
+	UILabel *title = TGLabelWith(TGLabelRowStrong, CGRectMake(TGMetricGutter, y, inner, TGMetricLineBody), name);
+	title.textColor = colour;
+	[card addSubview:title];
+	y += TGMetricLineBody + TGMetricPadSmall;
+
+	CGFloat quoteHeight = TGDoubled(TGMetricLineCaption) + TGMetricPad;
+	UIView *quote = [[UIView alloc] initWithFrame:CGRectMake(TGMetricGutter, y, inner, quoteHeight)];
+	quote.backgroundColor = [colour colorWithAlphaComponent:TGAlphaTagFill];
+	quote.layer.cornerRadius = TGMetricCornerSmall;
+	quote.clipsToBounds = YES;
+	UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, TGMetricBorderThick, quoteHeight)];
+	bar.backgroundColor = colour;
+	[quote addSubview:bar];
+	UILabel *quoteName = TGLabelWith(TGLabelCaptionStrong, CGRectMake(TGMetricPad, TGMetricPadSmall,
+			inner - TGDoubled(TGMetricPad), TGMetricLineCaption), name);
+	quoteName.textColor = colour;
+	[quote addSubview:quoteName];
+	UILabel *quoteText = TGLabelWith(TGLabelCaption, CGRectMake(TGMetricPad,
+			TGMetricPadSmall + TGMetricLineCaption, inner - TGDoubled(TGMetricPad), TGMetricLineCaption),
+			TGLocalized(@"Reply to your message"));
+	quoteText.textColor = [theme primaryTextColour];
+	[quote addSubview:quoteText];
+	[card addSubview:quote];
+	y += quoteHeight + TGMetricPadSmall;
+
+	UILabel *text = TGLabelWith(TGLabelBody, CGRectMake(TGMetricGutter, y, inner, TGMetricLineBody),
+			TGLocalized(@"Your name and replies to your messages will be shown in the selected color."));
+	text.numberOfLines = 0;
+	CGSize fit = [text sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)];
+	text.frame = CGRectMake(TGMetricGutter, y, inner, ceilf(fit.height));
+	[card addSubview:text];
+	y += ceilf(fit.height) + TGMetricPadMedium;
+
+	card.frame = CGRectMake(0, 0, width, y);
+	NSMutableDictionary *row = TGRow(TGKindHost, @"");
+	row[TGRowView] = card;
+	row[TGRowHeight] = @(y);
+	return row;
+}
+
+- (NSString *)myName {
+	NSDictionary *me = [TGProfileStore shared].me;
+	NSString *name = [me[@"first_name"] length] ? me[@"first_name"] : TGLocalized(@"Name");
+	if ([me[@"last_name"] length])
+		name = [NSString stringWithFormat:@"%@ %@", name, me[@"last_name"]];
+	return name;
+}
+
+- (void)pickIconsForProfile:(BOOL)profile {
+	TGEmojiStatusViewController *picker = [[TGEmojiStatusViewController alloc] init];
+	picker.subjectTitle = profile ? TGLocalized(@"Add Icons to Profile") : TGLocalized(@"Add Icons to Replies");
+	__weak typeof(self) weakSelf = self;
+	picker.onPickBackground = ^(int64_t emojiId){
+		TGProfileAppearanceViewController *me = weakSelf;
+		if (profile){
+			me.profileBackgroundEmojiId = emojiId;
+			me.profileChanged = YES;
+		} else {
+			me.backgroundEmojiId = emojiId;
+			me.accentChanged = YES;
+		}
+		[me rebuildSections];
+	};
+	[TGPresent openController:picker from:self];
 }
 
 - (NSInteger)activeId {
@@ -299,12 +418,6 @@ static const NSInteger kSwatchButtonTag = 8100;
 	return self.tab == kTabProfile ? self.profileIds : self.accentIds;
 }
 
-- (UIColor *)colourForActiveId:(NSInteger)colourId {
-	UIColor *colour = [[TGProfileStore shared] accentColourForId:colourId
-												  profile:(self.tab == kTabProfile)];
-	return colour ?: [[TGTheme shared] fileTileColour];
-}
-
 /// Baked once per id per selection state; a palette is at most a few dozen
 /// entries, so the cache stays tiny against the 16 MB ceiling.
 - (UIImage *)swatchImageForId:(NSInteger)colourId selected:(BOOL)selected {
@@ -313,7 +426,8 @@ static const NSInteger kSwatchButtonTag = 8100;
 	UIImage *cached = [self.swatchCache objectForKey:key];
 	if (cached)
 		return cached;
-	UIImage *image = TGAppearanceSwatch([self colourForActiveId:colourId], selected);
+	UIImage *image = TGAppearanceSwatch([[TGProfileStore shared] accentColoursForId:colourId
+			profile:(self.tab == kTabProfile)], selected);
 	[self.swatchCache setObject:image forKey:key];
 	return image;
 }
@@ -430,13 +544,16 @@ static const NSInteger kSwatchButtonTag = 8100;
 	// The background emoji ids stay with the account; a colour write that
 	// drops them would erase the pattern Telegram already stores. The client
 	// reads them again at write time rather than trusting this screen's copy.
+	// The icons are chosen on this page now, so its own ids are written; they
+	// were read from getMe when the page opened.
 	if (self.profileChanged)
-		[[TGProfileStore shared]
-				setAccountProfileAccentColorPreservingBackgroundEmoji:self.pendingProfileId
-														   completion:finish];
+		[[TGProfileStore shared] setAccountProfileAccentColor:self.pendingProfileId
+											backgroundEmojiId:self.profileBackgroundEmojiId
+												   completion:finish];
 	if (self.accentChanged)
-		[[TGProfileStore shared] setAccountAccentColorPreservingBackgroundEmoji:self.pendingAccentId
-															   completion:finish];
+		[[TGProfileStore shared] setAccountAccentColor:self.pendingAccentId
+									 backgroundEmojiId:self.backgroundEmojiId
+											completion:finish];
 }
 
 @end

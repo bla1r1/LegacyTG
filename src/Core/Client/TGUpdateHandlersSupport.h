@@ -35,6 +35,26 @@ static inline NSInteger TGUStoryRing(id state){
 	return 0;
 }
 
+/// Whether an updateUser changes what screens draw for that person: the name,
+/// the @name, the picture or the colours. Presence and the rest come as their
+/// own updates, so screens are not rebuilt for every record TDLib resends.
+static inline BOOL TGUUserLooksChanged(NSDictionary *was, NSDictionary *now){
+	if (!was)
+		return YES;
+	for (NSString *key in @[@"first_name", @"last_name", @"accent_color_id",
+			@"profile_accent_color_id", @"background_custom_emoji_id",
+			@"profile_background_custom_emoji_id", @"emoji_status"]){
+		id a = was[key], b = now[key];
+		if (a != b && ![a isEqual:b])
+			return YES;
+	}
+	id photoWas = was[@"profile_photo"][@"id"], photoNow = now[@"profile_photo"][@"id"];
+	if (photoWas != photoNow && ![photoWas isEqual:photoNow])
+		return YES;
+	id namesWas = was[@"usernames"], namesNow = now[@"usernames"];
+	return namesWas != namesNow && ![namesWas isEqual:namesNow];
+}
+
 static inline NSArray *TGUEffectIdList(id value){
 	if (![value isKindOfClass:NSArray.class])
 		return @[];

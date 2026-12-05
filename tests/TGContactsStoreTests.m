@@ -102,11 +102,14 @@ static NSDictionary *TCSRequest(NSString *type) {
 										 firstName:@"Bob"
 										  lastName:@""
 											 phone:@"+1556"
+											  note:@{@"@type" : @"formattedText", @"text" : @"from work"}
 										sharePhone:YES
 										completion:^(BOOL ok){}];
 	NSDictionary *request = TCSRequest(@"addContact");
 	XCTAssertEqual([request[@"user_id"] longLongValue], 43LL);
 	XCTAssertEqualObjects(request[@"share_phone_number"], @YES);
+	// addContact writes the note as well: without it a rename wiped it.
+	XCTAssertEqualObjects(request[@"contact"][@"note"][@"text"], @"from work");
 }
 
 - (void)testImportContactSendsOneImportedContact {

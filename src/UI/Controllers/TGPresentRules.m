@@ -26,7 +26,7 @@ static const TGBarRoleRule kRules[TGBarRoleCount] = {
 	[TGBarRoleClose]  = {"close",  "Close",  NULL,      "Close",  NO,  TGBarSideLeft},
 	[TGBarRoleMore]   = {"more",   NULL,     "more",    "More",   NO,  TGBarSideRight},
 	[TGBarRoleAdd]    = {"add",    NULL,     NULL,      "Add",    NO,  TGBarSideRight},
-	[TGBarRoleShare]  = {"share",  NULL,     "forward", "Share",  NO,  TGBarSideRight},
+	[TGBarRoleShare]  = {"share",  NULL,     "share",   "Share",  NO,  TGBarSideRight},
 	[TGBarRoleSearch] = {"search", NULL,     NULL,      "Search", NO,  TGBarSideRight},
 	[TGBarRoleCompose]= {"compose",NULL,     NULL,      "Compose",NO,  TGBarSideRight},
 	[TGBarRoleAddStory]={"addStory",NULL,    "addStory","Add Story",NO, TGBarSideRight},
@@ -93,9 +93,20 @@ NSString *TGMenuGlyphForTitle(NSString *title) {
 				   @"edit" : @"edit", @"rename" : @"edit", @"copy" : @"copy",
 				   @"pin" : @"pin", @"unpin" : @"unpin", @"mute" : @"mute",
 				   @"unmute" : @"unmute", @"archive" : @"archive", @"unarchive" : @"unarchive",
-				   @"reply" : @"reply", @"forward" : @"forward", @"share" : @"forward"};
+				   @"reply" : @"reply", @"forward" : @"forward", @"share" : @"share",
+				   @"report" : @"report", @"block" : @"block", @"unblock" : @"block",
+				   @"leave" : @"logout", @"save" : @"download", @"settings" : @"settings",
+				   @"reload" : @"reload", @"search" : @"search", @"add" : @"plus",
+				   @"new" : @"plus", @"translate" : @"language",
+				   // Whole titles whose first word says another thing.
+				   @"copy link" : @"link", @"clear history" : @"broom",
+				   @"open in browser" : @"browser", @"auto-delete messages" : @"timer",
+				   @"jump to date" : @"calendar", @"privacy policy" : @"policy",
+				   @"share my phone number" : @"call", @"reorder" : @"topics",
+				   @"add to home screen" : @"plus",
+				   @"open bot" : @"chat", @"terms of use" : @"document"};
 	});
-	return glyphs[word];
+	return glyphs[title.lowercaseString] ?: glyphs[word];
 }
 
 NSArray *TGMenuItems(NSArray *titles, NSInteger destructiveIndex) {

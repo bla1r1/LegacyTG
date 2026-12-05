@@ -310,6 +310,7 @@
 	// A tile smaller than the disc keeps a margin round it.
 	CGRect small = TGGridSelectedMarkFrame(60);
 	XCTAssertTrue(small.size.width <= 30 && small.origin.x >= 15);
+	XCTAssertTrue(fabs(TGGridSelectedMarkFrame(36).size.width - 18) < 0.01);
 }
 
 // D4: a centred title spans the cell, so the text lands in the middle.

@@ -54,7 +54,8 @@ static const NSInteger kZoomTag = 0x7001;
 /// otherwise. Fixture ids are negative and have no file to act on.
 - (NSNumber *)currentFileId {
 	NSDictionary *m = [self currentItem];
-	NSNumber *fileId = m[@"docId"] ?: m[@"photoId"];
+	// A photo carries docId 0: taken first, it hid Save and the stickers' packs.
+	NSNumber *fileId = m ? [self fileIdForItem:m] : nil;
 	if (![fileId isKindOfClass:NSNumber.class] || fileId.longLongValue <= 0)
 		return nil;
 	return fileId;
@@ -73,14 +74,16 @@ static const NSInteger kZoomTag = 0x7001;
 	NSDictionary *m = [self currentItem];
 
 	NSMutableArray *choices = [NSMutableArray arrayWithObjects:@"Downloads",
-							   @"File", @"Delete", nil];
+							   @"File", nil];
+	if ([self canDeleteCurrent])
+		[choices addObject:@"Delete"];
 	// Media that other stickers were attached to knows which packs they came
 	// from; TDLib answers that by the media file's own id.
 	if ([m[@"hasStickers"] boolValue])
 		[choices addObject:@"Stickers"];
 
 	__weak typeof(self) weakSelf = self;
-	[TGPresent showMenu:TGMenuItems(choices, 2) atPoint:[hold locationInView:self.backdrop]
+	[TGPresent showMenu:TGMenuItems(choices, [self canDeleteCurrent] ? 2 : -1) atPoint:[hold locationInView:self.backdrop]
 				 inView:self.backdrop onChoice:^(NSInteger index, NSString *title){
 		TGMediaViewer *me = weakSelf;
 		UIView *host = me.backdrop ?: [UIApplication sharedApplication].keyWindow;
@@ -200,9 +203,8 @@ static const NSInteger kZoomTag = 0x7001;
 
 - (void)video:(NSString *)path didFinishSavingWithError:(NSError *)error
    contextInfo:(void *)contextInfo {
-	[TGAlertSheet showMessage:(error ? @"An error occurred." : @"Saved to Photos.")
-						title:nil
-					   inView:(self.backdrop ?: [UIApplication sharedApplication].keyWindow)];
+	[TGSnackbar showInView:(self.backdrop ?: [UIApplication sharedApplication].keyWindow)
+					  text:(error ? @"An error occurred." : @"Video Saved") seconds:2 onCommit:nil];
 }
 
 - (void)image:(UIImage *)image didFinishSavingWithError:(NSError *)error
@@ -210,9 +212,8 @@ static const NSInteger kZoomTag = 0x7001;
 	// The viewer is an NSObject, not a view: passing it here asked a plain
 	// object for its bounds and brought the app down the moment a picture
 	// finished saving. Its backdrop is the view on screen.
-	[TGAlertSheet showMessage:(error ? @"An error occurred." : @"Saved to Photos.")
-						title:nil
-					   inView:(self.backdrop ?: [UIApplication sharedApplication].keyWindow)];
+	[TGSnackbar showInView:(self.backdrop ?: [UIApplication sharedApplication].keyWindow)
+					  text:(error ? @"An error occurred." : @"Image Saved") seconds:2 onCommit:nil];
 }
 
 - (void)dealloc {

@@ -95,6 +95,11 @@ destructiveIndex:(NSInteger)destructiveIndex
 			from:(UIViewController *)host
 		  onPick:(void (^)(NSInteger index))onPick;
 
+/// Official's edit mode: the same page turns into its form where it stands.
+/// The form brings Cancel and Done and closes itself with +closeInPlace:.
++ (void)openInPlace:(UIViewController *)form from:(UIViewController *)host;
++ (void)closeInPlace:(UIViewController *)form;
+
 /// The system photo library or camera. `videos` lets a movie be picked or
 /// shot as well as a still. `onPick` gets the picker's info dictionary after
 /// the picker has gone, so it may present the next thing; a cancel runs
@@ -131,6 +136,10 @@ destructiveIndex:(NSInteger)destructiveIndex
 + (BOOL)openDocument:(NSURL *)url
 				from:(UIViewController *)host
 		  sourceView:(UIView *)sourceView;
+
+/// Read by key so it builds on an SDK older than 11 and answers zero on an OS
+/// older than 11; a notch or a home bar is where the controls must not go.
++ (UIEdgeInsets)safeInsetsOfView:(UIView *)view;
 
 @end
 

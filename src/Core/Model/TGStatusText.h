@@ -11,6 +11,10 @@
 /// Returns nil when the receiver's text should keep whatever it has.
 FOUNDATION_EXPORT NSString *TGStatusTextFromTDStatus(NSDictionary *status);
 
+/// A counted line with its thousands apart, "9,806,165 subscribers", as official
+/// draws every count. `text` is what TGLocalizedPlural made of `count`.
+FOUNDATION_EXPORT NSString *TGStatusGroupDigits(NSString *text, NSInteger count);
+
 /// YES when TDLib hid exact last-seen because of the viewer's own privacy
 /// (`by_my_privacy_settings` on userStatusRecently / LastWeek / LastMonth).
 FOUNDATION_EXPORT BOOL TGStatusHiddenByMyPrivacy(NSDictionary *status);

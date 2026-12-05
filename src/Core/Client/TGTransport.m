@@ -2,6 +2,9 @@
 // TGTransport.m - the only place that loads and talks to libtdjson.
 //
 #import "TGTransport.h"
+#include <libkern/OSAtomic.h>
+#include <stdlib.h>
+#include <unistd.h>
 #import "TGDevice.h"
 #import "TGGhostMode.h"
 #import "TGNativeDict.h"
@@ -70,6 +73,20 @@ static int64_t TGIdlePollNanoseconds(void) {
 @implementation TGNativeOutboxEntry
 @end
 
+/// Receive threads between entering and leaving their loop.
+static volatile int32_t TGReceiveLoops = 0;
+
+/// exit() destroys TDLib's client manager on the main thread: the receive
+/// thread still inside it read freed memory, and the manager's own destructor
+/// runs actors over globals that are already gone and aborts (iPod touch 4).
+/// Handlers run newest first, so this one, registered after the manager exists,
+/// ends the process before either. TDLib's files survive that, as they survive
+/// the SIGKILL iOS ends most apps with.
+static void TGStopReceivingAtExit(void) {
+	[[TGTransport shared] stopReceivingWithin:1.0];
+	_exit(0);
+}
+
 @implementation TGTransport
 
 + (instancetype)shared {
@@ -85,6 +102,10 @@ static int64_t TGIdlePollNanoseconds(void) {
 		transport.outboxSignal = dispatch_semaphore_create(0);
 	});
 	return transport;
+}
+
+BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
+	return dylibHash == TG_NATIVE_LAYOUT_HASH;
 }
 
 - (BOOL)start {
@@ -128,6 +149,12 @@ static int64_t TGIdlePollNanoseconds(void) {
 		NSLog(@"TGClient: missing tg_td_* symbols");
 		return NO;
 	}
+	uint32_t (*layoutHash)(void) = dlsym(lookup, "tg_td_layout_hash");
+	if (!TGNativeLayoutMatches(layoutHash ? layoutHash() : 0)) {
+		NSLog(@"TGClient: libtdjson.dylib bridge %08x, app %08x - rebuild it with scripts/build_tdlib_dylib.sh --install",
+				layoutHash ? layoutHash() : 0, TG_NATIVE_LAYOUT_HASH);
+		return NO;
+	}
 
 	self.useNativeBridge = YES;
 	if (tgLog)
@@ -145,6 +172,10 @@ static int64_t TGIdlePollNanoseconds(void) {
 	// scheduler only advances while we are inside tg_td_receive.
 	// Keep one thread parked in it.
 	[NSThread detachNewThreadSelector:@selector(receiveLoop) toTarget:self withObject:nil];
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		atexit(TGStopReceivingAtExit);
+	});
 
 	NSLog(@"TGClient: started");
 	return YES;
@@ -233,6 +264,7 @@ typedef struct {
 - (void)receiveLoop {
 	[[NSThread currentThread] setName:@"tg.receive"];
 	TGNativeEvent batch[64];
+	OSAtomicIncrement32Barrier(&TGReceiveLoops);
 	while (self.running){
 		@autoreleasepool {
 			[self drainOutbox];
@@ -267,6 +299,7 @@ typedef struct {
 				[self dispatchNativeEvents:batch count:batchCount];
 		}
 	}
+	OSAtomicDecrement32Barrier(&TGReceiveLoops);
 
 	dispatch_async(dispatch_get_main_queue(), ^{
 		if (self.onClosed)
@@ -429,6 +462,17 @@ typedef struct {
 
 - (void)markClosed {
 	self.running = NO;
+}
+
+- (BOOL)stopReceivingWithin:(NSTimeInterval)seconds {
+	self.running = NO;
+	dispatch_semaphore_signal(self.outboxSignal);
+	for (NSTimeInterval waited = 0; OSAtomicAdd32Barrier(0, &TGReceiveLoops) > 0; waited += 0.005){
+		if (waited >= seconds)
+			return NO;
+		usleep(5000);
+	}
+	return YES;
 }
 
 - (void)trimMemory {

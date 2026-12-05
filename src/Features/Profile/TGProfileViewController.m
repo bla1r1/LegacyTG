@@ -15,13 +15,13 @@
 		_photos = @[];
 		_files = @[];
 		_thumbnailsRequested = [NSMutableSet set];
+		_expandedKinds = [NSMutableSet set];
 		_loadedMediaKinds = [NSMutableSet set];
 		_loadingMediaKinds = [NSMutableSet set];
 		_mediaCounts = [NSMutableDictionary dictionary];
 		_coverImages = [NSMutableDictionary dictionary];
 		_mediaImages = [NSMutableDictionary dictionary];
 		_memberCount = 0;
-		_profileAccentColorId = -1;
 		_canManage = NO;
 		_canInvite = NO;
 		_chatAvatars = [NSMutableDictionary dictionary];

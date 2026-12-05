@@ -6,7 +6,8 @@ typedef NS_ENUM(NSInteger, TGBadgeVariant) {
     TGBadgeVariantNotification = 0, ///< Glossy crimson red notification badge
     TGBadgeVariantAccent,          ///< Glossy blue accent badge
     TGBadgeVariantMuted,           ///< Metallic gray muted badge
-    TGBadgeVariantSuccess          ///< Glossy emerald green badge
+    TGBadgeVariantSuccess,         ///< Glossy emerald green badge
+    TGBadgeVariantOwner            ///< Glossy purple, a group owner's tag
 };
 
 /// Tactile iOS 6 notification badge pill with top glass sheen highlight,

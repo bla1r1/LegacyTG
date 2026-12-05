@@ -91,6 +91,12 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
                completion:(void (^)(BOOL, NSString *))completion;
 - (void)deleteCommunity:(int64_t)communityId
              completion:(void (^)(BOOL, NSString *))completion;
+/// What a group calls its people, user id -> {"role", "tag"}: its owner and
+/// administrators, and in a basic group every member with a tag (a
+/// supergroup's plain members carry theirs on the message). nil on an error.
+- (void)ranksOfChat:(int64_t)chatId completion:(void (^)(NSDictionary *ranks))completion;
+/// The last answer for this chat, so a chat opened again draws tags at once.
+- (NSDictionary *)cachedRanksOfChat:(int64_t)chatId;
 - (void)administratorsOfChat:(int64_t)chatId
 				  completion:(void (^)(NSArray *admins))completion;
 - (void)setMember:(int64_t)userId

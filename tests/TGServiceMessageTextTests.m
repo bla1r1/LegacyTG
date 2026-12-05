@@ -598,6 +598,13 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 			@"Alice joined Telegram");
 }
 
+- (void)testBotInvite_NamesTheOneWhoInvited {
+	XCTAssertEqualObjects(svcSentence(@{@"@type" : @"messageBotInvite", @"inviter_user_id" : @0}),
+			@"You were invited to this bot");
+	XCTAssertTrue([svcSentence(@{@"@type" : @"messageBotInvite", @"inviter_user_id" : @1001})
+			hasSuffix:@" invited you to this bot"]);
+}
+
 - (void)testBotWriteAccessAllowed {
 	XCTAssertEqualObjects(svcSentence(@{
 		@"@type" : @"messageBotWriteAccessAllowed",

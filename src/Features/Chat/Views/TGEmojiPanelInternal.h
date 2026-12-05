@@ -36,9 +36,6 @@
 @property (nonatomic, strong) NSArray *customEmojiSets;
 @property (nonatomic, assign) BOOL customEmojiLoaded;
 @property (nonatomic, strong) NSString *gifQuery;        // nil for the saved ones
-/// Telegram's categories once they have arrived. Empty means the built-in set
-/// from TGEmojiData is still what the strip draws.
-@property (nonatomic, strong) NSArray *serverCategories;
 /// The word the emoji tab is searching for, or nil for the category grid.
 @property (nonatomic, strong) NSString *emojiQuery;
 /// An emoji the sticker tab is searching for, or nil for the usual feed of
@@ -57,17 +54,17 @@
 - (void)loadItemsForStripIndex:(NSInteger)index;
 - (void)loadImageForFile:(NSInteger)fileId into:(UIButton *)button generation:(NSUInteger)generation;
 - (void)reloadStrip;
+- (void)fillStripPictures;
 - (void)selectTab:(TGEmojiPanelTab)tab;
 - (void)stickerListsChanged;
 - (void)applyTheme;
 - (void)loadCustomEmojiSetsIfNeeded;
-- (void)loadCustomEmojiFeed;
+- (NSArray *)customEmojiPacks;
 - (void)loadEmojiFeed;
 - (NSArray *)emojiCategories;
 
 TGEmojiPanelTab TGEmojiPanelLastSelectedTab(void);
 void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab);
-- (void)loadEmojiCategoriesIfNeeded;
 - (NSArray *)stripEntries;
 - (void)loadStickerFeed;
 - (void)updateVisibleCells;

@@ -4,6 +4,7 @@
 // Each test names the td_api function and pins the wire shape the screen
 // sends. Answers that change a row are round-tripped where the flattening
 // has a decision in it; the rest only need the request to be right.
+#import "TGWebAppEvents.h"
 #import "TGTestRunner.h"
 #import "TGTransport.h"
 #import "TGClient.h"
@@ -309,6 +310,62 @@ static NSDictionary *TG3BPlain(NSDictionary *dictionary) {
 						  @"getPasskeyParameters");
 	TG3BAnswer(c, TG3BPlain(@{@"@type" : @"text", @"text" : @"{\"pubKey\":{}}"}));
 	XCTAssertEqualObjects(text, @"{\"pubKey\":{}}");
+}
+
+/// The page dresses in the colours of the request, so they are the app's.
+- (void)testOpenWebApp_AttachmentMenuHasNoAddressAndTheThemeTravels {
+	TGClient *c = TG3BClient();
+	[[TGDevStore shared] setWebAppTheme:@{@"@type" : @"themeParameters", @"text_color" : @5}];
+	[[TGDevStore shared] openWebAppInChat:105 bot:106 url:@"" mode:@"fullSize" completion:nil];
+	NSDictionary *r = TG3BLast(c, @"openWebApp");
+	[[TGDevStore shared] setWebAppTheme:nil];
+	XCTAssertEqualObjects(r[@"url"], @"");
+	XCTAssertEqualObjects(r[@"parameters"][@"theme"][@"text_color"], @5);
+}
+
+- (void)testWebAppEvents_QueueIsReadAndJunkDropped {
+	NSArray *events = TGWebAppEventsFromQueue(
+			@"[[\"web_app_ready\",\"\"],[\"web_app_setup_back_button\",\"{\\\"is_visible\\\":true}\"],[1,2],\"x\"]");
+	XCTAssertEqual(events.count, (NSUInteger)2);
+	XCTAssertEqualObjects(events[0], (@{@"name" : @"web_app_ready", @"data" : @{}}));
+	XCTAssertEqualObjects(events[1][@"data"][@"is_visible"], @YES);
+	XCTAssertEqual(TGWebAppEventsFromQueue(@"").count, (NSUInteger)0);
+	XCTAssertEqual(TGWebAppEventsFromQueue(@"{}").count, (NSUInteger)0);
+}
+
+- (void)testWebAppEvents_ThemeComesFromTheAddress {
+	NSDictionary *params = TGWebAppThemeParams(
+			@"https://app/?a=1#tgWebAppVersion=9.1&tgWebAppThemeParams=%7B%22bg_color%22%3A%22%23112233%22%7D");
+	XCTAssertEqualObjects(params[@"bg_color"], @"#112233");
+	XCTAssertNil(TGWebAppThemeParams(@"https://app/"));
+	XCTAssertEqual(TGWebAppColour(@"#112233"), 0x112233L);
+	XCTAssertEqual(TGWebAppColour(@"#11223g"), -1L);
+	XCTAssertEqual(TGWebAppColour(@5), -1L);
+}
+
+/// A page that asks and is never answered waits forever.
+- (void)testWebAppEvents_WhatIsNotServedIsRefused {
+	NSDictionary *r = TGWebAppRefusal(@"web_app_open_invoice", @{@"slug" : @"abc"});
+	XCTAssertEqualObjects(r[@"name"], @"invoice_closed");
+	XCTAssertEqualObjects(r[@"data"], (@{@"slug" : @"abc", @"status" : @"cancelled"}));
+	r = TGWebAppRefusal(@"web_app_device_storage_get_key", @{@"req_id" : @"7"});
+	XCTAssertEqualObjects(r[@"name"], @"device_storage_failed");
+	XCTAssertEqualObjects(r[@"data"][@"req_id"], @"7");
+	XCTAssertNil(TGWebAppRefusal(@"web_app_trigger_haptic_feedback", @{}));
+}
+
+- (void)testWebAppEvents_PopupButtons {
+	NSArray *b = TGWebAppPopupButtons(@{@"buttons" : @[
+			@{@"type" : @"cancel", @"id" : @"c"}, @{@"type" : @"default", @"text" : @"Go", @"id" : @"g"}]});
+	XCTAssertEqualObjects(b[0], (@{@"title" : @"Cancel", @"id" : @"c"}));
+	XCTAssertEqualObjects(b[1], (@{@"title" : @"Go", @"id" : @"g"}));
+	XCTAssertEqual(TGWebAppPopupButtons(@{}).count, (NSUInteger)1);
+}
+
+- (void)testWebAppEvents_AnswerIsOneSafeStatement {
+	NSString *js = TGWebAppReceiveScript(@"popup_closed", @{@"button_id" : @"a\u2028\"b"});
+	XCTAssertTrue([js rangeOfString:@"\u2028"].location == NSNotFound);
+	XCTAssertTrue([js rangeOfString:@"popup_closed"].location != NSNotFound);
 }
 
 - (void)testOpenWebApp_SendsChatBotURLAndMode {

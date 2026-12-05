@@ -31,4 +31,7 @@
 			 isAlbum:(BOOL)isAlbum
 			fromView:(UIView *)sourceView;
 
+/// Closes the viewer that is up, if one is.
++ (void)dismissOpen;
+
 @end

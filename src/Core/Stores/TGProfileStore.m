@@ -7,6 +7,7 @@
 #import "TGUserRating.h"
 #import "TGStoryAreas.h"
 #import "TGClient.h"
+#import "TGProfilePhotos.h"
 #import "TGClientInternal.h"
 #import "TGGiftFlatten.h"
 #import "TGClient+StoriesSupport.h"
@@ -305,13 +306,19 @@ if (!ids.count){
 
 
 - (void)giftsForOwner:(NSDictionary *)ownerId offset:(NSString *)offset completion:(void (^)(NSArray *gifts, NSString *nextOffset, NSInteger totalCount))completion {
-NSMutableDictionary *query = [NSMutableDictionary dictionaryWithDictionary:@{
+	[self giftsForOwner:ownerId inCollection:0 offset:offset completion:completion];
+}
+
+- (void)giftsForOwner:(NSDictionary *)ownerId inCollection:(NSInteger)collectionId offset:(NSString *)offset completion:(void (^)(NSArray *gifts, NSString *nextOffset, NSInteger totalCount))completion {
+	NSMutableDictionary *query = [NSMutableDictionary dictionaryWithDictionary:@{
 		@"@type" : @"getReceivedGifts",
 		@"limit" : @(50),
 		@"offset": offset ?: @"",
 	}];
 	if (ownerId)
 		query[@"owner_id"] = ownerId;
+	if (collectionId)
+		query[@"collection_id"] = @(collectionId);
 
 	[[TGClient shared] request:query completion:^(NSDictionary *result){
 		NSMutableArray *out = [NSMutableArray array];
@@ -396,7 +403,11 @@ return [[TGMessageStore shared] isChatMuted:chatId];
 }
 
 - (void)membersOfChat:(int64_t)chatId completion:(void (^)(NSArray *members))completion {
-__weak typeof(self) weakSelf = self;
+	[self membersOfChat:chatId offset:0 limit:50 completion:completion];
+}
+
+- (void)membersOfChat:(int64_t)chatId offset:(NSInteger)offset limit:(NSInteger)limit
+		   completion:(void (^)(NSArray *members))completion {
 	[[TGClient shared] request:@{@"@type" : @"getChat", @"chat_id" : @(chatId)}
 	   completion:^(NSDictionary *chat){
 		NSDictionary *type = chat[@"type"];
@@ -415,6 +426,11 @@ __weak typeof(self) weakSelf = self;
 		};
 
 		if ([kind isEqualToString:@"chatTypeBasicGroup"]){
+			// A basic group answers with everyone at once.
+			if (offset > 0){
+				if (completion) completion(@[]);
+				return;
+			}
 			[[TGClient shared] request:@{
 				@"@type"          : @"getBasicGroupFullInfo",
 				@"basic_group_id" : type[@"basic_group_id"],
@@ -426,8 +442,8 @@ __weak typeof(self) weakSelf = self;
 				@"@type"        : @"getSupergroupMembers",
 				@"supergroup_id": type[@"supergroup_id"],
 				@"filter"       : @{@"@type" : @"supergroupMembersFilterRecent"},
-				@"offset"       : @(0),
-				@"limit"        : @(50),
+				@"offset"       : @(offset),
+				@"limit"        : @(limit),
 			} completion:^(NSDictionary *result){ collect(result[@"members"]); }];
 			return;
 		}
@@ -544,8 +560,9 @@ return [TGClient shared].userPhotosById[@(userId)];
 
 
 
-- (void)reportChat:(int64_t)chatId optionId:(NSString *)optionId text:(NSString *)text completion:(void (^)(NSString *title, NSArray *options, BOOL done))completion {
-[[TGMessageStore shared] reportChat:chatId optionId:optionId text:text completion:completion];
+- (void)reportChat:(int64_t)chatId messageIds:(NSArray *)messageIds optionId:(NSString *)optionId
+			  text:(NSString *)text completion:(void (^)(NSDictionary *step, NSString *error))completion {
+	[[TGMessageStore shared] reportChat:chatId messageIds:messageIds optionId:optionId text:text completion:completion];
 }
 
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *result))completion {
@@ -721,8 +738,7 @@ if (day <= 0){
 - (void)setPublicPhotoAtPath:(NSString *)path completion:(void (^)(BOOL ok))completion {
 	[[TGClient shared] request:@{
 		@"@type" : @"setProfilePhoto",
-		@"photo" : @{@"@type" : @"inputChatPhotoStatic",
-					 @"photo" : @{@"@type" : @"inputFileLocal", @"path" : path ?: @""}},
+		@"photo" : TGInputChatPhoto(path),
 		@"is_public" : @YES,
 	} completion:^(NSDictionary *result){
 		if (completion) completion(![result[@"@type"] isEqualToString:@"error"]);
@@ -739,8 +755,7 @@ if (day <= 0){
 - (void)setProfilePhotoAtPath:(NSString *)path completion:(void (^)(BOOL ok))completion {
 [[TGClient shared] request:@{
 		@"@type" : @"setProfilePhoto",
-		@"photo" : @{@"@type" : @"inputChatPhotoStatic",
-					 @"photo" : @{@"@type" : @"inputFileLocal", @"path" : path ?: @""}},
+		@"photo" : TGInputChatPhoto(path),
 		
 		@"is_public" : @NO,
 	} completion:^(NSDictionary *result){
@@ -854,6 +869,35 @@ __weak typeof(self) weakSelf = self;
 
 
 
+- (void)storiesForChat:(int64_t)chatId after:(int64_t)storyId
+			completion:(void (^)(NSArray *stories))completion {
+	[[TGClient shared] request:@{
+		@"@type"         : @"getChatPostedToChatPageStories",
+		@"chat_id"       : @(chatId),
+		@"from_story_id" : @(storyId),
+		@"limit"         : @(50),
+	} completion:^(NSDictionary *posted){
+		NSMutableArray *out = [NSMutableArray array];
+		for (NSDictionary *story in posted[@"stories"])
+			if ([story isKindOfClass:NSDictionary.class])
+				[out addObject:TGFlattenStory(story)];
+		if (completion) completion(out);
+	}];
+}
+
+- (void)mediaPreviewsOfBot:(int64_t)botId completion:(void (^)(NSArray *items))completion {
+	[[TGClient shared] request:@{@"@type" : @"getBotMediaPreviews", @"bot_user_id" : @(botId)}
+	   completion:^(NSDictionary *result){
+		NSMutableArray *items = [NSMutableArray array];
+		for (NSDictionary *preview in result[@"previews"]){
+			NSDictionary *item = TGBotPreviewItem(preview);
+			if (item)
+				[items addObject:item];
+		}
+		if (completion) completion(items);
+	}];
+}
+
 - (void)suitablePersonalChatsWithCompletion:(void (^)(NSArray *chats))completion {
 [[TGClient shared] request:@{@"@type" : @"getSuitablePersonalChats"}
 	   completion:^(NSDictionary *result){
@@ -956,14 +1000,6 @@ NSDictionary *raw = [TGClient shared].rawUsersById[@(userId)];
 	return [type[@"@type"] isEqualToString:@"userTypeBot"];
 }
 
-static NSString *TGProfileEditLinkURL(id raw) {
-	if ([raw isKindOfClass:NSString.class])
-		return raw;
-	if ([raw isKindOfClass:NSDictionary.class] && [raw[@"url"] isKindOfClass:NSString.class])
-		return raw[@"url"];
-	return @"";
-}
-
 - (void)userProfile:(int64_t)userId completion:(void (^)(NSDictionary *info))completion {
 	[[TGClient shared] request:@{@"@type" : @"getUserFullInfo", @"user_id" : @(userId)}
 	   completion:^(NSDictionary *full){
@@ -991,9 +1027,6 @@ static NSString *TGProfileEditLinkURL(id raw) {
 			@"note"         : note[@"text"] ?: @"",
 			@"noteEntities" : [note[@"entities"] isKindOfClass:NSArray.class]
 					? note[@"entities"] : @[],
-			// A contact's private picture: an id is present only when one is
-			// set, which is what the profile's remove row keys off.
-			@"personalPhoto": full[@"personal_photo"][@"small"][@"id"] ?: @0,
 			@"mainProfileTab": tab.length ? tab.lowercaseString : @"posts",
 			@"shareTheme"   : full[@"share_theme"][@"@type"] ?: @"",
 			// A user who has calls turned off should not be offered one.
@@ -1029,16 +1062,14 @@ static NSString *TGProfileEditLinkURL(id raw) {
 			@"botVerification"  : [full[@"bot_verification"] isKindOfClass:NSDictionary.class]
 					? (full[@"bot_verification"][@"custom_description"][@"text"] ?: @"") : @"",
 			@"botDescription"   : full[@"bot_info"][@"short_description"] ?: (full[@"bot_info"][@"description"] ?: @""),
-			@"botEditLinks"     : ([full[@"bot_info"] isKindOfClass:NSDictionary.class] ? @{
-				@"settings"    : TGProfileEditLinkURL(full[@"bot_info"][@"edit_settings_link"]),
-				@"description" : TGProfileEditLinkURL(full[@"bot_info"][@"edit_description_link"]),
-				@"commands"    : TGProfileEditLinkURL(full[@"bot_info"][@"edit_commands_link"]),
-				@"media"       : TGProfileEditLinkURL(full[@"bot_info"][@"edit_description_media_link"]),
-			} : @{}),
+			@"botEmojiStatusAccess" : full[@"bot_info"][@"can_manage_emoji_status"] ?: @NO,
+			@"managerBotId"     : full[@"bot_info"][@"manager_bot_user_id"] ?: @0,
+			@"managerBotName"   : TGFirstUsername([TGClient shared].rawUsersById[
+					full[@"bot_info"][@"manager_bot_user_id"] ?: @0]) ?: @"",
 			@"botHasMediaPreviews" : full[@"bot_info"][@"has_media_previews"] ?: @NO,
+			@"botCommands"      : [full[@"bot_info"][@"commands"] valueForKey:@"command"] ?: @[],
+			@"botPrivacyUrl"    : full[@"bot_info"][@"privacy_policy_url"] ?: @"",
 			@"botCanGetRevenueStatistics" : full[@"bot_info"][@"can_get_revenue_statistics"] ?: @NO,
-			@"botVerificationParams" : [full[@"bot_info"][@"verification_parameters"] isKindOfClass:NSDictionary.class]
-					? full[@"bot_info"][@"verification_parameters"] : (id)[NSNull null],
 			@"addedToAttachmentMenu" : [TGClient shared].rawUsersById[@(userId)][@"added_to_attachment_menu"] ?: @NO,
 			@"botFlags" : ([TGClient shared].rawUsersById[@(userId)][@"type"][@"@type"] &&
 						   [[TGClient shared].rawUsersById[@(userId)][@"type"][@"@type"] isEqualToString:@"userTypeBot"])

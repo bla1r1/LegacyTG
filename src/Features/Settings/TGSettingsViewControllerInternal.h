@@ -163,7 +163,6 @@
 - (void)openEditProfile;
 - (void)openUsername;
 - (void)openQRCode;
-- (UIImage *)qrBarIcon;
 - (void)openFAQ;
 - (void)openTelegramTips;
 - (void)showAccountChoices;
@@ -190,8 +189,6 @@
 - (void)askResetPassword;
 - (void)showLoginEmailFlow;
 - (void)askLoginEmailCodeFor:(NSString *)pattern;
-- (void)showChangePhoneFlow;
-- (void)showPhoneChangeCodeStep:(NSDictionary *)info;
 - (void)showTemporaryPasswordFlow;
 - (void)showVerifyEmailFlow;
 - (void)askEmailVerificationCodeFor:(NSString *)pattern;
@@ -226,7 +223,6 @@
 - (void)chooseTextSize;
 - (void)chooseWallpaper;
 - (void)presentWallpaperPicker;
-- (void)uploadProfilePhoto:(UIImage *)image;
 - (void)pickProfilePhoto;
 - (void)clearTemporaryFiles;
 - (void)openResolvedChat:(int64_t)chatId title:(NSString *)title;

@@ -337,6 +337,27 @@ static void P_assertColour(UIColor *colour, int rgb) {
 	XCTAssertNil([[TGProfileStore shared] accentColourForId:99 profile:NO]);
 }
 
+/// The swatch is split between a palette's colours, as official draws it;
+/// it used to fill with the first one only.
+- (void)testAccentColoursForId_EveryPaletteColour {
+	TGClient *c = P();
+	c.accentColors = @[@{@"id" : @(9), @"light_theme_colors" : @[@(0x1A2B3C), @(0x445566)]}];
+	NSArray *two = [[TGProfileStore shared] accentColoursForId:9 profile:NO];
+	XCTAssertEqual(two.count, (NSUInteger)2);
+	P_assertColour(two[1], 0x445566);
+	XCTAssertEqual([[TGProfileStore shared] accentColoursForId:3 profile:NO].count, (NSUInteger)1,
+			@"a built-in colour is one disc");
+	XCTAssertEqual([[TGProfileStore shared] accentColoursForId:99 profile:YES].count, (NSUInteger)0);
+
+	// The swatches came out black: built-in name colours carry no list, and a
+	// profile entry can come with an empty palette.
+	c.accentColors = @[@{@"id" : @(1), @"built_in_accent_color_id" : @(1), @"light_theme_colors" : @[]}];
+	P_assertColour([[TGProfileStore shared] accentColourForId:1 profile:NO], 0xEDA86C);
+	c.profileAccentColors = @[@{@"id" : @(4), @"light_theme_colors" :
+			@{@"palette_colors" : @[], @"background_colors" : @[@(0x334455)]}}];
+	P_assertColour([[TGProfileStore shared] accentColourForId:4 profile:YES], 0x334455);
+}
+
 - (void)testAccentColourForId_TheFirstSevenAreNotInTheList {
 	TGClient *c = P();
 	c.accentColors = @[];
@@ -349,6 +370,52 @@ static void P_assertColour(UIColor *colour, int rgb) {
 			@{@"palette_colors" : @[@(0x102030)], @"background_colors" : @[@(0xFFFFFF)]}}];
 	P_assertColour([[TGProfileStore shared] accentColourForId:2 profile:YES], 0x102030);
 	XCTAssertNil([[TGProfileStore shared] accentColourForId:3 profile:YES]);
+}
+
+- (void)testProfileCover_WornGiftBeatsTheProfileColour {
+	TGClient *c = P();
+	c.profileAccentColors = @[@{@"id" : @(2), @"light_theme_colors" :
+			@{@"background_colors" : @[@(0x111111), @(0x222222)]}}];
+	NSDictionary *cover = [[TGProfileStore shared] profileCoverForRecord:@{
+		@"profile_accent_color_id" : @(2),
+		@"profile_background_custom_emoji_id" : @"500",
+		@"emoji_status" : @{@"type" : @{@"@type" : @"emojiStatusTypeUpgradedGift",
+			@"model_custom_emoji_id" : @"600", @"symbol_custom_emoji_id" : @"700",
+			@"backdrop_colors" : @{@"center_color" : @(0xAA0000),
+				@"edge_color" : @(0x00BB00), @"symbol_color" : @(0)}}},
+	} dark:NO];
+	XCTAssertEqualObjects(cover[@"emojiId"], @(700), @"the gift's own symbol");
+	P_assertColour(cover[@"topColour"], 0xAA0000);
+	P_assertColour(cover[@"bottomColour"], 0x00BB00);
+	P_assertColour(cover[@"symbolColour"], 0x000000);
+}
+
+- (void)testProfileCover_ProfileColourUsesBackgroundColoursOfTheTheme {
+	TGClient *c = P();
+	c.profileAccentColors = @[@{@"id" : @(2),
+		@"light_theme_colors" : @{@"palette_colors" : @[@(0x010101)],
+			@"background_colors" : @[@(0x111111), @(0x222222)]},
+		@"dark_theme_colors" : @{@"background_colors" : @[@(0x333333)]}}];
+	NSDictionary *record = @{@"profile_accent_color_id" : @(2),
+		@"profile_background_custom_emoji_id" : @"500",
+		@"emoji_status" : @{@"type" : @{@"@type" : @"emojiStatusTypeCustomEmoji",
+			@"custom_emoji_id" : @"600"}}};
+	NSDictionary *light = [[TGProfileStore shared] profileCoverForRecord:record dark:NO];
+	P_assertColour(light[@"bottomColour"], 0x111111);
+	P_assertColour(light[@"topColour"], 0x222222);
+	XCTAssertEqualObjects(light[@"emojiId"], @(500));
+	XCTAssertNil(light[@"symbolColour"]);
+	NSDictionary *dark = [[TGProfileStore shared] profileCoverForRecord:record dark:YES];
+	P_assertColour(dark[@"topColour"], 0x333333);
+	P_assertColour(dark[@"bottomColour"], 0x333333);
+}
+
+- (void)testProfileCover_NameColoursFromAGiftAreNotACover {
+	P().profileAccentColors = @[];
+	NSDictionary *cover = [[TGProfileStore shared] profileCoverForRecord:@{
+		@"profile_accent_color_id" : @(-1),
+		@"upgraded_gift_colors" : @{@"symbol_custom_emoji_id" : @"900"}} dark:NO];
+	XCTAssertEqual((int)cover.count, 0);
 }
 
 - (void)testAccentChoiceKeepingEmoji_ReadsThenWritesTheSameId {
@@ -550,9 +617,10 @@ static NSDate *PGDate(NSInteger year, NSInteger month, NSInteger day) {
 	XCTAssertEqualObjects(text, @"March 5");
 }
 
-- (void)testBirthdayText_TodayIsItsOwnLine {
+- (void)testBirthdayText_TodayKeepsTheDateAndAge {
 	NSString *text = TGProfileBirthdayText(1, 7, 1990, PGDate(2026, 7, 1));
-	XCTAssertEqualObjects(text, @"Birthday today");
+	// The label says it is today (UserInfo.BirthdayToday); the date was lost.
+	XCTAssertEqualObjects(text, @"July 1, 1990 (36 years old)");
 	XCTAssertTrue(TGProfileBirthdayIsToday(1, 7, PGDate(2026, 7, 1)));
 	XCTAssertFalse(TGProfileBirthdayIsToday(2, 7, PGDate(2026, 7, 1)));
 }

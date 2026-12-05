@@ -7,6 +7,7 @@
 // every screen that shows one of these strings then says the same thing.
 //
 #import <Foundation/Foundation.h>
+#import <CoreGraphics/CoreGraphics.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -61,6 +62,8 @@ NSString *TGAppDate(NSTimeInterval unix, NSDateFormatterStyle date,
 /// rows build their values when data arrives, not in cellForRow:.
 NSString *TGBytesForLanguage(long long bytes, NSString *language);
 NSString *TGBytes(long long bytes);
+/// The line under a file's name: its size, or "x MB / y MB" on its way here.
+NSString *TGFileSizeText(long long bytes, BOOL loading, float progress);
 
 /// Compact count for post views: 0..999 as is, 1.2K, 12K, 1M, 1.2M.
 NSString *TGCompactCount(int64_t n);
@@ -82,6 +85,30 @@ NSString *TGApplyDateEntities(NSString *text, NSArray *entities, NSTimeInterval 
 /// seconds back out of it; -1 for any other link.
 NSString *TGMediaTimestampLink(int32_t seconds);
 int32_t TGMediaTimestampFromLink(NSString *link);
+
+/// `text` broken into the lines that fit `width`, at a space where there is
+/// one and inside a word where there is not. Always at least one line. The
+/// caller measures, so a label can put a mark after the last line.
+NSArray *TGWrappedLines(NSString *text, CGFloat width, CGFloat (^measure)(NSString *text));
+
+/// The square of `side` points a crop screen shows of an image of `size`, zoomed
+/// by `zoom` and scrolled to `offset`, in fractions of the image. A bounce past
+/// an edge is pulled back inside.
+CGRect TGCropSquare(CGSize size, CGPoint offset, CGFloat zoom, CGFloat side);
+
+/// The part of a movie a video avatar keeps, and the frame shown while it does
+/// not move. Seconds.
+typedef struct { double start, end, cover; } TGTrim;
+typedef NS_ENUM(NSInteger, TGTrimPart) { TGTrimStart = 0, TGTrimEnd, TGTrimCover };
+
+/// The first `longest` seconds, its first frame the cover.
+TGTrim TGTrimWhole(double duration, double longest);
+/// `part` dragged to `time`: never shorter than a second, and a handle pulled
+/// past `longest` drags the other one after it. The cover stays inside.
+TGTrim TGTrimDragged(TGTrim trim, TGTrimPart part, double time, double duration, double longest);
+
+/// Days `month` (1-12) can have; February has 29 when the year is unknown (0).
+NSInteger TGDaysInMonth(NSInteger month, NSInteger year);
 
 #ifdef __cplusplus
 }

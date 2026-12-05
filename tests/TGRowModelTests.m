@@ -164,4 +164,16 @@
 	XCTAssertFalse([row[TGRowKind] isEqual:TGKindPlain]);
 }
 
+- (void)testFooterLink_TakesTheBracketsOut {
+	__block BOOL tapped = NO;
+	NSDictionary *section = TGSectionWithFooterLink(nil, @"Nobody can see your bio. [Change >]()", @[], ^{ tapped = YES; });
+	XCTAssertEqualObjects(section[@"footer"], @"Nobody can see your bio. Change >");
+	XCTAssertEqualObjects(section[@"footerLink"], @"Change >");
+	((void (^)(void))section[@"footerTap"])();
+	XCTAssertTrue(tapped);
+	section = TGSectionWithFooterLink(nil, @"A few words about you.", @[], nil);
+	XCTAssertEqualObjects(section[@"footer"], @"A few words about you.");
+	XCTAssertNil(section[@"footerLink"]);
+}
+
 @end

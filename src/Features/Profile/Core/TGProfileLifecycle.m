@@ -16,7 +16,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import "TGProfileViewController.h"
 #import "TGProfileHeaderView.h"
-#import "TGNewContactViewController.h"
+#import "TGEditPeerViewController.h"
 #import "TGLocalization.h"
 #import "TGGroupSettingsViewController.h"
 #import "TGProfileLogic.h"
@@ -57,7 +57,7 @@
 	NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
 	[nc addObserver:self selector:@selector(statusLabelOwnerChanged:)
 			name:TGConnectionStateChangedNotification object:nil];
-	[nc addObserver:self selector:@selector(statusLabelOwnerChanged:)
+	[nc addObserver:self selector:@selector(presenceChanged:)
 			name:TGUserStatusChangedNotification object:nil];
 	// A bio edited elsewhere, a member added to the group: the full record
 	// arrives as its own update and this screen used to need a reopen.
@@ -67,6 +67,8 @@
 	// rows and the request count are both read in loadDetails.
 	[nc addObserver:self selector:@selector(membersChanged:)
 			name:TGChatMembersChangedNotification object:nil];
+	[nc addObserver:self selector:@selector(profilePhotosChanged)
+			name:TGProfilePhotosChangedNotification object:nil];
 
 	[self buildHeader];
 	[self rebuildSections];
@@ -118,8 +120,11 @@
 		NSString *ownName = TGProfileUserName([TGProfileStore shared].me);
 		if (ownName.length)
 			self.name = ownName;
-		[self loadDetails];
 	}
+	// Back from Edit: the name, the note, the photo or the contact itself.
+	if (self.isOwnProfile || self.openedEdit)
+		[self loadDetails];
+	self.openedEdit = NO;
 }
 
 - (void)updateNavigationItem {
@@ -137,6 +142,7 @@
 	// role arrives after the first answer, so updateNavigationItem is called
 	// again when it does.
 	BOOL canEdit = self.isOwnProfile || self.isContact ||
+			(self.isBot && self.botCanBeEdited) ||
 			(self.chatId && self.canManage);
 	if (canEdit){
 		[items addObject:[TGBarItem itemWithRole:TGBarRoleEdit
@@ -151,9 +157,8 @@
 	self.navigationItem.rightBarButtonItems = items.count ? items : nil;
 }
 
-/// A contact's Edit fills the contact form with the name and number the
-/// profile already knows; the form writes only on Done.
 - (void)editProfileTapped {
+	self.openedEdit = YES;
 	// A group or channel's Edit is its settings screen (official opens the
 	// peer's edit mode there); the account editor would rename the user.
 	// A user's profile carries its private chat id too; userId is 0 only
@@ -162,26 +167,14 @@
 		TGGroupSettingsViewController *settings = [[TGGroupSettingsViewController alloc] init];
 		settings.chatId = self.chatId;
 		settings.chatTitle = self.name;
-		settings.hidesBottomBarWhenPushed = YES;
-		[TGPresent openController:settings from:self];
+		[TGPresent openInPlace:settings from:self];
 		return;
 	}
-	if (!self.isOwnProfile && self.isContact){
-		TGNewContactViewController *edit = [[TGNewContactViewController alloc] init];
-		edit.title = TGLocalized(@"Edit");
-		edit.userId = self.userId;
-		NSArray *words = [self.name componentsSeparatedByString:@" "];
-		edit.first = words.firstObject ?: @"";
-		edit.last = words.count > 1
-				? [[words subarrayWithRange:NSMakeRange(1, words.count - 1)]
-						componentsJoinedByString:@" "] : @"";
-		edit.phone = self.phoneNumber ?: @"";
-		[TGPresent presentModal:edit kind:TGModalForm from:self];
+	if (!self.isOwnProfile){
+		[TGPresent openInPlace:[[TGEditPeerViewController alloc] initWithUserId:self.userId] from:self];
 		return;
 	}
-	TGEditProfileViewController *edit = [[TGEditProfileViewController alloc] init];
-	edit.hidesBottomBarWhenPushed = YES;
-	[self.navigationController pushViewController:edit animated:YES];
+	[TGPresent openInPlace:[[TGEditProfileViewController alloc] init] from:self];
 }
 
 - (void)applyTheme {
@@ -205,6 +198,7 @@
 		return;
 	CGFloat side = TGMetricProfileAvatar;
 	CGFloat scale = [UIScreen mainScreen].scale;
+	CGFloat radius = [TGProfileHeaderView avatarRadiusForSide:side forum:self.isForum];
 	__weak typeof(self) weakSelf = self;
 	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
 		UIImage *image = [TGIcons decodedImageAtPath:path
@@ -213,7 +207,7 @@
 											   scale:scale];
 		UIImage *round = [TGIcons roundedImage:image
 										 size:CGSizeMake(side, side)
-									   radius:TGHalf(side)
+									   radius:radius
 									  corners:UIRectCornerAllCorners];
 		if (!round)
 			return;

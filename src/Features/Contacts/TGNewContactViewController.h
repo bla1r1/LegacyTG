@@ -12,9 +12,8 @@
 @property (nonatomic, copy) NSString *last;
 @property (nonatomic, copy) NSString *phone;
 
-/// An existing contact to edit instead of a new one to import. When set, the
-/// form updates this user's name and phone with addContact rather than
-/// resolving a number first.
+/// Somebody Telegram already knows: the form asks for the name alone and adds
+/// them by id, whether or not their number is visible.
 @property (nonatomic, assign) int64_t userId;
 
 /// A profile whose owner hides their number from this account

@@ -515,6 +515,8 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 
 - (void)viewDidAppear:(BOOL)animated {
 	[super viewDidAppear:animated];
+	if (self.reportReason)
+		[self enterEditMode];
 	self.pushAnimatingUntil = 0.0;
 	// Jump buttons, floating date and swipe-to-reply are invisible during the
 	// push transition: building them here keeps them off frame 1 of open.

@@ -38,8 +38,7 @@ static const CGFloat   kHeaderHeight = TGMetricEmojiHeader;
 - (CGSize)cellSize {
 	CGFloat w = self.grid.bounds.size.width;
 	switch (self.tab){
-		case TGEmojiPanelTabEmoji:
-		case TGEmojiPanelTabCustomEmoji: {
+		case TGEmojiPanelTabEmoji: {
 			NSUInteger columns = MAX(1, (NSUInteger)floorf(w / kEmojiCell));
 			CGFloat side = floorf(w / columns);
 			return CGSizeMake(side, kEmojiCell);
@@ -98,10 +97,11 @@ static const CGFloat   kHeaderHeight = TGMetricEmojiHeader;
 					CGRectMake(TGMetricPad, y + TGMetricPadSmall, w - TGDoubled(TGMetricPad),
 					kHeaderHeight - TGDoubled(TGMetricBubbleRowInset))];
 			header.tag = kHeaderTag;
-			header.text = (self.tab == TGEmojiPanelTabCustomEmoji)
+			BOOL pack = [section[@"custom"] boolValue];
+			header.text = pack
 					? TGStripUndrawableScalars(section[@"title"] ?: @"")
 					: TGStripUndrawableScalars([section[@"title"] uppercaseString]);
-			header.font = (self.tab == TGEmojiPanelTabCustomEmoji)
+			header.font = pack
 					? TGFontCaption() : TGFontMicroStrong();
 			header.textColor = [theme secondaryTextColour];
 			header.backgroundColor = [UIColor clearColor];
@@ -219,7 +219,7 @@ static NSUInteger TGEmojiPanelFirstVisibleIndex(NSArray *frames, CGFloat minY) {
 	tile.hidden = YES;
 	tile.image = nil;
 
-	if (self.tab == TGEmojiPanelTabEmoji){
+	if (self.tab == TGEmojiPanelTabEmoji && ![item isKindOfClass:NSDictionary.class]){
 		// A picture drawn once, not a title: a title is laid out and drawn
 		// again on every layout pass, and turning a 4S with the panel open
 		// redrew every cell through TextKit for 32 s until the watchdog
@@ -229,7 +229,7 @@ static NSUInteger TGEmojiPanelFirstVisibleIndex(NSArray *frames, CGFloat minY) {
 		button.imageView.contentMode = UIViewContentModeCenter;
 		[button setImage:[TGIcons emojiGlyph:str side:TGDoubled(TGFontEmoji().pointSize)]
 				forState:UIControlStateNormal];
-	} else if (self.tab == TGEmojiPanelTabCustomEmoji){
+	} else if (self.tab == TGEmojiPanelTabEmoji){
 		button.imageEdgeInsets = UIEdgeInsetsZero;
 		button.imageView.contentMode = UIViewContentModeScaleAspectFit;
 		int64_t emojiId = 0;

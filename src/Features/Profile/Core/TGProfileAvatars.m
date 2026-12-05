@@ -330,14 +330,4 @@ static UIImage *TGProfileCompositeSimilarAvatars(NSArray *images, UIColor *ringC
 	});
 }
 
-- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-	if (scrollView != self.tableView) return;
-	[self loadVisibleMediaTabIfNeeded];
-	CGFloat distanceFromBottom = scrollView.contentSize.height - (scrollView.contentOffset.y + scrollView.bounds.size.height);
-	if (distanceFromBottom < 300.0f && !self.isLoadingMoreMedia) {
-		[self loadMoreMediaForCurrentTab];
-	}
-}
-
-
 @end

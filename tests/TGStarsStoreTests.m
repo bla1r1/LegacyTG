@@ -272,4 +272,31 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 	XCTAssertEqual([request[@"message_id"] longLongValue], 9LL);
 }
 
+- (void)testGiftCollectionChanges_RequestShapes {
+	TGClient *c = TGStarsTestClient();
+	TGStarsStore *store = [TGStarsStore shared];
+	[store createGiftCollection:@"Bears" giftIds:@[@"a"] owner:@"user" ownerId:11 completion:nil];
+	NSDictionary *request = TGStarsTestRequest(c, @"createGiftCollection");
+	XCTAssertEqualObjects(request[@"name"], @"Bears");
+	XCTAssertEqualObjects(request[@"received_gift_ids"], @[@"a"]);
+	XCTAssertEqualObjects(request[@"owner_id"][@"@type"], @"messageSenderUser");
+
+	[store renameGiftCollection:4 to:@"Cats" owner:@"user" ownerId:11 completion:nil];
+	request = TGStarsTestRequest(c, @"setGiftCollectionName");
+	XCTAssertEqual([request[@"collection_id"] intValue], 4);
+	XCTAssertEqualObjects(request[@"name"], @"Cats");
+
+	[store setGifts:@[@"a"] inCollection:4 added:YES owner:@"chat" ownerId:-100 completion:nil];
+	request = TGStarsTestRequest(c, @"addGiftCollectionGifts");
+	XCTAssertEqualObjects(request[@"owner_id"][@"@type"], @"messageSenderChat");
+	XCTAssertEqualObjects(request[@"received_gift_ids"], @[@"a"]);
+	[store setGifts:@[@"a"] inCollection:4 added:NO owner:@"user" ownerId:11 completion:nil];
+	XCTAssertNotNil(TGStarsTestRequest(c, @"removeGiftCollectionGifts"));
+
+	[store reorderGiftCollections:@[@5, @4] owner:@"user" ownerId:11 completion:nil];
+	XCTAssertEqualObjects(TGStarsTestRequest(c, @"reorderGiftCollections")[@"collection_ids"], (@[@5, @4]));
+	[store deleteGiftCollection:4 owner:@"user" ownerId:11 completion:nil];
+	XCTAssertEqual([TGStarsTestRequest(c, @"deleteGiftCollection")[@"collection_id"] intValue], 4);
+}
+
 @end

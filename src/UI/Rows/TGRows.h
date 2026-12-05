@@ -82,6 +82,11 @@ extern NSString *const TGKindPeerRow;    // avatar, name, subtitle, one accessor
 /// A section is "header", "footer" and "rows".
 NSDictionary *TGSection(NSString *header, NSString *footer, NSArray *rows);
 
+/// The same with a footer that ends in an official link, "... [Change >]()":
+/// the words in brackets wear the link colour and a tap on the footer runs `tap`.
+NSDictionary *TGSectionWithFooterLink(NSString *header, NSString *footer, NSArray *rows,
+		void (^tap)(void));
+
 NSMutableDictionary *TGRow(NSString *kind, NSString *title);
 NSDictionary *TGTapRow(NSString *title, NSString *detail, void (^tap)(void));
 NSDictionary *TGOpenRow(NSString *title, NSString *detail, void (^tap)(void));
@@ -208,6 +213,11 @@ extern NSString *const TGGridItemLocked;   // NSNumber BOOL, lock over the tile
 extern NSString *const TGGridItemBadge;    // NSString or NSNumber, red badge
 extern NSString *const TGGridItemEnabled;  // NSNumber BOOL, NO dims the tile
 extern NSString *const TGGridItemTap;      // void(^)(void), overrides the row
+/// A custom emoji the tile draws itself while on screen, so a long shelf
+/// never holds every picture: NSNumber id, and the side it is drawn at.
+extern NSString *const TGGridItemCustomEmojiId;
+extern NSString *const TGGridItemCustomEmojiSide;
+extern NSString *const TGGridItemTint;     // UIColor: the picture's shape in it
 extern NSString *const TGGridItemHold;     // void(^)(void), long press
 
 /// One line of tiles. Tapping a tile calls `tap` with its index unless the tile
@@ -235,6 +245,8 @@ extern NSString *const TGRowFieldAutocorrection;     // NSNumber
 extern NSString *const TGRowTextTone;         // NSNumber 0 secondary, 1 accent, 2 destructive
 extern NSString *const TGRowImage;            // UIImage
 extern NSString *const TGRowImageLoader;      // void(^)(UIImageView *)
+extern NSString *const TGRowBusy;             // NSNumber BOOL, a photo row whose picture is uploading
+extern NSString *const TGRowView;             // UIView a TGKindHost row holds
 extern NSString *const TGRowCanMove;          // NSNumber BOOL, table reordering
 extern NSString *const TGRowMove;             // void(^)(NSInteger from, NSInteger to)
 
@@ -250,6 +262,9 @@ extern NSString *const TGKindImageCheck;
 /// A picture across the card at its own height (TGRowImage), for a
 /// statistics graph; TGRowHeight sets the row.
 extern NSString *const TGKindChart;
+/// A control of its own (TGRowView) across the row at TGRowHeight: the wheels
+/// under Date of Birth, an avatar's preview.
+extern NSString *const TGKindHost;
 
 /// A one-line field. `changed` runs on every edit, as official's textUpdated.
 NSMutableDictionary *TGFieldRow(NSString *placeholder, NSString *text,
@@ -284,6 +299,9 @@ NSArray *TGRowsApplyingFieldTexts(NSArray *sections, NSDictionary *texts);
 /// value in the accent colour (a phone, a link, a username).
 extern NSString *const TGRowLabelAbove;
 extern NSString *const TGRowDetailAccent;
+/// The detail's last words, painted in the accent colour: the "more" of a cut
+/// description.
+extern NSString *const TGRowDetailAccentTail;
 
 
 #pragma mark - call screen rows
@@ -291,7 +309,8 @@ extern NSString *const TGRowDetailAccent;
 /// UIImage drawn at the trailing edge of any row, replacing that row's
 /// accessory: the muted microphone beside a participant, the state mark of a
 /// list whose normal accessory says nothing. The screen hands over an image
-/// already coloured for the current theme.
+/// already coloured for the current theme. An opening row keeps its chevron
+/// after it.
 extern NSString *const TGRowTrailingImage;
 
 #pragma mark - settings and profile elements

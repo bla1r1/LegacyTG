@@ -49,10 +49,10 @@ static const CGFloat   kEmojiCardHeaderHeight = 100.0f;
 	[header addSubview:glyph];
 
 	NSArray *items = @[
-		@{@"title" : @"Animated Preview", @"icon" : @"sticker"},
+		@{@"title" : @"Animated Preview", @"icon" : @"play"},
 		@{@"title" : @"Reaction Info", @"icon" : @"react"},
-		@{@"title" : @"Custom Reaction Animation", @"icon" : @"video"},
-		@{@"title" : @"Suggest Replacement Link...", @"icon" : @"copy"},
+		@{@"title" : @"Custom Reaction Animation", @"icon" : @"flash"},
+		@{@"title" : @"Suggest Replacement Link...", @"icon" : @"link"},
 	];
 	__weak typeof(self) weakSelf = self;
 	[TGPopupMenu showItems:items atPoint:where inView:host headerView:header

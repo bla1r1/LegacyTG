@@ -50,6 +50,8 @@ FOUNDATION_EXPORT TGMessageCard *TGChatCardForRow(NSDictionary *m);
 /// The composer's text view. UITextView has no placeholder or enabled flag,
 /// and the rest of the chat already speaks those two; the composer class
 /// implements them without a second text model.
+@class TGFileRow;
+
 @interface UITextView (TGComposerInput)
 @property (nonatomic, copy) NSString *placeholder;
 @property (nonatomic, assign, getter=isEnabled) BOOL enabled;
@@ -210,6 +212,10 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, strong) NSMutableSet *senderAvatarsRequested;
 @property (nonatomic, strong) UIView *downloadHUD;
 @property (nonatomic, assign) NSInteger downloadingFileId;
+/// File id to fraction for the files being fetched from a message, and the
+/// ids of those that arrived while the chat was open.
+@property (nonatomic, strong) NSMutableDictionary *fileFractions;
+@property (nonatomic, strong) NSMutableSet *filesReady;
 @property (nonatomic, strong) CLLocationManager *locationManager;
 /// The own live location this screen is holding open while it watches the
 /// GPS: the message id that gets edited, the period it was sent for, and
@@ -225,6 +231,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, strong) UIButton *stickerButton;
 @property (nonatomic, strong) TGEmojiPanel *stickerPanel;   // emoji, stickers, GIFs
 @property (nonatomic, strong) TGMessageLayoutCache *layoutCache;
+/// -[TGGroupStore ranksOfChat:] for this group; nil until it answers.
+@property (nonatomic, strong) NSDictionary *memberRanks;
+- (void)loadMemberRanks;
 /// Row heights (CGFloat per row, 0 = not measured yet) for `heightsMessages`
 /// while the layout cache's generation, the table width and the font size are
 /// the ones they were measured with. Every debounced reloadData asked the
@@ -367,6 +376,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, strong) UIButton *editDeleteButton;
 @property (nonatomic, strong) UIButton *editCopyButton;
 @property (nonatomic, strong) UIButton *editForwardButton;
+/// Only while messages are picked for a report.
+@property (nonatomic, strong) UIButton *editReportButton;
 /// When "typing..." was last reported, so it is sent at most once every
 /// four seconds while the composer is being typed into.
 @property (nonatomic, assign) NSTimeInterval lastTypingReport;
@@ -577,7 +588,6 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)sendCurrentLocation;
 - (void)pickContact;
 - (void)presentAddContactForMessage:(NSDictionary *)m;
-- (void)handleOpenLink:(NSString *)urlStr;
 
 @end
 
@@ -619,6 +629,10 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (UIImage *)avatarForUser:(int64_t)userId name:(NSString *)name;
 - (UIImage *)replierFaces:(NSArray *)peerIds;
 - (UIImage *)mapCardForLatitude:(double)lat longitude:(double)lon;
+- (void)watchFileProgress;
+- (void)fetchFileOfRow:(NSNumber *)docId;
+- (void)refreshRowsOfFile:(NSInteger)fileId;
+- (void)showDownloadHUDProgress:(float)progress ofFile:(NSInteger)fileId;
 - (void)beginDownloadHUDForFile:(NSInteger)fileId;
 - (void)endDownloadHUD;
 
@@ -676,7 +690,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)insertCustomEmoji:(int64_t)emojiId fallback:(NSString *)fallback;
 /// Updates invisible fallback ranges and places picture overlays for custom emoji in self.input.
 - (void)refreshComposerEmojiOverlay;
-- (void)docRowTapped:(UIButton *)sender;
+- (void)docRowTapped:(UIControl *)sender;
+- (void)showFileStateInRow:(TGFileRow *)row ready:(BOOL)ready sending:(BOOL)sending;
 - (void)callCellButtonTapped:(UIButton *)btn;
 - (void)contactCallButtonTapped:(UIButton *)btn;
 - (void)contactAddButtonTapped:(UIButton *)btn;

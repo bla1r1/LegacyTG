@@ -202,7 +202,7 @@
 		if ([result[@"@type"] isEqualToString:@"count"])
 			completion([result[@"count"] integerValue]);
 		else
-			completion(0);
+			completion(-1);   // a refusal is not an empty list
 	}];
 }
 

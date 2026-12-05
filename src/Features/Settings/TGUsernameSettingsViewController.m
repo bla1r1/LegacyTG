@@ -15,6 +15,8 @@
 #import "TGAccountStore.h"
 #import "TGSettingsStore.h"
 #import "TGBarItem.h"
+#import "TGDevStore.h"
+#import "TGProfileStore.h"
 
 
 @interface TGUsernameSettingsViewController ()
@@ -40,7 +42,7 @@
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.pageKind = TGPageKindForm;
-	self.title = @"Username";
+	self.title = self.botUserId ? @"Public Links" : @"Username";
 	self.active = [NSMutableArray array];
 	self.disabled = [NSMutableArray array];
 	self.inlineText = @"";
@@ -61,7 +63,7 @@
 
 - (void)load {
 	__weak typeof(self) weakSelf = self;
-	[[TGAccountStore shared] accountUsernamesWithCompletion:^(NSDictionary *usernames){
+	void (^show)(NSDictionary *) = ^(NSDictionary *usernames){
 		TGUsernameSettingsViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -77,15 +79,29 @@
 		[me updateEditButton];
 		[me rebuildSections];
 		[me reloadRows];
+	};
+	if (!self.botUserId){
+		[[TGAccountStore shared] accountUsernamesWithCompletion:show];
+		return;
+	}
+	[[TGProfileStore shared] userInfo:self.botUserId completion:^(NSDictionary *user){
+		show([user[@"usernames"] isKindOfClass:NSDictionary.class] ? user[@"usernames"] : nil);
 	}];
 }
 
+/// As in Telegram the name is saved by Done, never by leaving the field;
+/// Done waits while the line under the field is anything but "available".
 - (void)updateEditButton {
-	BOOL canOrder = self.active.count > 1;
-	self.navigationItem.rightBarButtonItem = canOrder
-			? [TGBarItem itemWithRole:(self.tableView.editing ? TGBarRoleDone : TGBarRoleEdit)
-							   target:self action:@selector(toggleEditing)]
-			: nil;
+	NSMutableArray *items = [NSMutableArray array];
+	if (!self.botUserId){
+		UIBarButtonItem *done = [TGBarItem itemWithRole:TGBarRoleDone target:self action:@selector(doneTapped)];
+		done.enabled = !self.busy && (!self.statusText.length || self.statusTone == 1);
+		[items addObject:done];
+	}
+	if (self.active.count > 1)
+		[items addObject:[TGBarItem itemWithRole:(self.tableView.editing ? TGBarRoleDone : TGBarRoleEdit)
+										  target:self action:@selector(toggleEditing)]];
+	self.navigationItem.rightBarButtonItems = items;
 }
 
 - (void)toggleEditing {
@@ -109,11 +125,9 @@
 	field[TGRowFieldAutocapitalization] = @(UITextAutocapitalizationTypeNone);
 	field[TGRowFieldAutocorrection] = @(UITextAutocorrectionTypeNo);
 	field[TGRowFieldReturnKey] = @(UIReturnKeyDone);
+	field[TGRowFieldMaxLength] = @32;   // Telegram's longest username
 	field[TGRowFieldReturn] = ^{
 		[weakSelf.view endEditing:YES];
-	};
-	field[TGRowFieldEndEditing] = ^(NSString *text){
-		[weakSelf usernameEditingEnded:text];
 	};
 	[accountRows addObject:field];
 
@@ -128,8 +142,14 @@
 		});
 		[accountRows addObject:remove];
 	}
-	[sections addObject:TGSection(nil,
-			@"Usernames must have at least 5 characters.", accountRows)];
+	// A bot's own name is given by BotFather: Telegram shows it locked, and
+	// only the links' order is set here.
+	if (self.botUserId)
+		[sections addObject:TGSection(nil, @"This username cannot be edited.",
+				@[TGRow(TGKindPlain, [@"t.me/" stringByAppendingString:self.editable ?: @""])])];
+	else
+		[sections addObject:TGSection(nil,
+				@"You can choose a username on Telegram. If you do, people will be able to find you by this username and contact you without needing your phone number.\n\nYou can use a–z, 0–9 and underscores. Minimum length is 5 characters.", accountRows)];
 
 	NSMutableArray *activeRows = [NSMutableArray array];
 	for (NSString *username in self.active){
@@ -180,8 +200,7 @@
 - (void)saveOrderRestoring:(NSArray *)before {
 	self.busy = YES;
 	__weak typeof(self) weakSelf = self;
-	[[TGAccountStore shared] reorderActiveUsernames:self.active
-			completion:^(BOOL ok, NSString *error){
+	void (^answer)(BOOL, NSString *) = ^(BOOL ok, NSString *error){
 		TGUsernameSettingsViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -195,7 +214,11 @@
 			return;
 		}
 		[me load];
-	}];
+	};
+	if (self.botUserId)
+		[[TGDevStore shared] reorderBotActiveUsernames:self.active forBot:self.botUserId completion:answer];
+	else
+		[[TGAccountStore shared] reorderActiveUsernames:self.active completion:answer];
 }
 
 - (void)setUsername:(NSString *)username active:(BOOL)on {
@@ -206,8 +229,7 @@
 	}
 	self.busy = YES;
 	__weak typeof(self) weakSelf = self;
-	[[TGAccountStore shared] toggleUsernameIsActive:username isActive:on
-			completion:^(BOOL ok, NSString *error){
+	void (^answer)(BOOL, NSString *) = ^(BOOL ok, NSString *error){
 		TGUsernameSettingsViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -222,7 +244,11 @@
 		// A name moving between active and disabled changes both sections,
 		// so the list is re-read rather than the one row being flipped.
 		[me load];
-	}];
+	};
+	if (self.botUserId)
+		[[TGDevStore shared] setBotUsername:username active:on forBot:self.botUserId completion:answer];
+	else
+		[[TGAccountStore shared] toggleUsernameIsActive:username isActive:on completion:answer];
 }
 
 #pragma mark - choosing
@@ -232,6 +258,7 @@
 	BOOL has = text.length > 0;
 	self.statusText = text;
 	self.statusTone = tone;
+	[self updateEditButton];
 	[self rebuildSections];
 	if (!self.isViewLoaded){
 		return;
@@ -272,17 +299,25 @@
 		[self updateStatusText:nil tone:0];
 		return;
 	}
+	NSString *problem = TGUsernameFormatProblem(typed);
+	if (problem){
+		[self updateStatusText:TGUsernameAvailabilityText(problem, typed) tone:2];
+		return;
+	}
 	[self updateStatusText:TGUsernameAvailabilityText(@"checking", typed) tone:0];
 	[self performSelector:@selector(checkUsernameNow) withObject:nil afterDelay:0.5];
 }
 
 - (void)checkUsernameNow {
 	NSString *typed = TGUsernameNormalized(self.inlineText);
-	if (!TGUsernameShouldCheck(typed, self.editable))
+	if (!TGUsernameShouldCheck(typed, self.editable) || TGUsernameFormatProblem(typed))
 		return;
 	__weak typeof(self) weakSelf = self;
-	// A user account checks its own name, which TDLib spells as chat_id 0.
-	[[TGSettingsStore shared] checkUsername:typed forChat:0 completion:^(NSString *result){
+	// Our own name is checked against the chat with ourselves. chat_id 0 means
+	// a chat being created and answered "too many public chats" for people
+	// who own several, which read as "invalid".
+	int64_t me = [[TGProfileStore shared].me[@"id"] longLongValue];
+	[[TGSettingsStore shared] checkUsername:typed forChat:me completion:^(NSString *result){
 		TGUsernameSettingsViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -295,23 +330,26 @@
 	}];
 }
 
-- (void)usernameEditingEnded:(NSString *)text {
-	self.inlineText = text ?: @"";
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(checkUsernameNow) object:nil];
+- (void)doneTapped {
+	[self.view endEditing:YES];
 	NSString *typed = TGUsernameNormalized(self.inlineText);
-	if (!TGUsernameShouldCheck(typed, self.editable))
+	if ([typed isEqualToString:self.editable ?: @""]){
+		[self.navigationController popViewControllerAnimated:YES];
 		return;
+	}
+	self.busy = YES;
+	[self updateEditButton];
 	__weak typeof(self) weakSelf = self;
 	[[TGAccountStore shared] setUsername:typed completion:^(BOOL ok){
+		TGUsernameSettingsViewController *me = weakSelf;
+		me.busy = NO;
+		[me updateEditButton];
 		if (!ok){
 			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Username" inView:weakSelf.view];
-			[weakSelf rebuildSections];
-			[weakSelf reloadRows];
+								title:@"Username" inView:me.view];
 			return;
 		}
-		[weakSelf load];
+		[me.navigationController popViewControllerAnimated:YES];
 	}];
 }
 

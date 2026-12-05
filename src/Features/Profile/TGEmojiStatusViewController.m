@@ -9,6 +9,8 @@
 #import "TGRows.h"
 #import "TGGridRowCell.h"
 #import "TGBarItem.h"
+#import "TGProfilePhotos.h"
+#import "TGPackStrip.h"
 
 /// The status durations Telegram offers. Forever is 0, which is what TDLib
 /// stores for a status with no end.
@@ -25,6 +27,11 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 @property (nonatomic, strong) NSArray *defaultIds;
 @property (nonatomic, strong) NSArray *recentIds;
 @property (nonatomic, strong) NSArray *refusedIds;
+/// The background icon picker's emoji packs: @{"title", "ids"}, official's
+/// order, installed then trending.
+@property (nonatomic, strong) NSArray *packs;
+/// Over the background icons, as official: a pack per icon, one long feed.
+@property (nonatomic, strong) TGPackStrip *strip;
 @end
 
 @implementation TGEmojiStatusViewController
@@ -41,14 +48,11 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 	self.refusedIds = @[];
 	[self applyTheme];
 
-	if (self.target != TGEmojiStatusTargetChat)
+	if (self.target != TGEmojiStatusTargetChat || self.onPickBackground)
 		self.navigationItem.rightBarButtonItem = [TGBarItem itemWithTitle:@"Clear" primary:NO
 				target:self action:@selector(clearTapped)];
 
 	[self loadLists];
-	[[NSNotificationCenter defaultCenter] addObserver:self
-			selector:@selector(emojiPictureReady:)
-				name:TGCustomEmojiLoadedNotification object:nil];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -56,9 +60,79 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 	[[TGTheme shared] styleNavigationBar:self.navigationController.navigationBar];
 }
 
-- (void)emojiPictureReady:(NSNotification *)note {
-	(void)note;
-	[self reloadRows];
+/// Official's background icons: after the default ones, every installed
+/// emoji pack that takes the accent colour (needs_repainting), then the
+/// trending ones; packs drawn in their own colours are left out. One rebuild
+/// when all have answered, so the grid never reloads under a finger.
+- (void)loadPacks {
+	__weak typeof(self) weakSelf = self;
+	NSDictionary *type = @{@"@type" : @"stickerTypeCustomEmoji"};
+	TGProfileStore *store = [TGProfileStore shared];
+	[store request:@{@"@type" : @"getInstalledStickerSets", @"sticker_type" : type} completion:^(NSDictionary *installed){
+		// A status takes any installed pack; a background only those that take
+		// a colour, and official fills that shelf out with trending ones.
+		BOOL background = weakSelf.onPickBackground != nil;
+		void (^withTrending)(NSDictionary *) = ^(NSDictionary *trending){
+			NSMutableArray *sets = [NSMutableArray array];
+			NSMutableSet *seen = [NSMutableSet set];
+			for (NSDictionary *set in [(installed[@"sets"] ?: @[]) arrayByAddingObjectsFromArray:trending[@"sets"] ?: @[]])
+				if ((!background || [set[@"needs_repainting"] boolValue]) && set[@"id"] && ![seen containsObject:set[@"id"]]){
+					[seen addObject:set[@"id"]];
+					[sets addObject:set];
+				}
+			NSMutableArray *packs = [NSMutableArray array];
+			for (NSUInteger i = 0; i < sets.count; i++)
+				[packs addObject:[NSNull null]];
+			__block NSUInteger pending = sets.count;
+			for (NSUInteger i = 0; i < sets.count; i++)
+				[store request:@{@"@type" : @"getStickerSet", @"set_id" : sets[i][@"id"]} completion:^(NSDictionary *set){
+					NSMutableArray *ids = [NSMutableArray array];
+					NSArray *stickers = [set[@"stickers"] isKindOfClass:NSArray.class] ? set[@"stickers"] : @[];
+					for (NSDictionary *sticker in stickers)
+						if ([sticker[@"full_type"][@"custom_emoji_id"] longLongValue])
+							[ids addObject:@([sticker[@"full_type"][@"custom_emoji_id"] longLongValue])];
+					[[TGCustomEmojiStore shared] receiveStickers:stickers forIds:ids];
+					if (ids.count)
+						packs[i] = @{@"title" : set[@"title"] ?: @"", @"ids" : ids};
+					if (--pending)
+						return;
+					[packs removeObject:[NSNull null]];
+					weakSelf.packs = packs;
+					[weakSelf rebuildSections];
+				}];
+		};
+		if (!background){
+			withTrending(@{});
+			return;
+		}
+		[store request:@{@"@type" : @"getTrendingStickerSets", @"sticker_type" : type, @"offset" : @0, @"limit" : @20}
+			completion:withTrending];
+	}];
+}
+
+#pragma mark - the pack strip
+
+/// One icon per grid section, in their order: a tap jumps to that section.
+- (void)showStrip:(NSArray *)icons {
+	if (icons.count < 2)
+		return;   // one shelf needs no index
+	if (!self.strip){
+		self.strip = [[TGPackStrip alloc] initWithFrame:CGRectMake(0, 0,
+				CGRectGetWidth(self.tableView.bounds), TGMetricEmojiStripHeight)];
+		if (self.onPickBackground)
+			self.strip.tint = [[TGTheme shared] accentColour];
+		__weak typeof(self) weakSelf = self;
+		self.strip.onPick = ^(NSInteger index){ [weakSelf scrollToSection:index]; };
+		self.pinnedTopView = self.strip;
+	}
+	if (![self.strip.emojiIds isEqualToArray:icons])
+		self.strip.emojiIds = icons;
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+	[super scrollViewDidScroll:scrollView];
+	if (self.strip && scrollView.isDragging | scrollView.isDecelerating)
+		self.strip.selectedIndex = [self topVisibleSection];
 }
 
 #pragma mark - the lists
@@ -68,6 +142,18 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 /// recent list, and it has one extra list of statuses it refuses.
 - (void)loadLists {
 	__weak typeof(self) weakSelf = self;
+	if (self.onPickBackground){
+		[[TGProfileStore shared] request:@{@"@type" : @"getDefaultBackgroundCustomEmojiStickers"}
+							  completion:^(NSDictionary *answer){
+			NSMutableArray *ids = [NSMutableArray array];
+			for (NSDictionary *pick in TGAvatarStickers(answer))
+				if ([pick[@"emojiId"] longLongValue])
+					[ids addObject:pick[@"emojiId"]];
+			[weakSelf buildSectionsWithThemed:nil default:ids recent:@[] refused:@[]];
+			[weakSelf loadPacks];
+		}];
+		return;
+	}
 	if (self.target == TGEmojiStatusTargetChat){
 		__block NSArray *themed = nil, *standard = nil, *refused = nil;
 		__block NSInteger pending = 3;
@@ -102,6 +188,7 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 				[recentIds addObject:row[@"emojiId"]];
 		[me buildSectionsWithThemed:themed default:standard
 							recent:recentIds refused:@[]];
+		[me loadPacks];
 	};
 	[[TGProfileStore shared] themedEmojiStatusesWithCompletion:^(NSArray *ids){
 		themed = ids; done();
@@ -177,10 +264,12 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 		for (NSNumber *identifier in lineIds){
 			NSDictionary *sticker = self.stickerByEmojiId[identifier] ?: @{};
 			NSMutableDictionary *tile = [NSMutableDictionary dictionary];
-			UIImage *image = [[TGCustomEmojiStore shared]
-					imageForId:identifier.longLongValue side:side];
-			if (image)
-				tile[TGGridItemImage] = image;
+			// The tile asks for its own picture while it is on screen.
+			tile[TGGridItemCustomEmojiId] = identifier;
+			tile[TGGridItemCustomEmojiSide] = @(side);
+			// Only packs that take a colour are here; official paints them.
+			if (self.onPickBackground)
+				tile[TGGridItemTint] = [[TGTheme shared] accentColour];
 			if ([sticker[@"emoji"] isKindOfClass:NSString.class])
 				tile[TGGridItemEmoji] = sticker[@"emoji"];
 			[tiles addObject:tile];
@@ -200,15 +289,24 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 		[sections addObject:TGSection(TGLocalized(@"Emoji Statuses"), nil,
 				[self rowsForIds:self.themedIds])];
 	if (self.defaultIds.count)
-		[sections addObject:TGSection(TGLocalized(@"Default"), nil,
+		[sections addObject:TGSection(self.onPickBackground ? nil : TGLocalized(@"Default"), nil,
 				[self rowsForIds:self.defaultIds])];
 	if (self.recentIds.count)
 		[sections addObject:TGSection(TGLocalized(@"Recently Used"), nil,
 				[self rowsForIds:self.recentIds])];
+	NSMutableArray *icons = [NSMutableArray array];
+	for (NSArray *ids in @[self.themedIds ?: @[], self.defaultIds ?: @[], self.recentIds ?: @[]])
+		if (ids.count)
+			[icons addObject:ids.firstObject];
+	for (NSDictionary *pack in self.packs){
+		[sections addObject:TGSection(pack[@"title"], nil, [self rowsForIds:pack[@"ids"]])];
+		[icons addObject:[pack[@"ids"] firstObject]];
+	}
+	[self showStrip:icons];
 	if (self.refusedIds.count)
 		[sections addObject:TGSection(TGLocalized(@"Emoji Status"), nil,
 				[self rowsForIds:self.refusedIds])];
-	if (self.target != TGEmojiStatusTargetChat){
+	if (self.target != TGEmojiStatusTargetChat && !self.onPickBackground){
 		__weak typeof(self) weakSelf = self;
 		[sections addObject:TGSection(nil, nil, @[
 			TGTapRow(TGLocalized(@"Clear Recent Emoji"), nil,
@@ -256,6 +354,11 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 #pragma mark - setting a status
 
 - (void)chooseEmojiId:(int64_t)emojiId {
+	if (self.onPickBackground){
+		self.onPickBackground(emojiId);
+		[self.navigationController popViewControllerAnimated:YES];
+		return;
+	}
 	__weak typeof(self) weakSelf = self;
 	NSArray *titles = @[
 		TGLocalizedPluralValue(@"%@ hour", @"%@ hours", @"1", 1),
@@ -306,6 +409,10 @@ static const NSTimeInterval kStatusTwoDays = 48 * kStatusHour;
 }
 
 - (void)clearTapped {
+	if (self.onPickBackground){
+		[self chooseEmojiId:0];
+		return;
+	}
 	__weak typeof(self) weakSelf = self;
 	if (self.target == TGEmojiStatusTargetUser){
 		[[TGProfileStore shared] setUserEmojiStatus:0 expirationDate:0

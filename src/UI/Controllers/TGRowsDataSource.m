@@ -104,6 +104,35 @@ UITableViewCell *TGChartRowCellFor(UITableView *tableView, NSDictionary *row) {
 	return cell;
 }
 
+/// The row holds the view it is given; a reused cell lets go of the old one.
+@interface TGHostRowCell : UITableViewCell
+@property (nonatomic, strong) UIView *hosted;
+@end
+@implementation TGHostRowCell
+- (void)setHosted:(UIView *)hosted {
+	if (_hosted.superview == self.contentView && _hosted != hosted)
+		[_hosted removeFromSuperview];
+	_hosted = hosted;
+	[self.contentView addSubview:hosted];
+}
+- (void)layoutSubviews {
+	[super layoutSubviews];
+	self.hosted.frame = self.contentView.bounds;
+}
+@end
+
+UITableViewCell *TGHostRowCellFor(UITableView *tableView, NSDictionary *row) {
+	TGHostRowCell *cell = [tableView dequeueReusableCellWithIdentifier:TGKindHost] ?:
+			[[TGHostRowCell alloc] initWithStyle:UITableViewCellStyleDefault
+								 reuseIdentifier:TGKindHost];
+	cell.selectionStyle = UITableViewCellSelectionStyleNone;
+	cell.contentView.clipsToBounds = YES;
+	// On the page, not in a card: a card here would have square corners.
+	TGRowCellStandOnPage(cell);
+	cell.hosted = row[TGRowView];
+	return cell;
+}
+
 @interface TGRowsDataSource () <TGFieldRowCellDelegate>
 @property (nonatomic, strong) NSMutableDictionary *storedFieldText;
 @property (nonatomic, weak) TGFieldRowCell *activeFieldCell;
@@ -216,7 +245,8 @@ heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 			cell.imageView.image = picture;
 	}
 	UIImage *trailing = row[TGRowTrailingImage];
-	if ([trailing isKindOfClass:UIImage.class]){
+	// A TGRowCell has drawn its own, beside the chevron.
+	if ([trailing isKindOfClass:UIImage.class] && ![cell isKindOfClass:TGRowCell.class]){
 		UIImageView *view = [[UIImageView alloc] initWithImage:trailing];
 		[view sizeToFit];
 		cell.accessoryView = view;
@@ -252,6 +282,8 @@ heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 		cell = [TGGridRowCell cellForTableView:tableView row:row];
 	} else if ([kind isEqualToString:TGKindChart]){
 		cell = TGChartRowCellFor(tableView, row);
+	} else if ([kind isEqualToString:TGKindHost]){
+		cell = TGHostRowCellFor(tableView, row);
 	} else {
 		cell = [TGRowCell cellForTableView:tableView row:row
 				rowIndex:indexPath.row totalRows:rows.count];

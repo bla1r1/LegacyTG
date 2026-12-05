@@ -244,8 +244,8 @@ static NSArray *TGFlattenReactionGroups(NSDictionary *m) {
 }
 
 /// One button as the chat needs it: "text", a "kind" (callback, url, login,
-/// switch, copy, user, or unsupported for what this client cannot do -
-/// web apps, payments, games, password callbacks) and what that kind needs.
+/// switch, copy, user, webApp, or unsupported for what this client cannot do -
+/// payments, games, password callbacks) and what that kind needs.
 static NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 	NSDictionary *type = button[@"type"];
 	NSString *t = type[@"@type"] ?: @"";
@@ -273,6 +273,9 @@ static NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeUser"]) {
 		out[@"kind"] = @"user";
 		out[@"userId"] = type[@"user_id"] ?: @0;
+	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeWebApp"]) {
+		out[@"kind"] = @"webApp";
+		out[@"url"] = type[@"url"] ?: @"";
 	}
 	NSDictionary *style = [button[@"style"] isKindOfClass:NSDictionary.class] ? button[@"style"] : nil;
 	NSString *styleType = style[@"@type"];
@@ -352,6 +355,8 @@ NSDictionary *TGFlattenReplyMarkup(NSDictionary *markup) {
 						spec[@"suggestedName"] = btype[@"suggested_name"];
 					if ([btype[@"suggested_username"] isKindOfClass:NSString.class])
 						spec[@"suggestedUsername"] = btype[@"suggested_username"];
+				} else if ([bt isEqualToString:@"keyboardButtonTypeWebApp"]) {
+					spec[@"url"] = [btype[@"url"] isKindOfClass:NSString.class] ? btype[@"url"] : @"";
 				}
 				[specs addObject:spec];
 			}
@@ -867,6 +872,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	NSDictionary *content = m[@"content"];
 	NSString *ctype = content[@"@type"];
 	NSNumber *photoFileId = nil;   // an image to show in the bubble
+	BOOL docReady = NO;            // the document is already on this device
 	NSNumber *docFileId   = nil;   // a file to play or offer for download
 	NSNumber *docThumbFileId = nil; // the picture on a document's tile
 	NSNumber *docSize     = nil;   // its size in bytes, where it matters
@@ -1038,6 +1044,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 						  [thumbId isKindOfClass:NSString.class])
 				? @([thumbId longLongValue]) : @(0);
 		docFileId   = content[@"document"][@"document"][@"id"];
+		docReady    = [content[@"document"][@"document"][@"local"][@"is_downloading_completed"] boolValue];
 		docName     = content[@"document"][@"file_name"];
 		NSNumber *size = content[@"document"][@"document"][@"size"];
 		docSize     = size ?: content[@"document"][@"document"][@"expected_size"];
@@ -1550,6 +1557,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		// The inline bot that made it: "Name via @gif" in the sender line.
 		// TDLib sends the bot's updateUser before the message, so its
 		// username is in the raw user cache by now.
+		@"viaBotId"         : m[@"via_bot_user_id"] ?: @0,
 		@"viaBot"           : TGUFirstActiveUsername([TGClient shared].rawUsersById[m[@"via_bot_user_id"] ?: @0]) ?: @"",
 		// The file behind docId can be a smaller alternative of the original;
 		// its own size decides whether the software player may try it.
@@ -1563,6 +1571,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		@"docName"   : docName     ?: @"",
 		@"stickerEmojiId" : stickerEmojiId ?: @(0),
 		@"docSize"   : docSize     ?: @(0),
+		@"docReady"  : @(docReady),
 		@"transcription" : transcription ?: @"",
 		@"transcriptionPending" : @(transcriptionPending),
 		@"service"   : @(isService),

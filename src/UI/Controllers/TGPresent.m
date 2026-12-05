@@ -3,6 +3,7 @@
 //
 #import "TGPresent.h"
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 #import <MobileCoreServices/MobileCoreServices.h>
 #import "TGBarItem.h"
 #import "TGNavController.h"
@@ -179,6 +180,35 @@ static void TGPresentCardFrom(NSArray *items, UIView *source, UIView *host,
 		[stack pushViewController:controller animated:YES];
 	else
 		[self presentModal:controller kind:TGModalInfo from:host];
+}
+
+static void TGPresentFade(UIView *view) {
+	CATransition *fade = [CATransition animation];
+	fade.type = kCATransitionFade;
+	fade.duration = TGAnimationDurationNormal;
+	[view.layer addAnimation:fade forKey:@"inPlace"];
+}
+
++ (void)openInPlace:(UIViewController *)form from:(UIViewController *)host {
+	[TGPopupMenu dismiss];
+	UINavigationController *stack = host.navigationController;
+	if (!stack){
+		[self presentModal:form kind:TGModalForm from:host];
+		return;
+	}
+	form.hidesBottomBarWhenPushed = YES;
+	TGPresentFade(stack.view);
+	[stack pushViewController:form animated:NO];
+}
+
++ (void)closeInPlace:(UIViewController *)form {
+	UINavigationController *stack = form.navigationController;
+	if (stack.viewControllers.firstObject == form || !stack){
+		[self dismissModal:form];
+		return;
+	}
+	TGPresentFade(stack.view);
+	[stack popViewControllerAnimated:NO];
 }
 
 + (void)dismissModal:(UIViewController *)controller {
@@ -423,6 +453,12 @@ destructiveIndex:(NSInteger)destructiveIndex
 	UIView *anchor = sourceView ?: helper.host.view;
 	CGRect rect = TGPresentSourceRect(sourceView, anchor);
 	return [helper.document presentOpenInMenuFromRect:rect inView:anchor animated:YES];
+}
+
++ (UIEdgeInsets)safeInsetsOfView:(UIView *)view {
+	if (![view respondsToSelector:NSSelectorFromString(@"safeAreaInsets")])
+		return UIEdgeInsetsZero;
+	return [[view valueForKey:@"safeAreaInsets"] UIEdgeInsetsValue];
 }
 
 @end

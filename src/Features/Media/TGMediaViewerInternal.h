@@ -10,7 +10,13 @@ static inline BOOL TGViewerItemLocked(NSDictionary *item) {
 	return [saveable isKindOfClass:NSNumber.class] && ![saveable boolValue];
 }
 
-@interface TGMediaViewer () <UIScrollViewDelegate, UIGestureRecognizerDelegate>
+/// iOS 6 with its gloss, whatever the app's own drawn chrome is set to.
+static inline BOOL TGViewerIsGlossy(void) {
+	return NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_6_1;
+}
+
+@interface TGMediaViewer () <UIScrollViewDelegate, UIGestureRecognizerDelegate,
+		UINavigationBarDelegate>
 @property (nonatomic, strong) NSArray *items;
 @property (nonatomic, assign) NSInteger index;
 @property (nonatomic, assign) int64_t chatId;
@@ -24,13 +30,20 @@ static inline BOOL TGViewerItemLocked(NSDictionary *item) {
 @property (nonatomic, strong) UIView *bottomBar;
 @property (nonatomic, strong) UIView *statusPlate;
 @property (nonatomic, assign) BOOL statusBarWasHidden;
+@property (nonatomic, strong) UILabel *nameLabel;
+/// "2 of 5", a tag under the top bar.
 @property (nonatomic, strong) UILabel *counterLabel;
 @property (nonatomic, strong) UILabel *dateLabel;
-@property (nonatomic, strong) UIImageView *authorAvatar;
-@property (nonatomic, strong) UIButton *moreButton;
-/// Hidden on a page whose message TDLib will not let out of the chat.
-@property (nonatomic, strong) UIButton *saveButton;
-@property (nonatomic, strong) NSNumber *avatarFileId;
+/// The system's own bars: on iOS 6 they bring the black gloss, the bevelled Back
+/// and the etched glyphs, from 7 the flat ones.
+@property (nonatomic, strong) UINavigationBar *navigationBar;
+@property (nonatomic, strong) UIBarButtonItem *moreItem;
+@property (nonatomic, strong) UIToolbar *toolbar;
+/// Under the caption, the scrubber and the strip; from iOS 7 under the toolbar too.
+@property (nonatomic, strong) UIView *bottomPlate;
+/// Message ids this account may delete, as TDLib answered: @YES or @NO.
+@property (nonatomic, strong) NSMutableDictionary *deletable;
+@property (nonatomic, strong) UIScrollView *captionScroll;
 @property (nonatomic, strong) UILabel *captionLabel;
 @property (nonatomic, strong) UIScrollView *thumbStrip;
 @property (nonatomic, strong) NSMutableArray *thumbButtons;
@@ -77,9 +90,19 @@ static inline BOOL TGViewerItemLocked(NSDictionary *item) {
 @property (nonatomic, assign) NSInteger moviePage;
 @property (nonatomic, strong) NSTimer *movieTimer;
 @property (nonatomic, assign) BOOL movieLoops;
+/// The video the viewer was opened on has had its automatic start.
+@property (nonatomic, assign) BOOL openedMovie;
+/// What the play button says. The system pauses a player by itself (a call, the
+/// home button), and the tick catches the button up.
+@property (nonatomic, assign) BOOL shownPlaying;
 @property (nonatomic, strong) UISlider *scrubber;
 @property (nonatomic, strong) UIButton *playButton;
 @property (nonatomic, strong) UILabel *timeLabel;
+@property (nonatomic, strong) UILabel *positionLabel;
+/// Back 15 s, play and forward 15 s in the middle of a video.
+@property (nonatomic, strong) UIView *transport;
+@property (nonatomic, strong) UIButton *backButton;
+@property (nonatomic, strong) UIButton *aheadButton;
 - (NSDictionary *)currentItem;
 - (NSNumber *)currentFileId;
 - (void)saveCurrent;
@@ -97,6 +120,8 @@ static inline BOOL TGViewerItemLocked(NSDictionary *item) {
 - (void)startMovieAtPath:(NSString *)path;
 - (void)stopMovie;
 - (void)refreshChrome;
+- (void)layoutBottomBar;
+- (BOOL)canDeleteCurrent;
 - (void)toggleChrome;
 - (void)gotoPage:(NSInteger)idx animated:(BOOL)animated;
 - (void)loadPagesAround:(NSInteger)centre;
@@ -130,7 +155,11 @@ static inline BOOL TGViewerItemLocked(NSDictionary *item) {
 - (void)startSoftMovieAtPath:(NSString *)path;
 - (NSTimeInterval)movieDuration;
 - (NSTimeInterval)moviePosition;
-- (UIImage *)playGlyph;
-- (UIImage *)pauseGlyph;
+- (void)showPlaying:(BOOL)playing;
+- (BOOL)moviePlaying;
+- (void)seekBy:(NSTimeInterval)seconds;
+- (void)setChromeAlpha:(CGFloat)alpha;
+- (void)showChromeHidden:(BOOL)hidden;
+- (void)refreshTransport;
 - (UIScrollView *)currentPage;
 @end

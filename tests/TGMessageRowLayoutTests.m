@@ -4,8 +4,10 @@
 // iPod touch 4 by dumping every TGMessageLayout property of three chats
 // (135 rows, 26 kinds) before and after: identical. These tests pin the
 // rules that dump relied on, one kind at a time.
+#import "TGUIFormat.h"
 #import "TGTestRunner.h"
 #import "TGMessageRowLayout.h"
+#import "TGMemberTag.h"
 #import "TGMessageLayout.h"
 #import "TGMessageMetrics.h"
 
@@ -96,6 +98,34 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 			@"docName": @"report.pdf", @"text": @"see page 3" }));
 	XCTAssertGreaterThan(captioned.bodyFrame.size.height, (CGFloat)0);
 	XCTAssertGreaterThan(captioned.rowHeight, named.rowHeight);
+}
+
+/// Official's file bubble: the disc with the clock on the size's line, a taller
+/// picture when the file has one, and a width that follows the name.
+- (void)testDocument_DiscAndPreviewHaveOfficialSizes {
+	NSDictionary *plain = @{ @"kind" : @"messageDocument", @"docName" : @"a.pdf", @"docSize" : @2048 };
+	TGMessageLayout *l = TGMessageRowLayout(rlInput(plain));
+	XCTAssertEqual(l.documentFrame.size.height, TGMetricFileDisc);
+	XCTAssertLessThanOrEqual(CGRectGetMaxY(l.timeFrame), l.bubbleFrame.size.height);
+	XCTAssertGreaterThanOrEqual(CGRectGetMinX(l.timeFrame), kPadH + TGFileRowTextX(NO)
+			+ TGTextSize(TGFileSizeText(2048, NO, 0), TGFontCaption(), 0).width);
+
+	NSMutableDictionary *withPicture = [plain mutableCopy];
+	withPicture[@"docThumbFileId"] = @9;
+	XCTAssertEqual(TGMessageRowLayout(rlInput(withPicture)).documentFrame.size.height, TGMetricFilePreview);
+
+	NSMutableDictionary *longName = [plain mutableCopy];
+	longName[@"docName"] = @"a very long name of a file that will never fit in the bubble.pdf";
+	TGMessageLayout *wide = TGMessageRowLayout(rlInput(longName));
+	XCTAssertGreaterThan(wide.bubbleFrame.size.width, l.bubbleFrame.size.width);
+	XCTAssertLessThanOrEqual(wide.bubbleFrame.size.width, TGMetricBubbleMaxW);
+}
+
+- (void)testDocument_SizeSaysHowMuchHasArrived {
+	XCTAssertEqualObjects(TGFileSizeText(0, YES, 0.5f), @"");
+	XCTAssertEqualObjects(TGFileSizeText(2048, NO, 0.5f), TGBytes(2048));
+	XCTAssertEqualObjects(TGFileSizeText(2048, YES, 0.5f),
+			([NSString stringWithFormat:@"%@ / %@", TGBytes(1024), TGBytes(2048)]));
 }
 
 - (void)testLocation_IsAFixedCardWhateverTheKind {
@@ -196,7 +226,7 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 	text.senderLineWidth = measure;
 	TGMessageLayout *l = TGMessageRowLayout(text);
 	XCTAssertEqual(asked, (NSUInteger)1);
-	XCTAssertEqualObjects(l.senderName, @"Ann · admin");
+	XCTAssertEqualObjects(l.senderName, @"Ann");   // the tag is drawn apart, at the line's right end
 	XCTAssertEqual(l.bubbleFrame.size.width, (CGFloat)(150 + 2 * kPadH));
 }
 
@@ -310,8 +340,31 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 
 - (void)testSenderLine_NamesTheInlineBot {
 	XCTAssertEqualObjects(TGMessageSenderLine(@"Ann", @{ @"viaBot" : @"gif" }), @"Ann via @gif");
-	XCTAssertEqualObjects(TGMessageSenderLine(@"Ann", @{ @"viaBot" : @"gif", @"senderTag" : @"admin" }), @"Ann via @gif · admin");
+	XCTAssertEqualObjects(TGMessageSenderLine(@"Ann", @{ @"viaBot" : @"gif", @"senderTag" : @"admin" }), @"Ann via @gif");
 	XCTAssertEqualObjects(TGMessageSenderLine(@"Ann", @{}), @"Ann");
+}
+
+- (void)testSenderTag_EndsTheNameLineAndWidensTheBubble {
+	NSDictionary *message = @{ @"text" : @"hi", @"senderId" : @5, @"senderTag" : @"Baker" };
+	TGMessageRowInput *in = rlInput(message);
+	in.senderName = @"Ann";
+	in.senderLineWidth = ^CGFloat(NSString *line){ return 120; };
+	CGFloat plain = TGMessageRowLayout(in).bubbleFrame.size.width;
+	NSDictionary *rank = TGMessageSenderRank(message, nil);
+	in.senderTag = TGMemberTagText(rank[@"role"], rank[@"tag"], @"owner", @"admin");
+	in.senderTagRole = rank[@"role"];
+	TGMessageLayout *l = TGMessageRowLayout(in);
+	XCTAssertEqualObjects(l.senderTag, @"Baker");
+	XCTAssertGreaterThan(l.bubbleFrame.size.width, plain);
+	XCTAssertGreaterThan(l.senderTagFrame.origin.x, CGRectGetMaxX(l.senderFrame));
+	XCTAssertEqual(CGRectGetMaxX(l.senderTagFrame), l.bubbleFrame.size.width - kPadH);
+}
+
+- (void)testSenderRank_AnAdministratorsCurrentTagBeatsTheMessages {
+	NSDictionary *ranks = @{ @5 : @{ @"role" : @"admin", @"tag" : @"" } };
+	NSDictionary *rank = TGMessageSenderRank(@{ @"senderId" : @5, @"senderTag" : @"old" }, ranks);
+	XCTAssertEqualObjects(TGMemberTagText(rank[@"role"], rank[@"tag"], @"owner", @"admin"), @"admin");
+	XCTAssertNil(TGMessageSenderRank(@{ @"senderId" : @6, @"senderTag" : @"" }, ranks));
 }
 
 /// Official's button under a Telegram link's preview takes a row of its own

@@ -8,6 +8,7 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStoreTestSupport.h"
+#import "TGContactsStore.h"
 #import "TGDevStore.h"
 #import "TGStarsStore.h"
 
@@ -537,6 +538,20 @@ static NSDictionary *plainT3(NSDictionary *dictionary) {
 	NSDictionary *r = lastT3(c, @"toggleBotIsAddedToAttachmentMenu");
 	XCTAssertEqualObjects(r[@"is_added"], @YES);
 	XCTAssertEqualObjects(r[@"allow_write_access"], @NO);
+}
+
+- (void)testInviteUsersToBot_SendsTheIdsAndReadsTheRefusal {
+	TGClient *c = T3();
+	__block NSString *said = @"unset";
+	[[TGContactsStore shared] inviteUsers:@[@7, @8] toBot:123 completion:^(NSString *error){ said = error; }];
+	NSDictionary *r = lastT3(c, @"inviteUsersToBot");
+	XCTAssertEqualObjects(r[@"bot_user_id"], @(123));
+	XCTAssertEqualObjects(r[@"user_ids"], (@[@7, @8]));
+	answerT3(c, plainT3(@{@"@type" : @"ok"}));
+	XCTAssertNil(said);
+	[[TGContactsStore shared] inviteUsers:@[@7] toBot:123 completion:^(NSString *error){ said = error; }];
+	answerT3(c, plainT3(@{@"@type" : @"error", @"code" : @429, @"message" : @"Too Many Requests"}));
+	XCTAssertEqualObjects(said, @"Too many attempts. Please try again later.");
 }
 
 - (void)testBotMessaging_CanAndAllow {

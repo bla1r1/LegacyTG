@@ -3,6 +3,7 @@
 // opens them (TelegramUI OpenResolvedUrl.swift), from TDLib's
 // InternalLinkType through TGInternalLinkRoute.
 //
+#import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGMessageStore.h"
 #import "TGSnackbar.h"
@@ -102,6 +103,20 @@
 			if (!chatId) { [me showLinkError]; return; }
 			TGProfileViewController *p = [[TGProfileViewController alloc] initWithChatId:chatId userId:0 title:title ?: username];
 			[me pushLinkedScreen:p];
+		}];
+		return YES;
+	}
+	if ([kind isEqualToString:@"webApp"]) {
+		NSString *username = route[@"botUsername"], *app = route[@"shortName"], *start = route[@"startParameter"];
+		__weak typeof(self) weakSelf = self;
+		[[TGMessageStore shared] chatWithUsername:username completion:^(int64_t botId, NSString *title) {
+			TGChatViewController *me = weakSelf;
+			if (!me) return;
+			if (!botId) { [me showLinkError]; return; }
+			if ([app length])
+				[TGWebAppLauncher openApp:app ofBot:botId name:title chat:me.chatId startParameter:start from:me];
+			else
+				[TGWebAppLauncher openMainAppOfBot:botId name:title chat:me.chatId startParameter:start from:me];
 		}];
 		return YES;
 	}

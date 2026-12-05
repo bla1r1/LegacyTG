@@ -18,6 +18,8 @@
 #import "TGGroupStore.h"
 #import "TGProfileStore.h"
 #import "TGPresent.h"
+#import "TGRows.h"
+#import "TGAvatarPicker.h"
 
 
 
@@ -85,94 +87,116 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	}];
 }
 
-- (void)editName {
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showInput:@"Group Name" message:nil placeholder:@"Name"
-					   text:self.chatTitle action:@"Save" inView:self.view
-				 onSubmit:^(NSString *name){
-		[[TGGroupStore shared] setChat:weakSelf.chatId title:name completion:^(BOOL ok){
-			TGGroupSettingsViewController *me = weakSelf;
-			if (!ok){
-				[TGAlertSheet showMessage:@"An error occurred."
-									title:@"Group Name" inView:me.view];
-				return;
-			}
-			me.chatTitle = name;
-			me.title = name;
-			[me rebuild];
-			[TGSnackbar showInView:me.view text:@"Your name was updated." seconds:2 onCommit:nil];
-		}];
-	}];
+/// Whoever may change the info gets official's edit form: the picture, the name
+/// and the description on top, saved by Done.
+- (BOOL)editsIdentity {
+	return self.canManage && self.canChangeInfo;
 }
 
-- (void)editDescription {
+- (NSArray *)identitySections:(NSString *)photoTitle name:(NSString *)nameTitle {
 	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showInput:@"Edit Description"
-					message:nil
-				placeholder:@"Description"
-					   text:self.descriptionText
-					 action:@"Save"
-					 inView:self.view
-				 onSubmit:^(NSString *text){
-		[[TGGroupStore shared] setChat:weakSelf.chatId description:text
-						completion:^(BOOL ok){
-			TGGroupSettingsViewController *me = weakSelf;
-			if (!ok){
-				[TGAlertSheet showMessage:@"An error occurred."
-									title:@"Edit Description" inView:me.view];
-				return;
-			}
-			me.descriptionText = text;
-			[me rebuild];
-			[TGSnackbar showInView:me.view text:@"Description is changed."
-						   seconds:2 onCommit:nil];
-		}];
-	}];
+	NSMutableDictionary *photo = TGRow(TGKindPhoto, @"");
+	photo[TGRowImage] = self.pickedPhoto ?: [TGIcons avatarWithInitials:
+			[TGIcons initialsForTitle:self.chatTitle ?: @""] size:TGMetricProfileAvatar
+														   colourId:self.chatId];
+	photo[TGRowBusy] = @(self.pickedPhoto != nil);
+	photo[TGRowAccessoryTitle] = photoTitle;
+	photo[TGRowAccessoryTap] = ^{ [weakSelf editPhoto]; };
+	NSDictionary *chatPhoto = [self.chat[@"photo"] isKindOfClass:NSDictionary.class]
+			? self.chat[@"photo"] : nil;
+	NSInteger fileId = [chatPhoto[@"small"][@"id"] integerValue];
+	if (fileId && !self.pickedPhoto)
+		photo[TGRowImageLoader] = ^(UIImageView *view){
+			[[TGProfileStore shared] downloadFile:fileId priority:TGDownloadPriorityAvatar
+									   completion:^(NSString *path){
+				[TGIcons loadImageAtPath:path into:view];
+			}];
+		};
+	NSMutableDictionary *name = TGFieldRow(nameTitle, self.editedName ?: self.chatTitle,
+			^(NSString *text){ weakSelf.editedName = text; });
+	name[TGRowFieldIdentifier] = @"name";
+	name[TGRowFieldMaxLength] = @128;
+	NSMutableArray *rows = [@[name] mutableCopy];
+	if ([self isSupergroupChat] || [self isChannelChat]){
+		NSMutableDictionary *about = TGMultilineFieldRow(@"Description",
+				self.editedDescription ?: self.descriptionText,
+				^(NSString *text){ weakSelf.editedDescription = text; });
+		about[TGRowFieldIdentifier] = @"about";
+		about[TGRowFieldMaxLength] = @255;
+		[rows addObject:about];
+	}
+	return @[TGSection(nil, nil, @[photo]), TGSection(nil, nil, rows)];
+}
+
+- (void)closeForm {
+	[TGPresent closeInPlace:self];
+}
+
+/// Only what was touched is sent; the form stays open with the refusal if
+/// Telegram does not take it.
+- (void)saveIdentity {
+	[self.view endEditing:YES];
+	NSString *name = [self.editedName stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (self.editedName && !name.length){
+		[self focusFieldWithIdentifier:@"name"];
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	void (^description)(void) = ^{
+		TGGroupSettingsViewController *me = weakSelf;
+		NSString *text = me.editedDescription;
+		if (!text || [text isEqualToString:me.descriptionText ?: @""]){
+			[me closeForm];
+			return;
+		}
+		[[TGGroupStore shared] setChat:me.chatId description:text
+							completion:^(BOOL ok){ [weakSelf identitySaved:ok then:^{ [weakSelf closeForm]; }]; }];
+	};
+	self.savingIdentity = YES;
+	[self updateEditButton];
+	if (!name || [name isEqualToString:self.chatTitle ?: @""]){
+		description();
+		return;
+	}
+	[[TGGroupStore shared] setChat:self.chatId title:name
+						completion:^(BOOL ok){ [weakSelf identitySaved:ok then:description]; }];
+}
+
+- (void)identitySaved:(BOOL)ok then:(void (^)(void))next {
+	if (ok){
+		next();
+		return;
+	}
+	self.savingIdentity = NO;
+	[self updateEditButton];
+	[TGAlertSheet showMessage:@"An error occurred." title:nil inView:self.view];
 }
 
 - (void)editPhoto {
-	if (![UIImagePickerController isSourceTypeAvailable:
-			UIImagePickerControllerSourceTypePhotoLibrary]){
-		[TGAlertSheet showMessage:@"An error occurred."
-							title:@"Set Group Photo" inView:self.view];
-		return;
-	}
-	self.pickingPhoto = YES;
 	__weak typeof(self) weakSelf = self;
-	[TGPresent pickMediaFrom:self source:TGMediaSourceLibrary videos:NO sourceView:nil
-					  onPick:^(NSDictionary *info){ [weakSelf didPickMedia:info]; }];
-}
-
-/// What the library handed back, once the picker has gone.
-- (void)didPickMedia:(NSDictionary *)info {
-	if (!self.pickingPhoto)
-		return;
-	self.pickingPhoto = NO;
-	UIImage *image = info[UIImagePickerControllerOriginalImage];
-	if (!image)
-		return;
-	UIImage *scaled = [TGIcons decodedImage:image
-								fittingSize:CGSizeMake(TGMetricUploadPhotoSide, TGMetricUploadPhotoSide)
-									   fill:NO scale:TGMetricScaleFull];
-	NSString *path = [NSTemporaryDirectory()
-			stringByAppendingPathComponent:@"group-photo.jpg"];
-	if (![UIImageJPEGRepresentation(scaled, TGCompressionQualityStandard) writeToFile:path atomically:YES]){
-		[TGAlertSheet showMessage:@"An error occurred."
-							title:@"Set Group Photo" inView:self.view];
-		return;
-	}
-	__weak typeof(self) weakSelf = self;
-	[[TGGroupStore shared] setChat:self.chatId photoAtPath:path completion:^(BOOL ok){
+	[TGAvatarPicker pickFrom:self sourceView:nil onRemove:nil onPick:^(NSString *path, UIImage *still){
 		TGGroupSettingsViewController *me = weakSelf;
-		if (!ok){
-			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Set Group Photo" inView:me.view];
+		if (!me)
 			return;
-		}
-		me.hasPhoto = YES;
+		me.pickedPhoto = still;   // shown while it uploads
+		me.uploadingPhoto = path;
 		[me rebuild];
-		[TGSnackbar showInView:me.view text:@"Group photo updated"
-					   seconds:2 onCommit:nil];
+		[[TGGroupStore shared] setChat:me.chatId photoAtPath:path completion:^(BOOL ok){
+			TGGroupSettingsViewController *me = weakSelf;
+			me.pickedPhoto = nil;
+			me.uploadingPhoto = nil;
+			if (ok)
+				me.hasPhoto = YES;
+			[me rebuild];
+			if (!ok){
+				[TGAlertSheet showMessage:@"An error occurred."
+									title:@"Set Group Photo" inView:me.view];
+				return;
+			}
+			[TGSnackbar showInView:me.view text:@"Group photo updated"
+						   seconds:2 onCommit:nil];
+		}];
 	}];
 }
 

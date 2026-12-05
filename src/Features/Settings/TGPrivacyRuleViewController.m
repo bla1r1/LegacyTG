@@ -11,7 +11,7 @@
 #import "TGProfileStore.h"
 #import "TGIcons.h"
 #import "TGStyle.h"
-#import "TGPresent.h"
+#import "TGAvatarPicker.h"
 
 
 @interface TGPrivacyRuleViewController ()
@@ -139,24 +139,12 @@
 }
 
 - (void)pickPublicPhoto {
-	if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary])
-		return;
 	__weak typeof(self) weakSelf = self;
-	[TGPresent pickMediaFrom:self source:TGMediaSourceLibrary videos:NO sourceView:nil
-					  onPick:^(NSDictionary *info){ [weakSelf didPickMedia:info]; }];
+	[TGAvatarPicker pickFrom:self sourceView:nil onRemove:nil
+					  onPick:^(NSString *path, UIImage *still){ [weakSelf setPublicPhoto:path]; }];
 }
 
-/// What the library handed back, once the picker has gone.
-- (void)didPickMedia:(NSDictionary *)info {
-	UIImage *image = info[UIImagePickerControllerOriginalImage];
-	if (!image)
-		return;
-	UIImage *scaled = [TGIcons decodedImage:image
-								fittingSize:CGSizeMake(TGMetricUploadPhotoSide, TGMetricUploadPhotoSide)
-									   fill:NO scale:TGMetricScaleFull];
-	NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"public-photo.jpg"];
-	if (![UIImageJPEGRepresentation(scaled, TGCompressionQualityStandard) writeToFile:path atomically:YES])
-		return;
+- (void)setPublicPhoto:(NSString *)path {
 	__weak typeof(self) weakSelf = self;
 	[[TGProfileStore shared] setPublicPhotoAtPath:path completion:^(BOOL ok){
 		TGPrivacyRuleViewController *me = weakSelf;

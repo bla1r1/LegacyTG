@@ -26,10 +26,6 @@
 	return (NSUInteger)([NSProcessInfo processInfo].physicalMemory / (1024 * 1024));
 }
 
-+ (BOOL)canRunWebApps {
-	return [self systemVersion] >= 9.0;
-}
-
 /// A Power Saving switch, defaulting to on when the user has never touched it.
 static BOOL TGWanted(NSString *key) {
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -331,7 +327,7 @@ static BOOL TGEmojiFontHasGlyphs(CTFontRef font, NSString *s) {
 		@[@"Multiple accounts",       @([self canHoldMultipleAccounts]), @"every device, one active at a time"],
 		@[@"Custom emoji",            @([self canRenderCustomEmoji]),  @"Legacy+ - disabled on Vintage to save CPU & RAM"],
 		@[@"Database encryption",     @([self databaseEncryptionWanted]), @"Legacy+ - disabled on Vintage to avoid software AES overhead"],
-		@[@"Mini apps",               @([self canRunWebApps]),         @"iOS 9 or later"],
+		@[@"Mini apps",               @([self systemVersion] >= 9.0), @"iOS 9 or later - Telegram's web servers speak only AES-GCM, which older iOS has not"],
 		@[@"H.264 High video",        @([TGDevice tier] > TGDeviceTierVintage), @"Legacy - the A4's decoder stops at Main Profile, 720p, 30 fps"],
 		@[@"Video calls",             @([self canEncodeVideoCall]),    @"H.264 in hardware (VideoToolbox); VP8 in software on A5 and later"],
 	];

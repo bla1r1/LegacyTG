@@ -54,6 +54,8 @@
 - (void)configureWithRow:(NSDictionary *)row;
 - (void)applyTheme;
 
+/// The part of the picture that has gone up, as a ring inside the dimmed circle.
+- (void)setProgress:(float)progress;
 @end
 
 /// A row with a picture on the left and a tick on the right: wallpaper presets.

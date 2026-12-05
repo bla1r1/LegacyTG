@@ -121,9 +121,12 @@
 	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Delete Chat"), @"delete");
 	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Remove from Recent"), @"delete");
 	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Rename"), @"edit");
-	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Copy Link"), @"copy");
+	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Copy Link"), @"link");
 	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Unpin"), @"unpin");
-	XCTAssertNil(TGMenuGlyphForTitle(@"Jump to Date"));
+	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Copy Text"), @"copy");
+	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Report"), @"report");
+	XCTAssertEqualObjects(TGMenuGlyphForTitle(@"Clear history"), @"broom");
+	XCTAssertNil(TGMenuGlyphForTitle(@"Two Columns"));
 	XCTAssertNil(TGMenuGlyphForTitle(@""));
 	XCTAssertNil(TGMenuGlyphForTitle(nil));
 	for (NSString *glyph in @[@"delete", @"edit", @"copy", @"pin", @"unpin", @"mute",

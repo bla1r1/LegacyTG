@@ -961,28 +961,8 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 			}];
 		}];
 
-	} else if ([action isEqualToString:@"Report Spam"]){
-		int64_t chatId = self.chatId;
-		__weak typeof(self) weakSelf = self;
-		[TGAlertSheet showChoices:@[@"Report", @"Report and Block Sender"]
-							title:@"Report Spam"
-						  message:nil
-				 destructiveIndex:1
-						   inView:self.view
-						 onChoice:^(NSInteger index){
-			TGChatViewController *me = weakSelf;
-			if (index == 1)
-				[[TGMessageStore shared] blockSenderOfMessage:messageId
-										 deleteMessages:YES
-											 reportSpam:YES];
-			[[TGMessageStore shared] reportSpamMessages:@[@(messageId)]
-										   inChat:chatId
-									   completion:^(BOOL ok){
-				[TGSnackbar showInView:me.view
-								  text:(ok ? @"Done" : @"An error occurred.")
-							   seconds:2 onCommit:nil];
-			}];
-		}];
+	} else if ([action isEqualToString:@"Report"]){
+		[self reportMessages:@[@(messageId)] title:TGLocalized(@"Report Message") optionId:nil];
 
 	} else if ([action isEqualToString:@"Report Reaction"]){
 		// The flattening decided who is being reported: the latest reactor

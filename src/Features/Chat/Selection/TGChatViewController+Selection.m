@@ -1,3 +1,4 @@
+#import "TGReportViewController.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGLocalization.h"
 #import "TGChatActionMenuModel.h"
@@ -94,6 +95,16 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 		self.editForwardButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 		[self.editToolbar addSubview:self.editForwardButton];
 
+		if (self.reportReason){
+			for (UIView *button in @[self.editDeleteButton, self.editCopyButton, self.editForwardButton])
+				button.hidden = YES;
+			self.editReportButton = TGTextButton(@"Report Messages", TGFontBodyStrong(),
+					self, @selector(reportSelectedMessages));
+			self.editReportButton.frame = self.editToolbar.bounds;
+			self.editReportButton.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+			[self.editToolbar addSubview:self.editReportButton];
+		}
+
 		[self.view addSubview:self.editToolbar];
 	}
 	self.editToolbar.hidden = NO;
@@ -106,8 +117,9 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 	self.navigationItem.titleView = nil;
 	self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
 			target:self action:@selector(exitEditMode)];
-	self.navigationItem.leftBarButtonItem = [TGBarItem itemWithTitle:@"Clear All" primary:NO
-			target:self action:@selector(clearHistoryFromSelection)];
+	if (!self.reportReason)
+		self.navigationItem.leftBarButtonItem = [TGBarItem itemWithTitle:@"Clear All" primary:NO
+				target:self action:@selector(clearHistoryFromSelection)];
 
 	[self updateEditToolbar];
 	[self.table reloadData];
@@ -132,6 +144,13 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 - (void)exitEditMode {
 	if (!self.isEditingMessages) return;
 	self.isEditingMessages = NO;
+	if (self.reportReason){
+		// The bar was built for the report; the next selection builds its own.
+		self.reportReason = nil;
+		[self.editToolbar removeFromSuperview];
+		self.editToolbar = nil;
+		self.editReportButton = nil;
+	}
 	[self.selectedMessageIds removeAllObjects];
 
 	self.inputBar.hidden = NO;
@@ -213,6 +232,8 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 	self.editForwardButton.alpha = forwardable ? TGAlphaOpaque : TGAlphaDisabled;
 	self.editCopyButton.enabled = forwardable;
 	self.editCopyButton.alpha = forwardable ? TGAlphaOpaque : TGAlphaDisabled;
+	self.editReportButton.enabled = enabled;
+	self.editReportButton.alpha = enabled ? TGAlphaOpaque : TGAlphaDisabled;
 
 	if (count == 0) {
 		self.title = TGLocalized(@"Select Messages");
@@ -388,6 +409,24 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 	NSString *notice = TGLocalizedPlural(@"Message Copied",
 			@"%d Messages Copied", (NSInteger)count);
 	[TGSnackbar showInView:self.view text:notice seconds:2 onCommit:^{}];
+}
+
+- (void)reportSelectedMessages {
+	NSArray *ids = [self.selectedMessageIds allObjects];
+	NSDictionary *reason = self.reportReason;
+	if (!ids.count)
+		return;
+	[self exitEditMode];
+	[self reportMessages:ids title:reason[@"title"] optionId:reason[@"id"]];
+}
+
+- (void)reportMessages:(NSArray *)ids title:(NSString *)title optionId:(NSString *)optionId {
+	int64_t chatId = self.chatId;
+	[TGReportViewController reportWithTitle:title optionId:optionId
+			send:^(NSString *option, NSString *text, void (^answer)(NSDictionary *, NSString *)){
+		[[TGMessageStore shared] reportChat:chatId messageIds:ids optionId:option
+									   text:text completion:answer];
+	} selectMessages:nil from:self];
 }
 
 - (void)forwardSelectedMessages {

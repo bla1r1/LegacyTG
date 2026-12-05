@@ -664,9 +664,10 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 - (void)replyKeyboardForChat:(int64_t)chatId completion:(void (^)(NSDictionary *keyboard))completion;
 
 - (void)reportChat:(int64_t)chatId
+		messageIds:(NSArray *)messageIds
 		  optionId:(NSString *)optionId
 			  text:(NSString *)text
-		completion:(void (^)(NSString *title, NSArray *options, BOOL done))completion;
+		completion:(void (^)(NSDictionary *step, NSString *error))completion;
 
 - (void)reportChatPhotoInChat:(int64_t)chatId
 					   reason:(NSString *)reason

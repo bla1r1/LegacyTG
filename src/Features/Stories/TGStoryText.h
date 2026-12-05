@@ -49,8 +49,7 @@ static inline NSMutableDictionary *TGStoryInfoRowModel(NSString *title,
 /// The fixed block at the top of the sheet, in the order the official info
 /// screen lists it. Interactions, forwards and statistics are appended by the
 /// screen as their pages answer.
-static inline NSArray *TGStoryInfoRowsModel(NSDictionary *story,
-											BOOL reportMode) {
+static inline NSArray *TGStoryInfoRowsModel(NSDictionary *story) {
 	story = [story isKindOfClass:NSDictionary.class] ? story : @{};
 	NSMutableArray *rows = [NSMutableArray array];
 	[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Posted Stories"),
@@ -66,15 +65,13 @@ static inline NSArray *TGStoryInfoRowsModel(NSDictionary *story,
 	[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Chat"),
 			[story[@"isPostedToChatPage"] boolValue]
 					? TGLocalized(@"Yes") : TGLocalized(@"No"), nil)];
-	if (!reportMode){
-		[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Interactions"),
-				nil, nil)];
-		[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Forwarded Messages"),
-				nil, nil)];
-		[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Statistics"),
-				nil, nil)];
-		[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Report Story"),
-				nil, nil)];
-	}
+	[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Interactions"),
+			nil, nil)];
+	[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Forwarded Messages"),
+			nil, nil)];
+	[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Statistics"),
+			nil, nil)];
+	[rows addObject:TGStoryInfoRowModel(TGLocalized(@"Report Story"),
+			nil, nil)];
 	return rows;
 }

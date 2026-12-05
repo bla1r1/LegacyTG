@@ -1,4 +1,5 @@
 #import "TGBusinessViewController.h"
+#import "TGChatAutomationViewController.h"
 #import "TGBusinessMessagesViewController.h"
 #import "TGStyle.h"
 #import "TGBusinessBaseViewController.h"
@@ -32,8 +33,8 @@
 #pragma mark - the presentation
 
 /// PremiumIntroScreen's businessPerks: location, hours, quick replies,
-/// greeting, away, links, intro, chatbots. The two rows with no page in
-/// this client stay informational rather than opening an invented console.
+/// greeting, away, links, intro, chatbots. The row with no page in
+/// this client stays informational rather than opening an invented console.
 - (void)rebuildSections {
 	__weak typeof(self) weakSelf = self;
 	NSArray *rows = @[
@@ -59,7 +60,7 @@
 				tile:TGIconTilePurple()],
 		[self perkRow:@"Chatbots"
 				detail:@"Add any third-party chatbots that will process customer interactions."
-				action:nil icon:@"contacts" tile:TGIconTileGrey()],
+				action:@"bot" icon:@"contacts" tile:TGIconTileGrey()],
 	];
 	self.sections = @[TGSection(nil,
 			@"Turn your account to a business page with these additional features.",
@@ -103,6 +104,8 @@
 		[self push:[[TGBusinessLocationViewController alloc] init]];
 	} else if ([action isEqualToString:@"hours"]){
 		[self push:[[TGBusinessHoursViewController alloc] init]];
+	} else if ([action isEqualToString:@"bot"]){
+		[self push:[[TGChatAutomationViewController alloc] init]];
 	} else if ([action isEqualToString:@"intro"]){
 		[self push:[[TGBusinessIntroViewController alloc] init]];
 	} else if ([action isEqualToString:@"connection"]){

@@ -1,7 +1,6 @@
 #import "TGEmojiPanel.h"
 #import "TGEmojiData.h"
 #import "TGCapabilities.h"
-#import "TGEmojiStore.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
 #import "TGPopupMenu.h"
@@ -29,35 +28,10 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 
 #pragma mark - strip
 
-/// The categories the emoji tab draws. Telegram's list is only useful when
-/// its source carries emoji this account may search for; a premium shelf has
-/// no list and would be an empty tab, so it stays out.
+/// The emoji tab's sections are the standard groups, as official's
+/// staticEmojiMapping; Telegram's emotion categories belong to its search bar.
 - (NSArray *)emojiCategories {
-	if (!self.serverCategories.count)
-		return TGEmojiCategories();
-	NSMutableArray *out = [NSMutableArray array];
-	for (NSDictionary *category in self.serverCategories){
-		NSArray *emojis = category[@"emojis"];
-		if (![emojis isKindOfClass:NSArray.class] || !emojis.count)
-			continue;
-		[out addObject:category];
-	}
-	return out.count ? out : TGEmojiCategories();
-}
-
-/// Asked on every visit to the tab, answered from the store's cache after the
-/// first one. An empty answer keeps the built-in list on screen.
-- (void)loadEmojiCategoriesIfNeeded {
-	__weak typeof(self) weakSelf = self;
-	[[TGEmojiStore shared] categoriesWithCompletion:^(NSArray *categories){
-		TGEmojiPanel *me = weakSelf;
-		if (!me || me.tab != TGEmojiPanelTabEmoji || !categories.count)
-			return;
-		me.serverCategories = categories;
-		[me reloadStrip];
-		if (!me.emojiQuery.length)
-			[me loadItemsForStripIndex:me.stripIndex];
-	}];
+	return TGEmojiCategories();
 }
 
 /// The strip entries for the current tab: each is @{"title" or "emoji" or
@@ -66,12 +40,16 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 - (NSArray *)stripEntries {
 	switch (self.tab){
 		case TGEmojiPanelTabEmoji: {
-			// Recent and the magnifier stay put; the categories after them are
-			// Telegram's when it answered and the built-in set until then.
 			NSMutableArray *out = [NSMutableArray arrayWithObjects:
 					@{@"glyph" : @"recent"}, @{@"glyph" : @"search"}, nil];
 			for (NSDictionary *category in [self emojiCategories])
 				[out addObject:@{@"emoji" : category[@"icon"] ?: @""}];
+			// Each emoji pack by its first emoji's picture, after the categories.
+			for (NSDictionary *pack in [self customEmojiPacks]){
+				NSDictionary *first = [pack[@"emojis"] firstObject];
+				[out addObject:@{@"customEmojiId" : first[@"customEmojiId"] ?: @0,
+								 @"emoji" : first[@"emoji"] ?: @""}];
+			}
 			return out;
 		}
 		case TGEmojiPanelTabStickers: {
@@ -93,16 +71,6 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 		}
 		case TGEmojiPanelTabGIFs:
 			return @[@{@"title" : @"Saved"}, @{@"title" : @"Search"}];
-		case TGEmojiPanelTabCustomEmoji: {
-			NSMutableArray *out = [NSMutableArray array];
-			for (NSDictionary *set in self.customEmojiSets){
-				NSString *title = [set isKindOfClass:NSDictionary.class] &&
-						[set[@"title"] isKindOfClass:NSString.class] ? set[@"title"] : @"";
-				if (title.length)
-					[out addObject:@{@"title" : title}];
-			}
-			return out;
-		}
 	}
 	return @[];
 }
@@ -130,6 +98,13 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 			[button setTitleColor:(NSInteger)i == self.stripIndex ? [theme accentColour]
 																 : [theme secondaryTextColour]
 						 forState:UIControlStateNormal];
+		} else if ([entry[@"customEmojiId"] longLongValue] > 0){
+			UIImage *picture = [[TGCustomEmojiStore shared] imageForId:[entry[@"customEmojiId"] longLongValue]
+					side:TGDoubled(TGFontEmojiSmall().pointSize)];
+			button.imageView.contentMode = UIViewContentModeScaleAspectFit;
+			button.imageEdgeInsets = UIEdgeInsetsMake(TGMetricPadSmall, TGMetricPadSmall, TGMetricPadSmall, TGMetricPadSmall);
+			if (picture)
+				[button setImage:picture forState:UIControlStateNormal];
 		} else if (entry[@"glyph"]){
 			// Recent and Favourites are drawn, not set as emoji: iOS 7 has no
 			// colour glyph for some of these on every device.
@@ -174,6 +149,34 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 	self.strip.contentSize = CGSizeMake(x + TGMetricPadSmall, kStripHeight);
 }
 
+#if TG_DEV
+- (void)tapStripEntry:(NSInteger)index {
+	NSInteger count = (NSInteger)[self stripEntries].count;
+	if (index < 0)
+		index += count;
+	for (UIView *view in self.strip.subviews)
+		if ([view isKindOfClass:UIButton.class] && view.tag == index)
+			[self stripTapped:(UIButton *)view];
+}
+#endif
+
+/// Pack icons whose picture arrived after the strip was drawn.
+- (void)fillStripPictures {
+	NSArray *entries = [self stripEntries];
+	for (UIView *view in self.strip.subviews){
+		if (![view isKindOfClass:UIButton.class] || view.tag >= (NSInteger)entries.count)
+			continue;
+		UIButton *button = (UIButton *)view;
+		long long emojiId = [entries[(NSUInteger)button.tag][@"customEmojiId"] longLongValue];
+		if (emojiId <= 0 || [button imageForState:UIControlStateNormal])
+			continue;
+		UIImage *picture = [[TGCustomEmojiStore shared] imageForId:emojiId
+				side:TGDoubled(TGFontEmojiSmall().pointSize)];
+		if (picture)
+			[button setImage:picture forState:UIControlStateNormal];
+	}
+}
+
 - (void)stripTapped:(UIButton *)button {
 	if (self.tab == TGEmojiPanelTabGIFs && button.tag == 1){
 		[self askForGifSearch];
@@ -196,7 +199,7 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 
 	// Stickers, emoji and custom emoji are feeds: the strip moves within them rather than swapping
 	// what the grid holds. A set still loading has no section yet.
-	if ((self.tab == TGEmojiPanelTabEmoji || self.tab == TGEmojiPanelTabStickers || self.tab == TGEmojiPanelTabCustomEmoji) && self.sections.count){
+	if ((self.tab == TGEmojiPanelTabEmoji || self.tab == TGEmojiPanelTabStickers) && self.sections.count){
 		for (NSDictionary *section in self.sections){
 			if ([section[@"strip"] integerValue] != button.tag)
 				continue;

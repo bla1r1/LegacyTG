@@ -12,7 +12,27 @@
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
+#import "TGNativeDict.h"
 #include "TGUpdateType.h"
+
+/// The records as TDLib sends them plus the flat keys the pickers read. Both
+/// transports go through here: the native one used to keep the flat keys only,
+/// so every palette lookup by light_theme_colors came back empty.
+static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
+	NSMutableArray *parsed = [NSMutableArray arrayWithCapacity:colors.count];
+	for (NSDictionary *entry in colors) {
+		if (![entry isKindOfClass:NSDictionary.class]) continue;
+		NSMutableDictionary *copy = [entry mutableCopy];
+		NSDictionary *light = [entry[@"light_theme_colors"] isKindOfClass:NSDictionary.class]
+				? entry[@"light_theme_colors"] : nil;
+		if (light[@"background_colors"]) copy[@"backgroundColors"] = light[@"background_colors"];
+		if (light[@"story_colors"]) copy[@"storyColors"] = light[@"story_colors"];
+		copy[@"minChannelBoostLevel"] = entry[@"min_channel_chat_boost_level"] ?: @0;
+		copy[@"minSupergroupBoostLevel"] = entry[@"min_supergroup_chat_boost_level"] ?: @0;
+		[parsed addObject:copy];
+	}
+	return parsed;
+}
 
 @interface TGClient (TGUpdateHandlerPrivate)
 - (void)markSavedMessagesRow;
@@ -110,23 +130,8 @@
 		NSArray *ids = obj[@"available_accent_color_ids"];
 		if ([ids isKindOfClass:NSArray.class])
 			self.client.profileAccentColorIds = ids;
-		if ([obj[@"colors"] isKindOfClass:NSArray.class]) {
-			NSMutableArray *parsed = [NSMutableArray array];
-			for (NSDictionary *entry in obj[@"colors"]) {
-				if (![entry isKindOfClass:NSDictionary.class]) continue;
-				NSMutableDictionary *copy = [entry mutableCopy];
-				NSDictionary *light = [entry[@"light_theme_colors"] isKindOfClass:NSDictionary.class]
-						? entry[@"light_theme_colors"] : nil;
-				if (light) {
-					if (light[@"background_colors"]) copy[@"backgroundColors"] = light[@"background_colors"];
-					if (light[@"story_colors"]) copy[@"storyColors"] = light[@"story_colors"];
-				}
-				copy[@"minChannelBoostLevel"] = entry[@"min_channel_chat_boost_level"] ?: @0;
-				copy[@"minSupergroupBoostLevel"] = entry[@"min_supergroup_chat_boost_level"] ?: @0;
-				[parsed addObject:copy];
-			}
-			self.client.profileAccentColors = parsed;
-		}
+		if ([obj[@"colors"] isKindOfClass:NSArray.class])
+			self.client.profileAccentColors = TGParsedProfileAccentColors(obj[@"colors"]);
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccentColorsChangedNotification object:self];
 		return YES;
@@ -576,22 +581,10 @@
 		self.client.profileAccentColorIds = ids;
 		NSMutableArray *parsed = [NSMutableArray arrayWithCapacity:u->colors_count];
 		for (size_t i = 0; i < u->colors_count; ++i) {
-			const TGNative_profileAccentColor *c = &u->colors[i];
-			NSMutableArray *bg = [NSMutableArray arrayWithCapacity:c->light_theme_colors.background_colors_count];
-			for (size_t j = 0; j < c->light_theme_colors.background_colors_count; ++j)
-				[bg addObject:@(c->light_theme_colors.background_colors[j])];
-			NSMutableArray *st = [NSMutableArray arrayWithCapacity:c->light_theme_colors.story_colors_count];
-			for (size_t j = 0; j < c->light_theme_colors.story_colors_count; ++j)
-				[st addObject:@(c->light_theme_colors.story_colors[j])];
-			[parsed addObject:@{
-				@"id" : @(c->id),
-				@"backgroundColors" : bg,
-				@"storyColors" : st,
-				@"minChannelBoostLevel" : @(c->min_channel_chat_boost_level),
-				@"minSupergroupBoostLevel" : @(c->min_supergroup_chat_boost_level),
-			}];
+			NSDictionary *entry = TGNativeDictFrom_profileAccentColor(&u->colors[i]);
+			if (entry) [parsed addObject:entry];
 		}
-		self.client.profileAccentColors = parsed;
+		self.client.profileAccentColors = TGParsedProfileAccentColors(parsed);
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccentColorsChangedNotification object:self];
 		return YES;

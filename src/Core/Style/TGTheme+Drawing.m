@@ -217,6 +217,13 @@ static void TGDrawVertical(CGContextRef ctx, UIColor *top, UIColor *bottom,
 	CGColorSpaceRelease(cs);
 }
 
+/// The drawn card behind a grouped row. Its own class tells it from a
+/// background a cell brought along.
+@interface TGGroupedCardView : UIImageView
+@end
+@implementation TGGroupedCardView
+@end
+
 @implementation TGTheme (Skeuomorphism)
 
 + (UIImage *)skeuomorphicBarImageWithColor:(UIColor *)tint height:(CGFloat)height {
@@ -442,6 +449,9 @@ static NSUInteger sButtonImageCount;
 		case TGButtonStyleGhost:
 			tint = [UIColor colorWithWhite:0.0f alpha:0.08f];
 			break;
+		case TGButtonStylePurple:
+			tint = TG_TAG_OWNER;
+			break;
 	}
 	return [self skeuomorphicButtonImageWithColor:tint
                                           height:height
@@ -660,13 +670,22 @@ static NSUInteger sButtonImageCount;
 	return [img resizableImageWithCapInsets:UIEdgeInsetsMake(radius, radius, radius, radius)];
 }
 
++ (UIImage *)mediaDiscOfDiameter:(CGFloat)diameter alpha:(CGFloat)alpha {
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(diameter, diameter), NO, 0);
+	[[[[TGTheme shared] onMediaColour] colorWithAlphaComponent:alpha] setFill];
+	[[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, diameter, diameter)] fill];
+	UIImage *disc = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	CGFloat cap = TGHalf(diameter) - TGMetricHairline;
+	return [disc resizableImageWithCapInsets:UIEdgeInsetsMake(0, cap, 0, cap)];
+}
+
 + (UIImage *)skeuomorphicSliderTrackImageFilled:(BOOL)filled {
 	CGFloat width = kSliderTrackWidth;
 	CGFloat height = TGMetricSliderTrackH;
 	CGFloat radius = TGHalf(height);
 	CGFloat scale = [UIScreen mainScreen].scale;
 	UIGraphicsBeginImageContextWithOptions(CGSizeMake(width, height), NO, scale);
-	CGContextRef ctx = UIGraphicsGetCurrentContext();
 
 	if (![TGTheme drawsSkeuomorphicChrome]) {
 		// Flat: the filled side is the accent, the rest the separator grey.
@@ -679,6 +698,16 @@ static NSUInteger sButtonImageCount;
 		UIGraphicsEndImageContext();
 		return [flat resizableImageWithCapInsets:UIEdgeInsetsMake(radius, radius, radius, radius)];
 	}
+	UIGraphicsEndImageContext();
+	return [self recessedTrackFilled:filled];
+}
+
++ (UIImage *)recessedTrackFilled:(BOOL)filled {
+	CGFloat width = kSliderTrackWidth;
+	CGFloat height = TGMetricSliderTrackH;
+	CGFloat radius = TGHalf(height);
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(width, height), NO, [UIScreen mainScreen].scale);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
 
 	CGRect rect = CGRectMake(0.5f, 0.5f, width - 1.0f, height - 1.0f);
 	UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:radius];
@@ -732,10 +761,8 @@ static NSUInteger sButtonImageCount;
 	CGFloat side = radius * 2.0f + 4.0f;
 	CGFloat scale = [UIScreen mainScreen].scale;
 	UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, scale);
-	CGContextRef ctx = UIGraphicsGetCurrentContext();
 
 	CGRect circle = CGRectMake(kSkeuoThumbPad, kSkeuoThumbLift, TGDoubled(radius), TGDoubled(radius));
-	UIBezierPath *p = [UIBezierPath bezierPathWithOvalInRect:circle];
 
 	if (![TGTheme drawsSkeuomorphicChrome]) {
 		// A flat white knob with a hairline. It keeps the iOS 6 image's size and
@@ -751,6 +778,17 @@ static NSUInteger sButtonImageCount;
 		UIGraphicsEndImageContext();
 		return flat;
 	}
+	UIGraphicsEndImageContext();
+	return [self metalKnobOfDiameter:TGDoubled(radius)];
+}
+
++ (UIImage *)metalKnobOfDiameter:(CGFloat)diameter {
+	CGFloat radius = TGHalf(diameter);
+	CGFloat side = diameter + 4.0f;
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, [UIScreen mainScreen].scale);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	CGRect circle = CGRectMake(kSkeuoThumbPad, kSkeuoThumbLift, diameter, diameter);
+	UIBezierPath *p = [UIBezierPath bezierPathWithOvalInRect:circle];
 	[p addClip];
 
 	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
@@ -1167,11 +1205,12 @@ static NSUInteger sButtonImageCount;
 	[ring stroke];
 }
 
-static UIImage *TGSkeuomorphicGroupedCardImage(NSInteger pos, UIColor *fill) {
+static UIImage *TGSkeuomorphicGroupedCardImage(NSInteger pos, UIColor *fill,
+		UIColor *rim, UIColor *line) {
 	// pos: 0 = single, 1 = top, 2 = middle, 3 = bottom
 	static NSMutableDictionary *cache = nil;
 	if (!cache) cache = [NSMutableDictionary dictionary];
-	NSNumber *key = @(pos);
+	NSString *key = [NSString stringWithFormat:@"%ld %@ %@ %@", (long)pos, fill, rim, line];
 	UIImage *cached = cache[key];
 	if (cached) return cached;
 
@@ -1195,37 +1234,63 @@ static UIImage *TGSkeuomorphicGroupedCardImage(NSInteger pos, UIColor *fill) {
 			: [UIBezierPath bezierPathWithRect:rect];
 	[fill setFill];
 	[path fill];
-	[[UIColor colorWithWhite:0.75f alpha:1.0f] setStroke];
+	[rim setStroke];
 	path.lineWidth = px;
 	[path stroke];
 
 	if (pos == 1 || pos == 2){
-		[[UIColor colorWithWhite:0.82f alpha:1.0f] setFill];
+		[line setFill];
 		CGFloat inset = px * 2.0f;
 		UIRectFill(CGRectMake(px, h - px, w - inset, px));
 	}
 
 	UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
-	UIImage *resizable = [img resizableImageWithCapInsets:UIEdgeInsetsMake(r + 1.0f, r + 1.0f, r + 1.0f, r + 1.0f)];
+	// Stretched, not tiled: iOS 6 keeps tiled images of a UIImageView in a table
+	// of its own, and releasing one crashed a profile that reloads its rows.
+	UIImage *resizable = [img resizableImageWithCapInsets:
+			UIEdgeInsetsMake(r + 1.0f, r + 1.0f, r + 1.0f, r + 1.0f)
+											 resizingMode:UIImageResizingModeStretch];
 	if (resizable) cache[key] = resizable;
 	return resizable;
 }
 
 - (void)styleGroupedCardBackground:(UITableViewCell *)cell forRow:(NSInteger)row totalRows:(NSInteger)total {
-	if (!cell) return;
-	if ([TGTheme drawsSkeuomorphicChrome] && ![self isDark] && total > 0){
-		NSInteger pos = 2;
-		if (total == 1) pos = 0;
-		else if (row == 0) pos = 1;
-		else if (row == total - 1) pos = 3;
-		UIImageView *bg = [cell.backgroundView isKindOfClass:UIImageView.class]
-				? (UIImageView *)cell.backgroundView
-				: [[UIImageView alloc] initWithFrame:cell.bounds];
-		bg.image = TGSkeuomorphicGroupedCardImage(pos, [self cardBackgroundColour]);
-		cell.backgroundView = bg;
-		cell.backgroundColor = [UIColor clearColor];
-		cell.contentView.backgroundColor = [UIColor clearColor];
+	if (!cell || total <= 0) return;
+	BOOL dark = [self isDark];
+	// iOS 6 insets and rounds a grouped card whether or not our own chrome has
+	// gloss, so the dark card asks the OS and not the look switch.
+	UIColor *card = [self cardBackgroundColour];
+	BOOL drawn = [cell.backgroundView isKindOfClass:TGGroupedCardView.class];
+	// A card drawn in the dark theme outlives the switch to a light one that
+	// leaves cards to UIKit, which does not take the cell back: redraw it
+	// light, the stock iOS 6 card the drawing imitates, or it stays dark.
+	if (!drawn && (dark ? NSFoundationVersionNumber > NSFoundationVersionNumber_iOS_6_1
+			: ![TGTheme drawsSkeuomorphicChrome])) return;
+	// A strip or a grid stands on the page in a colour of its own; in the dark
+	// theme only a card-coloured cell is a card.
+	if (dark && !drawn && ![cell.backgroundColor isEqual:card]) return;
+	NSInteger pos = 2;
+	if (total == 1) pos = 0;
+	else if (row == 0) pos = 1;
+	else if (row == total - 1) pos = 3;
+	UIColor *rim = dark ? card : [UIColor colorWithWhite:0.75f alpha:1.0f];
+	UIColor *line = dark ? [self separatorColour] : [UIColor colorWithWhite:0.82f alpha:1.0f];
+	TGGroupedCardView *bg = drawn ? (TGGroupedCardView *)cell.backgroundView
+			: [[TGGroupedCardView alloc] initWithFrame:cell.bounds];
+	bg.image = TGSkeuomorphicGroupedCardImage(pos, card, rim, line);
+	bg.backgroundColor = [UIColor clearColor];
+	cell.backgroundView = bg;
+	cell.backgroundColor = [UIColor clearColor];
+	// The content view is a square over the card: filled, it hid the rounded
+	// corners, and only the side an accessory had pushed it off kept its own.
+	cell.contentView.backgroundColor = [UIColor clearColor];
+	if (dark){
+		UIColor *pressed = [self inputBarColour];
+		cell.selectedBackgroundView = [[TGGroupedCardView alloc] initWithImage:
+				TGSkeuomorphicGroupedCardImage(pos, pressed, pressed, line)];
+	} else if ([cell.selectedBackgroundView isKindOfClass:TGGroupedCardView.class]){
+		cell.selectedBackgroundView = nil;   // the dark theme's pressed card
 	}
 }
 

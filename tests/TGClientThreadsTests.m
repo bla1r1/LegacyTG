@@ -181,7 +181,7 @@ static NSDictionary *inlineMarkup(void) {
 	XCTAssertEqualObjects(rows[0][0][@"data"], @"eWVz", @"bytes stay base64 for the callback");
 	XCTAssertEqualObjects(rows[0][1][@"url"], @"https://example.org");
 	XCTAssertEqualObjects(rows[1][0][@"buttonId"], @9);
-	XCTAssertEqualObjects(rows[1][1][@"kind"], @"unsupported", @"a web app cannot run here");
+	XCTAssertEqualObjects(rows[1][1][@"kind"], @"webApp");
 }
 
 - (void)testBots_ReplyKeyboardAndItsRemoval {

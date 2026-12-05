@@ -219,6 +219,74 @@
 	}];
 }
 
+/// Every change names the owner and answers with an error or nothing.
+- (void)sendCollectionChange:(NSDictionary *)change owner:(NSString *)ownerKind
+					 ownerId:(int64_t)ownerId completion:(void (^)(NSDictionary *, NSString *))completion {
+	if (!ownerId){
+		completion(nil, @"An owner id is needed.");
+		return;
+	}
+	NSMutableDictionary *ask = [change mutableCopy];
+	ask[@"owner_id"] = TGAuditSender(ownerKind, ownerId);
+	[[TGClient shared] request:ask completion:^(NSDictionary *result){
+		completion(result, TGAuditFailed(result) ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)createGiftCollection:(NSString *)name giftIds:(NSArray *)giftIds
+					   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+				  completion:(void (^)(NSInteger, NSString *))completion {
+	[self sendCollectionChange:@{@"@type" : @"createGiftCollection", @"name" : name ?: @"",
+			@"received_gift_ids" : giftIds ?: @[]} owner:ownerKind ownerId:ownerId
+					completion:^(NSDictionary *result, NSString *error){
+		if (completion) completion(error ? 0 : [result[@"id"] integerValue], error);
+	}];
+}
+
+- (void)renameGiftCollection:(NSInteger)collectionId to:(NSString *)name
+					   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+				  completion:(void (^)(NSString *))completion {
+	[self sendCollectionChange:@{@"@type" : @"setGiftCollectionName",
+			@"collection_id" : @(collectionId), @"name" : name ?: @""} owner:ownerKind ownerId:ownerId
+					completion:^(NSDictionary *result, NSString *error){
+		if (completion) completion(error);
+	}];
+}
+
+- (void)deleteGiftCollection:(NSInteger)collectionId
+					   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+				  completion:(void (^)(NSString *))completion {
+	[self sendCollectionChange:@{@"@type" : @"deleteGiftCollection",
+			@"collection_id" : @(collectionId)} owner:ownerKind ownerId:ownerId
+					completion:^(NSDictionary *result, NSString *error){
+		if (completion) completion(error);
+	}];
+}
+
+- (void)setGifts:(NSArray *)giftIds inCollection:(NSInteger)collectionId added:(BOOL)added
+		   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+	  completion:(void (^)(NSString *))completion {
+	NSDictionary *change = added
+			? @{@"@type" : @"addGiftCollectionGifts", @"collection_id" : @(collectionId),
+				@"received_gift_ids" : giftIds ?: @[]}
+			: @{@"@type" : @"removeGiftCollectionGifts", @"collection_id" : @(collectionId),
+				@"received_gift_ids" : giftIds ?: @[]};
+	[self sendCollectionChange:change owner:ownerKind ownerId:ownerId
+					completion:^(NSDictionary *result, NSString *error){
+		if (completion) completion(error);
+	}];
+}
+
+- (void)reorderGiftCollections:(NSArray *)collectionIds
+						 owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+					completion:(void (^)(NSString *))completion {
+	[self sendCollectionChange:@{@"@type" : @"reorderGiftCollections",
+			@"collection_ids" : collectionIds ?: @[]} owner:ownerKind ownerId:ownerId
+					completion:^(NSDictionary *result, NSString *error){
+		if (completion) completion(error);
+	}];
+}
+
 - (void)giftCollectionsForOwner:(NSString *)ownerKind
 						ownerId:(int64_t)ownerId
 					 completion:(void (^)(NSArray *, NSString *))completion {

@@ -1,3 +1,4 @@
+#import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGProfileStore.h"
 #import "TGLocalization.h"
@@ -1221,13 +1222,21 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 - (void)openStickerPanelTab:(NSString *)name {
 	if (![self stickerPanelShown])
 		[self toggleStickerPanel];
+#if TG_DEV
+	// "emoji@N" also taps strip entry N (negative from the end).
+	NSRange at = [name rangeOfString:@"@"];
+	if (at.length){
+		NSInteger entry = [[name substringFromIndex:NSMaxRange(at)] integerValue];
+		[self openStickerPanelTab:[name substringToIndex:at.location]];
+		[self.stickerPanel tapStripEntry:entry];
+		return;
+	}
+#endif
 	TGEmojiPanelTab tab = TGEmojiPanelTabEmoji;
 	if ([name isEqualToString:@"stickers"])
 		tab = TGEmojiPanelTabStickers;
 	else if ([name isEqualToString:@"gifs"])
 		tab = TGEmojiPanelTabGIFs;
-	else if ([name isEqualToString:@"custom"])
-		tab = TGEmojiPanelTabCustomEmoji;
 	[self.stickerPanel selectTab:tab];
 }
 
@@ -1315,16 +1324,8 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 	sheet.hidesPoll = self.secretChatId != 0;
 	sheet.attachmentBots = [[TGSendStore shared] attachmentMenuBots];
 	sheet.onAttachmentBot = ^(NSDictionary *bot) {
-		NSString *name = bot[@"name"] ?: @"Bot";
-		(void)bot[@"defaultIcon"];
-		(void)bot[@"iosStaticIcon"];
-		(void)bot[@"iconLightColor"];
-		(void)bot[@"iconDarkColor"];
-		(void)bot[@"nameLightColor"];
-		(void)bot[@"nameDarkColor"];
-		(void)bot[@"webAppPlaceholder"];
-		NSString *msg = [NSString stringWithFormat:@"@%@ attachment mini app requires WebApp support.", name];
-		[TGAlertSheet showMessage:msg title:name inView:host];
+		[TGWebAppLauncher openURL:@"" ofBot:[bot[@"botUserId"] longLongValue]
+				name:bot[@"name"] ?: @"" chat:weakSelf.chatId from:weakSelf];
 	};
 	sheet.onChoice = ^(TGAttachChoice choice){
 		switch (choice){

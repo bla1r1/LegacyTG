@@ -1242,7 +1242,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 - (void)testUserProfilePhotos_RowsCarryTheIdAndTheSmallFile {
 	TGClient *c = G();
 	__block NSArray *photos = nil;
-	[[TGProfileStore shared] userProfilePhotos:1001 completion:^(NSArray *found){ photos = found; }];
+	[[TGProfileStore shared] photosOfUser:1001 chat:0 completion:^(NSArray *found){ photos = found; }];
 	NSDictionary *r = lastG(c, @"getUserProfilePhotos");
 	XCTAssertEqualObjects(r[@"@type"], @"getUserProfilePhotos");
 	XCTAssertEqual([r[@"user_id"] longLongValue], 1001LL);
@@ -1260,6 +1260,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 			@{@"@type" : @"chatPhoto", @"id" : @(9), @"sizes" : sizes(91)},
 			@{@"@type" : @"chatPhoto", @"sizes" : sizes(92)},
 			@{@"@type" : @"chatPhoto", @"id" : @(10), @"sizes" : @[]}]});
+	answerG(c, @{@"@type" : @"userFullInfo"});
 	XCTAssertEqual(photos.count, (NSUInteger)1);
 	XCTAssertEqual([photos[0][@"photoId"] longLongValue], 9LL);
 	XCTAssertEqual([photos[0][@"fileId"] integerValue], 91);
@@ -1646,6 +1647,21 @@ static NSDictionary *memberWithTag(int64_t userId, NSString *status, NSString *t
 			@"the administrator's custom title rides with the row");
 	XCTAssertFalse([rows[1][@"owner"] boolValue]);
 	XCTAssertEqualObjects(rows[2][@"status"], @"member");
+}
+
+- (void)testMembersOfChat_TheNextPageStartsWhereTheListEnds {
+	TGClient *c = G();
+	__block NSArray *rows = nil;
+	[[TGProfileStore shared] membersOfChat:4242 offset:50 limit:50 completion:^(NSArray *members){ rows = members; }];
+	answerG(c, @{@"@type" : @"chat", @"id" : @(4242),
+			@"type" : @{@"@type" : @"chatTypeSupergroup", @"supergroup_id" : @(90)}});
+	XCTAssertEqualObjects(lastG(c, @"getSupergroupMembers")[@"offset"], @50);
+	// A basic group gave everyone on the first page.
+	[[TGProfileStore shared] membersOfChat:-70 offset:50 limit:50 completion:^(NSArray *members){ rows = members; }];
+	answerG(c, @{@"@type" : @"chat", @"id" : @(-70),
+			@"type" : @{@"@type" : @"chatTypeBasicGroup", @"basic_group_id" : @(55)}});
+	XCTAssertEqual(rows.count, (NSUInteger)0);
+	XCTAssertEqual(countG(c, @"getBasicGroupFullInfo"), (NSUInteger)0);
 }
 
 /// A basic group's members live in getBasicGroupFullInfo. The same mapping

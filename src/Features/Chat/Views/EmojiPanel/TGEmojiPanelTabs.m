@@ -48,11 +48,8 @@
 					 forState:UIControlStateNormal];
 	}
 
-	// Telegram's categories describe the strip better than the built-in list
-	// when the file database has them. The first draw keeps the built-in set;
-	// the answer rebuilds the strip when it lands.
 	if (tab == TGEmojiPanelTabEmoji) {
-		[self loadEmojiCategoriesIfNeeded];
+		[self loadCustomEmojiSetsIfNeeded];
 		[self reloadStrip];
 		if (self.emojiQuery.length)
 			[self loadEmojiSearch];
@@ -71,23 +68,17 @@
 			[me reloadStrip];
 			[me loadStickerFeed];
 		}];
-	} else if (tab == TGEmojiPanelTabCustomEmoji){
-		[self loadCustomEmojiSetsIfNeeded];
 	} else {
 		[self reloadStrip];
 		[self loadItemsForStripIndex:0];
 	}
 }
 
+/// The account's emoji packs, once per panel; they join the emoji feed after
+/// the categories, as their panel has them.
 - (void)loadCustomEmojiSetsIfNeeded {
-	if (self.customEmojiLoaded){
-		[self reloadStrip];
-		[self loadCustomEmojiFeed];
+	if (self.customEmojiLoaded)
 		return;
-	}
-	self.emptyLabel.text = @"No Results";
-	self.emptyLabel.textColor = [[TGTheme shared] secondaryTextColour];
-	self.emptyLabel.hidden = NO;
 	__weak typeof(self) weakSelf = self;
 	[[TGStickerStore shared] installedCustomEmojiSetsWithCompletion:^(NSArray *sets){
 		TGEmojiPanel *me = weakSelf;
@@ -95,39 +86,21 @@
 			return;
 		me.customEmojiLoaded = YES;
 		me.customEmojiSets = sets ?: @[];
-		if (me.tab != TGEmojiPanelTabCustomEmoji)
+		if (me.tab != TGEmojiPanelTabEmoji || me.emojiQuery.length)
 			return;
 		[me reloadStrip];
-		[me loadCustomEmojiFeed];
+		[me loadEmojiFeed];
 	}];
 }
 
-- (void)loadCustomEmojiFeed {
-	self.generation++;
-	NSMutableArray *flat = [NSMutableArray array];
-	NSMutableArray *sections = [NSMutableArray array];
-	for (NSUInteger i = 0; i < self.customEmojiSets.count; i++){
-		NSDictionary *set = self.customEmojiSets[i];
-		if (![set isKindOfClass:NSDictionary.class])
-			continue;
-		NSArray *emojis = set[@"emojis"];
-		if (![emojis isKindOfClass:NSArray.class] || !emojis.count)
-			continue;
-		NSString *title = [set[@"title"] isKindOfClass:NSString.class] ? set[@"title"] : @"";
-		[sections addObject:[@{
-			@"title"    : title,
-			@"strip"    : @(i),
-			@"location" : @(flat.count),
-			@"length"   : @(emojis.count)
-		} mutableCopy]];
-		[flat addObjectsFromArray:emojis];
-	}
-	self.items = flat;
-	self.sections = sections;
-	self.emptyLabel.text = @"No Results";
-	self.emptyLabel.textColor = [[TGTheme shared] secondaryTextColour];
-	self.emptyLabel.hidden = flat.count > 0;
-	[self reloadGrid];
+/// Each pack with something in it: @{title, emojis}.
+- (NSArray *)customEmojiPacks {
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSDictionary *set in self.customEmojiSets)
+		if ([set isKindOfClass:NSDictionary.class] && [set[@"emojis"] isKindOfClass:NSArray.class]
+				&& [set[@"emojis"] count])
+			[out addObject:set];
+	return out;
 }
 
 - (void)loadEmojiFeed {
@@ -161,6 +134,20 @@
 			@"strip"    : @(i + 2),
 			@"location" : @(flat.count),
 			@"length"   : @(emojis.count)
+		} mutableCopy]];
+		[flat addObjectsFromArray:emojis];
+	}
+
+	// The strip numbers packs after the categories it already holds.
+	NSArray *packs = [self customEmojiPacks];
+	for (NSUInteger i = 0; i < packs.count; i++){
+		NSArray *emojis = packs[i][@"emojis"];
+		[sections addObject:[@{
+			@"title"    : [packs[i][@"title"] isKindOfClass:NSString.class] ? packs[i][@"title"] : @"",
+			@"strip"    : @(categories.count + 2 + i),
+			@"location" : @(flat.count),
+			@"length"   : @(emojis.count),
+			@"custom"   : @YES
 		} mutableCopy]];
 		[flat addObjectsFromArray:emojis];
 	}

@@ -17,5 +17,9 @@
 @property (nonatomic, copy) NSString *listTitle;
 /// Add Member is the first row when this account may invite people.
 @property (nonatomic, assign) BOOL canAddMembers;
+/// The owner and administrators instead of everyone.
+@property (nonatomic, assign) BOOL administratorsOnly;
+/// `members` is the start of everyone in the chat: scrolling asks for the rest.
+@property (nonatomic, assign) BOOL pagesMembers;
 
 @end

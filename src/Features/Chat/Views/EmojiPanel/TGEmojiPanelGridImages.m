@@ -123,9 +123,8 @@ static UIImage *TGPanelDecode(NSString *path) {
 
 #pragma mark - grid images
 - (void)loadVisibleImages {
-	if (self.tab == TGEmojiPanelTabEmoji)
-		return;
-	if (self.tab == TGEmojiPanelTabCustomEmoji){
+	// The emoji feed's packs: plain emoji are strings and draw themselves.
+	if (self.tab == TGEmojiPanelTabEmoji){
 		for (NSNumber *key in [self.cells allKeys]){
 			NSUInteger index = key.unsignedIntegerValue;
 			if (index >= self.items.count || [self.requested containsObject:key])
@@ -166,8 +165,9 @@ static UIImage *TGPanelDecode(NSString *path) {
 }
 
 - (void)customEmojiLoaded:(NSNotification *)note {
-	if (self.tab != TGEmojiPanelTabCustomEmoji)
+	if (self.tab != TGEmojiPanelTabEmoji)
 		return;
+	[self fillStripPictures];
 	NSMutableSet *loadedSet = [NSMutableSet set];
 	id rawLoaded = [note.userInfo isKindOfClass:NSDictionary.class] ? note.userInfo[@"id"] : nil;
 	if ([rawLoaded respondsToSelector:@selector(longLongValue)])
@@ -293,6 +293,8 @@ static UIImage *TGPanelDecode(NSString *path) {
 	// An emoji has no file of its own; holding it opens the metadata card
 	// instead of the sticker actions below.
 	if (isEmoji){
+		if (![item isKindOfClass:NSString.class])
+			return;   // a pack's emoji has no card here
 		NSString *glyph = [item isKindOfClass:NSString.class] ? (NSString *)item : @"";
 		[self showEmojiCardForEmoji:glyph atButton:button];
 		return;
@@ -318,15 +320,15 @@ static UIImage *TGPanelDecode(NSString *path) {
 		[items addObject:(inSaved
 				? @{@"title" : @"Remove", @"icon" : @"delete",
 					@"destructive" : @YES}
-				: @{@"title" : @"Save GIF", @"icon" : @"star"})];
+				: @{@"title" : @"Save GIF", @"icon" : @"download"})];
 		[actions addObject:inSaved ? @"unsavegif" : @"savegif"];
 	}
 	else {
 		BOOL already = [self stickerIsFavourite:fileId];
 		[items addObject:(already
-				? @{@"title" : @"Remove from Favorites", @"icon" : @"unpin",
+				? @{@"title" : @"Remove from Favorites", @"icon" : @"delete",
 					@"destructive" : @YES}
-				: @{@"title" : @"Add to Favorites", @"icon" : @"pin"})];
+				: @{@"title" : @"Add to Favorites", @"icon" : @"star"})];
 		[actions addObject:already ? @"unfav" : @"fav"];
 
 		if (strip == 2){   // Recently Used (strip 1 = Favorites, strip 2 = Recent)
@@ -343,7 +345,7 @@ static UIImage *TGPanelDecode(NSString *path) {
 		}
 		// Filing and outline are facts about the sticker, not about the set
 		// it is in: both work wherever the card was opened.
-		[items addObject:@{@"title" : @"Emoji Tags...", @"icon" : @"star"}];
+		[items addObject:@{@"title" : @"Emoji Tags...", @"icon" : @"tag"}];
 		[actions addObject:@"emojis"];
 		[items addObject:@{@"title" : @"Sticker Outline...", @"icon" : @"edit"}];
 		[actions addObject:@"outline"];

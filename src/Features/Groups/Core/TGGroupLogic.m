@@ -2,6 +2,7 @@
 #import "TGRows.h"
 #import "TGBadge.h"
 #import "TGLocalization.h"
+#import "TGMemberTag.h"
 
 void TGClearHistoryWindowForChoice(NSInteger choiceIndex, NSDate *now,
 								   NSInteger *minDate, NSInteger *maxDate) {
@@ -58,6 +59,17 @@ NSString *TGStripBoldMarkers(NSString *text) {
 	return [text stringByReplacingOccurrencesOfString:@"**" withString:@""];
 }
 
+void TGApplyMemberTag(NSMutableDictionary *row, NSDictionary *member) {
+	NSString *role = member[@"status"];
+	NSString *text = TGMemberTagText(role, member[@"tag"], TGLocalized(@"Owner"), TGLocalized(@"Admin"));
+	if (!text.length)
+		return;
+	row[TGRowBadge] = text;
+	row[TGRowBadgeVariant] = @([role isEqualToString:@"owner"] ? TGBadgeVariantOwner
+			: [role isEqualToString:@"admin"] ? TGBadgeVariantSuccess : TGBadgeVariantMuted);
+	row[TGRowBadgeInline] = @YES;
+}
+
 NSDictionary *TGGroupMemberRowModel(NSDictionary *member,
 									int64_t statusEmojiId) {
 	if (![member isKindOfClass:NSDictionary.class])
@@ -69,19 +81,7 @@ NSDictionary *TGGroupMemberRowModel(NSDictionary *member,
 	row[TGRowAccessory] = TGRowAccessoryDisclosure;
 	if (statusEmojiId > 0)
 		row[TGRowStatusEmojiId] = @(statusEmojiId);
-	NSString *status = member[@"status"];
-	NSString *tag = [member[@"tag"] isKindOfClass:NSString.class]
-			? [member[@"tag"] stringByTrimmingCharactersInSet:
-					[NSCharacterSet whitespaceAndNewlineCharacterSet]] : nil;
-	if ([status isEqualToString:@"owner"]){
-		row[TGRowBadge] = tag.length ? tag : TGLocalized(@"Owner");
-		row[TGRowBadgeVariant] = @(TGBadgeVariantAccent);
-		row[TGRowBadgeInline] = @YES;
-	} else if ([status isEqualToString:@"admin"]){
-		row[TGRowBadge] = tag.length ? tag : TGLocalized(@"Admin");
-		row[TGRowBadgeVariant] = @(TGBadgeVariantMuted);
-		row[TGRowBadgeInline] = @YES;
-	}
+	TGApplyMemberTag(row, member);
 	return row;
 }
 

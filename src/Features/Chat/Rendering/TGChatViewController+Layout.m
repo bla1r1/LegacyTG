@@ -10,6 +10,8 @@
 #import "TGPinnedLine.h"
 #import "TGUIFormat.h"
 #import "TGMessageRowLayout.h"
+#import "TGMemberTag.h"
+#import "TGGroupStore.h"
 
 #import "TGBase64.h"
 
@@ -67,9 +69,10 @@ UIColor *TGSenderColour(int64_t userId) {
 	TGTheme *theme = [TGTheme shared];
 	cell.forwardLabel.hidden = NO;
 	CGFloat topY = kPadV;
-	if (self.isGroup && ![m[@"outgoing"] boolValue]) {
+	// The line is there only when the layout found a name for it: a channel's
+	// post in its discussion group has none, nor does a run's second message.
+	if (!cell.sender.hidden)
 		topY += TGMetricSenderLineHeight;
-	}
 	cell.forwardLabel.frame = CGRectMake(kPadH, topY, width - TGDoubled(kPadH), TGMetricSenderLineHeight);
 
 	int64_t forwardStatusId = 0;
@@ -288,6 +291,23 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 	});
 }
 
+/// Who runs this group and what it calls them. The bubbles measured before the
+/// answer have no tag in them, so a changed answer measures them again.
+- (void)loadMemberRanks {
+	if (!self.isGroup || self.isChannel)
+		return;
+	self.memberRanks = [[TGGroupStore shared] cachedRanksOfChat:self.chatId];
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] ranksOfChat:self.chatId completion:^(NSDictionary *ranks){
+		TGChatViewController *me = weakSelf;
+		if (!me || !ranks || [ranks isEqual:me.memberRanks ?: @{}])
+			return;
+		me.memberRanks = ranks;
+		[me.layoutCache removeAllObjects];
+		[me.table reloadData];
+	}];
+}
+
 /// What TGMessageRowLayout needs for this row, gathered on the main thread
 /// from the stores and the message list; the layout itself touches neither.
 - (TGMessageRowInput *)rowInputForMessage:(NSDictionary *)m atRow:(NSInteger)row
@@ -321,6 +341,10 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 	if (self.isGroup && !mine) {
 		int64_t senderId = [m[@"senderId"] longLongValue];
 		input.senderName = [[TGMessageStore shared] nameForUserId:senderId];
+		NSDictionary *rank = TGMessageSenderRank(m, self.memberRanks);
+		input.senderTagRole = rank[@"role"];
+		input.senderTag = TGMemberTagText(rank[@"role"], rank[@"tag"],
+				TGLocalized(@"owner"), TGLocalized(@"admin"));
 		__weak typeof(self) weakSelf = self;
 		CGFloat boost = TGMessageBoostBadgeWidth(m);
 		input.senderLineWidth = ^CGFloat(NSString *line){
@@ -370,13 +394,30 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 	if (!line.length)
 		return 0;
 	NSAttributedString *styled = TGNameWithStatus(line, statusId, TGFontMetaStrong(), nil);
+	// iOS 6 looks for a font for every rare character again each time it is
+	// asked: one name in such letters took 1.0 s on an iPod touch 4, and it was
+	// measured for each of that person's messages. The styled length is in the
+	// key because the status emoji joins the line once it has loaded.
+	static NSCache *widths = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		widths = [[NSCache alloc] init];
+		widths.countLimit = 256;
+	});
+	NSString *key = [NSString stringWithFormat:@"%lu|%.1f|%@", (unsigned long)styled.length,
+			TGFontMetaStrong().pointSize, line];
+	NSNumber *known = [widths objectForKey:key];
+	if (known)
+		return [known floatValue];
 	CGFloat width = TGTextSize(line, TGFontMetaStrong(), 0).width;
 	if (styled.length > 0 && [styled respondsToSelector:@selector(boundingRectWithSize:options:context:)]) {
 		CGRect r = [styled boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, TGMetricSenderLineHeight)
 										options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
 										context:nil];
-		width = ceilf(r.size.width);
+		// The attributed measure comes out a point short of what the label needs.
+		width = MAX(ceilf(width), ceilf(r.size.width));
 	}
+	[widths setObject:@(width) forKey:key];
 	return width;
 }
 

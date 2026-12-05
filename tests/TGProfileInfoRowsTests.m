@@ -46,7 +46,7 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	// The other active username was read and dropped; official writes it
 	// under the first.
 	XCTAssertEqualObjects(RowOfKind(rows, @"username")[@"also"], @"also @ada_l");
-	XCTAssertEqualObjects(RowOfKind(rows, @"phone")[@"value"], @"+15551234");
+	XCTAssertEqualObjects(RowOfKind(rows, @"phone")[@"value"], @"+1 555 123 4");
 	XCTAssertEqualObjects(RowOfKind(rows, @"birthday")[@"value"], @"10 December 1815");
 	XCTAssertEqualObjects(RowOfKind(rows, @"bio")[@"label"], @"Bio");
 }
@@ -78,7 +78,7 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	XCTAssertEqualObjects(Kinds(rows), (@[@"invite", @"about", @"settings"]));
 	XCTAssertEqualObjects(RowOfKind(rows, @"invite")[@"label"], @"Link");
 	XCTAssertEqualObjects(RowOfKind(rows, @"about")[@"label"], @"Description");
-	XCTAssertEqualObjects(RowOfKind(rows, @"settings")[@"label"], @"Group Settings");
+	XCTAssertEqualObjects(RowOfKind(rows, @"settings")[@"value"], @"Group Settings");
 	XCTAssertNil(RowOfKind(rows, @"community"));
 	XCTAssertNil(RowOfKind(rows, @"linkedChat"));
 	XCTAssertNil(RowOfKind(rows, @"similarChannels"));
@@ -97,7 +97,7 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	XCTAssertEqualObjects(Kinds(rows), (@[@"invite", @"about", @"settings"]));
 	XCTAssertEqualObjects(RowOfKind(rows, @"invite")[@"value"],
 			@"https://t.me/design_channel");
-	XCTAssertEqualObjects(RowOfKind(rows, @"settings")[@"label"], @"Channel Settings");
+	XCTAssertEqualObjects(RowOfKind(rows, @"settings")[@"value"], @"Channel Settings");
 }
 
 - (void)testNoInfoRowKindDrawsALeadingGlyph {
@@ -149,14 +149,6 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	XCTAssertEqualObjects(RowOfKind(rows, @"boosts")[@"value"], @"Level 3");
 }
 
-- (void)testBot_EditBotRow {
-	NSArray *rows = TGProfileUserInfoRows(@{
-		@"isBot" : @YES,
-		@"botEditLinks" : @{@"settings" : @"https://t.me/BotFather?start=cfg"},
-	});
-	XCTAssertNotNil(RowOfKind(rows, @"editBot"));
-}
-
 
 // PeerInfoScreenBusinessHoursItem: status, today's hours or when it opens,
 // and the week for the tap.
@@ -164,17 +156,17 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	NSDictionary *open = @{@"local_opening_hours" : @{@"time_zone_id" : @"x",
 		@"opening_hours" : @[@{@"start_minute" : @(9 * 60), @"end_minute" : @(18 * 60)}]},
 		@"next_close_in" : @3600, @"next_open_in" : @80000};
-	NSDictionary *row = TGBusinessHoursRow(open, 1763200000);
+	NSDictionary *row = TGBusinessHoursRow(open, 1763200000, NO);
 	XCTAssertEqualObjects(row[@"kind"], @"businessHours");
 	XCTAssertTrue([row[@"value"] hasPrefix:@"Open"], @"%@", row[@"value"]);
 	XCTAssertTrue([row[@"week"] hasPrefix:@"Monday: 09:00 – 18:00\nTuesday: closed"], @"%@", row[@"week"]);
 	NSMutableDictionary *closed = [open mutableCopy];
 	closed[@"next_close_in"] = @0;
 	closed[@"next_open_in"] = @(2 * 3600 + 30);
-	XCTAssertEqualObjects(TGBusinessHoursRow(closed, 1763200000)[@"value"], @"Closed · Opens in 2 hours");
+	XCTAssertEqualObjects(TGBusinessHoursRow(closed, 1763200000, NO)[@"value"], @"Closed · Opens in 2 hours");
 	closed[@"next_open_in"] = @600;
-	XCTAssertEqualObjects(TGBusinessHoursRow(closed, 1763200000)[@"value"], @"Closed · Opens in 10 minutes");
-	XCTAssertNil(TGBusinessHoursRow(@{}, 0));
+	XCTAssertEqualObjects(TGBusinessHoursRow(closed, 1763200000, NO)[@"value"], @"Closed · Opens in 10 minutes");
+	XCTAssertNil(TGBusinessHoursRow(@{}, 0, NO));
 }
 
 // Parity: official opens the card of someone on an unofficial client with
@@ -222,67 +214,229 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 - (void)testBotAndGroupExtendedRows {
 	NSArray *rows = TGProfileUserInfoRows(@{
 		@"isBot" : @YES,
-		@"botVerificationParams" : @{@"organization_name" : @"Org"},
-		@"botCanGetRevenueStatistics" : @YES,
+		@"tonRevenue" : @{@"totalAmount" : @5000000000LL, @"balanceAmount" : @1250000000LL},
+		@"starsRevenue" : @{@"total" : @900, @"current" : @300},
 		@"botFlags" : @{@"canBeAddedToAttachmentMenu" : @YES},
 		@"addedToAttachmentMenu" : @NO,
 		@"canSendGift" : @YES,
 		@"acceptedGiftTypes" : @{@"unlimitedGifts" : @YES, @"upgradedGifts" : @YES},
 	});
-	XCTAssertEqualObjects(RowOfKind(rows, @"verifyAccounts")[@"value"], @"Org");
-	XCTAssertNotNil(RowOfKind(rows, @"botRevenue"));
+	XCTAssertEqualObjects(RowOfKind(rows, @"balanceTon")[@"badge"], @"1.25 TON");
+	XCTAssertEqualObjects(RowOfKind(rows, @"balanceStars")[@"badge"], @"300 ★");
+	XCTAssertEqualObjects(RowOfKind(rows, @"balanceStars")[@"section"], @"balance");
 	XCTAssertNotNil(RowOfKind(rows, @"attachmentMenu"));
 	XCTAssertEqualObjects(RowOfKind(rows, @"acceptedGifts")[@"value"], @"Unlimited, Upgraded");
 
-	NSArray *groupRows = TGProfileGroupInfoRows(@{@"canGetRevenueStatistics" : @YES});
+	NSArray *groupRows = TGProfileGroupInfoRows(@{@"balance" : @"5 ★"});
 	XCTAssertNotNil(RowOfKind(groupRows, @"botRevenue"));
 }
 
-- (void)testBotEditLinks_IgnoresDictionaryAndNull {
-	NSArray *rows = TGProfileUserInfoRows(@{
-		@"isBot" : @YES,
-		@"botEditLinks" : @{
-			@"settings" : @{@"@type" : @"internalLinkTypeBotStart"},
-			@"description" : [NSNull null],
-			@"commands" : @"",
-			@"media" : @123,
-		},
-	});
-	XCTAssertNil(RowOfKind(rows, @"editBot"));
-
-	NSArray *validRows = TGProfileUserInfoRows(@{
-		@"isBot" : @YES,
-		@"botEditLinks" : @{
-			@"settings" : @"https://t.me/BotFather?start=edit",
-		},
-	});
-	XCTAssertNotNil(RowOfKind(validRows, @"editBot"));
+// Parity with PeerInfoProfileItems.swift: each of these was a bare value, a
+// wrong label or no row at all.
+- (void)testPhone_IsGroupedAndAFragmentNumberSaysSo {
+	NSDictionary *row = RowOfKind(TGProfileUserInfoRows(@{@"phoneNumber" : @"79991234567"}), @"phone");
+	XCTAssertEqualObjects(row[@"label"], @"Mobile");
+	XCTAssertEqualObjects(row[@"value"], @"+7 999 123 4567");
+	row = RowOfKind(TGProfileUserInfoRows(@{@"phoneNumber" : @"4915112345678"}), @"phone");
+	XCTAssertEqualObjects(row[@"value"], @"+49 151 123 45678");
+	row = RowOfKind(TGProfileUserInfoRows(@{@"phoneNumber" : @"88812345678"}), @"phone");
+	XCTAssertEqualObjects(row[@"label"], @"anonymous number");
+	XCTAssertTrue([row[@"value"] hasPrefix:@"+888 "], @"%@", row[@"value"]);
+	XCTAssertFalse(TGProfilePhoneIsAnonymous(@"+79991234567"));
 }
 
-- (void)testProfileHeader_EmojiStatusPatternAndGiftsContracts {
-	NSString *headerViewSrc = [NSString stringWithContentsOfFile:
-			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/UI/Controls/TGProfileHeaderView.m"
-			encoding:NSUTF8StringEncoding error:nil];
-	XCTAssertNotNil(headerViewSrc);
-	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderEmojiStatusImage"]);
-	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderCoverEdgeColour"]);
-	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderCoverSymbolColour"]);
-	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderCoverEmoji"]);
-	XCTAssertTrue([headerViewSrc containsString:@"TGProfileHeaderGifts"]);
+// Every supergroup's update re-read whatever channel was open, about once a
+// second on a busy account.
+- (void)testFullInfo_OnlyThisPeersUpdateReloads {
+	NSDictionary *mine = @{@"kind" : @"supergroup", @"id" : @1006503122};
+	XCTAssertTrue(TGProfileOwnsFullInfo(mine, -1001006503122LL, 0));
+	XCTAssertFalse(TGProfileOwnsFullInfo(mine, -1001000000001LL, 0));
+	XCTAssertFalse(TGProfileOwnsFullInfo(mine, 1006503122, 1006503122));
+	XCTAssertTrue(TGProfileOwnsFullInfo(@{@"kind" : @"basicGroup", @"id" : @42}, -42, 0));
+	XCTAssertTrue(TGProfileOwnsFullInfo(@{@"kind" : @"user", @"id" : @42}, 42, 42));
+	// The chat updates already carry the chat id, for people and groups alike.
+	XCTAssertTrue(TGProfileOwnsFullInfo(@{@"kind" : @"chat", @"id" : @42}, 42, 42));
+	XCTAssertTrue(TGProfileOwnsFullInfo(@{@"kind" : @"chat", @"id" : @(-1001006503122LL)}, -1001006503122LL, 0));
+	XCTAssertFalse(TGProfileOwnsFullInfo(@{@"kind" : @"user", @"id" : @43}, 42, 42));
+}
 
-	NSString *headerSrc = [NSString stringWithContentsOfFile:
-			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Profile/Core/TGProfileHeader.m"
-			encoding:NSUTF8StringEncoding error:nil];
-	XCTAssertNotNil(headerSrc);
-	XCTAssertTrue([headerSrc containsString:@"self.emojiStatusImage"]);
-	XCTAssertTrue([headerSrc containsString:@"self.profileBackgroundEmojiImage"]);
-	XCTAssertTrue([headerSrc containsString:@"isPinned"]);
+- (void)testBirthday_LabelSaysToday {
+	NSDictionary *row = RowOfKind(TGProfileUserInfoRows(
+			(@{@"birthday" : @"July 1", @"birthdayToday" : @YES})), @"birthday");
+	XCTAssertEqualObjects(row[@"label"], @"birthday today");
+	XCTAssertEqualObjects(row[@"value"], @"July 1");
+}
 
-	NSString *dataSrc = [NSString stringWithContentsOfFile:
-			@"/Users/dmytrom/Documents/GitHub/iTgLegacy/src/Features/Profile/Core/TGProfileData.m"
-			encoding:NSUTF8StringEncoding error:nil];
-	XCTAssertNotNil(dataSrc);
-	XCTAssertTrue([dataSrc containsString:@"profile_background_custom_emoji_id"]);
+- (void)testWarning_ReplacesTheDescriptionEverywhere {
+	NSDictionary *user = RowOfKind(TGProfileUserInfoRows((@{@"isFake" : @YES, @"bio" : @"x"})), @"warning");
+	XCTAssertTrue([user[@"value"] rangeOfString:@"impersonates"].length > 0);
+	NSArray *rows = TGProfileGroupInfoRows((@{@"username" : @"c", @"description" : @"Buy now",
+			@"isScam" : @YES, @"isChannel" : @YES}));
+	XCTAssertEqualObjects(Kinds(rows), (@[@"invite", @"warning"]));
+	XCTAssertTrue([RowOfKind(rows, @"warning")[@"value"] rangeOfString:@"this channel as a scam"].length > 0);
+	rows = TGProfileGroupInfoRows((@{@"isScam" : @YES, @"isChannel" : @NO}));
+	XCTAssertTrue([RowOfKind(rows, @"warning")[@"value"] rangeOfString:@"this group as a scam"].length > 0);
+}
+
+- (void)testGroup_OtherUsernamesGoUnderTheLink {
+	NSArray *rows = TGProfileGroupInfoRows((@{@"username" : @"one",
+			@"activeUsernames" : @[@"one", @"two", @"three"]}));
+	XCTAssertEqualObjects(RowOfKind(rows, @"invite")[@"also"], @"also @two, @three");
+	XCTAssertNil(RowOfKind(TGProfileGroupInfoRows(@{@"username" : @"one",
+			@"activeUsernames" : @[@"one"]}), @"invite")[@"also"]);
+}
+
+- (void)testBalance_ShowsOnlyWhatWasEverEarned {
+	NSDictionary *ton = @{@"totalAmount" : @5000000000LL, @"balanceAmount" : @1250000000LL};
+	NSDictionary *stars = @{@"total" : @900, @"current" : @300};
+	XCTAssertEqualObjects(TGProfileBalanceText(ton, stars), @"1.25 TON  300 ★");
+	XCTAssertEqualObjects(TGProfileBalanceText(nil, stars), @"300 ★");
+	XCTAssertEqualObjects(TGProfileBalanceText((@{@"totalAmount" : @0}), nil), @"");
+	XCTAssertNil(RowOfKind(TGProfileGroupInfoRows(@{@"balance" : @""}), @"botRevenue"));
+	XCTAssertEqualObjects(RowOfKind(TGProfileGroupInfoRows(@{@"balance" : @"300 ★"}), @"botRevenue")[@"badge"], @"300 ★");
+	// The amount stands at the row's trailing edge; as a card label it was dropped.
+	XCTAssertEqualObjects(TGProfileInfoRowModel(RowOfKind(TGProfileGroupInfoRows(
+			@{@"balance" : @"300 ★"}), @"botRevenue"))[TGRowDetail], @"300 ★");
+}
+
+- (void)testBotOpenApp_AndSecretKeyRows {
+	XCTAssertNotNil(RowOfKind(TGProfileUserInfoRows((@{@"isBot" : @YES, @"hasMainWebApp" : @YES})), @"openApp"));
+	XCTAssertNil(RowOfKind(TGProfileUserInfoRows(@{@"hasMainWebApp" : @YES}), @"openApp"));
+	XCTAssertEqualObjects([Kinds(TGProfileUserInfoRows(@{@"hasEncryptionKey" : @YES})) lastObject], @"encryptionKey");
+}
+
+- (void)testBusinessHours_UnfoldIntoTheWeek {
+	NSDictionary *detail = @{@"kind" : @"businessHours", @"label" : @"business hours",
+			@"value" : @"Open", @"week" : @"Monday: closed", @"expanded" : @YES};
+	XCTAssertEqualObjects(TGProfileInfoRowModel(detail)[TGRowDetail], @"Open\nMonday: closed");
+}
+
+// Both clocks used to be the reader's: a shop in another zone never showed
+// its own hours.
+- (void)testBusinessHours_SwitchToTheirZoneOnlyWhenItDiffers {
+	NSArray *mine = @[@{@"start_minute" : @(9 * 60), @"end_minute" : @(18 * 60)}];
+	NSArray *theirs = @[@{@"start_minute" : @(16 * 60), @"end_minute" : @(1440 + 60)}];
+	NSDictionary *info = @{@"local_opening_hours" : @{@"opening_hours" : mine},
+			@"opening_hours" : @{@"time_zone_id" : @"Asia/Tokyo", @"opening_hours" : theirs},
+			@"next_close_in" : @3600};
+	// 2025-11-16 20:00 GMT is a Sunday in London and Monday 05:00 in Tokyo.
+	NSDictionary *row = TGBusinessHoursRow(info, 1763323200, YES);
+	XCTAssertEqualObjects(row[@"zoneTitle"], @"local time");
+	XCTAssertEqualObjects(row[@"value"], @"Open · 16:00 – 00:00");
+	XCTAssertTrue([row[@"week"] hasPrefix:@"Monday: 16:00 – 00:00\nTuesday: 00:00 – 01:00"], @"%@", row[@"week"]);
+	row = TGBusinessHoursRow(info, 1763323200, NO);
+	XCTAssertEqualObjects(row[@"zoneTitle"], @"my time");
+	XCTAssertTrue([row[@"week"] hasPrefix:@"Monday: 09:00 – 18:00"], @"%@", row[@"week"]);
+	NSDictionary *same = @{@"local_opening_hours" : @{@"opening_hours" : mine},
+			@"opening_hours" : @{@"opening_hours" : mine}};
+	XCTAssertNil(TGBusinessHoursRow(same, 1763323200, NO)[@"zoneTitle"]);
+}
+
+// A description stopped at its fourth line with no way to read the rest.
+- (void)testCollapsedText_EndsInMoreAndNeverSplitsAnEmoji {
+	BOOL (^ten)(NSString *) = ^BOOL(NSString *text){ return text.length <= 10; };
+	XCTAssertNil(TGProfileCollapsedText(@"short", @"more", ten));
+	XCTAssertEqualObjects(TGProfileCollapsedText(@"abcdefghijkl", @"more", ten), @"abcd… more");
+	XCTAssertEqualObjects(TGProfileCollapsedText(@"abc😀defghijkl", @"more", ten), @"abc… more");
+	NSDictionary *note = RowOfKind(TGProfileUserInfoRows(@{@"note" : @"x"}), @"note");
+	XCTAssertEqualObjects(note[@"label"], @"notes · only visible to you");
+}
+
+- (void)testBot_ReportFootersAndManager {
+	NSDictionary *plain = @{@"isBot" : @YES, @"botCanJoinGroups" : @YES, @"hasMainWebApp" : @YES};
+	NSArray *rows = TGProfileUserInfoRows(plain);
+	XCTAssertEqualObjects(Kinds(rows), (@[@"openApp", @"appFooter", @"botReport", @"addBotToChat", @"addBotInfo"]));
+	XCTAssertTrue([TGProfileInfoRowModel(RowOfKind(rows, @"appFooter"))[TGRowLabelAbove] boolValue]);
+	XCTAssertFalse([TGProfileInfoRowModel(RowOfKind(rows, @"openApp"))[TGRowLabelAbove] boolValue]);
+	XCTAssertEqualObjects(RowOfKind(rows, @"appFooter")[@"value"],
+			@"By launching this mini app, you agree to the Terms of Service for Mini Apps.");
+	NSMutableDictionary *managed = [plain mutableCopy];
+	managed[@"managerBotName"] = @"maker";
+	managed[@"botCanBeEdited"] = @YES;
+	rows = TGProfileUserInfoRows(managed);
+	XCTAssertEqualObjects(RowOfKind(rows, @"inviteToBot")[@"value"], @"Invite to Bot");
+	XCTAssertEqualObjects(RowOfKind(rows, @"botSettings")[@"value"], @"Bot Settings");
+	XCTAssertNil(RowOfKind(TGProfileUserInfoRows(plain), @"botSettings"));
+	XCTAssertNil(RowOfKind(rows, @"botReport"));
+	XCTAssertEqualObjects(RowOfKind(rows, @"managedBy")[@"value"], @"Created and managed by @maker");
+	XCTAssertTrue([RowOfKind(rows, @"appFooter")[@"value"] hasPrefix:@"By publishing"]);
+}
+
+/// "Bot Settings" opened a console for any bot, Help showed with no /help.
+- (void)testBotMoreTitles_FollowTheCommands {
+	XCTAssertEqualObjects(TGProfileBotMoreTitles(@[], NO), @[@"Privacy Policy"]);
+	XCTAssertEqualObjects(TGProfileBotMoreTitles((@[@"start", @"help", @"settings"]), NO),
+			(@[@"Privacy Policy", @"Help", @"Settings"]));
+	XCTAssertEqualObjects(TGProfileBotMoreTitles((@[@"settings", @"privacy"]), NO),
+			(@[@"Settings", @"Privacy Policy"]));
+	XCTAssertEqualObjects(TGProfileBotMoreTitles((@[@"privacy"]), YES), @[@"Privacy Policy"]);
+}
+
+- (void)testBot_EmojiStatusSwitchStaysAfterItIsTurnedOff {
+	XCTAssertNil(RowOfKind(TGProfileUserInfoRows((@{@"isBot" : @YES,
+			@"botEmojiStatusAccess" : [NSNull null]})), @"emojiStatusAccess"));
+	NSDictionary *row = RowOfKind(TGProfileUserInfoRows((@{@"isBot" : @YES,
+			@"botEmojiStatusAccess" : @NO})), @"emojiStatusAccess");
+	XCTAssertEqualObjects(row[@"section"], @"permissions");
+	NSDictionary *model = TGProfileInfoRowModel(row);
+	XCTAssertEqualObjects(model[TGRowKind], TGKindToggle);
+	XCTAssertFalse([model[TGRowOn] boolValue]);
+}
+
+- (void)testReaction_ReplacesBlockWithDeleteAndReport {
+	NSArray *rows = TGProfileUserInfoRows((@{@"fromReaction" : @YES, @"canDeleteReaction" : @YES}));
+	XCTAssertEqualObjects(Kinds(rows), (@[@"addContact", @"deleteReaction", @"reportReaction"]));
+	rows = TGProfileUserInfoRows((@{@"fromReaction" : @YES, @"isContact" : @YES}));
+	XCTAssertEqualObjects(Kinds(rows), (@[@"reportReaction"]));
+}
+
+- (void)testCalls_SayWhatHappened {
+	NSArray *rows = TGProfileCallDetails(@[
+		@{@"missed" : @YES, @"outgoing" : @YES, @"date" : @1763323200, @"duration" : @9},
+		@{@"missed" : @YES, @"outgoing" : @NO, @"date" : @1763323200},
+		@{@"missed" : @NO, @"outgoing" : @NO, @"date" : @1763323200, @"duration" : @62}]);
+	XCTAssertEqualObjects([rows valueForKey:@"label"], (@[@"Cancelled Call", @"Missed Call", @"Incoming Call"]));
+	XCTAssertEqualObjects(rows[0][@"badge"], @"");
+	XCTAssertEqualObjects(rows[2][@"badge"], @"1:02");
+	NSArray *sections = TGProfileSectionsForFixture(@{@"details" : [rows arrayByAddingObject:
+			@{@"kind" : @"phone", @"label" : @"Mobile", @"value" : @"+1"}]});
+	XCTAssertEqual(sections.count, (NSUInteger)2);
+	XCTAssertEqual([sections[0][@"rows"] count], (NSUInteger)3);
+}
+
+- (void)testChannelAdministrator_HasTheirOwnSection {
+	NSDictionary *info = @{@"isChannel" : @YES, @"canManage" : @YES, @"canRestrict" : @YES,
+			@"administratorCount" : @3, @"memberCount" : @120, @"requestCount" : @2, @"balance" : @"300 ★"};
+	NSArray *rows = TGProfileGroupInfoRows(info);
+	XCTAssertEqualObjects(Kinds(rows), (@[@"administrators", @"subscribers", @"joinRequests", @"botRevenue", @"settings"]));
+	XCTAssertEqualObjects(RowOfKind(rows, @"joinRequests")[@"badge"], @"2");
+	NSMutableDictionary *editor = [info mutableCopy];
+	editor[@"canRestrict"] = @NO;
+	XCTAssertEqualObjects(Kinds(TGProfileGroupInfoRows(editor)), (@[@"botRevenue", @"settings"]));
+	XCTAssertEqual(TGProfileGroupInfoRows(@{@"isChannel" : @YES}).count, (NSUInteger)0);
+}
+
+// The list stopped at the first 50 people.
+- (void)testMembers_BigGroupsMoveToATabAndAddMemberIsFirst {
+	NSDictionary *one = @{@"id" : @5, @"name" : @"Ann"};
+	NSDictionary *fixture = @{@"members" : @[one], @"memberCount" : @50,
+			@"handlers" : @{@"addMember" : ^{}}};
+	NSArray *sections = TGProfileSectionsForFixture(fixture);
+	XCTAssertEqual(sections.count, (NSUInteger)1);
+	XCTAssertEqualObjects(sections[0][@"rows"][0][TGRowTitle], @"Add Member");
+	XCTAssertEqualObjects(sections[0][@"rows"][1][@"profileMember"], one);
+	NSMutableDictionary *big = [fixture mutableCopy];
+	big[@"memberCount"] = @51;
+	XCTAssertEqual(TGProfileSectionsForFixture(big).count, (NSUInteger)0);
+}
+
+- (void)testStatusGiftName_OnlyForACollectible {
+	NSDictionary *gift = @{@"emoji_status" : @{@"type" : @{
+			@"@type" : @"emojiStatusTypeUpgradedGift", @"gift_name" : @"PlushPepe-1"}}};
+	XCTAssertEqualObjects(TGProfileStatusGiftName(gift), @"PlushPepe-1");
+	XCTAssertNil(TGProfileStatusGiftName(@{@"emoji_status" : @{@"type" : @{
+			@"@type" : @"emojiStatusTypeCustomEmoji", @"custom_emoji_id" : @1}}}));
+	XCTAssertNil(TGProfileStatusGiftName(@{@"emoji_status" : [NSNull null]}));
 }
 
 - (void)testProfileController_BareInitInitializesMediaCaches {

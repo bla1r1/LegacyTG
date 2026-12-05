@@ -200,6 +200,8 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 	   completion:^(NSDictionary *chat){
 		NSString *kind = chat[@"type"][@"@type"];
 		__block BOOL verified = NO;
+		__block BOOL scam = NO;
+		__block BOOL fake = NO;
 		__block int64_t botVerificationIconId = 0;
 		__block BOOL hasDM = NO;
 		__block BOOL adminDM = NO;
@@ -216,9 +218,12 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			if (completion) completion(@{
 				@"description" : full[@"description"] ?: @"",
 				@"members"     : full[@"member_count"] ?: @0,
+				@"administrators" : full[@"administrator_count"] ?: @0,
 				@"inviteLink"  : full[@"invite_link"][@"invite_link"] ?: @"",
 				@"online"      : online ?: @0,
 				@"verified"    : @(verified),
+				@"isScam"      : @(scam),
+				@"isFake"      : @(fake),
 				@"botVerification" : botVerification,
 				@"botVerificationIconId" : @(botVerificationIconId),
 				@"canSendGift" : full[@"can_send_gift"] ?: @NO,
@@ -254,6 +259,8 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			[weakSelf request:@{@"@type" : @"getSupergroup", @"supergroup_id" : supergroupId}
 				   completion:^(NSDictionary *group){
 				verified = [group[@"verification_status"][@"is_verified"] boolValue];
+				scam = [group[@"verification_status"][@"is_scam"] boolValue];
+				fake = [group[@"verification_status"][@"is_fake"] boolValue];
 				botVerificationIconId = [group[@"verification_status"][@"bot_verification_icon_custom_emoji_id"] longLongValue];
 				hasDM = [group[@"has_direct_messages_group"] boolValue];
 				adminDM = [group[@"is_administered_direct_messages_group"] boolValue];

@@ -4,11 +4,15 @@
 #import "TGGroupMemberActions.h"
 #import "TGContactsViewController.h"
 #import "TGRows.h"
-#import "TGBadge.h"
 #import "TGProfileStore.h"
+#import "TGProfileSupport.h"
+#import "TGGroupStore.h"
+#import "TGStyle.h"
 #import "TGMessageStore.h"
 
 @interface TGMemberListViewController ()
+@property (nonatomic, assign) BOOL loadingMore;
+@property (nonatomic, assign) BOOL ended;
 - (void)loadMembers;
 - (void)rebuildSections;
 - (void)openAddMember;
@@ -46,11 +50,38 @@
 	if (!chatId)
 		return;
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] membersOfChat:chatId completion:^(NSArray *members){
+	void (^show)(NSArray *) = ^(NSArray *members){
 		TGMemberListViewController *me = weakSelf;
 		if (!me)
 			return;
 		me.members = members ?: @[];
+		[me rebuildSections];
+		[me.tableView reloadData];
+	};
+	if (self.administratorsOnly)
+		[[TGGroupStore shared] administratorsOfChat:chatId completion:show];
+	else
+		[[TGProfileStore shared] membersOfChat:chatId completion:show];
+}
+
+/// The next 50 people as the end of the list comes near.
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+	NSUInteger held = self.members.count;
+	CGFloat below = scrollView.contentSize.height - CGRectGetMaxY(scrollView.bounds);
+	if (!self.pagesMembers || self.loadingMore || self.ended || !held || below > TGMetricPersonRow * 6)
+		return;
+	self.loadingMore = YES;
+	__weak typeof(self) weakSelf = self;
+	[[TGProfileStore shared] membersOfChat:self.chatId offset:(NSInteger)held limit:50
+			completion:^(NSArray *more){
+		TGMemberListViewController *me = weakSelf;
+		if (!me)
+			return;
+		me.loadingMore = NO;
+		me.members = TGMediaPageAppending(me.members, more);
+		me.ended = me.members.count == held;
+		if (me.ended)
+			return;
 		[me rebuildSections];
 		[me.tableView reloadData];
 	}];
@@ -86,20 +117,7 @@
 		if (statusEmojiId > 0)
 			row[TGRowStatusEmojiId] = @(statusEmojiId);
 
-		NSString *status = member[@"status"];
-		NSString *tag = member[@"tag"];
-		NSString *label = [tag isKindOfClass:NSString.class]
-				? [tag stringByTrimmingCharactersInSet:
-						[NSCharacterSet whitespaceAndNewlineCharacterSet]] : nil;
-		if ([status isEqualToString:@"owner"]){
-			row[TGRowBadge] = label.length ? label : TGLocalized(@"Owner");
-			row[TGRowBadgeVariant] = @(TGBadgeVariantAccent);
-			row[TGRowBadgeInline] = @YES;
-		} else if ([status isEqualToString:@"admin"]){
-			row[TGRowBadge] = label.length ? label : TGLocalized(@"Admin");
-			row[TGRowBadgeVariant] = @(TGBadgeVariantMuted);
-			row[TGRowBadgeInline] = @YES;
-		}
+		TGApplyMemberTag(row, member);
 
 		NSDictionary *captured = member;
 		row[TGRowTap] = ^{ [weakSelf openProfileForMember:captured]; };

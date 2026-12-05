@@ -1,8 +1,26 @@
+#import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
+#import <dlfcn.h>
+#import "TGEditPeerViewController.h"
+#import "TGEmojiAvatarViewController.h"
+#import "TGPresent.h"
+#import "TGMediaViewer.h"
+#import "TGChatViewController.h"
 //
 // AppDelegate+Walk.m
 //
+#import "TGReportViewController.h"
+#import "TGAvatarPicker.h"
+#import "TGGiftCollectionPages.h"
+#import "TGProfileAudioViewController.h"
+#import "TGWebAppDevice.h"
+#import "TGProfileViewController.h"
+#import "TGProfileHeaderView.h"
+#import "TGProfileViewControllerInternal.h"
+#import "TGWebAppViewController.h"
 #import "AppDelegate+Walk.h"
 #import "TGClient.h"
+#import "TGClientInternal.h"
 #import "TGDevScreenRoute.h"
 #import "TGPopupMenu.h"
 #import "TGSheet.h"
@@ -32,6 +50,7 @@
 		dispatch_async(dispatch_get_main_queue(), ^{
 			[TGPopupMenu dismiss];
 			[TGSheet dismissOpen];
+			[TGMediaViewer dismissOpen];
 			UIViewController *root = self.rootViewController ?: self.window.rootViewController;
 			if (root.presentedViewController) {
 				Class devCls = NSClassFromString(@"TGDevModeViewController");
@@ -56,6 +75,246 @@
 	// its class, pushed on the open tab, for the emulator walk (scripts/emu.sh
 	// walk). "current" is the chat or profile on top; a username is resolved
 	// first, so a public group or channel stands in for one of the account's.
+	// itglegacy://report walks the report pages on canned answers: the real ones
+	// would file a report.
+	if ([host isEqualToString:@"report"]){
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[TGReportViewController reportWithTitle:@"Report" optionId:nil
+					send:^(NSString *optionId, NSString *text, void (^reply)(NSDictionary *, NSString *)){
+				NSLog(@"report: option %@ text %@", optionId, text);
+				if (!optionId.length)
+					reply(@{@"state" : @"options", @"title" : @"Why are you reporting this?",
+							@"options" : @[@{@"id" : @"a", @"text" : @"I don't like it"},
+										   @{@"id" : @"b", @"text" : @"Violence"},
+										   @{@"id" : @"c", @"text" : @"Scam or spam"}]}, nil);
+				else if ([optionId isEqualToString:@"b"])
+					reply(@{@"state" : @"options", @"title" : @"Violence",
+							@"options" : @[@{@"id" : @"c", @"text" : @"Incitement"}]}, nil);
+				else if (text.length || [optionId isEqualToString:@"a"])
+					reply(@{@"state" : @"ok"}, nil);
+				else
+					reply(@{@"state" : @"text", @"optionId" : optionId, @"optional" : @NO}, nil);
+			} selectMessages:nil from:self.window.rootViewController];
+		});
+		return YES;
+	}
+
+	// itglegacy://webapp/<percent-encoded address> opens a page as a Mini App:
+	// the screen and its bridge, with no bot and no account behind them.
+	// crop/<name>: the avatar crop screen over /tmp/<name>, a picture or an MP4;
+	// what it would upload is left in /tmp/avatar-out.* and nothing is sent.
+	if ([host isEqualToString:@"crop"]){
+		NSString *path = [@"/tmp" stringByAppendingPathComponent:url.path.lastPathComponent];
+		BOOL movie = [path.pathExtension isEqualToString:@"mp4"];
+		NSDictionary *info = movie
+				? @{UIImagePickerControllerMediaURL : [NSURL fileURLWithPath:path]}
+				: @{UIImagePickerControllerOriginalImage : [UIImage imageWithContentsOfFile:path] ?: [[UIImage alloc] init]};
+		[TGAvatarPicker cropInfo:info from:self.window.rootViewController onPick:^(NSString *file, UIImage *still){
+			NSString *out = [@"/tmp/avatar-out." stringByAppendingString:file.pathExtension];
+			[[NSFileManager defaultManager] removeItemAtPath:out error:NULL];
+			[[NSFileManager defaultManager] copyItemAtPath:file toPath:out error:NULL];
+			NSLog(@"crop: %@ still %@", out, NSStringFromCGSize(still.size));
+		}];
+		return YES;
+	}
+	// musicdemo: three made-up tracks on the own profile's music page.
+	if ([host isEqualToString:@"musicdemo"]){
+		UINavigationController *nav = (UINavigationController *)[self activeTabBarController].selectedViewController;
+		TGProfileAudioViewController *music = [[TGProfileAudioViewController alloc] init];
+		music.userId = [[TGProfileStore shared].me[@"id"] longLongValue];
+		[nav pushViewController:music animated:NO];
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+			NSMutableArray *tracks = [NSMutableArray array];
+			for (NSString *title in @[@"First", @"Second", @"Third"])
+				[tracks addObject:@{@"fileId" : @(900000 + tracks.count), @"title" : title,
+						@"performer" : @"Demo", @"duration" : @(180)}];
+			[music setValue:tracks forKey:@"audios"];
+			[music setValue:@3 forKey:@"total"];
+			[music performSelector:@selector(rebuildSections)];
+		});
+		return YES;
+	}
+	// viewer/chat opens the last picture loaded in the open chat, if it has one.
+	// viewer/photo|album|video: the media viewer on the bundled pictures and, for
+	// the video, /tmp/t.mp4 on the device. Nothing is asked of the server.
+	if ([host isEqualToString:@"viewer"]){
+		NSString *part = url.path.lastPathComponent;
+		NSMutableArray *items = [NSMutableArray array];
+		if ([part isEqualToString:@"chat"]){     // what the open chat really holds
+			UIViewController *top = [(UINavigationController *)
+					[self activeTabBarController].selectedViewController topViewController];
+			if ([top isKindOfClass:TGChatViewController.class]){
+				NSArray *messages = [top valueForKey:@"messages"];
+				NSLog(@"viewer: %lu messages in the chat", (unsigned long)messages.count);
+				[TGMediaViewer presentItems:messages startAt:(NSInteger)messages.count - 1
+									 inChat:((TGChatViewController *)top).chatId isAlbum:NO];
+			}
+			return YES;
+		}
+		for (NSInteger i = 1; i <= ([part isEqualToString:@"album"] ? 4 : 1); i++)
+			[items addObject:@{@"kind" : @"messagePhoto", @"photoId" : @(-300 - i), @"date" : @1764800000,
+					@"senderId" : [TGProfileStore shared].me[@"id"] ?: @0, @"hasStickers" : @YES,
+					@"text" : @"Mountains in the morning. A caption long enough to take a second line."}];
+		if ([part isEqualToString:@"video"]){
+			NSMutableDictionary *video = [items[0] mutableCopy];
+			video[@"kind"] = @"messageVideo";
+			video[@"duration"] = @30;
+			video[@"devPath"] = @"/tmp/t.mp4";
+			items[0] = video;
+		}
+		[TGMediaViewer presentItems:items startAt:0 inChat:0 isAlbum:items.count > 1];
+		return YES;
+	}
+	// editdemo/<page>: contact (the first one in the list), bot (one this account
+	// does not own, opened as if it did), birthday (unfolds it on the open form),
+	// movie (the crop over /tmp/t.mp4), emoji (the avatar out of an emoji).
+	if ([host isEqualToString:@"editdemo"]){
+		NSString *part = url.path.lastPathComponent;
+		UINavigationController *stack = (UINavigationController *)[self activeTabBarController].selectedViewController;
+		if ([part isEqualToString:@"birthday"]){
+			if ([stack.topViewController respondsToSelector:NSSelectorFromString(@"toggleBirthday")])
+				[stack.topViewController performSelector:NSSelectorFromString(@"toggleBirthday") withObject:nil afterDelay:0];
+			return YES;
+		}
+		if ([part isEqualToString:@"emoji"]){
+			[TGPresent presentModal:[[TGEmojiAvatarViewController alloc] init] kind:TGModalForm from:stack];
+			return YES;
+		}
+		if ([part isEqualToString:@"movie"]){
+			NSURL *movie = [NSURL fileURLWithPath:@"/tmp/t.mp4"];
+			AVAssetImageGenerator *frames = [AVAssetImageGenerator assetImageGeneratorWithAsset:
+					[AVURLAsset URLAssetWithURL:movie options:nil]];
+			frames.appliesPreferredTrackTransform = YES;
+			CGImageRef frame = [frames copyCGImageAtTime:kCMTimeZero actualTime:NULL error:NULL];
+			if (!frame)
+				return YES;
+			TGAvatarCropViewController *crop = [[TGAvatarCropViewController alloc]
+					initWithImage:[UIImage imageWithCGImage:frame]];
+			CGImageRelease(frame);
+			crop.movie = movie;
+			crop.onDone = ^(NSString *path, UIImage *still){
+				NSLog(@"LegacyTG: avatar movie %@ %llu bytes", path.lastPathComponent, [[[NSFileManager defaultManager]
+						attributesOfItemAtPath:path error:NULL] fileSize]);
+			};
+			[TGPresent presentModal:crop kind:TGModalForm from:stack];
+			return YES;
+		}
+		if ([part isEqualToString:@"contact"]){
+			[[TGClient shared] request:@{@"@type" : @"getContacts"} completion:^(NSDictionary *people){
+				TGEditPeerViewController *page = [[TGEditPeerViewController alloc]
+						initWithUserId:[[people[@"user_ids"] lastObject] longLongValue]];
+				[TGPresent openInPlace:page from:stack.topViewController];
+			}];
+			return YES;
+		}
+		[[TGClient shared] request:@{@"@type" : @"searchPublicChat", @"username" : @"gif"} completion:^(NSDictionary *chat){
+			[TGPresent openInPlace:[[TGEditPeerViewController alloc] initWithUserId:[chat[@"id"] longLongValue]]
+							  from:stack.topViewController];
+		}];
+		return YES;
+	}
+	// headerdemo/<state>: what the profile on screen looks like as somebody else's:
+	// scam, long, stories, hidden, forum, premium; /scroll takes the name off
+	// the screen; /gift, /mark and /ask are taps on a gift, the mark and "when?".
+	if ([host isEqualToString:@"headerdemo"]){
+		TGProfileViewController *top = (TGProfileViewController *)
+				[(UINavigationController *)[self activeTabBarController].selectedViewController topViewController];
+		if (![top isKindOfClass:TGProfileViewController.class])
+			return YES;
+		NSString *part = url.path.lastPathComponent;
+		if ([part isEqualToString:@"scam"])
+			top.isScam = YES, top.isVerified = NO;
+		else if ([part isEqualToString:@"long"])
+			top.name = @"Konstantin Konstantinopolsky-Rozhdestvensky of the Northern Isles";
+		else if ([part isEqualToString:@"stories"])
+			top.activeStories = @{@"maxReadStoryId" : @2, @"stories" : @[@{@"storyId" : @1},
+					@{@"storyId" : @2}, @{@"storyId" : @3}, @{@"storyId" : @4}, @{@"storyId" : @5}]};
+		else if ([part isEqualToString:@"hidden"]){
+			[TGClient shared].rawUsersById[@(top.userId)] = @{@"@type" : @"user", @"id" : @(top.userId),
+					@"type" : @{@"@type" : @"userTypeRegular"},
+					@"status" : @{@"@type" : @"userStatusRecently", @"by_my_privacy_settings" : @YES}};
+		} else if ([part isEqualToString:@"forum"])
+			top.isForum = YES, top.avatarImage = nil;
+		else if ([part isEqualToString:@"premium"])
+			top.isPremium = YES, top.isVerified = NO, top.emojiStatusId = 0;
+		[top buildHeader];
+		[top statusLabelOwnerChanged:nil];
+		if ([part isEqualToString:@"forum"])
+			[top loadForumAvatar];
+		else if ([part isEqualToString:@"gift"] && top.headerView.giftTap)
+			top.headerView.giftTap(0);
+		else if ([part isEqualToString:@"mark"] && top.headerView.emojiStatusTap)
+			top.headerView.emojiStatusTap();
+		else if ([part isEqualToString:@"scroll"])
+			[top.tableView setContentOffset:CGPointMake(0, top.headerView.nameBottom + TGMetricRow) animated:NO];
+		else if ([part isEqualToString:@"ask"])
+			[top hiddenStatusTapped];
+		return YES;
+	}
+
+	// giftdemo: made-up gifts and two collections on the own profile on screen,
+	// so the owner's side of the tab can be looked at without owning any.
+	// giftdemo/gift and /tab open the two hold menus, /pick the picker over them.
+	if ([host isEqualToString:@"giftdemo"]){
+		TGProfileViewController *top = (TGProfileViewController *)
+				[(UINavigationController *)[self activeTabBarController].selectedViewController topViewController];
+		if (![top isKindOfClass:TGProfileViewController.class])
+			return YES;
+		NSString *part = url.path.lastPathComponent;
+		if ([part isEqualToString:@"gift"]){
+			[top giftHeld:top.gifts.firstObject];
+			return YES;
+		}
+		if ([part isEqualToString:@"tab"]){
+			[top giftCollectionHeld:1];
+			return YES;
+		}
+		if ([part isEqualToString:@"pick"]){
+			[top addGiftsToCollection:2];
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+				[top.giftPicker setValue:[top.gifts mutableCopy] forKey:@"gifts"];
+				[top.giftPicker hideEmpty];
+				[top.giftPicker rebuildSections];
+			});
+			return YES;
+		}
+		NSMutableArray *gifts = [NSMutableArray array];
+		for (NSInteger i = 0; i < 7; i++)
+			[gifts addObject:@{@"receivedGiftId" : [NSString stringWithFormat:@"demo%ld", (long)i],
+					@"emoji" : @[@"\U0001F9F8", @"\U0001F381", @"\U0001F339"][(NSUInteger)i % 3],
+					@"starCount" : @(15 * (i + 1)), @"collectionIds" : i < 3 ? @[@1] : @[]}];
+		top.gifts = gifts;
+		top.giftCollections = @[@{@"id" : @1, @"name" : @"Bears", @"giftCount" : @3},
+				@{@"id" : @2, @"name" : @"Empty", @"giftCount" : @0}];
+		top.mediaCounts[@"gifts"] = @7;
+		top.storedMediaKind = @"gifts";
+		[top.loadedMediaKinds addObject:@"gifts"];
+		[top rebuildSections];
+		return YES;
+	}
+	if ([host isEqualToString:@"webapp"]){
+		NSString *address = [url.absoluteString substringFromIndex:@"itglegacy://webapp/".length];
+		address = [address stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGWebAppViewController *app = [[TGWebAppViewController alloc] initWithTitle:@"Mini App" URL:address];
+			app.onOpenBot = ^{ NSLog(@"webapp: open bot"); };
+			app.onTelegramLink = ^(NSString *link){ NSLog(@"webapp: link %@", link); };
+			app.onData = ^(NSString *data){ NSLog(@"webapp: data %@", data); };
+			app.onClosed = ^{ NSLog(@"webapp: closed"); };
+			TGWebAppDevice *device = [[TGWebAppDevice alloc] initWithBot:1 name:@"Mini App"];
+			app.onDeviceEvent = ^BOOL(NSString *event, NSDictionary *data, UIView *view,
+					void (^reply)(NSString *, NSDictionary *)){
+				return [device handleEvent:event data:data inView:view
+									 reply:^(NSString *name, NSDictionary *body){
+					NSLog(@"webapp: %@ %@", name, body);
+					reply(name, body);
+				}];
+			};
+			[TGPresent presentModal:app kind:TGModalInfo from:self.window.rootViewController];
+		});
+		return YES;
+	}
+
 	if ([host isEqualToString:@"vc"]){
 		NSArray *parts = [url.path componentsSeparatedByString:@"/"];
 		NSString *name = parts.count > 1 ? parts[1] : @"";
@@ -181,6 +440,51 @@
 					});
 				}
 			}
+		});
+		return YES;
+	}
+
+	if ([host isEqualToString:@"screenshot"]){
+		dispatch_async(dispatch_get_main_queue(), ^{
+			// The framebuffer itself where UIKit still offers it (iOS 6 and
+			// earlier): renderInContext redraws layers and misses what the
+			// system draws, like the tab bar's glow and the status bar.
+			CGImageRef (*grab)(void) = (CGImageRef (*)(void))dlsym(RTLD_DEFAULT, "UIGetScreenImage");
+			CGImageRef screen = grab ? grab() : NULL;
+			if (screen) {
+				NSString *dir = [NSSearchPathForDirectoriesInDomains(
+						NSCachesDirectory, NSUserDomainMask, YES) objectAtIndex:0];
+				BOOL ok = [UIImagePNGRepresentation([UIImage imageWithCGImage:screen])
+						writeToFile:[dir stringByAppendingPathComponent:@"screen.png"] atomically:YES];
+				CGImageRelease(screen);
+				NSLog(@"screenshot (framebuffer) %@", ok ? @"saved" : @"FAILED");
+				return;
+			}
+			// Opaque: with an alpha channel, white text over a solid bubble
+			// composited wrongly and came out orange in the capture - a
+			// screenshot artifact that looked exactly like a colour bug.
+			UIGraphicsBeginImageContextWithOptions(self.window.bounds.size, YES, 0.0f);
+			CGContextRef ctx = UIGraphicsGetCurrentContext();
+			// An action sheet, an alert and the keyboard each live in a window
+			// of their own, so rendering only ours photographed the screen
+			// underneath them and made a menu that was open look like one that
+			// had never opened.
+			for (UIWindow *w in [UIApplication sharedApplication].windows){
+				if (w.hidden || w.alpha <= 0.01f)
+					continue;
+				CGContextSaveGState(ctx);
+				CGContextTranslateCTM(ctx, w.frame.origin.x, w.frame.origin.y);
+				[w.layer renderInContext:ctx];
+				CGContextRestoreGState(ctx);
+			}
+			UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+			UIGraphicsEndImageContext();
+
+			NSString *dir = [NSSearchPathForDirectoriesInDomains(
+					NSCachesDirectory, NSUserDomainMask, YES) objectAtIndex:0];
+			NSString *path = [dir stringByAppendingPathComponent:@"screen.png"];
+			BOOL ok = [UIImagePNGRepresentation(img) writeToFile:path atomically:YES];
+			NSLog(@"screenshot %@", ok ? @"saved" : @"FAILED");
 		});
 		return YES;
 	}

@@ -285,6 +285,24 @@
 					   completion:(void (^)(NSDictionary *preview,
 											NSString *error))completion;
 
+/// Changes to an owner's gift collections. `error` is nil on success, else
+/// Telegram's reason. `giftIds` are receivedGift ids ("receivedGiftId").
+- (void)createGiftCollection:(NSString *)name giftIds:(NSArray *)giftIds
+					   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+				  completion:(void (^)(NSInteger collectionId, NSString *error))completion;
+- (void)renameGiftCollection:(NSInteger)collectionId to:(NSString *)name
+					   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+				  completion:(void (^)(NSString *error))completion;
+- (void)deleteGiftCollection:(NSInteger)collectionId
+					   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+				  completion:(void (^)(NSString *error))completion;
+- (void)setGifts:(NSArray *)giftIds inCollection:(NSInteger)collectionId added:(BOOL)added
+		   owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+	  completion:(void (^)(NSString *error))completion;
+- (void)reorderGiftCollections:(NSArray *)collectionIds
+						 owner:(NSString *)ownerKind ownerId:(int64_t)ownerId
+					completion:(void (^)(NSString *error))completion;
+
 - (void)giftCollectionsForOwner:(NSString *)ownerKind
 						ownerId:(int64_t)ownerId
 					 completion:(void (^)(NSArray *collections,

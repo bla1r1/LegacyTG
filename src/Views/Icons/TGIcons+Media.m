@@ -428,4 +428,56 @@ static char kAwaitedKey;
 	return image;
 }
 
++ (UIImage *)fileDiscOfSide:(CGFloat)side colour:(UIColor *)colour state:(TGFileDiscState)state {
+	NSString *key = [NSString stringWithFormat:@"fileDisc_%.0f_%d_%@", side, (int)state, colour];
+	UIImage *cached = TGIconsGetCached(key);
+	if (cached) return cached;
+
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, 0);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	CGRect disc = CGRectMake(0, 0, side, side);
+	CGContextAddEllipseInRect(ctx, disc);
+	CGContextClip(ctx);
+	[colour setFill];
+	CGContextFillRect(ctx, disc);
+	// The light falls from above, as on the play disc.
+	CGFloat colors[8] = {1, 1, 1, 0.28f, 1, 1, 1, 0};
+	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+	CGGradientRef grad = CGGradientCreateWithColorComponents(cs, colors, NULL, 2);
+	CGContextDrawLinearGradient(ctx, grad, CGPointMake(0, 0), CGPointMake(0, side), 0);
+	CGGradientRelease(grad);
+	CGColorSpaceRelease(cs);
+
+	CGContextSetBlendMode(ctx, kCGBlendModeClear);
+	if (state == TGFileDiscReady){
+		if (TGIconAddPath(ctx, "document", CGRectInset(disc, side * 0.24f, side * 0.24f)))
+			CGContextFillPath(ctx);
+	} else {
+		CGFloat mid = TGHalf(side);
+		CGContextSetLineWidth(ctx, side * kCancelGlyphStroke);
+		CGContextSetLineCap(ctx, kCGLineCapRound);
+		CGContextSetLineJoin(ctx, kCGLineJoinRound);
+		if (state == TGFileDiscLoading){
+			CGFloat inset = side * kCancelGlyphInset;
+			CGContextMoveToPoint(ctx, inset, inset);
+			CGContextAddLineToPoint(ctx, side - inset, side - inset);
+			CGContextMoveToPoint(ctx, side - inset, inset);
+			CGContextAddLineToPoint(ctx, inset, side - inset);
+		} else {
+			CGFloat reach = side * 0.19f;
+			CGContextMoveToPoint(ctx, mid, mid - reach);
+			CGContextAddLineToPoint(ctx, mid, mid + reach);
+			CGContextMoveToPoint(ctx, mid - reach * 0.8f, mid + reach * 0.2f);
+			CGContextAddLineToPoint(ctx, mid, mid + reach);
+			CGContextAddLineToPoint(ctx, mid + reach * 0.8f, mid + reach * 0.2f);
+		}
+		CGContextStrokePath(ctx);
+	}
+
+	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	TGIconsSetCached(key, image);
+	return image;
+}
+
 @end

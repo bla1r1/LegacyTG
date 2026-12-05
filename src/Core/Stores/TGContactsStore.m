@@ -2,6 +2,7 @@
 // TGContactsStore.m - the Contacts requests, in one place.
 //
 #import "TGContactsStore.h"
+#import "TGLocalization.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGPhoneNumberRules.h"
@@ -82,7 +83,8 @@ NSString *TGFormatPhoneNumber(NSString *raw) {
 	NSString *rest = [digits substringFromIndex:codeLen];
 	NSMutableString *grouped = [NSMutableString stringWithFormat:@"+%@ ", code];
 	for (NSUInteger i = 0; i < rest.length; i++) {
-		if (i > 0 && (i == 3 || i == 6 || i == 10))
+		// Eleven digits end in a group of five rather than a lone last digit.
+		if (i == 3 || i == 6 || (i == 10 && rest.length > 11))
 			[grouped appendString:@" "];
 		[grouped appendFormat:@"%C", [rest characterAtIndex:i]];
 	}
@@ -196,13 +198,14 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 					   phone:(NSString *)phone
 				  completion:(void (^)(BOOL))completion {
 	[self addContactWithUserId:userId firstName:firstName lastName:lastName
-						 phone:phone sharePhone:NO completion:completion];
+						 phone:phone note:nil sharePhone:NO completion:completion];
 }
 
 - (void)addContactWithUserId:(int64_t)userId
 				   firstName:(NSString *)firstName
 					lastName:(NSString *)lastName
 					   phone:(NSString *)phone
+						note:(NSDictionary *)note
 				  sharePhone:(BOOL)sharePhone
 				  completion:(void (^)(BOOL))completion {
 	[[TGClient shared] request:@{
@@ -213,7 +216,7 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 			@"phone_number"    : phone ?: @"",
 			@"first_name"      : firstName ?: @"",
 			@"last_name"       : lastName ?: @"",
-			@"note"            : @{@"@type" : @"formattedText", @"text" : @""},
+			@"note"            : note ?: @{@"@type" : @"formattedText", @"text" : @""},
 		},
 		@"share_phone_number" : @(sharePhone),
 	} completion:^(NSDictionary *result){
@@ -252,6 +255,25 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 }
 
 #pragma mark - the group picker
+
+- (void)inviteUsers:(NSArray *)userIds
+			  toBot:(int64_t)botUserId
+		 completion:(void (^)(NSString *))completion {
+	[[TGClient shared] request:@{
+		@"@type"       : @"inviteUsersToBot",
+		@"bot_user_id" : @(botUserId),
+		@"user_ids"    : userIds ?: @[],
+	} completion:^(NSDictionary *result){
+		if (!completion)
+			return;
+		if ([result[@"@type"] isEqualToString:@"ok"])
+			completion(nil);
+		else
+			completion([result[@"code"] integerValue] == 429
+					? TGLocalized(@"Too many attempts. Please try again later.")
+					: TGLocalized(@"Unable to invite users. Please try again later."));
+	}];
+}
 
 - (void)addUser:(int64_t)userId
 		 toChat:(int64_t)chatId

@@ -212,6 +212,16 @@ NSString *TGBytes(long long bytes) {
 	return TGBytesForLanguage(bytes, TGAppLanguage());
 }
 
+NSString *TGFileSizeText(long long bytes, BOOL loading, float progress) {
+	if (bytes <= 0)
+		return @"";
+	NSString *whole = TGBytes(bytes);
+	if (!loading)
+		return whole;
+	return [NSString stringWithFormat:@"%@ / %@",
+			TGBytes((long long)(bytes * (double)MIN(MAX(progress, 0.0f), 1.0f))), whole];
+}
+
 static NSString *TGEntityTypeName(NSDictionary *entity) {
 	id type = entity[@"type"];
 	if ([type isKindOfClass:NSDictionary.class] && [type[@"@type"] isKindOfClass:NSString.class])
@@ -353,4 +363,65 @@ int32_t TGMediaTimestampFromLink(NSString *link) {
 	if (![link isKindOfClass:NSString.class] || ![link hasPrefix:kMediaTimestampScheme])
 		return -1;
 	return (int32_t)[[link substringFromIndex:kMediaTimestampScheme.length] intValue];
+}
+
+NSArray *TGWrappedLines(NSString *text, CGFloat width, CGFloat (^measure)(NSString *)) {
+	NSMutableArray *lines = [NSMutableArray array];
+	NSString *rest = [text stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+	while (rest.length && measure(rest) > width){
+		NSUInteger fits = 0, space = 0;
+		while (fits < rest.length){
+			// A whole character at a time: an emoji is never cut in half.
+			NSUInteger next = NSMaxRange([rest rangeOfComposedCharacterSequenceAtIndex:fits]);
+			if (fits && measure([rest substringToIndex:next]) > width)
+				break;
+			if ([rest characterAtIndex:fits] == ' ')
+				space = fits;
+			fits = next;
+		}
+		if (fits < rest.length && [rest characterAtIndex:fits] == ' ')
+			space = fits;
+		NSUInteger cut = space ?: fits;
+		[lines addObject:[rest substringToIndex:cut]];
+		rest = [[rest substringFromIndex:cut] stringByTrimmingCharactersInSet:
+				[NSCharacterSet whitespaceCharacterSet]];
+	}
+	if (rest.length || !lines.count)
+		[lines addObject:rest];
+	return lines;
+}
+
+CGRect TGCropSquare(CGSize size, CGPoint offset, CGFloat zoom, CGFloat side) {
+	if (size.width < 1 || size.height < 1 || zoom <= 0 || side <= 0)
+		return CGRectMake(0, 0, 1, 1);
+	CGFloat cut = MIN(side / zoom, MIN(size.width, size.height));
+	CGFloat x = MAX(0, MIN(offset.x / zoom, size.width - cut));
+	CGFloat y = MAX(0, MIN(offset.y / zoom, size.height - cut));
+	return CGRectMake(x / size.width, y / size.height, cut / size.width, cut / size.height);
+}
+
+TGTrim TGTrimWhole(double duration, double longest) {
+	TGTrim trim = {0, MIN(duration, longest), 0};
+	return trim;
+}
+
+TGTrim TGTrimDragged(TGTrim trim, TGTrimPart part, double time, double duration, double longest) {
+	double least = MIN(1.0, duration);
+	if (part == TGTrimStart){
+		trim.start = MAX(0, MIN(time, trim.end - least));
+		trim.end = MIN(trim.end, trim.start + longest);
+	} else if (part == TGTrimEnd){
+		trim.end = MIN(duration, MAX(time, trim.start + least));
+		trim.start = MAX(trim.start, trim.end - longest);
+	} else
+		trim.cover = time;
+	trim.cover = MAX(trim.start, MIN(trim.cover, trim.end));
+	return trim;
+}
+
+NSInteger TGDaysInMonth(NSInteger month, NSInteger year) {
+	if (month == 2)
+		return !year || (year % 4 == 0 && (year % 100 || year % 400 == 0)) ? 29 : 28;
+	return month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
 }

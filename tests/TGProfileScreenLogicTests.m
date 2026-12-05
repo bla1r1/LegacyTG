@@ -2,12 +2,16 @@
 // their screens (phase 8d): the media tab choice, the profile's text
 // formatters and the sessions list split.
 #import "TGTestRunner.h"
+#import "TGWebAppAccess.h"
+#import "TGProfilePhotos.h"
 #import "TGProfileTabs.h"
 #import "TGProfileLogic.h"
+#import "TGStatusText.h"
 #import "TGSettingsPageModels.h"
 #import "TGSearchScope.h"
 #import "TGGroupLogic.h"
 #import "TGUIFormat.h"
+#import "TGChatAutomation.h"
 
 @interface TGProfileScreenLogicTests : XCTestCase @end
 
@@ -16,24 +20,28 @@
 #pragma mark - media tabs
 
 - (void)testTabs_SimilarChannelsGoLast {
-	NSArray *tabs = TGProfileMediaTabs(@[@"media", @"links"], YES);
+	NSArray *tabs = TGProfileMediaTabs(@[@"media", @"links"], @"Similar Channels");
 	XCTAssertEqual(tabs.count, (NSUInteger)3);
 	XCTAssertEqualObjects(tabs[0], (@{@"title" : @"Media", @"kind" : @"media"}));
 	XCTAssertEqualObjects(tabs.lastObject[@"kind"], @"similar");
 	XCTAssertEqualObjects(tabs.lastObject[@"title"], @"Similar Channels");
-	XCTAssertEqual(TGProfileMediaTabs(@[@"media"], NO).count, (NSUInteger)1);
+	XCTAssertEqual(TGProfileMediaTabs(@[@"media"], nil).count, (NSUInteger)1);
 }
 
 - (void)testTabs_StoredOldNamesMapToTodaysTabs {
-	NSArray *tabs = TGProfileMediaTabs(@[@"stories", @"media", @"files"], NO);
+	NSArray *tabs = TGProfileMediaTabs(@[@"stories", @"media", @"files"], nil);
 	XCTAssertEqualObjects(TGProfileSelectedTabKind(@"posts", tabs), @"stories");
 	XCTAssertEqualObjects(TGProfileSelectedTabKind(@"gifs", tabs), @"media");
 	XCTAssertEqualObjects(TGProfileSelectedTabKind(@"files", tabs), @"files");
+	// A profile with GIFs has the tab, and the stored name opens it.
+	NSArray *kinds = TGProfileTabKinds(NO, NO, YES, YES, NO, nil, nil);
+	XCTAssertEqualObjects(kinds, (@[@"media", @"files", @"music", @"voice", @"links", @"gifs", @"groups"]));
+	XCTAssertEqualObjects(TGProfileSelectedTabKind(@"gifs", TGProfileMediaTabs(kinds, nil)), @"gifs");
 }
 
 - (void)testTabs_AGoneTabFallsBackToTheFirst {
 	// The stored tab was Groups on a profile that no longer has common groups.
-	NSArray *tabs = TGProfileMediaTabs(@[@"media", @"files"], NO);
+	NSArray *tabs = TGProfileMediaTabs(@[@"media", @"files"], nil);
 	XCTAssertEqualObjects(TGProfileSelectedTabKind(@"groups", tabs), @"media");
 	XCTAssertEqualObjects(TGProfileSelectedTabKind(nil, tabs), @"media");
 	XCTAssertNil(TGProfileSelectedTabKind(@"media", @[]));
@@ -223,13 +231,23 @@
 	NSArray *items = TGProfilePhotoViewerItems(@[
 		@{@"photoId" : @1, @"fileId" : @31, @"bigFileId" : @41, @"date" : @5},
 		@{@"photoId" : @2, @"fileId" : @32},
-		@{@"photoId" : @3}], 1001);
+		@{@"photoId" : @3}], 1001, NO);
 	XCTAssertEqual(items.count, (NSUInteger)2);
 	XCTAssertEqualObjects(items[0][@"kind"], @"messagePhoto");
 	XCTAssertEqualObjects(items[0][@"photoId"], @31);
 	XCTAssertEqualObjects(items[0][@"bigPhotoId"], @41);
 	XCTAssertEqualObjects(items[1][@"bigPhotoId"], @32, @"one size opens that size");
 	XCTAssertEqualObjects(items[0][@"senderId"], @1001);
+	XCTAssertNil(items[0][@"profilePhotoId"], @"someone else's photo cannot be deleted");
+	XCTAssertEqualObjects(TGProfilePhotoViewerItems(@[@{@"photoId" : @1, @"fileId" : @31}],
+			1001, YES)[0][@"profilePhotoId"], @1);
+}
+
+- (void)testStatusGroupDigits_PartsThousandsOnly {
+	XCTAssertEqualObjects(TGStatusGroupDigits(@"999 members", 999), @"999 members");
+	NSString *expected = [[NSNumberFormatter localizedStringFromNumber:@9806165
+			numberStyle:NSNumberFormatterDecimalStyle] stringByAppendingString:@" subscribers"];
+	XCTAssertEqualObjects(TGStatusGroupDigits(@"9806165 subscribers", 9806165), expected);
 }
 
 // Parity: the status line of someone without a last seen, in official's
@@ -240,10 +258,168 @@
 	XCTAssertEqualObjects(TGProfileFixedStatus(@{ @"type" : @{ @"@type" : @"userTypeBot",
 			@"active_user_count" : @0 } }), @"bot");
 	XCTAssertEqualObjects(TGProfileFixedStatus(@{ @"type" : @{ @"@type" : @"userTypeBot",
-			@"active_user_count" : @1200 } }), @"1200 users");
+			@"active_user_count" : @120 } }), @"120 users");
 	XCTAssertEqualObjects(TGProfileFixedStatus(@{ @"type" : @{ @"@type" : @"userTypeBot",
 			@"active_user_count" : @1 } }), @"1 user");
 	XCTAssertNil(TGProfileFixedStatus(@{ @"type" : @{ @"@type" : @"userTypeRegular" } }));
+	XCTAssertEqualObjects(TGProfileFixedStatus(@{ @"type" : @{ @"@type" : @"userTypeDeleted" } }), @"");
+}
+
+#pragma mark - editing in the profile
+
+- (void)testPrivacyLine_SaysWhoSeesTheField {
+	XCTAssertEqualObjects(TGProfilePrivacyLine(@"bio", @"contacts"),
+			@"Only your contacts can see your bio. [Change >]()");
+	XCTAssertEqualObjects(TGProfilePrivacyLine(@"birthday", @"nobody"),
+			@"Nobody can see your birthday. [Change >]()");
+	// Until the rule is known the bio keeps its plain hint.
+	XCTAssertEqualObjects(TGProfilePrivacyLine(@"bio", nil), @"A few words about you.");
+	XCTAssertNil(TGProfilePrivacyLine(@"birthday", nil));
+}
+
+- (void)testGiftCollectionTabs_VisitorSeesNoEmptyOnes {
+	NSArray *collections = @[@{@"id" : @4, @"name" : @"Bears", @"giftCount" : @2},
+			@{@"id" : @5, @"name" : @"Later", @"giftCount" : @0}];
+	XCTAssertEqualObjects([TGGiftCollectionTabs(collections, NO) valueForKey:@"kind"], (@[@"0", @"4"]));
+	XCTAssertEqualObjects([TGGiftCollectionTabs(collections, YES) valueForKey:@"kind"],
+			(@[@"0", @"4", @"5", @"add"]));
+	XCTAssertNil(TGGiftCollectionTabs(@[], NO));
+	XCTAssertEqual(TGGiftCollectionTabs(@[], YES).count, (NSUInteger)2);
+	XCTAssertNil(TGStoryAlbumTabs(@[]));
+}
+
+- (void)testGiftCollectionName_KeepsAnEmojiWhole {
+	XCTAssertEqualObjects(TGGiftCollectionName(@"  Bears \n", 12), @"Bears");
+	XCTAssertEqualObjects(TGGiftCollectionName(@"abcdefghijklmnop", 12), @"abcdefghijkl");
+	XCTAssertEqualObjects(TGGiftCollectionName(@"abcdefghijk\U0001F381", 12), @"abcdefghijk");
+	XCTAssertEqualObjects(TGGiftCollectionName(nil, 12), @"");
+}
+
+- (void)testGiftsOutsideCollection {
+	NSArray *gifts = @[@{@"receivedGiftId" : @"a", @"collectionIds" : @[@4]},
+			@{@"receivedGiftId" : @"b", @"collectionIds" : @[@5]}, @{@"receivedGiftId" : @""},
+			@{@"receivedGiftId" : @"c"}];
+	XCTAssertEqualObjects([TGGiftsOutsideCollection(gifts, 4) valueForKey:@"receivedGiftId"],
+			(@[@"b", @"c"]));
+}
+
+- (void)testArrayMoving {
+	NSArray *rows = @[@1, @2, @3];
+	XCTAssertEqualObjects(TGProfileArrayMoving(rows, 0, 2), (@[@2, @3, @1]));
+	XCTAssertEqualObjects(TGProfileArrayMoving(rows, 2, 0), (@[@3, @1, @2]));
+	XCTAssertEqualObjects(TGProfileArrayMoving(rows, 0, 3), rows);
+}
+
+- (void)testInputChatPhoto_AMovieIsAnAnimation {
+	NSDictionary *photo = TGInputChatPhoto(@"/tmp/a.jpg");
+	XCTAssertEqualObjects(photo[@"@type"], @"inputChatPhotoStatic");
+	XCTAssertEqualObjects(photo[@"photo"][@"path"], @"/tmp/a.jpg");
+	photo = TGInputChatPhoto(@"/tmp/a.MP4");
+	XCTAssertEqualObjects(photo[@"@type"], @"inputChatPhotoAnimation");
+	XCTAssertEqualObjects(photo[@"animation"][@"path"], @"/tmp/a.MP4");
+}
+
+- (void)testWebAppAccess_IsKeptPerBotAndAccount {
+	XCTAssertNil(TGWebAppAccess(91, 7001, TGWebAppAccessLocation));
+	TGSetWebAppAccess(91, 7001, TGWebAppAccessLocation, NO);
+	XCTAssertEqualObjects(TGWebAppAccess(91, 7001, TGWebAppAccessLocation), @NO);
+	XCTAssertNil(TGWebAppAccess(92, 7001, TGWebAppAccessLocation));
+	XCTAssertNil(TGWebAppAccess(91, 7002, TGWebAppAccessLocation));
+	XCTAssertNil(TGWebAppAccess(91, 7001, TGWebAppAccessBiometry));
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:@"TGWebAppAccess.location.91"];
+
+	XCTAssertEqualObjects(TGWebAppAccessState(@YES, NO), @{@"available" : @NO});
+	XCTAssertEqualObjects(TGWebAppAccessState(nil, YES),
+			(@{@"available" : @YES, @"access_requested" : @NO, @"access_granted" : @NO}));
+	XCTAssertEqualObjects(TGWebAppAccessState(@NO, YES),
+			(@{@"available" : @YES, @"access_requested" : @YES, @"access_granted" : @NO}));
+}
+
+- (void)testBotAccessRows_OnlyWhatTheAppAskedFor {
+	NSArray *(^kinds)(NSDictionary *) = ^(NSDictionary *info){
+		return [TGProfileUserInfoRows(info) valueForKey:@"kind"];
+	};
+	XCTAssertFalse([kinds(@{@"isBot" : @YES}) containsObject:@"locationAccess"]);
+	NSArray *asked = kinds(@{@"isBot" : @YES, @"botLocationAccess" : @NO, @"botBiometryAccess" : @YES});
+	XCTAssertTrue([asked containsObject:@"locationAccess"]);
+	XCTAssertTrue([asked containsObject:@"biometryAccess"]);
+}
+
+- (void)testInputChatPhoto_CarriesTheCoverFrame {
+	NSString *name = TGAvatarMovieName(@"1F-2", 2.35);
+	NSDictionary *photo = TGInputChatPhoto([@"/tmp" stringByAppendingPathComponent:name]);
+	XCTAssertEqualObjects(photo[@"@type"], @"inputChatPhotoAnimation");
+	XCTAssertTrue(fabs([photo[@"main_frame_timestamp"] doubleValue] - 2.35) < 0.001);
+}
+
+- (void)testInputChatPhoto_EmojiAndStickerOnAFill {
+	NSArray *picks = TGAvatarStickers(@{@"stickers" : @[
+		@{@"id" : @"8", @"set_id" : @"5", @"emoji" : @"x", @"format" : @{@"@type" : @"stickerFormatTgs"},
+		  @"full_type" : @{@"custom_emoji_id" : @"5368324170671202286"},
+		  @"thumbnail" : @{@"file" : @{@"id" : @31}}, @"sticker" : @{@"id" : @30}},
+		@{@"id" : @"9007199254740993", @"set_id" : @"7", @"format" : @{@"@type" : @"stickerFormatWebp"},
+		  @"sticker" : @{@"id" : @40}},
+		@{@"id" : @"1", @"set_id" : @"0"},
+	]});
+	XCTAssertEqual(picks.count, (NSUInteger)2);
+	XCTAssertEqualObjects(picks[0][@"thumbId"], @31);
+	XCTAssertEqualObjects(picks[1][@"thumbId"], @40);
+
+	NSString *emoji = TGStickerPhoto(picks[0], @[@1, @2, @3, @4]);
+	XCTAssertTrue(TGIsStickerPhoto(emoji));
+	XCTAssertFalse(TGIsStickerPhoto(@"/tmp/a.jpg"));
+	NSDictionary *sticker = TGInputChatPhoto(emoji)[@"sticker"];
+	XCTAssertEqualObjects(sticker[@"type"][@"custom_emoji_id"], @5368324170671202286LL);
+	XCTAssertEqualObjects(sticker[@"background_fill"][@"colors"], (@[@1, @2, @3, @4]));
+
+	sticker = TGInputChatPhoto(TGStickerPhoto(picks[1], @[@255, @16]))[@"sticker"];
+	XCTAssertEqualObjects(sticker[@"type"][@"sticker_id"], @9007199254740993LL);
+	XCTAssertEqualObjects(sticker[@"background_fill"][@"bottom_color"], @16);
+	sticker = TGInputChatPhoto(TGStickerPhoto(picks[1], @[@255]))[@"sticker"];
+	XCTAssertEqualObjects(sticker[@"background_fill"][@"@type"], @"backgroundFillSolid");
+}
+
+#pragma mark - chat automation
+
+- (void)testAutomationKeepsWhatThePageDoesNotShow {
+	NSDictionary *bot = @{@"@type" : @"businessConnectedBot", @"bot_user_id" : @7,
+		@"recipients" : @{@"chat_ids" : @[@1], @"excluded_chat_ids" : @[@2], @"select_contacts" : @YES,
+						  @"exclude_selected" : @YES},
+		@"rights" : @{@"can_reply" : @YES, @"can_new_thing" : @YES}};
+	NSDictionary *next = TGAutomationChanged(bot, @"rights", @"can_edit_bio", @YES);
+	XCTAssertEqualObjects(next[@"rights"][@"can_new_thing"], @YES);
+	XCTAssertEqualObjects(next[@"rights"][@"can_edit_bio"], @YES);
+	XCTAssertEqualObjects(next[@"recipients"], bot[@"recipients"]);
+	XCTAssertNil(bot[@"rights"][@"can_edit_bio"]);
+	XCTAssertEqual(TGAutomationRightsOn(next, TGAutomationRights()[1][@"rows"]), 1);
+
+	// What was left out must not become what the bot alone may see.
+	next = TGAutomationWithExclude(bot, NO);
+	XCTAssertEqualObjects(next[@"recipients"][@"chat_ids"], @[]);
+	XCTAssertEqualObjects(next[@"recipients"][@"select_contacts"], @NO);
+	XCTAssertEqualObjects(next[@"bot_user_id"], @7);
+}
+
+- (void)testAutomationStartsWithRepliesAlone {
+	NSDictionary *rights = TGAutomationDefault()[@"rights"];
+	NSInteger on = 0;
+	for (NSString *key in rights)
+		if (![key isEqualToString:@"@type"] && [rights[key] boolValue])
+			on++;
+	XCTAssertEqual(on, 1);
+	XCTAssertEqual(rights.count, (NSUInteger)15);   // fourteen rights and the type
+	XCTAssertNotNil(TGAutomationWarning(@"can_transfer_stars"));
+	XCTAssertNil(TGAutomationWarning(@"can_reply"));
+}
+
+- (void)testUsernameFromWhatWasPasted {
+	XCTAssertEqualObjects(TGUsernameFromText(@" @HelpBot "), @"HelpBot");
+	XCTAssertEqualObjects(TGUsernameFromText(@"https://t.me/help_bot?start=x"), @"help_bot");
+	XCTAssertEqualObjects(TGUsernameFromText(@"T.me/help_bot/"), @"help_bot");
+	XCTAssertEqualObjects(TGUsernameFromText(@"@gif"), @"gif");
+	XCTAssertNil(TGUsernameFromText(@"ab"));
+	XCTAssertNil(TGUsernameFromText(@"help bot"));
+	XCTAssertNil(TGUsernameFromText(nil));
 }
 
 @end

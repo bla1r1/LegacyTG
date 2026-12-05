@@ -14,6 +14,9 @@ extern NSString *const TGChatReadOutboxChangedNotification;
 /// send store is the only one that needs it; a chat already sees the message
 /// through onMessage.
 extern NSString *const TGMessageSendStateChangedNotification;
+/// Some of a file has gone up. userInfo carries "fileId", "file", "fraction"
+/// and, when TDLib says what it is sending, its "name" on disk.
+extern NSString *const TGFileUploadProgressNotification;
 /// The chat list or the folders changed. onChatsChanged belongs to the chat
 /// list; any other screen listens here instead of taking that block over.
 extern NSString *const TGChatsChangedNotification;

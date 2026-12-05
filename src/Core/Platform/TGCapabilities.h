@@ -21,10 +21,6 @@
 /// Physical memory in megabytes.
 + (NSUInteger)memoryMB;
 
-/// A modern web view, which mini apps and payment pages need. WKWebView
-/// arrived in iOS 8, and its JavaScript is only usable from about iOS 9.
-+ (BOOL)canRunWebApps;
-
 /// One TDLib client runs at a time, so a second account costs disk, not memory.
 + (BOOL)canHoldMultipleAccounts;
 

@@ -18,6 +18,7 @@ static const NSInteger kPhotoGridColumns = 3;
 
 @interface TGProfilePhotosViewController ()
 @property (nonatomic, assign) int64_t userId;
+@property (nonatomic, assign) int64_t chatId;
 @property (nonatomic, strong) NSArray *photos;   // @{"photoId", "fileId"}
 @property (nonatomic, strong) NSMutableDictionary *images;
 @property (nonatomic, strong) NSMutableSet *requested;
@@ -25,9 +26,10 @@ static const NSInteger kPhotoGridColumns = 3;
 
 @implementation TGProfilePhotosViewController
 
-- (instancetype)initWithUserId:(int64_t)userId {
+- (instancetype)initWithUserId:(int64_t)userId chatId:(int64_t)chatId {
 	if ((self = [super init])){
 		_userId = userId;
+		_chatId = chatId;
 		_photos = @[];
 		_images = [NSMutableDictionary dictionary];
 		_requested = [NSMutableSet set];
@@ -41,6 +43,12 @@ static const NSInteger kPhotoGridColumns = 3;
 	self.title = TGLocalized(@"Profile Photos");
 	[self applyTheme];
 	[self refresh];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refresh)
+			name:TGProfilePhotosChangedNotification object:nil];
+}
+
+- (void)dealloc {
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)applyTheme {
@@ -56,18 +64,21 @@ static const NSInteger kPhotoGridColumns = 3;
 
 - (void)refresh {
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] userProfilePhotos:self.userId completion:^(NSArray *photos){
+	[self showLoading];
+	[[TGProfileStore shared] photosOfUser:self.userId chat:self.chatId
+							   completion:^(NSArray *photos){
 		TGProfilePhotosViewController *me = weakSelf;
 		if (!me)
 			return;
+		[me hideEmpty];
+		me.emptySubtitle = photos ? @"No Photos" : @"An error occurred.";
 		me.photos = photos ?: @[];
 		[me rebuildSections];
 	}];
 }
 
 - (BOOL)isOwnProfile {
-	return !self.userId ||
-			self.userId == [[TGProfileStore shared].me[@"id"] longLongValue];
+	return self.userId && self.userId == [[TGProfileStore shared].me[@"id"] longLongValue];
 }
 
 - (NSString *)dateTextForPhoto:(NSDictionary *)photo {
@@ -107,7 +118,6 @@ static const NSInteger kPhotoGridColumns = 3;
 - (void)rebuildSections {
 	if (!self.photos.count){
 		// R8: the empty state in the middle of the page.
-		self.emptySubtitle = @"No Photos";
 		self.sections = @[];
 		[self reloadRows];
 		return;
@@ -141,7 +151,7 @@ static const NSInteger kPhotoGridColumns = 3;
 		if (!me)
 			return;
 		// A tap had no handler at all: the grid was the end of the road.
-		[TGMediaViewer presentItems:TGProfilePhotoViewerItems(me.photos, me.userId)
+		[TGMediaViewer presentItems:TGProfilePhotoViewerItems(me.photos, me.userId, [me isOwnProfile])
 							startAt:index inChat:0];
 	});
 	self.sections = @[TGSection(nil, nil, rows)];

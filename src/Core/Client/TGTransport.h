@@ -43,6 +43,10 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 /// Marks the receive loop finished when TDLib reports authorization closed.
 - (void)markClosed;
 
+/// Ends the receive loop and waits up to `seconds` for its thread to leave
+/// TDLib. NO when it is still inside.
+- (BOOL)stopReceivingWithin:(NSTimeInterval)seconds;
+
 /// Trims internal TDLib memory (e.g. SQLite page caches) under memory pressure or background.
 - (void)trimMemory;
 
@@ -62,3 +66,7 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 #endif
 
 @end
+
+/// YES when libtdjson.dylib was built from the bridge layout this app was.
+/// Mismatched ids or structs read one TDLib object as another and crash.
+FOUNDATION_EXPORT BOOL TGNativeLayoutMatches(uint32_t dylibHash);

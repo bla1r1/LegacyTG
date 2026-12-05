@@ -1,3 +1,5 @@
+#import "TGFileRow.h"
+#import "TGDownloadStore.h"
 #import "TGPerf.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
@@ -554,13 +556,33 @@
 	[self downloadAndPresentDocument:m fromCell:cell];
 }
 
+/// As official: the first tap fetches the file, a tap while it is on its way
+/// stops it, and only a tap on a file that is here opens it.
 - (void)downloadAndPresentDocument:(NSDictionary *)doc fromCell:(UITableViewCell *)cell {
 	NSNumber *docId = doc[@"docId"];
 	if (![docId isKindOfClass:NSNumber.class] || docId.longLongValue <= 0)
 		return;
+	NSInteger fileId = docId.integerValue;
+
+	if (self.fileFractions[docId]){
+		[self.fileFractions removeObjectForKey:docId];
+		[[TGMessageStore shared] cancelDownloadOfFile:fileId onlyIfPending:NO];
+		[self refreshRowsOfFile:fileId];
+		return;
+	}
+
+	if (![doc[@"docReady"] boolValue] && ![self.filesReady containsObject:docId]){
+		if (!self.fileFractions)
+			self.fileFractions = [NSMutableDictionary dictionary];
+		self.fileFractions[docId] = @0;
+		[self watchFileProgress];
+		[self fetchFileOfRow:docId];
+		[self refreshRowsOfFile:fileId];
+		return;
+	}
 
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] downloadFile:docId.integerValue priority:TGDownloadPriorityOnScreen completion:^(NSString *path){
+	[[TGMessageStore shared] downloadFile:fileId priority:TGDownloadPriorityOnScreen completion:^(NSString *path){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			TGChatViewController *me = weakSelf;
 			if (!me || !path.length)
@@ -571,10 +593,70 @@
 			if (![me.docInteractionController presentPreviewAnimated:YES]) {
 				UIView *source = cell ?: me.view;
 				CGRect rect = cell ? cell.bounds : CGRectMake(TGHalf(me.view.bounds.size.width), TGHalf(me.view.bounds.size.height), TGMetricHairline, TGMetricHairline);
-				[me.docInteractionController presentOpenInMenuFromRect:rect inView:source animated:YES];
+				// No app here takes the type (an .ipa): the share sheet still sends it on.
+				if (![me.docInteractionController presentOpenInMenuFromRect:rect inView:source animated:YES])
+					[TGPresent shareItems:@[url] from:me sourceView:source];
 			}
 		});
 	}];
+}
+
+- (void)fetchFileOfRow:(NSNumber *)docId {
+	__weak typeof(self) weakSelf = self;
+	NSDate *asked = [NSDate date];
+	[[TGMessageStore shared] downloadFile:docId.integerValue priority:TGDownloadPriorityOnScreen
+							   completion:^(NSString *path){
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGChatViewController *me = weakSelf;
+			if (!me.fileFractions[docId])
+				return;
+			// The store answers nil when its wait runs out while a large file
+			// is still arriving; an earlier nil is Telegram's refusal.
+			if (!path.length && -asked.timeIntervalSinceNow >= TGFileWaiterTimeoutSeconds - 1){
+				[me fetchFileOfRow:docId];
+				return;
+			}
+			[me.fileFractions removeObjectForKey:docId];
+			if (path.length){
+				if (!me.filesReady)
+					me.filesReady = [NSMutableSet set];
+				[me.filesReady addObject:docId];
+			}
+			[me refreshRowsOfFile:docId.integerValue];
+		});
+	}];
+}
+
+- (void)watchFileProgress {
+	__weak typeof(self) weakSelf = self;
+	[TGMessageStore shared].onFileProgress = ^(NSInteger fileId, float progress){
+		TGChatViewController *me = weakSelf;
+		[me showDownloadHUDProgress:progress ofFile:fileId];
+		if (!me.fileFractions[@(fileId)])
+			return;
+		me.fileFractions[@(fileId)] = @(progress);
+		[me refreshRowsOfFile:fileId];
+	};
+}
+
+/// Only the rows on screen, and only their state: reloading the row would
+/// rebuild the bubble ten times a second.
+- (void)refreshRowsOfFile:(NSInteger)fileId {
+	for (TGBubbleCell *cell in self.table.visibleCells){
+		if (![cell isKindOfClass:TGBubbleCell.class])
+			continue;
+		for (UIView *view in cell.bubble.subviews)
+			if ([view isKindOfClass:TGFileRow.class] && ((TGFileRow *)view).fileId == fileId)
+				[self showFileStateInRow:(TGFileRow *)view
+						ready:[self.filesReady containsObject:@(fileId)] sending:NO];
+	}
+}
+
+- (void)showFileStateInRow:(TGFileRow *)row ready:(BOOL)ready sending:(BOOL)sending {
+	NSNumber *fraction = self.fileFractions[@(row.fileId)];
+	ready = ready || [self.filesReady containsObject:@(row.fileId)];
+	[row showState:(sending || fraction) ? TGFileDiscLoading : ready ? TGFileDiscReady : TGFileDiscRemote
+		  progress:fraction.floatValue];
 }
 
 

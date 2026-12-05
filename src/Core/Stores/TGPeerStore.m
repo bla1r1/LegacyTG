@@ -132,24 +132,26 @@ static NSString *TGPeerAvatarDiskDirectory(void) {
 					(unsigned long)slot]];
 }
 
-static NSString *TGPeerAvatarDiskPath(int64_t peerId, CGFloat side) {
+/// The file id is in the name: a new picture is a new file, so one changed
+/// while the app was closed is never read back from the old one.
+static NSString *TGPeerAvatarDiskPath(int64_t peerId, CGFloat side, NSInteger fileId) {
 	return [TGPeerAvatarDiskDirectory() stringByAppendingPathComponent:
-			[NSString stringWithFormat:@"%lld_%ld.png",
-					(long long)peerId, (long)lround(side)]];
+			[NSString stringWithFormat:@"%lld_%ld_%ld.png",
+					(long long)peerId, (long)lround(side), (long)fileId]];
 }
 
-static UIImage *TGPeerAvatarLoadFromDisk(int64_t peerId, CGFloat side) {
-	if (!peerId || side <= 0)
+static UIImage *TGPeerAvatarLoadFromDisk(int64_t peerId, CGFloat side, NSInteger fileId) {
+	if (!peerId || side <= 0 || fileId <= 0)
 		return nil;
-	NSString *path = TGPeerAvatarDiskPath(peerId, side);
+	NSString *path = TGPeerAvatarDiskPath(peerId, side, fileId);
 	NSData *data = [NSData dataWithContentsOfFile:path];
 	if (!data.length)
 		return nil;
 	return [UIImage imageWithData:data scale:[UIScreen mainScreen].scale];
 }
 
-static void TGPeerAvatarSaveToDisk(UIImage *image, int64_t peerId, CGFloat side) {
-	if (!image || !peerId || side <= 0)
+static void TGPeerAvatarSaveToDisk(UIImage *image, int64_t peerId, CGFloat side, NSInteger fileId) {
+	if (!image || !peerId || side <= 0 || fileId <= 0)
 		return;
 	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND, 0), ^{
 		NSData *png = UIImagePNGRepresentation(image);
@@ -158,7 +160,7 @@ static void TGPeerAvatarSaveToDisk(UIImage *image, int64_t peerId, CGFloat side)
 		NSString *dir = TGPeerAvatarDiskDirectory();
 		[[NSFileManager defaultManager] createDirectoryAtPath:dir
 				withIntermediateDirectories:YES attributes:nil error:NULL];
-		[png writeToFile:TGPeerAvatarDiskPath(peerId, side) atomically:YES];
+		[png writeToFile:TGPeerAvatarDiskPath(peerId, side, fileId) atomically:YES];
 	});
 }
 #endif
@@ -334,6 +336,7 @@ static TGPeer *TGPeerFromRecords(NSDictionary *user, NSDictionary *chat,
 @interface TGPeerAvatarRequest : NSObject
 @property (nonatomic, assign) int64_t peerId;
 @property (nonatomic, assign) CGFloat side;
+@property (nonatomic, assign) NSInteger fileId;
 @property (nonatomic, copy) void (^completion)(UIImage *);
 @end
 
@@ -357,6 +360,7 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 	NSMutableDictionary *_downloadWaiters;   // file id -> request array
 	NSMutableSet *_changedPeers;
 	NSMutableDictionary *_memberCounts;
+	NSMutableDictionary *_sidesAsked;        // peer id -> sides drawn
 	BOOL _flushScheduled;
 }
 
@@ -385,6 +389,7 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 	_downloadWaiters = [NSMutableDictionary dictionary];
 	_changedPeers = [NSMutableSet set];
 	_memberCounts = [NSMutableDictionary dictionary];
+	_sidesAsked = [NSMutableDictionary dictionary];
 
 	// A decoded picture is a convenience, never the only copy.
 	__weak typeof(self) weakSelf = self;
@@ -405,10 +410,30 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 					usingBlock:^(NSNotification *note) {
 		TGPeerStore *me = weakSelf;
 		TGClient *client = [TGClient shared];
-		for (NSDictionary *chat in client.chats)
-			[me notePeerChanged:[chat[@"id"] longLongValue]];
-		for (NSDictionary *chat in client.archivedChats)
-			[me notePeerChanged:[chat[@"id"] longLongValue]];
+		for (NSArray *list in @[client.chats ?: @[], client.archivedChats ?: @[]])
+			for (NSDictionary *chat in list){
+				// The list rows are wrappers without the photo, and a private
+				// chat's photo sits on the user: ask the way a load does. Only a
+				// different picture drops the old one here; a removed one comes
+				// with updateUser below.
+				// ponytail: a group's removed photo stays until the next launch.
+				NSNumber *now = [client peerPhotoFileIdForId:[chat[@"id"] longLongValue]];
+				if (now.integerValue > 0)
+					[me photo:now ofPeer:chat[@"id"]];
+				[me notePeerChanged:[chat[@"id"] longLongValue]];
+			}
+	}];
+	// A person's new or removed picture: updateUser, for people who sit in
+	// no loaded chat (ourselves in Settings, a group member).
+	[[NSNotificationCenter defaultCenter]
+			addObserverForName:TGFullInfoChangedNotification
+						object:nil queue:[NSOperationQueue mainQueue]
+					usingBlock:^(NSNotification *note) {
+		if (![note.userInfo[@"kind"] isEqual:@"user"])
+			return;
+		NSNumber *peer = note.userInfo[@"id"];
+		[weakSelf photo:[[TGClient shared] photoFileIdForUserId:peer.longLongValue] ofPeer:peer];
+		[weakSelf notePeerChanged:peer.longLongValue];
 	}];
 	[[NSNotificationCenter defaultCenter]
 			addObserverForName:TGUserStatusChangedNotification
@@ -474,6 +499,33 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 
 #pragma mark - avatar cache
 
+/// The pictures are kept by peer, not by file, so a new or removed photo has
+/// to drop them here; before, the old face stayed in memory and on disk until
+/// the caches were cleared. Only a peer already looked up is compared.
+- (void)noteSide:(CGFloat)side ofPeer:(int64_t)peerId {
+	NSMutableSet *sides = _sidesAsked[@(peerId)];
+	if (!sides)
+		_sidesAsked[@(peerId)] = sides = [NSMutableSet set];
+	[sides addObject:@(side)];
+}
+
+- (void)photo:(NSNumber *)fileId ofPeer:(NSNumber *)peer {
+	NSNumber *known = _photoFileIds[peer];
+	if (!known || !peer)
+		return;
+	if (fileId.integerValue > 0 && [known isEqual:fileId])
+		return;
+	[_photoFileIds removeObjectForKey:peer];
+	int64_t peerId = peer.longLongValue;
+	for (NSNumber *side in [_sidesAsked[peer] copy] ?: @[]){
+		[_photos removeObjectForKey:[self cacheKeyForPeer:peerId side:side.floatValue]];
+#if TARGET_OS_IPHONE
+		[[NSFileManager defaultManager] removeItemAtPath:
+				TGPeerAvatarDiskPath(peerId, side.floatValue, known.integerValue) error:NULL];
+#endif
+	}
+}
+
 - (NSString *)cacheKeyForPeer:(int64_t)peerId side:(CGFloat)side {
 	return [NSString stringWithFormat:@"%lld:%ld", (long long)peerId,
 			(long)lround(side)];
@@ -488,9 +540,13 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 		return cached;
 #if TARGET_OS_IPHONE
 	if (!TGPeerStoreAvatarLoader) {
-		UIImage *disk = TGPeerAvatarLoadFromDisk(peerId, side);
+		TGClient *client = [TGClient shared];
+		NSNumber *fileId = [client peerPhotoFileIdForId:peerId];
+		UIImage *disk = TGPeerAvatarLoadFromDisk(peerId, side, fileId.integerValue);
 		if (disk) {
 			[_photos setObject:disk forKey:key];
+			_photoFileIds[@(peerId)] = fileId;
+			[self noteSide:side ofPeer:peerId];
 			return disk;
 		}
 	}
@@ -511,14 +567,20 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 		return;
 	}
 
+	[self noteSide:side ofPeer:peerId];
+
 	TGPeerAvatarRequest *request = [[TGPeerAvatarRequest alloc] init];
 	request.peerId = peerId;
 	request.side = side;
 	request.completion = completion;
 
 	NSNumber *key = @(peerId);
-	NSNumber *known = _photoFileIds[key];
-	if (known){
+	// What updateNewChat or updateUser already told us needs no round trip.
+	// The list asks before those land at launch; that first getChat could go
+	// unanswered, and every later row waited behind it with no picture.
+	NSNumber *known = _photoFileIds[key] ?: [[TGClient shared] peerPhotoFileIdForId:peerId];
+	if ([known isKindOfClass:NSNumber.class] && known.integerValue > 0){
+		_photoFileIds[key] = known;
 		[self requestFile:known forRequest:request];
 		return;
 	}
@@ -554,6 +616,7 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 		if (request.completion) request.completion(nil);
 		return;
 	}
+	request.fileId = fileId.integerValue;
 	UIImage *cached = [self cachedAvatarForPeer:request.peerId side:request.side];
 	if (cached){
 		if (request.completion) request.completion(cached);
@@ -630,7 +693,7 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 				[self cacheKeyForPeer:request.peerId side:request.side]];
 #if TARGET_OS_IPHONE
 		if (!TGPeerStoreAvatarLoader)
-			TGPeerAvatarSaveToDisk(image, request.peerId, request.side);
+			TGPeerAvatarSaveToDisk(image, request.peerId, request.side, request.fileId);
 #endif
 	}
 	if (request.completion)
@@ -643,6 +706,7 @@ static void (^TGPeerStoreAvatarLoader)(NSInteger fileId,
 	[_lookupWaiters removeAllObjects];
 	[_downloadWaiters removeAllObjects];
 	[_memberCounts removeAllObjects];
+	[_sidesAsked removeAllObjects];
 	[_changedPeers removeAllObjects];
 }
 

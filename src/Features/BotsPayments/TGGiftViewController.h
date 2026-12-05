@@ -10,7 +10,10 @@
 /// limit, and Value only when the gift carries both an amount and a currency
 /// (official GiftViewScreen's unique table, after our Date).
 static inline NSArray *TGGiftDetailRowTitles(NSDictionary *gift) {
-	NSMutableArray *titles = [NSMutableArray arrayWithObject:TGLocalized(@"Date")];
+	NSMutableArray *titles = [NSMutableArray array];
+	// A gift opened by its name, off an emoji status, was not received here.
+	if (!gift[@"date"] || [gift[@"date"] longLongValue] > 0)
+		[titles addObject:TGLocalized(@"Date")];
 	if ([gift[@"isCollectible"] boolValue]){
 		if ([gift[@"ownerUserId"] longLongValue] || [gift[@"ownerChatId"] longLongValue] ||
 				[gift[@"ownerName"] length])

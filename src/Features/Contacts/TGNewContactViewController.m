@@ -18,6 +18,7 @@
 #import "TGIcons.h"
 #import "TGRows.h"
 #import "TGBarItem.h"
+#import "TGPresent.h"
 
 @interface TGNewContactViewController ()
 @property (nonatomic, copy) NSString *firstText;
@@ -121,9 +122,10 @@
 	resolve[TGRowTitleColour] = [[TGTheme shared] secondaryTextColour];
 	self.resolveRow = resolve;
 
-	NSMutableArray *sections = [NSMutableArray arrayWithObjects:
-		TGSection(nil, nil, @[first, last]),
-		TGSection(nil, nil, @[country, phone, resolve]), nil];
+	// Somebody Telegram already knows is added by id; their number is theirs.
+	NSMutableArray *sections = [@[TGSection(nil, nil, @[first, last])] mutableCopy];
+	if (!self.userId)
+		[sections addObject:TGSection(nil, nil, @[country, phone, resolve])];
 	if (!self.userId) {
 		NSDictionary *qrRow = TGTapRow(TGLocalized(@"Scan QR Code"), nil, ^{
 			TGQRViewController *qr = [[TGQRViewController alloc] init];
@@ -146,15 +148,15 @@
 	[self updateDoneState];
 	[self.tableView reloadData];
 
-	[self focusFieldWithIdentifier:self.firstText.length ? @"phone" : @"first"];
+	[self focusFieldWithIdentifier:(self.firstText.length && !self.userId) ? @"phone" : @"first"];
 }
 
 - (void)closeTapped {
-	[self dismissViewControllerAnimated:YES completion:nil];
+	[TGPresent dismissModal:self];
 }
 
 - (NSString *)phoneDigits {
-	NSString *phone = TGStripPhoneFormatting(self.phoneText ?: @"");
+	NSString *phone = TGStripPhoneFormatting(self.userId ? (self.phone ?: @"") : (self.phoneText ?: @""));
 	return [phone stringByReplacingOccurrencesOfString:@"\\D" withString:@""
 			options:NSRegularExpressionSearch
 			range:NSMakeRange(0, phone.length)];
@@ -163,7 +165,7 @@
 /// Telegram keeps Done inactive until there is a name and a number it could
 /// dial; a disabled button says that without nagging in a sheet.
 - (void)updateDoneState {
-	BOOL ready = self.firstText.length > 0 && [self phoneDigits].length >= 5;
+	BOOL ready = self.firstText.length > 0 && (self.userId || [self phoneDigits].length >= 5);
 	self.doneItem.enabled = ready && !self.saving;
 }
 
@@ -272,9 +274,9 @@
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	NSString *last  = [self.lastText stringByTrimmingCharactersInSet:
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	NSString *phone = TGStripPhoneFormatting(self.phoneText ?: @"");
+	NSString *phone = TGStripPhoneFormatting(self.userId ? (self.phone ?: @"") : (self.phoneText ?: @""));
 
-	if (!first.length || [self phoneDigits].length < 5){
+	if (!first.length || (!self.userId && [self phoneDigits].length < 5)){
 		[TGAlertSheet showMessage:@"An error occurred."
 							title:@"New Contact" inView:self.view];
 		return;
@@ -304,14 +306,13 @@
 			[me.navigationController popViewControllerAnimated:YES];
 	};
 
-	// Editing an existing contact: addContact updates the name and number for
-	// the user id the profile already knows. Importing by phone would create a
-	// second contact instead.
+	// Importing by phone would need a number, and could make a second contact.
 	if (self.userId){
 		[[TGContactsStore shared] addContactWithUserId:self.userId
 									  firstName:first
 									   lastName:last
 										  phone:phone
+									 note:nil
 									 sharePhone:self.sharePhone
 									 completion:^(BOOL ok){
 			finish(ok, self.userId);
@@ -337,6 +338,7 @@
 									  firstName:first
 									   lastName:last
 										  phone:phone
+									 note:nil
 									 sharePhone:me.sharePhone
 									 completion:^(BOOL ok){
 			finish(ok, userId);

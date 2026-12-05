@@ -10,8 +10,6 @@ static const CGFloat kAvatarSide      = TGMetricGroupAvatarSide;   // sender ava
 static const CGFloat kPadV            = TGMetricBubblePadV;
 static const CGFloat kImageMax        = TGMetricImageMax;
 static const CGFloat kSendSide        = TGMetricSendSide;   // the round send button
-static const CGFloat kFileTile        = TGMetricFileTile;
-static const CGFloat kFileDisc        = TGMetricFileDisc;
 static const CGFloat kTrackArt        = TGMetricTrackArt;   // album cover on a track bubble
 static const CGFloat kTrackDisc       = TGMetricTrackDisc;   // the play arrow over it
 static const CGFloat kTrackRow        = TGMetricTrackRow;   // the whole bubble, which is fixed
@@ -110,6 +108,10 @@ CGFloat TGInlineStampY(CGRect bodyFrame);
 @property (nonatomic, assign) CGRect bodyFrame;
 @property (nonatomic, assign) CGRect senderAvatarFrame;
 @property (nonatomic, assign) CGRect senderFrame;
+/// The sender's group tag at the end of the name line; empty without one.
+@property (nonatomic, assign) CGRect senderTagFrame;
+@property (nonatomic, copy) NSString *senderTag;
+@property (nonatomic, copy) NSString *senderTagRole;
 @property (nonatomic, assign) CGRect tailFrame;
 @property (nonatomic, assign) CGRect quoteBarFrame;
 @property (nonatomic, assign) CGRect quoteAuthorFrame;

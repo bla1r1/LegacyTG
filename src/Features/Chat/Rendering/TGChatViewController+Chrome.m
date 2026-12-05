@@ -436,10 +436,9 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 						title:@"Report" action:@"Report" destructive:NO
 					   inView:self.view
 					onConfirm:^{
-		[[TGMessageStore shared] reportChat:weakSelf.chatId
-							   optionId:nil
-								  text:@""
-							completion:^(NSString *title, NSArray *options, BOOL done){
+		[[TGMessageStore shared] reportChat:weakSelf.chatId messageIds:nil optionId:nil text:@""
+							completion:^(NSDictionary *first, NSString *error){
+			NSArray *options = first[@"options"];
 			TGChatViewController *me = weakSelf;
 			if (!me)
 				return;
@@ -461,9 +460,9 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 									title:@"Report" inView:me.view];
 				return;
 			}
-			[[TGMessageStore shared] reportChat:me.chatId optionId:spamOption text:@""
-							   completion:^(NSString *t, NSArray *o, BOOL d){
-				if (d && weakSelf)
+			[[TGMessageStore shared] reportChat:me.chatId messageIds:nil optionId:spamOption text:@""
+							   completion:^(NSDictionary *step, NSString *refused){
+				if ([step[@"state"] isEqualToString:@"ok"] && weakSelf)
 					[weakSelf actionBarClosed];
 			}];
 		}];

@@ -138,10 +138,17 @@ NSDictionary *TGAuditReportResult(NSDictionary *result) {
 	return out;
 }
 
-/// The nested themeParameters a Web App call requires. This client has no
-/// in-app browser, so the colours are only the record Telegram stores with
-/// the request; black is TDLib's zero.
+static NSDictionary *gWebAppTheme;
+
+void TGAuditSetWebAppTheme(NSDictionary *theme) {
+	gWebAppTheme = [theme copy];
+}
+
+/// The nested themeParameters a Web App call requires: the colours of the
+/// app's theme, which the launcher leaves here before it asks for an address.
 NSDictionary *TGAuditWebAppTheme(void) {
+	if (gWebAppTheme)
+		return gWebAppTheme;
 	return @{@"@type" : @"themeParameters",
 			 @"background_color" : @((int32_t)0xff000000),
 			 @"secondary_background_color" : @((int32_t)0xff1c1c1c),

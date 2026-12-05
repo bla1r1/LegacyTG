@@ -475,14 +475,14 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	// sticker's favourite toggle before the verbs. An ordinary incoming chat
 	// message has neither, so the author row is not a property of "not mine".
 	if (context.canViewAuthor)
-		add(TGLocalized(@"Author"), @"Author", @"select", NO);
+		add(TGLocalized(@"Author"), @"Author", @"contacts", NO);
 	if (context.canAddToFavorites || sticker)
-		add(TGLocalized(@"Add to Favorites"), @"Add to Favourites", @"pin", NO);
+		add(TGLocalized(@"Add to Favorites"), @"Add to Favourites", @"star", NO);
 
 	// A failure is the only thing worth doing first: nothing else can run on
 	// a message Telegram never took.
 	if (failed)
-		add(TGLocalized(@"Retry"), @"Retry", @"reply", NO);
+		add(TGLocalized(@"Retry"), @"Retry", @"reload", NO);
 
 	if (context.canReply && !failed && !service)
 		add(TGLocalized(@"Reply"), @"Reply", @"reply", NO);
@@ -492,7 +492,7 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 		NSInteger replies = [message[@"replyCount"] integerValue];
 		add(replies > 0 ? TGLocalizedPluralValue(@"View %@ Reply", @"View %@ Replies",
 						[NSString stringWithFormat:@"%ld", (long)replies], replies)
-				: TGLocalized(@"View Thread"), @"View Thread", @"reply", NO);
+				: TGLocalized(@"View Thread"), @"View Thread", @"comments", NO);
 	}
 
 	// Copy and Translate are text actions. A voice note, a sticker or a bare
@@ -501,19 +501,19 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	if (bodyText && saveable && (!context.hasProperties || context.canCopy))
 		add(TGLocalized(@"Copy"), @"Copy", @"copy", NO);
 	if (bodyText && [text rangeOfString:@"#"].location != NSNotFound)
-		add(TGLocalized(@"Search by Hashtag"), @"Search by Hashtag", @"data", NO);
+		add(TGLocalized(@"Search by Hashtag"), @"Search by Hashtag", @"search", NO);
 	if (bodyText && context.canTranslate)
-		add(TGLocalized(@"Translate"), @"Translate", @"edit", NO);
+		add(TGLocalized(@"Translate"), @"Translate", @"language", NO);
 	if (bodyText && [message[@"summaryLanguageCode"] isKindOfClass:NSString.class] &&
 		[message[@"summaryLanguageCode"] length] > 0)
-		add(TGLocalized(@"Summarize"), @"Summarize", @"edit", NO);
+		add(TGLocalized(@"Summarize"), @"Summarize", @"topics", NO);
 
 	// The discussion row sits where official puts View Replies: after the
 	// text/media verbs, before Edit.
 	if ([message[@"canComment"] boolValue]) {
 		NSInteger count = [message[@"replyCount"] integerValue];
 		add(count <= 0 ? TGLocalized(@"Leave a Comment") : TGLocalized(@"Replies"),
-				@"Show 1 Reply", @"reply", NO);
+				@"Show 1 Reply", @"comments", NO);
 	}
 
 	BOOL documentWithCaption = [message[@"kind"] isEqualToString:@"messageDocument"];
@@ -531,7 +531,7 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	// the edit; somebody else's photo never offers it.
 	if ((context.hasProperties ? context.canEditMedia : context.mine && context.canEdit) &&
 			!failed && !sticker && [message[@"photoId"] isKindOfClass:NSNumber.class])
-		add(TGLocalized(@"Replace Photo"), @"Replace Photo", @"react", NO);
+		add(TGLocalized(@"Replace Photo"), @"Replace Photo", @"gallery", NO);
 
 	// Pin, poll and link rows follow Edit in official, before Forward.
 	if (context.canPin && !service && !failed) {
@@ -540,10 +540,10 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 				pinned ? @"Unpin" : @"Pin", pinned ? @"unpin" : @"pin", NO);
 	}
 	if (context.mine && pollOptions.count && ![message[@"pollClosed"] boolValue])
-		add(TGLocalized(@"Stop Poll"), @"Stop Poll", @"select", NO);
+		add(TGLocalized(@"Stop Poll"), @"Stop Poll", @"block", NO);
 	if (TGPollCanRetract([message[@"poll"] isKindOfClass:NSDictionary.class]
 			? message[@"poll"] : nil))
-		add(TGLocalized(@"Retract Vote"), @"Retract Vote", @"select", NO);
+		add(TGLocalized(@"Retract Vote"), @"Retract Vote", @"undo", NO);
 	if (pollOptions.count){
 		if ([message[@"pollClosed"] boolValue] ||
 				[message[@"pollVoters"] boolValue]){
@@ -556,7 +556,7 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 					@"PollVoters", @"select", NO);
 		}
 		if ([message[@"pollStats"] boolValue])
-			add(TGLocalized(@"Poll Stats"), @"Poll Statistics", @"data", NO);
+			add(TGLocalized(@"Poll Stats"), @"Poll Statistics", @"poll", NO);
 		// TDLib's can_add_option decides, not authorship: anyone may add to a
 		// poll with open answers.
 		if (TGPollCanAddOption([message[@"poll"] isKindOfClass:NSDictionary.class]
@@ -571,12 +571,12 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	// chat has already filtered that into isChannel/channelPost.
 	if (context.isChannel && [message[@"channelPost"] boolValue] && !service &&
 			![message[@"kind"] isEqualToString:@"messageAction"])
-		add(TGLocalized(@"Copy Link"), @"Copy Link", @"copy", NO);
+		add(TGLocalized(@"Copy Link"), @"Copy Link", @"link", NO);
 
 	if (saveable && !service)
 		add(TGLocalized(@"Forward"), @"Forward", @"forward", NO);
 	if (context.canShareInStory && !service)
-		add(TGLocalized(@"Repost to Story"), @"Share to Story", @"story", NO);
+		add(TGLocalized(@"Repost to Story"), @"Share to Story", @"addStory", NO);
 	if (context.canAddOffer && !service)
 		add(TGLocalized(@"Make Offer"), @"Make Offer", @"star", NO);
 	if (context.canBePaid && !service)
@@ -586,16 +586,15 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 
 	// Report and its two siblings share official's Report position.
 	if (context.canReport && !context.mine && !service){
-		add(context.isGroup ? TGLocalized(@"Report Spam") : TGLocalized(@"Report"),
-				@"Report Spam", @"privacy", YES);
+		add(TGLocalized(@"Report"), @"Report", @"report", YES);
 	}
 	NSDictionary *reactionReport = message[@"reactionReport"];
 	if (reactionReport && ![reactionReport isKindOfClass:NSNull.class] &&
 			!context.mine && (!context.hasProperties || context.canReportReactions))
-		add(TGLocalized(@"Report Reaction"), @"Report Reaction", @"privacy", YES);
+		add(TGLocalized(@"Report Reaction"), @"Report Reaction", @"report", YES);
 
 	if (context.canViewStats && !service)
-		add(TGLocalized(@"View Statistics"), @"View Stats", @"data", NO);
+		add(TGLocalized(@"View Statistics"), @"View Stats", @"poll", NO);
 	// Official's fact check sits on broadcast channel posts and is named by
 	// whether one is already there.
 	if (context.isChannel && context.canEditFactCheck && !service &&
@@ -611,10 +610,10 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	if (context.mine && [message[@"kind"] isEqualToString:@"messageLiveLocation"] &&
 			[message[@"liveEditable"] boolValue])
 		add(TGLocalized(@"Stop Sharing Location"), @"Stop Live Location",
-				@"delete", YES);
+				@"location", YES);
 
 	if ([message[@"inlineRows"] count])
-		add(TGLocalized(@"Clear Buttons"), @"Clear Buttons", @"delete", YES);
+		add(TGLocalized(@"Clear Buttons"), @"Clear Buttons", @"broom", YES);
 	if ([message[@"kind"] isEqualToString:@"messageGame"])
 		add(TGLocalized(@"Game Scores"), @"Game Scores", @"star", NO);
 
@@ -645,14 +644,14 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 		add(TGLocalized(@"Click Emoji"), @"Click Emoji", @"react", NO);
 	if ([message[@"kind"] isEqualToString:@"messageLocation"] ||
 			[message[@"kind"] isEqualToString:@"messageLiveLocation"])
-		add(TGLocalized(@"Location"), @"Location", @"data", NO);
+		add(TGLocalized(@"Location"), @"Location", @"location", NO);
 	if ([message[@"kind"] isEqualToString:@"messageVoiceNote"] ||
 			[message[@"kind"] isEqualToString:@"messageVideoNote"])
 		add(TGLocalized(@"Rate Transcription"), @"Rate Transcription",
 				@"react", NO);
 	if ([message[@"kind"] isEqualToString:@"messageVideo"])
 		add(TGLocalized(@"Video Advertisements"), @"Video Advertisements",
-				@"data", NO);
+				@"megaphone", NO);
 #endif
 
 	return rows;

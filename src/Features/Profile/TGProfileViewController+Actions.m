@@ -1,3 +1,4 @@
+#import "TGReportViewController.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGMessageStore.h"
 #import "TGChatParityModel.h"
@@ -20,78 +21,18 @@
 #import "TGProfileViewController+Tier2.h"
 #import "TGSponsoredMessagesViewController.h"
 #import "TGStoryComposerViewController.h"
-#if TG_DEV
-#import "TGDevBotConsoleViewController.h"
-#endif
 #import "TGURLSafety.h"
+#import "TGProfileLogic.h"
 #import "TGAffiliateProgramsViewController.h"
 #import "TGGroupLogic.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGAvatarPicker.h"
 #import "TGLabel.h"
 #import "TGAccountQRViewController.h"
 #import <CoreImage/CoreImage.h>
 
 @implementation TGProfileViewController (Actions)
-
-/// The avatar's tap: other accounts' profiles go straight to the photo
-/// history; the signed-in one asks, because its photo is also something this
-/// app can take back - and the t.me link is a copy away.
-- (void)avatarTapped {
-	BOOL mine = !self.userId
-			|| self.userId == [[TGProfileStore shared].me[@"id"] longLongValue];
-	if (!mine){
-		TGProfilePhotosViewController *photos =
-				[[TGProfilePhotosViewController alloc] initWithUserId:self.userId];
-		photos.hidesBottomBarWhenPushed = YES;
-		[self.navigationController pushViewController:photos animated:YES];
-		return;
-	}
-
-	__weak typeof(self) weakSelf = self;
-	NSMutableArray *choices = [NSMutableArray arrayWithObjects:
-			@"Photos", @"Copy Link", nil];
-	NSString *sheetTitle = self.name.length ? self.name : @"Profile";
-	// The account wears no photo, so there is nothing to take back.
-	if ([TGProfileStore shared].me[@"profile_photo"])
-		[choices addObject:@"Remove Photo"];
-	[TGAlertSheet showChoices:choices
-						title:sheetTitle
-			 destructiveIndex:[choices indexOfObject:@"Remove Photo"]
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		NSString *picked = choices[index];
-		if ([picked isEqualToString:@"Photos"]){
-			TGProfilePhotosViewController *photos =
-					[[TGProfilePhotosViewController alloc] initWithUserId:self.userId];
-			photos.hidesBottomBarWhenPushed = YES;
-			[weakSelf.navigationController pushViewController:photos animated:YES];
-			return;
-		}
-		if ([picked isEqualToString:@"Copy Link"]){
-			[[TGProfileStore shared] myUserLink:^(NSString *link){
-				if (link.length){
-					[UIPasteboard generalPasteboard].string = link;
-					[TGAlertSheet showMessage:@"Link copied." title:nil
-									   inView:weakSelf.view];
-				}
-			}];
-			return;
-		}
-		if ([picked isEqualToString:@"Remove Photo"]){
-			// The photo to drop is the one the account wears now - the first
-			// of the history is what Telegram wears back.
-			[[TGProfileStore shared] userProfilePhotos:self.userId completion:^(NSArray *photos){
-				NSDictionary *first = photos.firstObject;
-				[[TGProfileStore shared] deleteProfilePhoto:
-						[first[@"photoId"] longLongValue] completion:^(BOOL ok){
-					if (ok)
-						[weakSelf buildHeader];
-				}];
-			}];
-		}
-	}];
-}
 
 /// Whose phrase the status line carries: the network state first, then the
 /// resting answer (last seen or member count). B4: a profile opened offline
@@ -101,7 +42,7 @@
 	NSString *network = TGNetworkSubtitleForState(
 			(NSInteger)[TGProfileStore shared].connectionState, nil);
 	NSString *line = network ?: (self.restingStatus ?: @"");
-	if (line.length && ![self.headerView.statusText isEqualToString:line])
+	if (![self.headerView.statusText ?: @"" isEqualToString:line])
 		self.headerView.statusText = line;
 }
 
@@ -139,6 +80,15 @@
 			[self openDirectMessages];
 		else
 			[self messageTapped];
+	} else if ([action isEqualToString:@"voice"]){
+		TGGroupCallViewController *call = [[TGGroupCallViewController alloc]
+				initWithChatId:self.chatId groupCallId:self.videoChatId];
+		call.hidesBottomBarWhenPushed = YES;
+		[TGPresent openController:call from:self];
+	} else if ([action isEqualToString:@"discuss"]){
+		NSString *group = [[TGMessageStore shared] titleForChat:self.linkedChatId];
+		[self openChat:self.linkedChatId title:(group.length ? group : TGLocalized(@"Discussion"))
+			   message:0];
 	} else if ([action isEqualToString:@"leave"]){
 		[self leaveChatTapped];
 	} else if ([action isEqualToString:@"add"]){
@@ -167,6 +117,7 @@
 			? [[words subarrayWithRange:NSMakeRange(1, words.count - 1)]
 					componentsJoinedByString:@" "] : @"";
 	contact.phone = self.phoneNumber ?: @"";
+	contact.userId = self.userId;
 	contact.offersPhoneShare = self.offersPhoneShare;
 	contact.shareName = words.firstObject ?: @"";
 	[TGPresent presentModal:contact kind:TGModalForm from:self];
@@ -295,32 +246,23 @@
 	if (self.userId){
 		// Share Contact only exists for a real contact with a number to send.
 		if (self.isContact && self.phoneNumber.length)
-			[items addObject:@{@"title" : @"Share Contact", @"icon" : @"forward"}];
+			[items addObject:@{@"title" : @"Share Contact", @"icon" : @"contacts"}];
 		if (self.userId == [[TGProfileStore shared].me[@"id"] longLongValue])
-			[items addObject:@{@"title" : @"Copy Link", @"icon" : @"copy"}];
+			[items addObject:@{@"title" : @"Copy Link", @"icon" : @"link"}];
 		[items addObject:@{@"title" : @"QR Code", @"icon" : @"qr"}];
 		// Bots cannot have secret chats.
 		if (!self.isBot)
-			[items addObject:@{@"title" : @"Start Secret Chat", @"icon" : @"privacy"}];
+			[items addObject:@{@"title" : @"Start Secret Chat", @"icon" : @"lock"}];
 	}
-	// The things one person can do to another's profile: a photo or birthday
-	// they may accept, the picture only this account sees, and the card their
-	// link opens with. The note row is added once, below, so it routes to the
-	// note editor rather than the local-message branch.
+	// Notes, the photo only this account sees and what can be suggested to a
+	// person are in Edit, where official has them.
 	if (self.userId && self.userId != [[TGProfileStore shared].me[@"id"] longLongValue]){
-		[items addObject:@{@"title" : @"Suggest as Profile Photo", @"icon" : @"gallery"}];
-		[items addObject:@{@"title" : @"Suggest Birthday", @"icon" : @"star"}];
-		[items addObject:@{@"title" : (self.hasPersonalPhoto
-				? @"Change Profile Photo" : @"Set Profile Photo"), @"icon" : @"contacts"}];
-		if (self.hasPersonalPhoto)
-			[items addObject:@{@"title" : @"Remove Photo", @"icon" : @"delete",
-							   @"destructive" : @YES}];
 		if (self.hasPerChatBackground && self.chatId)
-			[items addObject:@{@"title" : @"Reset Wallpaper", @"icon" : @"delete",
+			[items addObject:@{@"title" : @"Reset Wallpaper", @"icon" : @"brush",
 							   @"destructive" : @YES}];
 		if (self.canSendGift)
 			[items addObject:@{@"title" : @"Send a Gift", @"icon" : @"gift"}];
-		[items addObject:@{@"title" : @"Share", @"icon" : @"forward"}];
+		[items addObject:@{@"title" : @"Share", @"icon" : @"share"}];
 	}
 	// A group's own management lives on one screen now. The menu keeps the
 	// way in and the rows that are not group management (a note, the date
@@ -329,47 +271,37 @@
 		if (self.canManage) {
 			[items addObject:@{@"title" : self.isChannel ? @"Channel Settings"
 														 : @"Group Settings",
-							   @"icon" : @"privacy"}];
+							   @"icon" : @"settings"}];
 			if (self.isChannel)
 				[items addObject:@{@"title" : @"Telegram Ads",
-								   @"icon" : @"data"}];
+								   @"icon" : @"megaphone"}];
 			if (self.isChannel)
 				[items addObject:@{@"title" : @"Affiliate Program",
-								   @"icon" : @"star"}];
+								   @"icon" : @"percent"}];
 		}
-		if (self.canInvite && !self.isChannel)
-			[items addObject:@{@"title" : @"Add Members", @"icon" : @"plus"}];
 		if (!self.isChannel) {
-			[items addObject:@{@"title" : @"Calls", @"icon" : @"call"}];
-			[items addObject:@{@"title" : @"View as Topics", @"icon" : @"folder"}];
+			[items addObject:@{@"title" : @"Calls", @"icon" : @"videoChat"}];
+			[items addObject:@{@"title" : @"View as Topics", @"icon" : @"topics"}];
 		}
 	}
-	// A bot's own record is editable by the account that owns it, and its
-	// commands carry the Settings / Help / Privacy rows official offers.
+	// Settings and Help run the bot's own commands and show only when it has
+	// them; the owner's Bot Settings is a row on the profile, as official.
 	if (self.userId && (self.isBot || [[TGProfileStore shared] userIsBot:self.userId])){
-		[items addObject:@{@"title" : @"Bot Settings", @"icon" : @"settings"}];
-		[items addObject:@{@"title" : @"Help", @"icon" : @"faq"}];
-		[items addObject:@{@"title" : @"Privacy Policy", @"icon" : @"policy"}];
+		NSDictionary *icons = @{@"Settings" : @"settings", @"Help" : @"faq", @"Privacy Policy" : @"policy"};
+		for (NSString *title in TGProfileBotMoreTitles(self.botCommands, self.botPrivacyUrl.length > 0))
+			[items addObject:@{@"title" : title, @"icon" : icons[title]}];
 	}
-	// A note kept in the chat without being sent to anyone. It is the only
-	// way to make a message that never leaves this device.
-	if (self.userId && !self.isOwnProfile)
-		[items addObject:@{@"title" : (self.personalNote.length
-				? @"Note" : @"Add Notes"), @"icon" : @"edit"}];
 	if ([[TGProfileStore shared] chatIsSavedMessages:self.chatId])
-		[items insertObject:@{@"title" : @"Topics", @"icon" : @"folder"} atIndex:0];
+		[items insertObject:@{@"title" : @"Topics", @"icon" : @"topics"} atIndex:0];
 	if (self.onJumpToDateTapped)
-		[items addObject:@{@"title" : @"Jump to Date", @"icon" : @"recent"}];
+		[items addObject:@{@"title" : @"Jump to Date", @"icon" : @"calendar"}];
 	if (self.userId || !self.isChannel || self.canManage)
-		[items addObject:@{@"title" : @"Auto-Delete Messages", @"icon" : @"delete"}];
-	if (self.userId && self.chatId && self.chatId != self.userId)
-		[items addObject:@{@"title" : @"Encryption Key", @"icon" : @"lock"}];
+		[items addObject:@{@"title" : @"Auto-Delete Messages", @"icon" : @"timer"}];
 	if (self.userId || !self.isChannel)
-		[items addObject:@{@"title" : @"Clear history", @"icon" : @"delete"}];
-	[items addObject:@{@"title" : @"Report", @"icon" : @"privacy",
+		[items addObject:@{@"title" : @"Clear history", @"icon" : @"broom"}];
+	[items addObject:@{@"title" : @"Report", @"icon" : @"report",
 					   @"destructive" : @YES}];
 	BOOL isMe = self.userId == [[TGProfileStore shared].me[@"id"] longLongValue];
-	// Delete Contact has its own bottom section on the profile.
 	// Leaving and deleting are not the same row. Telegram keeps Delete Group
 	// for the owner, because a group without one cannot be left; everybody
 	// else gets Leave Group. The role arrives with loadOwnRole.
@@ -381,15 +313,13 @@
 		} else {
 			[items addObject:@{@"title" : (self.isChannel ? @"Leave Channel"
 														   : @"Leave Group"),
-							   @"icon" : @"delete", @"destructive" : @YES}];
+							   @"icon" : @"logout", @"destructive" : @YES}];
 		}
 	}
 	// A non-contact gets Block User in the card; a contact keeps it in More.
 	if (self.userId && !isMe && !self.isBot && self.isContact) {
-		[items addObject:@{@"title" : @"Delete Contact",
-						   @"icon" : @"delete", @"destructive" : @YES}];
 		[items addObject:@{@"title" : (self.blocked ? @"Unblock" : @"Block"),
-						   @"icon" : @"privacy", @"destructive" : @YES}];
+						   @"icon" : @"block", @"destructive" : @YES}];
 	}
 
 	// Official's More: the page dims, the More tile stays lit and the card
@@ -401,41 +331,28 @@
 	}];
 }
 
-/// The chat's own link, with the two things worth doing to it: copying it,
-/// and replacing it so the old one stops working.
-- (void)reportThisChatWithOption:(NSString *)optionId {
+/// Official's report sheet, named by what is reported. Some reasons want the
+/// messages named: those are picked in the chat.
+- (void)reportThisChat {
+	int64_t chatId = self.chatId;
+	NSString *title = self.isBot ? TGLocalized(@"Report Bot")
+			: self.userId ? TGLocalized(@"Report User")
+			: self.isChannel ? TGLocalized(@"Report Channel") : TGLocalized(@"Report Group");
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] reportChat:self.chatId
-						 optionId:optionId
-							 text:@""
-					   completion:^(NSString *title, NSArray *options, BOOL done){
+	[TGReportViewController reportWithTitle:title optionId:nil
+			send:^(NSString *optionId, NSString *text, void (^answer)(NSDictionary *, NSString *)){
+		[[TGProfileStore shared] reportChat:chatId messageIds:nil optionId:optionId
+									   text:text completion:answer];
+	} selectMessages:^(NSString *reason, NSString *optionId){
 		TGProfileViewController *me = weakSelf;
-		if (!me)
-			return;
-		if (done){
-			[TGAlertSheet showMessage:@"Telegram moderators will review your report. Thank you!"
-								title:@"Report" inView:me.view];
-			return;
-		}
-		if (!options.count){
-			// A reason this screen has no step for - free text, or a report
-			// that has to name messages. Saying so beats a dead menu row.
-			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Report" inView:me.view];
-			return;
-		}
-
-		NSMutableArray *titles = [NSMutableArray array];
-		for (NSDictionary *option in options)
-			[titles addObject:option[@"text"]];
-		[TGAlertSheet showChoices:titles
-							title:title.length ? title : @"Report"
-				 destructiveIndex:-1
-						   inView:me.view
-						 onChoice:^(NSInteger index){
-			[me reportThisChatWithOption:options[(NSUInteger)index][@"id"]];
-		}];
-	}];
+		TGChatViewController *chat = [[TGChatViewController alloc] init];
+		chat.chatId = chatId;
+		chat.chatTitle = me.name;
+		chat.isGroup = !me.userId;
+		chat.reportReason = @{@"title" : reason ?: @"", @"id" : optionId ?: @""};
+		chat.hidesBottomBarWhenPushed = YES;
+		[me.navigationController pushViewController:chat animated:YES];
+	} from:self];
 }
 
 - (void)leaveChatTapped {
@@ -532,39 +449,6 @@
 		return;
 	}
 
-
-	if ([title isEqualToString:@"Encryption Key"]){
-		int64_t chatId = self.chatId;
-		NSString *who = self.name ?: @"";
-		__weak typeof(self) weakSelf = self;
-		[[TGMessageStore shared] secretChatIdForChat:chatId completion:^(NSInteger secretChatId, int64_t userId){
-			if (!secretChatId) return;
-			[[TGMessageStore shared] secretChatKeyHash:secretChatId completion:^(NSData *keyHash){
-				TGProfileViewController *me = weakSelf;
-				if (!me || !keyHash.length) return;
-				static const NSUInteger kKeyGrid = 12;
-				CGFloat side = TGMetricBotKeyboardHeight;
-				CGFloat cell = side / kKeyGrid;
-				UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), YES, 0);
-				NSArray *cells = TGSecretKeyCells(keyHash);
-				for (NSUInteger i = 0; i < cells.count; i++){
-					[TGColourSecretKey([cells[i] integerValue]) setFill];
-					UIRectFill(CGRectMake((i % kKeyGrid) * cell, (i / kKeyGrid) * cell, ceilf(cell), ceilf(cell)));
-				}
-				UIImage *picture = UIGraphicsGetImageFromCurrentImageContext();
-				UIGraphicsEndImageContext();
-				NSString *text = [NSString stringWithFormat:@"%@\n\n%@", TGSecretKeyHex(keyHash),
-						TGLocalizedFormat(@"This image and text were derived from the encryption key for this secret chat with %1$@.\n\n If they look the same on %2$@'s device, end-to-end encryption is guaranteed.\n\nLearn more at telegram.org", who, who)];
-				TGRowsViewController *page = [[TGRowsViewController alloc] init];
-				page.title = TGLocalized(@"Encryption Key");
-				page.sections = @[TGSection(nil, nil, @[TGPageHeaderRow(picture, nil, text)])];
-				page.hidesBottomBarWhenPushed = YES;
-				[me.navigationController pushViewController:page animated:YES];
-			}];
-		}];
-		return;
-	}
-
 	if ([title isEqualToString:@"Auto-Delete Messages"]){
 		int64_t chatId = self.chatId;
 		[TGAlertSheet showChoices:@[@"Off", @"1 day", @"1 week", TGLocalizedPluralValue(@"%@ month", @"%@ months", @"1", 1)]
@@ -643,23 +527,15 @@
 		[TGPresent openController:affiliate from:self];
 		return;
 	}
-	if ([title isEqualToString:@"Bot Settings"]){
-#if TG_DEV
-		TGDevBotConsoleViewController *bots = [[TGDevBotConsoleViewController alloc] init];
-		bots.botUserId = self.userId;
-		bots.hidesBottomBarWhenPushed = YES;
-		[TGPresent openController:bots from:self];
-#else
-		[self openChat:self.chatId ?: self.userId title:self.title message:0];
-#endif
-		return;
-	}
-	if ([title isEqualToString:@"Help"]){
+	if ([title isEqualToString:@"Settings"] || [title isEqualToString:@"Help"]){
 		[self performBotCommand:[title lowercaseString]];
 		return;
 	}
 	if ([title isEqualToString:@"Privacy"] || [title isEqualToString:@"Privacy Policy"]){
-		[self openBotPrivacyPolicy];
+		if (!self.botPrivacyUrl.length && [self.botCommands containsObject:@"privacy"])
+			[self performBotCommand:@"privacy"];
+		else
+			[self openBotPrivacyPolicy];
 		return;
 	}
 
@@ -751,107 +627,6 @@
 		return;
 	}
 
-	if ([title isEqualToString:@"Add Notes"] ||
-			[title isEqualToString:@"Note"]){
-		int64_t userId = self.userId;
-		__weak typeof(self) weakSelf = self;
-		void (^write)(void) = ^{
-			[TGAlertSheet showInput:@"Note"
-							message:@"Notes are only visible to you."
-						placeholder:@"Note"
-							   text:weakSelf.personalNote
-							 action:@"Save"
-							 inView:weakSelf.view
-						   onSubmit:^(NSString *text){
-				[[TGProfileStore shared] setUserNote:text forUser:userId
-									completion:^(BOOL ok, NSString *error){
-					TGProfileViewController *me = weakSelf;
-					if (!ok){
-						[TGAlertSheet showMessage:(error ?: @"An error occurred.")
-											title:@"Note" inView:me.view];
-						return;
-					}
-					me.personalNote = text;
-					[me loadDetails];
-					[TGAlertSheet showMessage:@"Saved"
-										title:@"Note" inView:me.view];
-				}];
-			}];
-		};
-		if (!self.personalNote.length){
-			write();
-			return;
-		}
-		[TGPresent showMenuTitles:@[@"Edit Note", @"Remove"] destructiveIndex:1
-			fromView:nil onController:self onChoice:^(NSInteger index){
-			if (index == 0){
-				write();
-				return;
-			}
-			[[TGProfileStore shared] setUserNote:@"" forUser:userId
-								completion:^(BOOL ok, NSString *error){
-				TGProfileViewController *me = weakSelf;
-				if (!ok){
-					[TGAlertSheet showMessage:(error ?: @"An error occurred.")
-										title:@"Note" inView:me.view];
-					return;
-				}
-				me.personalNote = @"";
-				[me loadDetails];
-				[TGAlertSheet showMessage:@"Saved"
-									title:@"Note" inView:me.view];
-			}];
-		}];
-		return;
-	}
-
-	if ([title isEqualToString:@"Suggest Birthday"]){
-		TGProfileBirthdaySuggestViewController *suggest =
-				[[TGProfileBirthdaySuggestViewController alloc] init];
-		suggest.userId = self.userId;
-		suggest.hidesBottomBarWhenPushed = YES;
-		[self.navigationController pushViewController:suggest animated:YES];
-		return;
-	}
-
-	if ([title isEqualToString:@"Suggest as Profile Photo"] ||
-			[title isEqualToString:@"Set Profile Photo"] ||
-			[title isEqualToString:@"Change Profile Photo"]){
-		self.pendingPhotoAction = [title isEqualToString:@"Suggest as Profile Photo"]
-				? @"suggest" : @"personal";
-		UIImagePickerController *picker = [[UIImagePickerController alloc] init];
-		picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
-		picker.delegate = self;
-		[TGPresent presentSystem:picker from:self sourceView:nil];
-		return;
-	}
-
-	if ([title isEqualToString:@"Remove Photo"]){
-		int64_t userId = self.userId;
-		__weak typeof(self) weakSelf = self;
-		[TGAlertSheet showConfirm:@"Remove Photo"
-							title:@"Remove Photo"
-						   action:@"Remove"
-					  destructive:YES
-						   inView:self.view
-						onConfirm:^{
-			[[TGProfileStore shared] setPersonalProfilePhotoAtPath:nil forUser:userId
-												  completion:^(BOOL ok, NSString *error){
-				TGProfileViewController *me = weakSelf;
-				if (!ok){
-					[TGAlertSheet showMessage:(error ?: @"An error occurred.")
-										title:@"Edit Profile Photo" inView:me.view];
-					return;
-				}
-				me.hasPersonalPhoto = NO;
-				[me loadDetails];
-				[TGAlertSheet showMessage:@"Saved"
-									title:@"Edit Profile Photo" inView:me.view];
-			}];
-		}];
-		return;
-	}
-
 	if ([title isEqualToString:@"Share"]){
 		int64_t userId = self.userId;
 		__weak typeof(self) weakSelf = self;
@@ -909,44 +684,13 @@
 	}
 
 	if ([title isEqualToString:@"Report"]){
-		[self reportThisChatWithOption:nil];
+		[self reportThisChat];
 		return;
 	}
 
 	if ([title isEqualToString:@"Jump to Date"]){
 		if (self.onJumpToDateTapped)
 			self.onJumpToDateTapped();
-		return;
-	}
-
-	if ([title isEqualToString:@"Delete Contact"]){
-		int64_t userId = self.userId;
-		__weak typeof(self) weakSelf = self;
-		// One red row in an action sheet, as official has it; no repeated
-		// message under the title.
-		[TGAlertSheet showConfirm:nil
-							title:nil
-						   action:@"Delete Contact"
-					  destructive:YES
-						   inView:self.view
-						onConfirm:^{
-			[[TGProfileStore shared] removeContactWithUserId:userId completion:^(BOOL ok){
-				TGProfileViewController *me = weakSelf;
-				if (!me)
-					return;
-				NSString *done = TGStripBoldMarkers(TGLocalizedFormat(
-						@"**%@** deleted from your contacts", me.name ?: @""));
-				[TGAlertSheet showMessage:(ok ? done : @"An error occurred.")
-									title:@"Delete Contact" inView:me.view];
-				if (ok)
-					[me loadDetails];
-			}];
-		}];
-		return;
-	}
-
-	if ([title isEqualToString:@"Add Members"]){
-		[self addMemberTapped];
 		return;
 	}
 
@@ -1025,55 +769,6 @@
 	}
 }
 
-/// The picker's answer becomes a file, because that is what the photo
-/// requests take: scaled, JPEG'd and written out like the settings screen
-/// does with its avatar.
-- (void)imagePickerController:(UIImagePickerController *)picker
-		didFinishPickingMediaWithInfo:(NSDictionary *)info {
-	[TGPresent dismissSystem:picker];
-	if (self.pendingPhotoAction.length){
-		NSString *action = self.pendingPhotoAction;
-		self.pendingPhotoAction = nil;
-		UIImage *image = info[UIImagePickerControllerOriginalImage];
-		if (!image)
-			return;
-		UIImage *scaled = [TGIcons decodedImage:image
-								fittingSize:CGSizeMake(TGMetricUploadPhotoSide, TGMetricUploadPhotoSide)
-									   fill:NO scale:TGMetricScaleFull];
-		NSString *path = [NSTemporaryDirectory()
-				stringByAppendingPathComponent:@"profile-suggestion.jpg"];
-		if (![UIImageJPEGRepresentation(scaled, TGCompressionQualityStandard) writeToFile:path atomically:YES]){
-			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Edit Profile Photo" inView:self.view];
-			return;
-		}
-		int64_t userId = self.userId;
-		__weak typeof(self) weakSelf = self;
-		BOOL suggest = [action isEqualToString:@"suggest"];
-		void (^answer)(BOOL, NSString *) = ^(BOOL ok, NSString *error){
-			TGProfileViewController *me = weakSelf;
-			if (!ok){
-				[TGAlertSheet showMessage:(error ?: @"An error occurred.")
-									title:@"Edit Profile Photo" inView:me.view];
-				return;
-			}
-			[TGAlertSheet showMessage:(suggest
-					? @"Suggested Profile Photo"
-					: @"Saved")
-								title:@"Edit Profile Photo" inView:me.view];
-			if (!suggest)
-				[me loadDetails];
-		};
-		if (suggest)
-			[[TGProfileStore shared] suggestProfilePhotoAtPath:path forUser:userId
-											  completion:answer];
-		else
-			[[TGProfileStore shared] setPersonalProfilePhotoAtPath:path forUser:userId
-												  completion:answer];
-		return;
-	}
-}
-
 /// A username row's QR: the t.me address drawn as a code, with the address
 /// under it for anyone who has to type it. CoreImage's generator is used when
 /// the OS has it; the oldest devices fall back to the plain address.
@@ -1123,11 +818,6 @@
 	[sheet.view addSubview:label];
 
 	[TGPresent presentModal:sheet kind:TGModalInfo from:self];
-}
-
-- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
-	self.pendingPhotoAction = nil;
-	[TGPresent dismissSystem:picker];
 }
 
 @end

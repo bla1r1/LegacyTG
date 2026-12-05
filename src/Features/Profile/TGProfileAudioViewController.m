@@ -69,9 +69,7 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 	self.covers = [NSMutableDictionary dictionary];
 	self.coversRequested = [NSMutableSet set];
 	[self applyTheme];
-	if ([self isOwnProfile])
-		self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleAdd
-				target:self action:@selector(addTapped)];
+	[self updateBar];
 	// A row's verbs do not fit on a tap: the hold is the menu.
 	UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc]
 			initWithTarget:self action:@selector(rowHeld:)];
@@ -81,6 +79,24 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 	[[NSNotificationCenter defaultCenter] addObserver:self
 			selector:@selector(playerChanged)
 				name:TGMusicPlayerChangedNotification object:nil];
+}
+
+/// Edit shows the drag handles; the order on the profile is the order here.
+- (void)updateBar {
+	if (![self isOwnProfile])
+		return;
+	NSMutableArray *items = [NSMutableArray array];
+	if (self.audios.count > 1 || self.tableView.editing)
+		[items addObject:[TGBarItem itemWithRole:(self.tableView.editing ? TGBarRoleDone : TGBarRoleEdit)
+										  target:self action:@selector(editTapped)]];
+	if (!self.tableView.editing)
+		[items addObject:[TGBarItem itemWithRole:TGBarRoleAdd target:self action:@selector(addTapped)]];
+	self.navigationItem.rightBarButtonItems = items;
+}
+
+- (void)editTapped {
+	[self.tableView setEditing:!self.tableView.editing animated:YES];
+	[self updateBar];
 }
 
 - (void)applyTheme {
@@ -215,10 +231,15 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 				current && player.playing);
 		if (current)
 			row[TGRowTitleColour] = [[TGTheme shared] accentColour];
+		if ([self isOwnProfile]){
+			row[TGRowCanMove] = @YES;
+			row[TGRowMove] = ^(NSInteger from, NSInteger to){ [weakSelf moveAudioFrom:from to:to]; };
+		}
 		[rows addObject:row];
 	}
 	self.sections = @[TGSection(header, footer, rows)];
 	[self reloadRows];
+	[self updateBar];
 }
 
 #pragma mark - table
@@ -258,10 +279,8 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 
 #pragma mark - own profile: reorder and remove
 
-/// The order operations all go through one sheet so the row number the user
-/// sees is the row number sent, not an index into a filtered list.
 - (void)rowHeld:(UILongPressGestureRecognizer *)hold {
-	if (hold.state != UIGestureRecognizerStateBegan)
+	if (hold.state != UIGestureRecognizerStateBegan || self.tableView.editing)
 		return;
 	CGPoint where = [hold locationInView:self.tableView];
 	NSIndexPath *path = [self.tableView indexPathForRowAtPoint:where];
@@ -272,12 +291,8 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 	NSMutableArray *choices = [NSMutableArray arrayWithObjects:
 			TGLocalized(@"Play"), TGLocalized(@"View in Profile"), nil];
 	BOOL own = [self isOwnProfile];
-	if (own){
-		[choices addObject:TGLocalized(@"Move Up")];
-		if (path.row > 0)
-			[choices addObject:TGLocalized(@"Move Down")];
+	if (own)
 		[choices addObject:TGLocalized(@"Remove from Profile")];
-	}
 	__weak typeof(self) weakSelf = self;
 	[TGPresent showMenuTitles:choices destructiveIndex:(own ? (NSInteger)choices.count - 1 : -1)
 			fromView:[self.tableView cellForRowAtIndexPath:path] onController:self onChoice:^(NSInteger index){
@@ -288,16 +303,6 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 		}
 		if ([choice isEqualToString:TGLocalized(@"View in Profile")]){
 			[weakSelf checkAudio:audio];
-			return;
-		}
-		if ([choice isEqualToString:TGLocalized(@"Move Up")]){
-			[weakSelf moveAudio:audio after:0];
-			return;
-		}
-		if ([choice isEqualToString:TGLocalized(@"Move Down")]){
-			NSDictionary *previous = weakSelf.audios[(NSUInteger)path.row - 1];
-			[weakSelf moveAudio:audio
-						  after:[previous[@"fileId"] integerValue]];
 			return;
 		}
 		if ([choice isEqualToString:TGLocalized(@"Remove from Profile")])
@@ -318,17 +323,21 @@ static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 	}];
 }
 
-- (void)moveAudio:(NSDictionary *)audio after:(NSInteger)afterFileId {
+/// Telegram is told which track the moved one now stands after, 0 for the top.
+- (void)moveAudioFrom:(NSInteger)from to:(NSInteger)to {
+	NSArray *before = self.audios;
+	self.audios = TGProfileArrayMoving(before, from, to);
+	[self rebuildSections];
+	if (self.audios == before || from == to)
+		return;
+	NSInteger after = to > 0 ? [self.audios[(NSUInteger)to - 1][@"fileId"] integerValue] : 0;
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] setProfileAudioFileId:[audio[@"fileId"] integerValue]
-								 afterFileId:afterFileId
-								  completion:^(BOOL ok, NSString *error){
-		if (!ok){
-			[TGAlertSheet showMessage:(error ?: TGLocalized(@"An error occurred."))
-								title:TGLocalized(@"Profile Music")
-							   inView:weakSelf.view];
+	[[TGProfileStore shared] setProfileAudioFileId:[self.audios[(NSUInteger)to][@"fileId"] integerValue]
+								 afterFileId:after completion:^(BOOL ok, NSString *error){
+		if (ok)
 			return;
-		}
+		[TGAlertSheet showMessage:(error ?: TGLocalized(@"An error occurred."))
+							title:TGLocalized(@"Profile Music") inView:weakSelf.view];
 		[weakSelf load];
 	}];
 }

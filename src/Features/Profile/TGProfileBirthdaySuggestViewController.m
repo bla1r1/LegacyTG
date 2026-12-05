@@ -4,14 +4,16 @@
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGBarItem.h"
+#import "TGBirthdayPicker.h"
+#import "TGLocalization.h"
 
 @implementation TGProfileBirthdaySuggestViewController {
-	UIDatePicker *_picker;
+	TGBirthdayPicker *_picker;
 }
 
 - (void)viewDidLoad {
 	[super viewDidLoad];
-	self.title = @"Suggest Birthday";
+	self.title = TGLocalizedFormat(@"%@'s Date of Birth", self.name ?: @"");
 	self.view.backgroundColor = [[TGTheme shared] groupedBackgroundColour];
 
 	self.navigationItem.leftBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
@@ -19,10 +21,9 @@
 	self.navigationItem.rightBarButtonItem = [TGBarItem itemWithTitle:@"Suggest" primary:YES
 			target:self action:@selector(suggest)];
 
-	_picker = [[UIDatePicker alloc] initWithFrame:CGRectMake(0, TGMetricPadLarge,
+	_picker = [[TGBirthdayPicker alloc] initWithFrame:CGRectMake(0, TGMetricPadLarge,
 			self.view.bounds.size.width, TGMetricPickerHeight)];
-	_picker.datePickerMode = UIDatePickerModeDate;
-	_picker.maximumDate = [NSDate date];
+	[_picker setDay:1 month:1 year:0];
 	_picker.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.view addSubview:_picker];
 }
@@ -32,18 +33,15 @@
 }
 
 - (void)suggest {
-	NSDateComponents *parts = [[NSCalendar currentCalendar] components:
-			(NSDayCalendarUnit | NSMonthCalendarUnit | NSYearCalendarUnit)
-			fromDate:_picker.date];
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] suggestBirthdateDay:parts.day month:parts.month
-									  year:parts.year forUser:self.userId
+	[[TGProfileStore shared] suggestBirthdateDay:_picker.day month:_picker.month
+									  year:_picker.year forUser:self.userId
 								completion:^(BOOL ok, NSString *error){
 		TGProfileBirthdaySuggestViewController *me = weakSelf;
 		if (!me)
 			return;
-		[TGAlertSheet showMessage:(ok ? @"Done" : (error ?: @"An error occurred."))
-							title:@"Suggest Birthday" inView:me.view];
+		if (!ok)
+			[TGAlertSheet showMessage:(error ?: @"An error occurred.") title:nil inView:me.view];
 		if (ok)
 			[me.navigationController popViewControllerAnimated:YES];
 	}];

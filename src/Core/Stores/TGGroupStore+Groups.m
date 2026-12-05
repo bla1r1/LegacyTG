@@ -3,6 +3,7 @@
 //
 #import "TGGroupStore.h"
 #import "TGClient.h"
+#import "TGProfilePhotos.h"
 #import "TGClientInternal.h"
 #import "TGErrorText.h"
 
@@ -380,6 +381,50 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 	}];
 }
 
+static NSCache *TGRankCache(void) {
+	static NSCache *cache = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		cache = [[NSCache alloc] init];
+		cache.countLimit = 32;
+	});
+	return cache;
+}
+
+- (NSDictionary *)cachedRanksOfChat:(int64_t)chatId {
+	return [TGRankCache() objectForKey:@(chatId)];
+}
+
+- (void)ranksOfChat:(int64_t)chatId completion:(void (^)(NSDictionary *ranks))completion {
+	// A basic group's id is the negated group id, above the supergroup range.
+	BOOL basic = chatId < 0 && chatId > -1000000000000LL;
+	NSDictionary *request = basic
+			? @{@"@type" : @"getBasicGroupFullInfo", @"basic_group_id" : @(-chatId)}
+			: @{@"@type" : @"getChatAdministrators", @"chat_id" : @(chatId)};
+	[[TGClient shared] request:request completion:^(NSDictionary *result){
+		if (![result isKindOfClass:NSDictionary.class] || [result[@"@type"] isEqualToString:@"error"]){
+			if (completion) completion(nil);
+			return;
+		}
+		NSMutableDictionary *ranks = [NSMutableDictionary dictionary];
+		for (NSDictionary *admin in result[@"administrators"])
+			ranks[@([admin[@"user_id"] longLongValue])] = @{
+				@"role" : [admin[@"is_owner"] boolValue] ? @"owner" : @"admin",
+				@"tag"  : admin[@"custom_title"] ?: @"",
+			};
+		for (NSDictionary *member in result[@"members"]){
+			NSString *role = TGMemberStatusName(member[@"status"]);
+			NSString *tag = member[@"tag"] ?: @"";
+			if (tag.length || [role isEqualToString:@"owner"] || [role isEqualToString:@"admin"])
+				ranks[@([member[@"member_id"][@"user_id"] longLongValue])] = @{@"role" : role, @"tag" : tag};
+		}
+		[TGRankCache() setObject:ranks forKey:@(chatId)];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (completion) completion(ranks);
+		});
+	}];
+}
+
 /// Only the administrators, which is a different request from the members and
 /// the only one that says who the owner is. Entries carry "id", "name",
 /// "owner" and "editable" - the last says whether this account may change
@@ -399,6 +444,8 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 				@"id"       : @(userId),
 				@"name"     : [me nameForUserId:userId] ?: @"",
 				@"owner"    : admin[@"is_owner"] ?: @NO,
+				@"status"   : [admin[@"is_owner"] boolValue] ? @"owner" : @"admin",
+				@"tag"      : admin[@"custom_title"] ?: @"",
 				@"editable" : admin[@"can_be_edited"] ?: @NO,
 			}];
 		}
@@ -688,9 +735,7 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 	[[TGClient shared] request:@{
 		@"@type"   : @"setChatPhoto",
 		@"chat_id" : @(chatId),
-		@"photo"   : @{@"@type" : @"inputChatPhotoStatic",
-					   @"photo" : @{@"@type" : @"inputFileLocal",
-									@"path"  : path}},
+		@"photo"   : TGInputChatPhoto(path),
 	} completion:^(NSDictionary *result){
 		if (completion)
 			completion(![result[@"@type"] isEqualToString:@"error"]);

@@ -33,6 +33,12 @@
 @property (nonatomic, copy) NSString *quoteAuthor;
 /// The sender's name in a group, for someone else's message; nil otherwise.
 @property (nonatomic, copy) NSString *senderName;
+/// The word at the end of that line (TGMemberTagText) and whose it is:
+/// "owner", "admin" or "member". Nil for a sender with no tag.
+@property (nonatomic, copy) NSString *senderTag;
+@property (nonatomic, copy) NSString *senderTagRole;
+/// An owner's or administrator's tag is a pill, a member's a plain word.
+@property (nonatomic, readonly) BOOL senderTagIsRole;
 /// The width of TGMessageSenderLine as drawn, emoji status included once it
 /// has loaded. Asked only by a plain bubble: measuring is the expensive part.
 @property (nonatomic, copy) CGFloat (^senderLineWidth)(NSString *line);
@@ -55,8 +61,7 @@ FOUNDATION_EXPORT BOOL TGMessageIsLocation(NSDictionary *m);
 /// service line that is one.
 FOUNDATION_EXPORT BOOL TGMessageRowWantsCard(NSDictionary *m);
 
-/// The sender line over a bubble: the name, and the sender's tag after a
-/// middle dot. Nil for no name.
+/// The sender line over a bubble: the name, and "via @bot". Nil for no name.
 FOUNDATION_EXPORT NSString *TGMessageSenderLine(NSString *name, NSDictionary *m);
 
 /// What a tap at `point` (in the row's coordinates) lands on. A tap on

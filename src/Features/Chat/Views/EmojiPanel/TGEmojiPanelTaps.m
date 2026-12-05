@@ -69,22 +69,12 @@ static const NSInteger kItemTagBase = 1000;  // grid buttons carry their index
 	if (!item)
 		return;
 	switch (self.tab){
-		case TGEmojiPanelTabEmoji:
-			TGNoteEmojiUsed(item);
-			[self.delegate emojiPanel:self didPickEmoji:item];
-			break;
-		case TGEmojiPanelTabStickers:
-			// A pack tile installs the pack; picking a sticker sends it.
-			if ([item isKindOfClass:NSDictionary.class] && item[@"pack"]){
-				[self askInstallForStickerSet:item[@"pack"]];
-				return;
+		case TGEmojiPanelTabEmoji: {
+			if ([item isKindOfClass:NSString.class]){
+				TGNoteEmojiUsed(item);
+				[self.delegate emojiPanel:self didPickEmoji:item];
+				break;
 			}
-			[self.delegate emojiPanel:self didPickSticker:item];
-			break;
-		case TGEmojiPanelTabGIFs:
-			[self.delegate emojiPanel:self didPickAnimation:item];
-			break;
-		case TGEmojiPanelTabCustomEmoji: {
 			int64_t emojiId = 0;
 			NSString *fallback = @"";
 			if ([item isKindOfClass:NSDictionary.class]){
@@ -106,6 +96,17 @@ static const NSInteger kItemTagBase = 1000;  // grid buttons carry their index
 			}
 			break;
 		}
+		case TGEmojiPanelTabStickers:
+			// A pack tile installs the pack; picking a sticker sends it.
+			if ([item isKindOfClass:NSDictionary.class] && item[@"pack"]){
+				[self askInstallForStickerSet:item[@"pack"]];
+				return;
+			}
+			[self.delegate emojiPanel:self didPickSticker:item];
+			break;
+		case TGEmojiPanelTabGIFs:
+			[self.delegate emojiPanel:self didPickAnimation:item];
+			break;
 	}
 }
 

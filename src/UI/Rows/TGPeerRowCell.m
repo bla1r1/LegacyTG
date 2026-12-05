@@ -476,10 +476,14 @@ static void TGPeerRowAppendVerified(NSMutableAttributedString *name, UIFont *fon
 		if (inlineBadge){
 			CGSize nameSize = [self.nameLabel sizeThatFits:
 					CGSizeMake(textWidth, nameHeight)];
+			// On the name's own line, before the chevron; a long name gives way.
 			CGFloat badgeX = MIN(titleX + ceilf(nameSize.width) + TGMetricPadSmall,
-					right - size.width);
+					textRight - size.width);
 			self.badgeView.frame = CGRectMake(badgeX,
-					TGCenteredOrigin(height, size.height), size.width, size.height);
+					top + TGCenteredOrigin(nameHeight, size.height), size.width, size.height);
+			CGRect name = self.nameLabel.frame;
+			name.size.width = MAX(0, badgeX - TGMetricPadSmall - titleX);
+			self.nameLabel.frame = name;
 		} else {
 			CGFloat badgeY = (_trailingLabel && _trailingLabel.text.length)
 					? CGRectGetMaxY(self.trailingLabel.frame) + TGMetricPadTiny

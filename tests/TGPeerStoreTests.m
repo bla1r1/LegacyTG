@@ -9,6 +9,7 @@
 #import "TGPeerStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
+#import "TGImageLruCache.h"
 
 /// Private seams defined in TGPeerStore.m. Declared here so the test can
 /// drive the coalescer and count downloads without exposing them to screens.
@@ -158,6 +159,76 @@
 
 	XCTAssertEqual(loads, (NSInteger)1);
 	XCTAssertEqual(completions, (NSInteger)6);
+	[[TGClient shared].userPhotosById removeObjectForKey:@(peerId)];
+}
+
+/// A new picture used to keep the old face: the store remembered the first
+/// file id for the peer and never asked again.
+- (void)testNewPictureIsFetchedAfterUpdateUser {
+	int64_t peerId = 905;
+	[TGClient shared].userPhotosById[@(peerId)] = @(781);
+	__block NSInteger asked = 0;
+	[TGPeerStore setAvatarLoaderForTesting:^(NSInteger fileId, void (^completion)(NSString *)) {
+		asked = fileId;
+		completion(nil);
+	}];
+	[[TGPeerStore shared] loadAvatarForPeer:peerId side:48 completion:nil];
+	XCTAssertEqual(asked, (NSInteger)781);
+
+	[TGClient shared].userPhotosById[@(peerId)] = @(782);
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGFullInfoChangedNotification
+			object:nil userInfo:@{@"kind" : @"user", @"id" : @(peerId)}];
+	[[TGPeerStore shared] loadAvatarForPeer:peerId side:48 completion:nil];
+	XCTAssertEqual(asked, (NSInteger)782);
+	[[TGClient shared].userPhotosById removeObjectForKey:@(peerId)];
+}
+
+/// The chat list rows carry no photo, and a private chat's record has none
+/// either (it is on the user); reading it there dropped every picture on each
+/// list change and the avatars never stayed.
+- (void)testChatListChangeKeepsKnownPicture {
+	int64_t peerId = 906;
+	TGClient *client = [TGClient shared];
+	TGPeerStore *store = [TGPeerStore shared];
+	client.userPhotosById[@(peerId)] = @(783);
+	[TGPeerStore setAvatarLoaderForTesting:^(NSInteger fileId, void (^completion)(NSString *)) {
+		(void)fileId;
+		completion(nil);
+	}];
+	[store loadAvatarForPeer:peerId side:48 completion:nil];
+	// The host decodes no file: the picture a download would leave goes in by hand.
+	[[store valueForKey:@"_photos"] setObject:[UIImage new] forKey:@"906:48"];
+	XCTAssertNotNil([store cachedAvatarForPeer:peerId side:48]);
+
+	TGObjectLruCache *users = client.rawUsersById;
+	if (!users)
+		client.rawUsersById = [[TGObjectLruCache alloc] initWithCapacity:8];
+	client.chatsById[@(peerId)] = [@{@"id" : @(peerId)} mutableCopy];
+	client.rawUsersById[@(peerId)] = @{@"id" : @(peerId), @"profile_photo" : @{@"small" : @{@"id" : @(783)}}};
+	NSArray *chats = client.chats;
+	client.chats = @[@{@"id" : @(peerId)}];
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGChatsChangedNotification object:nil];
+	XCTAssertNotNil([store cachedAvatarForPeer:peerId side:48]);
+	client.chats = chats;
+	[client.chatsById removeObjectForKey:@(peerId)];
+	client.rawUsersById = users;
+	[client.userPhotosById removeObjectForKey:@(peerId)];
+}
+
+/// At launch the list asks before updateNewChat lands; that lookup could go
+/// unanswered, and every later ask queued behind it, so no avatar ever came.
+- (void)testKnownPhotoSkipsAPendingLookup {
+	int64_t peerId = 907;
+	__block NSInteger asked = 0;
+	[TGPeerStore setAvatarLoaderForTesting:^(NSInteger fileId, void (^completion)(NSString *)) {
+		asked = fileId;
+		completion(nil);
+	}];
+	[[TGPeerStore shared] loadAvatarForPeer:peerId side:48 completion:nil];   // goes to the server
+	XCTAssertEqual(asked, (NSInteger)0);
+	[TGClient shared].userPhotosById[@(peerId)] = @(784);
+	[[TGPeerStore shared] loadAvatarForPeer:peerId side:48 completion:nil];
+	XCTAssertEqual(asked, (NSInteger)784);
 	[[TGClient shared].userPhotosById removeObjectForKey:@(peerId)];
 }
 

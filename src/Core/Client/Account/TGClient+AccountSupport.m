@@ -75,6 +75,28 @@ NSDictionary *TGFlattenStory(NSDictionary *story) {
 		out[@"duration"] = videoDuration;
 	return out;
 }
+NSDictionary *TGBotPreviewItem(NSDictionary *preview) {
+	if (![preview isKindOfClass:NSDictionary.class] || ![preview[@"content"] isKindOfClass:NSDictionary.class])
+		return nil;
+	// A preview is a story without a poster: the same content, no id.
+	NSDictionary *story = TGFlattenStory(preview);
+	if (!story[@"photoId"])
+		return nil;
+	NSMutableDictionary *item = [@{@"date" : story[@"date"], @"text" : @""} mutableCopy];
+	if ([story[@"isVideo"] boolValue]){
+		item[@"kind"] = @"messageVideo";
+		item[@"photoId"] = story[@"photoId"];
+		if (story[@"videoId"])
+			item[@"docId"] = story[@"videoId"];
+		if (story[@"duration"])
+			item[@"duration"] = story[@"duration"];
+	} else {
+		item[@"kind"] = @"messagePhoto";
+		item[@"photoId"] = story[@"thumbPhotoId"] ?: story[@"photoId"];
+		item[@"bigPhotoId"] = story[@"photoId"];
+	}
+	return item;
+}
 BOOL TGProfileBirthdayIsToday(NSInteger day, NSInteger month, NSDate *now) {
 	if (day <= 0 || month <= 0 || month > 12 || !now)
 		return NO;
@@ -90,8 +112,6 @@ NSString *TGProfileBirthdayText(NSInteger day, NSInteger month, NSInteger year, 
 	if (!months)
 		months = @[@"", @"January", @"February", @"March", @"April", @"May", @"June",
 				@"July", @"August", @"September", @"October", @"November", @"December"];
-	if (TGProfileBirthdayIsToday(day, month, now))
-		return @"Birthday today";
 	if (year > 0){
 		NSCalendar *calendar = [NSCalendar currentCalendar];
 		NSInteger nowYear = [calendar components:NSCalendarUnitYear fromDate:now].year;

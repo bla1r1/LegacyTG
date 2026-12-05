@@ -673,9 +673,9 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 
 - (void)showActions {
 	NSMutableArray *choices = [NSMutableArray arrayWithObject:
-			@{@"title" : @"Open in Browser", @"icon" : @"forward"}];
+			@{@"title" : @"Open in Browser", @"icon" : @"browser"}];
 	if (self.sourceURL.length)
-		[choices addObject:@{@"title" : @"Copy Link", @"icon" : @"copy"}];
+		[choices addObject:@{@"title" : @"Copy Link", @"icon" : @"link"}];
 	__weak typeof(self) weakSelf = self;
 	[TGPresent showMenu:choices fromBarItem:self.navigationItem.rightBarButtonItems.firstObject
 				   side:TGBarSideRight onController:self

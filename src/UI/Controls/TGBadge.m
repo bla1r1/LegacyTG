@@ -102,6 +102,9 @@ static const CGFloat kBadgePadH = 6.0f;
 		case TGBadgeVariantSuccess:
 			style = TGButtonStyleSuccess;
 			break;
+		case TGBadgeVariantOwner:
+			style = TGButtonStylePurple;
+			break;
 	}
 
 	_backgroundView.image = [TGTheme buttonImageForStyle:style highlighted:NO height:TGMetricBadgeH];

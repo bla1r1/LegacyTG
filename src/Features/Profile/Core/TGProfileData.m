@@ -35,30 +35,13 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			? record[@"emoji_status"][@"type"] : nil;
 	int64_t statusId = [statusType[@"custom_emoji_id"] longLongValue]
 			?: [statusType[@"model_custom_emoji_id"] longLongValue];
-	if (!statusId && [record[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
-		statusId = [record[@"upgraded_gift_colors"][@"symbol_custom_emoji_id"] longLongValue];
-	if (statusId && statusId != vc.emojiStatusId) {
+	if (statusId != vc.emojiStatusId) {
 		vc.emojiStatusId = statusId;
-		[vc fetchEmojiStatusImage:statusId];
+		vc.emojiStatusImage = nil;
+		if (statusId)
+			[vc fetchEmojiStatusImage:statusId];
 	}
-	int64_t bgEmojiId = [record[@"profile_background_custom_emoji_id"] longLongValue];
-	if (!bgEmojiId)
-		bgEmojiId = [statusType[@"symbol_custom_emoji_id"] longLongValue];
-	if (!bgEmojiId && [record[@"upgraded_gift_colors"] isKindOfClass:NSDictionary.class])
-		bgEmojiId = [record[@"upgraded_gift_colors"][@"symbol_custom_emoji_id"] longLongValue];
-	if (bgEmojiId)
-		[vc fetchProfileBackgroundEmojiImage:bgEmojiId];
-	NSDictionary *backdrop = [statusType[@"backdrop_colors"] isKindOfClass:NSDictionary.class]
-			? statusType[@"backdrop_colors"] : nil;
-	NSNumber *centerRgb = backdrop[@"center_color"];
-	if ([centerRgb respondsToSelector:@selector(intValue)] && [centerRgb intValue] != 0)
-		vc.giftCoverColour = TGColourFromRGB([centerRgb intValue]);
-	NSNumber *edgeRgb = backdrop[@"edge_color"];
-	if ([edgeRgb respondsToSelector:@selector(intValue)] && [edgeRgb intValue] != 0)
-		vc.giftCoverEdgeColour = TGColourFromRGB([edgeRgb intValue]);
-	NSNumber *symbolRgb = backdrop[@"symbol_color"];
-	if ([symbolRgb respondsToSelector:@selector(intValue)] && [symbolRgb intValue] != 0)
-		vc.giftCoverSymbolColour = TGColourFromRGB([symbolRgb intValue]);
+	vc.coverRecord = record;
 }
 
 @implementation TGProfileViewController (TGProfileData)
@@ -85,12 +68,13 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 					 [kind isEqualToString:@"chatTypeSupergroup"];
 		me.isChannel = [kind isEqualToString:@"chatTypeSupergroup"] &&
 					   [chat[@"type"][@"is_channel"] boolValue];
+		me.requestCount = [chat[@"pending_join_requests"] isKindOfClass:NSDictionary.class]
+				? [chat[@"pending_join_requests"][@"total_count"] integerValue] : 0;
+		me.videoChatId = [chat[@"video_chat"][@"group_call_id"] intValue];
 		me.chatPermissions = [chat[@"permissions"] isKindOfClass:NSDictionary.class]
 				? chat[@"permissions"] : @{};
 		if (!me.name.length && [chat[@"title"] isKindOfClass:NSString.class] && [chat[@"title"] length])
 			me.name = chat[@"title"];
-		me.profileAccentColorId = chat[@"profile_accent_color_id"]
-				? [chat[@"profile_accent_color_id"] integerValue] : -1;
 		TGApplyPeerEmojiStatusAndCover(me, chat);
 		[me updateGroupStatus];
 		[me buildHeader];
@@ -108,13 +92,14 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			NSDictionary *status = [member[@"status"] isKindOfClass:NSDictionary.class]
 					? member[@"status"] : @{};
 			NSString *role = status[@"@type"];
+			NSArray *tilesBefore = [again headerActions];
 			again.myStatus = [role isEqualToString:@"chatMemberStatusCreator"] ? @"owner"
-					: ([role isEqualToString:@"chatMemberStatusAdministrator"]
-							? @"admin" : @"member");
+					: [role isEqualToString:@"chatMemberStatusAdministrator"] ? @"admin"
+					: !role || [role isEqualToString:@"chatMemberStatusLeft"] ||
+						[role isEqualToString:@"chatMemberStatusBanned"] ? @"left" : @"member";
 			again.myRights = [status[@"rights"] isKindOfClass:NSDictionary.class]
 					? status[@"rights"] : @{};
 			BOOL owner = [again isOwner];
-			BOOL hadInvite = again.canInvite;
 			BOOL hadManage = again.canManage;
 			again.canManage = owner || [again.myStatus isEqualToString:@"admin"];
 			// A basic group has no administrator rights object; its
@@ -130,7 +115,7 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			}
 			// Only the tile row changes shape with this answer; rebuilding
 			// the header for every role read would re-download the avatar.
-			if (hadInvite != again.canInvite)
+			if (![tilesBefore isEqualToArray:[again headerActions]])
 				[again buildHeader];
 			[again updateNavigationItem];
 			// The card gained or lost its Settings row with this answer.
@@ -141,19 +126,8 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 	}];
 }
 
-/// Only this screen's own peer. A group profile has the chat id, not the
-/// supergroup id, so any group's full info re-reads a group profile - one
-/// request, and the alternative is caching the mapping for no gain.
 - (void)fullInfoChanged:(NSNotification *)note {
-	NSString *kind = note.userInfo[@"kind"];
-	BOOL mine;
-	if ([kind isEqualToString:@"user"])
-		mine = self.userId && [note.userInfo[@"id"] longLongValue] == self.userId;
-	else if ([kind isEqualToString:@"chat"])
-		mine = self.chatId && [note.userInfo[@"id"] longLongValue] == self.chatId;
-	else
-		mine = (self.userId == 0 && self.chatId != 0);
-	if (mine)
+	if (TGProfileOwnsFullInfo(note.userInfo, self.chatId, self.userId))
 		[self loadDetails];
 }
 
@@ -189,8 +163,15 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 				NSString *name = active.count ? active[0] : @"";
 				if (![name isKindOfClass:NSString.class])
 					name = @"";
+				if ([settings[@"isForum"] boolValue] && !again.isForum){
+					again.isForum = YES;
+					again.avatarImage = nil;
+					[again buildHeader];
+					[again loadForumAvatar];
+				}
 				BOOL gained = !again.groupUsername.length && name.length > 0;
 				again.groupUsername = name;
+				again.groupActiveUsernames = active;
 				// The card was already built with the invite link; rebuild it
 				// once the public name makes the official t.me link possible.
 				if (gained && again.details.count)
@@ -198,8 +179,13 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			}];
 		}
 		[self loadOwnRole];
-		[[TGProfileStore shared] membersOfChat:self.chatId completion:^(NSArray *members){
+		// A reload keeps as many people as were paged in.
+		[[TGProfileStore shared] membersOfChat:self.chatId offset:0
+				limit:MIN((NSInteger)200, MAX((NSInteger)50, (NSInteger)self.members.count))
+				completion:^(NSArray *members){
 			weakSelf.members = members;
+			weakSelf.membersEnded = NO;
+			[weakSelf tabAnswered:@"members"];
 			[weakSelf reloadTableDebounced];
 		}];
 		// Group details: description, member count, invite link.
@@ -209,14 +195,19 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 				return;
 			me.chatDescription = info[@"description"] ?: @"";
 			me.memberCount = [info[@"members"] integerValue];
+			me.administratorCount = [info[@"administrators"] integerValue];
 			me.onlineCount = [info[@"online"] integerValue];
 			me.isVerified = [info[@"verified"] boolValue];
+			me.isScam = [info[@"isScam"] boolValue];
+			me.isFake = [info[@"isFake"] boolValue];
 			me.botVerification = info[@"botVerification"] ?: @"";
 			[me fetchBotVerificationImage:[info[@"botVerificationIconId"] longLongValue]];
 			me.boostLevel = [info[@"boostLevel"] integerValue];
 			me.myBoostCount = [info[@"myBoostCount"] integerValue];
 			me.canSendGift = [info[@"canSendGift"] boolValue];
 			me.hasLinkedChat = [info[@"hasLinkedChat"] boolValue];
+			// A channel's discussion group is its Discuss tile, not a card row.
+			me.linkedChatId = [info[@"linkedChatId"] longLongValue];
 			me.hasLocation = [info[@"hasLocation"] boolValue];
 			me.canEnablePaidMessages = [info[@"canEnablePaidMessages"] boolValue];
 			me.canEnablePaidReaction = [info[@"canEnablePaidReaction"] boolValue];
@@ -252,20 +243,11 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 				}
 			}
 
-			// The community is its own section before the card, so the card
-			// keeps only the link, the description and Settings.
-			me.details = TGProfileGroupInfoRows(@{
-				@"inviteLink"           : me.inviteLink ?: @"",
-				@"username"             : me.groupUsername ?: @"",
-				@"description"          : info[@"description"] ?: @"",
-				@"botVerification"      : me.botVerification ?: @"",
-				@"boostLevel"           : @(me.boostLevel),
-				@"canGetRevenueStatistics" : @([info[@"canGetRevenueStatistics"] boolValue] ||
-						[info[@"canGetStarRevenueStatistics"] boolValue]),
-				@"canManage"            : @(me.canManage),
-				@"isChannel"            : @(me.isChannel),
-			});
+			me.details = [me groupDetailsRows];
+			[me loadBalanceWithTon:[info[@"canGetRevenueStatistics"] boolValue]
+							 stars:[info[@"canGetStarRevenueStatistics"] boolValue]];
 			[me buildHeader];
+			[me tabAnswered:@"details"];
 			[me reloadTableDebounced];
 
 			if (me.communityId != 0) {
@@ -290,11 +272,6 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 				}];
 			}
 
-			// A linked discussion group or channel is edited in Settings;
-			// the profile card itself does not list it.
-			int64_t linkedId = [info[@"linkedChatId"] longLongValue];
-			if (linkedId != 0)
-				me.linkedChatId = linkedId;
 		}];
 		return;
 	}
@@ -310,8 +287,6 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 		NSDictionary *verification = user[@"verification_status"];
 		weakSelf.isVerified = [verification[@"is_verified"] boolValue];
 		weakSelf.isPremium = [user[@"is_premium"] boolValue];
-		weakSelf.profileAccentColorId = user[@"profile_accent_color_id"]
-				? [user[@"profile_accent_color_id"] integerValue] : -1;
 		TGApplyPeerEmojiStatusAndCover(weakSelf, user);
 		weakSelf.isScam = [verification[@"is_scam"] boolValue];
 		weakSelf.isFake = [verification[@"is_fake"] boolValue];
@@ -323,19 +298,20 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 		if ([user[@"type"][@"@type"] isEqualToString:@"userTypeBot"]){
 			weakSelf.isBot = YES;
 			weakSelf.botCanJoinGroups = [user[@"type"][@"can_join_groups"] boolValue];
+			weakSelf.botCanBeEdited = [user[@"type"][@"can_be_edited"] boolValue];
+			weakSelf.hasMainWebApp = [user[@"type"][@"has_main_web_app"] boolValue];
+			if (!weakSelf.similarChatIds)
+				[[TGProfileStore shared] similarBotsForBot:weakSelf.userId completion:^(NSArray *users){
+					if (!users.count)
+						return;
+					weakSelf.similarChatIds = users;
+					[weakSelf reloadTableDebounced];
+				}];
 		}
-		NSString *fixedStatus = TGProfileFixedStatus(user);
-		if (fixedStatus.length){
-			weakSelf.fixedStatus = YES;
-			weakSelf.restingStatus = fixedStatus;
-			[weakSelf statusLabelOwnerChanged:nil];
-		} else if (TGStatusHiddenByMyPrivacy(user[@"status"])) {
-			NSString *base = TGStatusTextFromTDStatus(user[@"status"]);
-			if (base.length) {
-				weakSelf.restingStatus = [NSString stringWithFormat:@"%@ (%@)", base, TGLocalized(@"when?")];
-				[weakSelf statusLabelOwnerChanged:nil];
-			}
-		}
+		weakSelf.isSupport = [user[@"is_support"] boolValue];
+		weakSelf.isDeletedUser = [user[@"type"][@"@type"] isEqualToString:@"userTypeDeleted"];
+		if (weakSelf.isDeletedUser)
+			weakSelf.name = TGLocalized(@"Deleted Account");
 		// The contact flag arrives with this answer and decides the Edit
 		// button, so the bar is rebuilt after it lands.
 		[weakSelf updateNavigationItem];
@@ -372,17 +348,19 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			weakSelf.businessInfo = [info[@"businessInfo"] isKindOfClass:NSDictionary.class]
 					? info[@"businessInfo"] : nil;
 			weakSelf.botVerification = info[@"botVerification"] ?: @"";
-			weakSelf.botVerificationParams = [info[@"botVerificationParams"] isKindOfClass:NSDictionary.class]
-					? info[@"botVerificationParams"] : nil;
 			weakSelf.botCanGetRevenueStatistics = [info[@"botCanGetRevenueStatistics"] boolValue];
 			weakSelf.addedToAttachmentMenu = [info[@"addedToAttachmentMenu"] boolValue];
+			weakSelf.botCommands = [info[@"botCommands"] isKindOfClass:NSArray.class] ? info[@"botCommands"] : @[];
+			weakSelf.botPrivacyUrl = info[@"botPrivacyUrl"];
 			weakSelf.botFlags = [info[@"botFlags"] isKindOfClass:NSDictionary.class]
 					? info[@"botFlags"] : @{};
 			weakSelf.acceptedGiftTypes = [info[@"acceptedGiftTypes"] isKindOfClass:NSDictionary.class]
 					? info[@"acceptedGiftTypes"] : @{};
-			weakSelf.botEditLinks = [info[@"botEditLinks"] isKindOfClass:NSDictionary.class]
-					? info[@"botEditLinks"] : @{};
 			weakSelf.botHasMediaPreviews = [info[@"botHasMediaPreviews"] boolValue];
+			if ([info[@"botEmojiStatusAccess"] boolValue] || weakSelf.botEmojiStatusAccess)
+				weakSelf.botEmojiStatusAccess = @([info[@"botEmojiStatusAccess"] boolValue]);
+			weakSelf.managerBotId = [info[@"managerBotId"] longLongValue];
+			weakSelf.managerBotName = info[@"managerBotName"];
 			weakSelf.usesUnofficialApp = [info[@"unofficialApp"] boolValue];
 			weakSelf.offersPhoneShare = [info[@"sharePhoneOffer"] boolValue];
 			weakSelf.affiliatePermille = [info[@"affiliatePermille"] integerValue];
@@ -406,12 +384,16 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			weakSelf.bioEntities = info[@"bioEntities"] ?: @[];
 			weakSelf.noteEntities = info[@"noteEntities"] ?: @[];
 			weakSelf.birthdayToday = [info[@"birthdayToday"] boolValue];
-			weakSelf.hasPersonalPhoto = [info[@"personalPhoto"] longLongValue] != 0;
 			NSString *bio = info[@"bio"];
 			if (!bio.length && [info[@"botDescription"] length])
 				bio = info[@"botDescription"];
-			weakSelf.details = [weakSelf fullDetailsRowsWithBio:bio
-													  birthday:info[@"birthday"]];
+			weakSelf.bioText = bio;
+			weakSelf.birthdayText = info[@"birthday"];
+			[weakSelf rebuildDetails];
+			[weakSelf loadEncryptionKey];
+			[weakSelf loadBusinessMap];
+			if (weakSelf.botCanGetRevenueStatistics)
+				[weakSelf loadBalanceWithTon:YES stars:YES];
 			// The tab the person chose goes first, and the screen opens on it
 			// unless a tab has already been picked.
 			NSString *mainTab = info[@"mainProfileTab"];
@@ -424,6 +406,7 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			if (personalChatId != 0)   // a channel id is negative
 				[weakSelf fetchPersonalChannel:personalChatId];
 			[weakSelf buildHeader];
+			[weakSelf tabAnswered:@"details"];
 			[weakSelf reloadTableDebounced];
 		}];
 

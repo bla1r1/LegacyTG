@@ -27,6 +27,10 @@
 		"star", "sticker", "telegramAirplane", "ticksMedia",
 		"ticksOutgoing", "ticksSingle", "unarchive", "undo", "unmute",
 		"unpin", "verifiedBadge", "video",
+		"block", "bookmark", "broom", "browser", "brush", "cake", "calendar",
+		"camera", "chevronRight", "comments", "download", "link", "location",
+		"login", "megaphone", "percent", "poll", "reload", "report", "share",
+		"tag", "timer", "topics", "videoChat",
 	};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
 		XCTAssertTrue(TGIconPathNamed(names[i]) != NULL, "%s", names[i]);

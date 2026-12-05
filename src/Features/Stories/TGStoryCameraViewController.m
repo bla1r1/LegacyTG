@@ -43,14 +43,6 @@ void TGStoryFlowSetStatusBarHidden(BOOL hidden) {
 #pragma clang diagnostic pop
 }
 
-/// Read by key so it builds on an SDK older than 11 and answers zero on an OS
-/// older than 11; a notch or a home bar is where the controls must not go.
-static UIEdgeInsets TGStorySafeInsets(UIView *view) {
-	if (![view respondsToSelector:NSSelectorFromString(@"safeAreaInsets")])
-		return UIEdgeInsetsZero;
-	return [[view valueForKey:@"safeAreaInsets"] UIEdgeInsetsValue];
-}
-
 /// The picture shown on screen never needs more pixels than the screen has. An
 /// 8 MP photo drawn as it is costs 32 MB of bitmap on a 512 MB phone.
 static UIImage *TGStoryFitted(UIImage *image, CGSize pixels) {
@@ -342,7 +334,7 @@ static void TGStoryCrossFade(UINavigationController *navigation) {
 - (void)viewDidLayoutSubviews {
 	[super viewDidLayoutSubviews];
 	CGRect bounds = self.view.bounds;
-	UIEdgeInsets safe = TGStorySafeInsets(self.view);
+	UIEdgeInsets safe = [TGPresent safeInsetsOfView:self.view];
 	CGFloat top = safe.top + TGMetricPad;
 	self.closeButton.frame = CGRectMake(TGMetricPad, top, kEdgeButton, kEdgeButton);
 	self.flashButton.frame = CGRectMake(bounds.size.width - TGMetricPad - kEdgeButton,
@@ -951,7 +943,7 @@ didFinishRecordingToOutputFileAtURL:(NSURL *)outputFileURL
 - (void)viewDidLayoutSubviews {
 	[super viewDidLayoutSubviews];
 	[self layoutBar];
-	UIEdgeInsets safe = TGStorySafeInsets(self.view);
+	UIEdgeInsets safe = [TGPresent safeInsetsOfView:self.view];
 	self.backButton.frame = CGRectMake(TGMetricPad, safe.top + TGMetricPad,
 									   kEdgeButton, kEdgeButton);
 }
@@ -959,7 +951,7 @@ didFinishRecordingToOutputFileAtURL:(NSURL *)outputFileURL
 - (void)layoutBar {
 	CGRect bounds = self.view.bounds;
 	// The keyboard covers the home bar's inset, so it only counts without one.
-	CGFloat bottom = self.keyboardHeight > 0 ? 0 : TGStorySafeInsets(self.view).bottom;
+	CGFloat bottom = self.keyboardHeight > 0 ? 0 : [TGPresent safeInsetsOfView:self.view].bottom;
 	CGFloat height = TGMetricInputBarHeight + bottom;
 	CGFloat barY = bounds.size.height - self.keyboardHeight - height;
 	self.bar.frame = CGRectMake(0, barY, bounds.size.width, height);

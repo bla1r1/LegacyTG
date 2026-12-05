@@ -1,6 +1,7 @@
 //
 // TGStoryStore+Interactions.m - copied from TGClient+StoriesInteractions.m.
 //
+#import "TGReportStep.h"
 #import "TGStoryStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
@@ -203,37 +204,9 @@ static NSDictionary *TGStoryInteractionPage(NSDictionary *result) {
 					@"option_id" : optionId ?: @"",
 					@"text" : text ?: @""}
 	   completion:^(NSDictionary *result){
-		NSString *type = result[@"@type"];
-		if ([type isEqualToString:@"error"]){
-			if (completion)
-				completion(nil, TGStoryErrorText(result));
-			return;
-		}
-		if ([type isEqualToString:@"reportStoryResultOk"]){
-			if (completion) completion(@{@"state" : @"ok"}, nil);
-			return;
-		}
-		if ([type isEqualToString:@"reportStoryResultOptionRequired"]){
-			NSMutableArray *options = [NSMutableArray array];
-			for (NSDictionary *option in TGStoryArray(result[@"options"]))
-				if ([option isKindOfClass:NSDictionary.class])
-					[options addObject:@{@"id" : option[@"id"] ?: @"",
-										 @"text" : option[@"text"] ?: @""}];
-			if (completion)
-				completion(@{@"state" : @"options",
-							 @"title" : result[@"title"] ?: @"Report Story",
-							 @"options" : options}, nil);
-			return;
-		}
-		if ([type isEqualToString:@"reportStoryResultTextRequired"]){
-			if (completion)
-				completion(@{@"state" : @"text",
-							 @"optionId" : result[@"option_id"] ?: @"",
-							 @"optional" : result[@"is_optional"] ?: @NO}, nil);
-			return;
-		}
+		NSDictionary *step = TGReportStep(result);
 		if (completion)
-			completion(@{@"state" : @"unknown"}, nil);
+			completion(step, step ? nil : TGStoryErrorText(result));
 	}];
 }
 

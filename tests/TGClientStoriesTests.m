@@ -832,4 +832,19 @@ static NSDictionary *albumAnswer(long long albumId) {
 	XCTAssertEqual(TGStoryRowProbeLimit(TGDeviceTierFull), (NSUInteger)60);
 }
 
+- (void)testBotPreview_IsAViewerItem {
+	NSDictionary *photo = TGBotPreviewItem(@{@"date" : @5, @"content" : @{@"@type" : @"storyContentPhoto",
+			@"photo" : @{@"sizes" : @[ @{@"width" : @320, @"photo" : @{@"id" : @11}},
+									   @{@"width" : @1280, @"photo" : @{@"id" : @12}} ]}}});
+	XCTAssertEqualObjects(photo[@"kind"], @"messagePhoto");
+	XCTAssertEqualObjects(photo[@"photoId"], @11);
+	XCTAssertEqualObjects(photo[@"bigPhotoId"], @12);
+	NSDictionary *video = TGBotPreviewItem(@{@"content" : @{@"@type" : @"storyContentVideo",
+			@"video" : @{@"duration" : @3, @"video" : @{@"id" : @21}, @"thumbnail" : @{@"file" : @{@"id" : @22}}}}});
+	XCTAssertEqualObjects(video[@"kind"], @"messageVideo");
+	XCTAssertEqualObjects(video[@"docId"], @21);
+	XCTAssertEqualObjects(video[@"photoId"], @22);
+	XCTAssertNil(TGBotPreviewItem(@{@"content" : @{@"@type" : @"storyContentUnsupported"}}));
+}
+
 @end

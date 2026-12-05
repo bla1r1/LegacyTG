@@ -42,8 +42,6 @@ static const CGFloat kCallBubble      = TGMetricButtonHeight;
 /// the least width it will shrink to so a short "Missed call" is still a card.
 static const CGFloat kCallBubbleRoom  = 80.0f;
 static const CGFloat kCallBubbleMin   = 190.0f;
-/// A document bubble, wide enough for a file name beside its tile.
-static const CGFloat kDocBubble       = 225.0f;
 /// A contact bubble: a disc, a name and a number, with a call button under.
 static const CGFloat kContactBubble   = 230.0f;
 /// The person row, a line for the stamp, then Call and Add. The stamp sat in
@@ -116,6 +114,11 @@ static const CGFloat kChecklistStampRoom   = TGMetricLineBody;
 /// padding, and never under kPollRow. Layout and cell both call it, so the
 /// height they place and the height they draw cannot drift.
 FOUNDATION_EXPORT CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth);
+
+/// A file message's first line, and the words under the file when they are not
+/// the file's own name again.
+FOUNDATION_EXPORT NSString *TGMessageFileName(NSDictionary *doc);
+FOUNDATION_EXPORT NSString *TGMessageFileCaption(NSDictionary *m);
 
 /// "12:29", "12:29 edited", or with views "2.2M Name, 12:29": the line in the
 /// corner of the bubble. The eye sits before the first word, so the count is it.

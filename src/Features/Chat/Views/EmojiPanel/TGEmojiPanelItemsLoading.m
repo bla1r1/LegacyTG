@@ -69,10 +69,6 @@
 				[[TGStickerStore shared] savedAnimationsWithCompletion:got];
 			break;
 		}
-		case TGEmojiPanelTabCustomEmoji: {
-			[self loadCustomEmojiFeed];
-			break;
-		}
 	}
 }
 

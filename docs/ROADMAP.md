@@ -83,7 +83,7 @@ already exist.
 | M37 Settings and appearance detail | `done` | Privacy rules (including Bio, Gifts, Voice, Phone), exception lists, `getBackgrounds` collection, colour/gradient background editor, full-UI text size scaling, auto dark backgrounds, and mobile-cap/emoji-colour bugfixes done. |
 | M38 Media polish | `partial` | Live photo video extraction, video scrub preview frame, saved GIFs, sticker keyword search, link preview picture, and `tlottie` mattes/trim paths/repeaters done. 4S custom-emoji animation check left. |
 | M39 Stories after the strip | `done` | Camera video (`AVCaptureMovieFileOutput`), reply, share/repost, comments, profile story-album shelves, and live-story stream playback / host camera preview done. |
-| M40 Bots and mini apps | `partial` | Inline bot mode (`@bot query`) with result picker, bot commands, and `TG_DEV` gating on bot-only tools done. Web App host blocked (needs iOS 9 + WKWebView JS). |
+| M40 Bots and mini apps | `partial` | Inline bot mode (`@bot query`) with result picker, bot commands, and `TG_DEV` gating on bot-only tools done. Web App host done; on iOS 6-8 the system TLS cannot reach telegram.org. |
 | M42 Landscape and iPad | `wontfix` | Closed as out of scope (portrait iPhone layout only). |
 | M43 Platform delivery and device coverage | `partial` | Universal arm64+armv7 fat IPA, background keep-alive, crash telemetry, and iOS 6.1.6 (`iPod4,1`) launch/font/memory check done. 4-inch screen pass left. |
 | M44 Message detail and unread TDLib fields | `done` | Rich-message blocks, author signature, view/forward counts, viaBot, timer countdown, service-action buttons, slot-machine reel layers, animated gift artwork, story card picture, call discard reasons, live-location heading, and checklist/poll-voter detail done. |
@@ -229,14 +229,15 @@ Live story host, Story comments and paid pins, Story albums on the profile;
 
 ## M40: Bots and mini apps
 
-- [ ] `planned` A Web App host; `canRunWebApps` needs iOS 9 and WKWebView JS.
+- [x] `done` A Web App host (`TGWebAppViewController`, `TGWebAppLauncher`).
+- [ ] `planned` Mini Apps on iOS 6-8: the web view needs our own TLS, because
+  telegram.org accepts only AES-GCM.
 - [x] `done` Bot commands and menu button support (`TGChatViewController+Bots`),
-  plus inline bot mode (`@bot query`); Web App/Pay/Game/password inline buttons
-  answer "needs a newer Telegram".
+  plus inline bot mode (`@bot query`); Pay/Game/password inline buttons answer
+  "Update Telegram".
 - [x] `done` Hide or relocate bot-only `TGDevBotConsoleViewController` calls behind `TG_DEV`.
 
-**Blocked by:** Web Apps need a browser view this target does not carry; the
-bot-only calls need a bot session.
+**Blocked by:** the bot-only calls need a bot session.
 
 **Closes:** `bots-payments.md` — Inline bot mode, Bot Web Apps, Bot commands
 and menu button, Guest bots, Owned bots; `chat.md` — Bot inline buttons,

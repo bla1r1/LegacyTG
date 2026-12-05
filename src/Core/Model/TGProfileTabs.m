@@ -4,7 +4,7 @@
 #import "TGProfileTabs.h"
 
 NSArray *TGProfileTabKinds(BOOL hasStories, BOOL hasGifts, BOOL hasCommonGroups,
-		BOOL ownPublicProfile, NSString *mainKind) {
+		BOOL hasGifs, BOOL ownPublicProfile, NSString *mainKind, NSSet *extra) {
 	NSMutableArray *out = [NSMutableArray array];
 	if (hasStories || ownPublicProfile)
 		[out addObject:@"stories"];
@@ -12,6 +12,10 @@ NSArray *TGProfileTabKinds(BOOL hasStories, BOOL hasGifts, BOOL hasCommonGroups,
 		[out addObject:@"gifts"];
 	if (!ownPublicProfile)
 		[out addObjectsFromArray:@[@"media", @"files", @"music", @"voice", @"links"]];
+	if (hasGifs && !ownPublicProfile)
+		[out addObject:@"gifs"];
+	if ([extra containsObject:@"polls"] && !ownPublicProfile)
+		[out addObject:@"polls"];
 	if (hasCommonGroups)
 		[out addObject:@"groups"];
 	if (ownPublicProfile)
@@ -23,21 +27,56 @@ NSArray *TGProfileTabKinds(BOOL hasStories, BOOL hasGifts, BOOL hasCommonGroups,
 		[out removeObject:chosen];
 		[out insertObject:chosen atIndex:0];
 	}
+	for (NSString *first in @[@"previews", @"members"])
+		if ([extra containsObject:first])
+			[out insertObject:first atIndex:0];
 	return out;
 }
 
-NSArray *TGProfileMediaTabs(NSArray *kinds, BOOL similarChannels) {
+static NSDictionary *TGProfileTabFilters(void) {
+	return @{
+		@"media" : @"searchMessagesFilterPhotoAndVideo",
+		@"files" : @"searchMessagesFilterDocument",
+		@"music" : @"searchMessagesFilterAudio",
+		@"voice" : @"searchMessagesFilterVoiceAndVideoNote",
+		@"links" : @"searchMessagesFilterUrl",
+		@"gifs"  : @"searchMessagesFilterAnimation",
+		@"polls" : @"searchMessagesFilterPoll",
+	};
+}
+
+NSString *TGProfileTabFilter(NSString *kind) {
+	return kind ? TGProfileTabFilters()[kind] : nil;
+}
+
+NSArray *TGProfileTabsWithContent(NSArray *kinds, NSDictionary *counts) {
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSString *kind in kinds){
+		NSNumber *count = counts[kind];
+		if (TGProfileTabFilter(kind) && count && count.integerValue <= 0)
+			continue;
+		[out addObject:kind];
+	}
+	return out;
+}
+
+NSArray *TGProfileFilteredTabKinds(void) {
+	return [TGProfileTabFilters() allKeys];
+}
+
+NSArray *TGProfileMediaTabs(NSArray *kinds, NSString *similarTitle) {
 	NSDictionary *titles = @{@"stories" : @"Stories", @"gifts" : @"Gifts",
 			@"media" : @"Media", @"photos" : @"Photos", @"videos" : @"Videos",
 			@"files" : @"Files", @"music" : @"Music",
 			@"voice" : @"Voice", @"links" : @"Links", @"gifs" : @"GIFs",
-			@"groups" : @"Groups",
-			@"archive" : @"Archive", @"similar" : @"Similar Channels"};
+			@"groups" : @"Groups", @"members" : @"Members", @"polls" : @"Polls",
+			@"previews" : @"Preview",
+			@"archive" : @"Archive"};
 	NSMutableArray *out = [NSMutableArray array];
 	for (NSString *kind in kinds)
 		[out addObject:@{@"title" : titles[kind], @"kind" : kind}];
-	if (similarChannels)
-		[out addObject:@{@"title" : titles[@"similar"], @"kind" : @"similar"}];
+	if (similarTitle.length)
+		[out addObject:@{@"title" : similarTitle, @"kind" : @"similar"}];
 	return out;
 }
 
@@ -45,11 +84,12 @@ NSString *TGProfileSelectedTabKind(NSString *stored, NSArray *tabs) {
 	NSString *kind = stored;
 	if ([kind isEqualToString:@"posts"])
 		kind = @"stories";
-	else if ([kind isEqualToString:@"gifs"])
-		kind = @"media";
 	for (NSDictionary *tab in tabs)
 		if ([tab[@"kind"] isEqualToString:kind])
 			return kind;
+	// GIFs are a kind of media until their own tab has been counted.
+	if ([kind isEqualToString:@"gifs"])
+		return TGProfileSelectedTabKind(@"media", tabs);
 	return [tabs.firstObject objectForKey:@"kind"];
 }
 
@@ -60,6 +100,7 @@ BOOL TGProfileTabIsStories(NSString *kind) {
 BOOL TGProfileTabIsGrid(NSString *kind) {
 	return [kind isEqualToString:@"media"] || [kind isEqualToString:@"photos"] ||
 			[kind isEqualToString:@"videos"] || TGProfileTabIsStories(kind) ||
+			[kind isEqualToString:@"previews"] ||
 			[kind isEqualToString:@"gifts"] || [kind isEqualToString:@"gifs"];
 }
 

@@ -13,6 +13,7 @@ NSDictionary *TGAuditSender(NSString *kind, int64_t identifier);
 NSDictionary *TGAuditSticker(NSDictionary *sticker);
 NSDictionary *TGAuditJsonValue(id value);
 NSDictionary *TGAuditReportResult(NSDictionary *result);
+void TGAuditSetWebAppTheme(NSDictionary *theme);
 NSDictionary *TGAuditWebAppTheme(void);
 NSDictionary *TGAuditWebAppParameters(NSString *mode);
 NSDictionary *TGAuditButtonSource(int64_t chatId, int64_t messageId);

@@ -50,7 +50,10 @@
 /// flips only after Telegram accepted it.
 @property (nonatomic, assign) BOOL loaded;
 @property (nonatomic, assign) BOOL busy;
-@property (nonatomic, assign) BOOL pickingPhoto;
+@property (nonatomic, strong) UIImage *pickedPhoto;
+@property (nonatomic, copy) NSString *editedName;         // nil until typed
+@property (nonatomic, copy) NSString *editedDescription;
+@property (nonatomic, assign) BOOL savingIdentity;
 @property (nonatomic, assign) BOOL editingNames;
 - (void)runAction:(NSString *)action;
 - (void)chooseMainTab;
@@ -95,8 +98,10 @@
 - (void)showInviteLinkCounts;
 - (void)createSubscriptionLink;
 - (void)deleteAllRevokedLinks;
-- (void)editName;
-- (void)editDescription;
+- (BOOL)editsIdentity;
+- (NSArray *)identitySections:(NSString *)photoTitle name:(NSString *)nameTitle;
+- (void)saveIdentity;
+- (void)closeForm;
 - (void)editPhoto;
 - (void)chooseGroupType;
 - (void)confirmUpgrade;

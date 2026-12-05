@@ -110,7 +110,7 @@
 	XCTAssertEqualObjects(admin[TGRowPeerId], @(42));
 	XCTAssertEqualObjects(admin[TGRowTitle], @"Alice");
 	XCTAssertEqualObjects(admin[TGRowBadge], @"Admin");
-	XCTAssertEqualObjects(admin[TGRowBadgeVariant], @(TGBadgeVariantMuted));
+	XCTAssertEqualObjects(admin[TGRowBadgeVariant], @(TGBadgeVariantSuccess));
 	XCTAssertTrue([admin[TGRowBadgeInline] boolValue]);
 	XCTAssertEqualObjects(admin[TGRowAccessory], TGRowAccessoryDisclosure);
 	XCTAssertTrue([admin[TGRowAvatarUser] boolValue]);
@@ -119,6 +119,17 @@
 		@"id" : @(7), @"name" : @"Bob", @"status" : @"owner", @"tag" : @"Boss",
 	}, 9001);
 	XCTAssertEqualObjects(owner[TGRowBadge], @"Boss");
+	XCTAssertEqualObjects(owner[TGRowBadgeVariant], @(TGBadgeVariantOwner));
+
+	// A plain member carries the tag the group gave them, and nothing without.
+	NSDictionary *tagged = TGProfileMemberRowModel(@{
+		@"id" : @(8), @"name" : @"Eve", @"status" : @"member", @"tag" : @"Baker",
+	}, 0);
+	XCTAssertEqualObjects(tagged[TGRowBadge], @"Baker");
+	XCTAssertEqualObjects(tagged[TGRowBadgeVariant], @(TGBadgeVariantMuted));
+	XCTAssertNil(TGProfileMemberRowModel(@{
+		@"id" : @(9), @"name" : @"Kim", @"status" : @"member", @"tag" : @"",
+	}, 0)[TGRowBadge]);
 	XCTAssertEqualObjects(owner[TGRowStatusEmojiId], @(9001));
 }
 
@@ -156,7 +167,7 @@
 		@"reactions" : @(4), @"privacy" : @"everyone",
 		@"isPostedToChatPage" : @YES,
 	};
-	NSArray *info = TGStoryInfoRowsModel(story, NO);
+	NSArray *info = TGStoryInfoRowsModel(story);
 	XCTAssertEqual(info.count, (NSUInteger)10);
 	XCTAssertEqualObjects(info[0][TGRowTitle], @"Posted Stories");
 	XCTAssertEqualObjects(info[1][TGRowTitle], @"Views");
@@ -166,10 +177,6 @@
 	XCTAssertEqualObjects(info[6][TGRowTitle], @"Interactions");
 	XCTAssertEqualObjects(info[9][TGRowTitle], @"Report Story");
 
-	NSArray *report = TGStoryInfoRowsModel(story, YES);
-	XCTAssertEqual(report.count, (NSUInteger)6);
-	XCTAssertFalse([[report valueForKeyPath:@"@unionOfObjects.title"]
-			containsObject:@"Report Story"]);
 	XCTAssertTrue([info[0][TGRowSubtitle] boolValue]);
 	XCTAssertEqualObjects(info[0][TGRowDetailLines], @4);
 }

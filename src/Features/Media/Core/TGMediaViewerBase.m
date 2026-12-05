@@ -33,7 +33,13 @@
 
 // vim:ft=objc
 
+static __weak TGMediaViewer *sOpenViewer;
+
 @implementation TGMediaViewer (TGMediaViewerBase)
+
++ (void)dismissOpen {
+	[sOpenViewer dismissWithZoom:NO];
+}
 
 
 + (void)presentItems:(NSArray *)items startAt:(NSInteger)index inChat:(int64_t)chatId isAlbum:(BOOL)isAlbum {
@@ -58,7 +64,10 @@
 	if (!media.count)
 		return;
 
+	// One at a time: the window holds it, not a navigation stack that would pop it.
+	[self dismissOpen];
 	TGMediaViewer *viewer = [[TGMediaViewer alloc] init];
+	sOpenViewer = viewer;
 	viewer.items = media;
 	viewer.index = MIN(MAX(adjusted, 0), (NSInteger)media.count - 1);
 	viewer.chatId = chatId;

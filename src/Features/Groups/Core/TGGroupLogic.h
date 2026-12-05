@@ -31,6 +31,10 @@ FOUNDATION_EXPORT NSString *TGMemberRowName(NSDictionary *member);
 /// text, so the key is looked up with the markers and they are removed after.
 FOUNDATION_EXPORT NSString *TGStripBoldMarkers(NSString *text);
 
+/// The tag beside a member's name on a peer row: an owner's purple, an
+/// administrator's green, a plain member's own one grey; nothing without one.
+FOUNDATION_EXPORT void TGApplyMemberTag(NSMutableDictionary *row, NSDictionary *member);
+
 /// One member of the group as a TGPeerRow: face, name, role badge, emoji
 /// status and chevron. The emoji status id is passed in so the model stays
 /// pure; TGGroupStore is asked by the screen.

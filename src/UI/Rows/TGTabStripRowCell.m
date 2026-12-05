@@ -24,6 +24,10 @@ static const CGFloat kTabStripLine = 2.0f;
 
 @implementation TGTabStripRowCell
 
++ (instancetype)pinnedStrip {
+	return [[self alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+}
+
 + (CGFloat)heightForRow:(NSDictionary *)row inTableView:(UITableView *)tableView {
 	(void)row;
 	(void)tableView;

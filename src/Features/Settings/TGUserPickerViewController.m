@@ -6,6 +6,7 @@
 #import "TGRows.h"
 #import "TGAccountStore.h"
 #import "TGBarItem.h"
+#import "TGAlertSheet.h"
 
 
 @interface TGUserPickerViewController ()
@@ -92,7 +93,10 @@
 		return;
 	if ([self.selectedIds containsObject:uid])
 		[self.selectedIds removeObject:uid];
-	else
+	else if (self.maxCount && self.selectedIds.count >= self.maxCount){
+		[TGAlertSheet showMessage:self.maxCountText title:nil inView:self.view];
+		return;
+	} else
 		[self.selectedIds addObject:uid];
 	[self rebuildSections];
 	[self.tableView reloadData];

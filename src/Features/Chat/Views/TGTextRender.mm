@@ -26,6 +26,9 @@ static NSString *const kTGStrike = @"TGTextStrike";
 static NSString *const kTGEmojiSeq = @"TGEmojiPictureText";
 static NSString *const kTGEmojiSide = @"TGEmojiPictureSide";
 static NSString *const kTGEmojiDescender = @"TGEmojiPictureDescender";
+// Where it stood: without it equal neighbours share their attributes, CoreText
+// joins them into one run, and a run draws one picture.
+static NSString *const kTGEmojiPlace = @"TGEmojiPicturePlace";
 
 BOOL TGTextRenderCan(NSAttributedString *text) {
 	if (!text.length)
@@ -75,6 +78,7 @@ static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
 				[spacer addAttribute:kTGEmojiSeq value:seq range:one];
 				[spacer addAttribute:kTGEmojiSide value:@(side) range:one];
 				[spacer addAttribute:kTGEmojiDescender value:@(font.descender) range:one];
+				[spacer addAttribute:kTGEmojiPlace value:@(range.location) range:one];
 				[replaced replaceCharactersInRange:range withAttributedString:spacer];
 			}
 			text = replaced;

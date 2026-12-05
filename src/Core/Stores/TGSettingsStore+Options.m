@@ -1,3 +1,4 @@
+#import "TGProfilePhotos.h"
 #import "TGSettingsStore.h"
 #import "TGErrorText.h"
 #import "TGClientInternal.h"
@@ -139,8 +140,7 @@
 - (void)setProfilePhotoAtPath:(NSString *)path completion:(void (^)(BOOL))completion {
 	[[TGClient shared] request:@{
 		@"@type" : @"setProfilePhoto",
-		@"photo" : @{@"@type" : @"inputChatPhotoStatic",
-					 @"photo" : @{@"@type" : @"inputFileLocal", @"path" : path ?: @""}},
+		@"photo" : TGInputChatPhoto(path),
 		// This path changes the main photo, not the public fallback.
 		@"is_public" : @NO,
 	} completion:^(NSDictionary *result){

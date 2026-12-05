@@ -4,6 +4,7 @@
 // Bodies copied from src/Core/Client/TGClient+BotSession.m; the store owns them.
 //
 
+#import "TGClient+AuditSupport.h"
 #import "TGDevStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
@@ -110,35 +111,6 @@ static NSDictionary *TGBSInlineResult(NSString *resultId, NSString *title,
 /// webAppOpenParameters, shared by the three calls that take one. The theme
 /// is the fixed set Telegram documents; none of this is drawn because the
 /// build has no WebView host.
-static NSDictionary *TGBSWebAppParameters(NSString *mode) {
-	NSString *openMode = @"webAppOpenModeCompact";
-	if ([mode isEqualToString:@"fullSize"])
-		openMode = @"webAppOpenModeFullSize";
-	else if ([mode isEqualToString:@"fullScreen"])
-		openMode = @"webAppOpenModeFullScreen";
-	return @{@"@type" : @"webAppOpenParameters",
-			 @"theme" : @{
-				 @"@type" : @"themeParameters",
-				 @"background_color" : @((int32_t)0xff000000),
-				 @"secondary_background_color" : @((int32_t)0xff1c1c1c),
-				 @"header_background_color" : @((int32_t)0xff000000),
-				 @"bottom_bar_background_color" : @((int32_t)0xff000000),
-				 @"section_background_color" : @((int32_t)0xffffffff),
-				 @"section_separator_color" : @((int32_t)0xffe1e4e9),
-				 @"text_color" : @((int32_t)0xff222222),
-				 @"accent_text_color" : @((int32_t)0xff3d95d4),
-				 @"section_header_text_color" : @((int32_t)0xff696a6f),
-				 @"subtitle_text_color" : @((int32_t)0xff8d8e90),
-				 @"destructive_text_color" : @((int32_t)0xffe53935),
-				 @"hint_color" : @((int32_t)0xff95999a),
-				 @"link_color" : @((int32_t)0xff4cb3f5),
-				 @"button_color" : @((int32_t)0xff3d95d4),
-				 @"button_text_color" : @((int32_t)0xffffffff),
-			 },
-			 @"application_name" : @"LegacyTG",
-			 @"mode" : @{@"@type" : openMode}};
-}
-
 @implementation TGDevStore (BotSession)
 
 #pragma mark - session and passkeys
@@ -645,15 +617,20 @@ static NSDictionary *TGBSWebAppParameters(NSString *mode) {
 
 #pragma mark - Web App host
 
+- (void)setWebAppTheme:(NSDictionary *)theme {
+	TGAuditSetWebAppTheme(theme);
+}
+
 - (void)openWebAppInChat:(int64_t)chatId
 				   bot:(int64_t)botUserId
 					 url:(NSString *)url
 				  mode:(NSString *)mode
 			  completion:(void (^)(NSDictionary *, NSString *))completion {
 	NSString *address = TGBSString(url);
-	if (!chatId || !botUserId || !address.length){
+	// No address is the attachment menu's way of opening its bot.
+	if (!chatId || !botUserId){
 		if (completion)
-			completion(nil, @"A chat id, a bot user id and a URL are needed.");
+			completion(nil, @"A chat id and a bot user id are needed.");
 		return;
 	}
 	[[TGClient shared] request:@{
@@ -663,7 +640,7 @@ static NSDictionary *TGBSWebAppParameters(NSString *mode) {
 		@"url" : address,
 		@"topic_id" : [NSNull null],
 		@"reply_to" : [NSNull null],
-		@"parameters" : TGBSWebAppParameters(mode),
+		@"parameters" : TGAuditWebAppParameters(mode),
 	} completion:^(NSDictionary *result){
 		if (TGBSFailed(result)){
 			if (completion) completion(nil, TGBSErrorText(result));
@@ -722,7 +699,7 @@ static NSDictionary *TGBSWebAppParameters(NSString *mode) {
 	[[TGClient shared] request:@{
 		@"@type" : @"getGuardBotWebAppUrl",
 		@"query_id" : @(queryId),
-		@"parameters" : TGBSWebAppParameters(mode),
+		@"parameters" : TGAuditWebAppParameters(mode),
 	} completion:^(NSDictionary *result){
 		if (TGBSFailed(result)){
 			if (completion) completion(nil, TGBSErrorText(result));

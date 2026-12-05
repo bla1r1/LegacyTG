@@ -6,6 +6,7 @@
 #import "TGRows.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
+#import "TGCustomEmojiStore.h"
 
 /// One tile. The square plate is a subview so a caption can sit under it
 /// without the rounded corners clipping the text.
@@ -17,10 +18,27 @@
 @property (nonatomic, strong) UIImageView *lockView;
 @property (nonatomic, strong) UILabel *badgeLabel;
 @property (nonatomic, strong) UILabel *captionLabel;
+@property (nonatomic, strong) NSNumber *emojiId;   // drawn when it arrives
+@property (nonatomic, assign) CGFloat emojiSide;
+@property (nonatomic, strong) UIColor *tint;
 - (void)configureWithItem:(NSDictionary *)item theme:(TGTheme *)theme;
 @end
 
 @implementation TGGridTileView
+
+/// A template emoji (a background icon) comes black; official paints it.
+UIImage *TGTemplateTinted(UIImage *image, UIColor *tint) {
+	if (!tint || !image)
+		return image;
+	UIGraphicsBeginImageContextWithOptions(image.size, NO, image.scale);
+	CGRect bounds = CGRectMake(0, 0, image.size.width, image.size.height);
+	[image drawInRect:bounds];
+	[tint setFill];
+	UIRectFillUsingBlendMode(bounds, kCGBlendModeSourceIn);
+	UIImage *tinted = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	return tinted ?: image;
+}
 
 - (instancetype)initWithFrame:(CGRect)frame {
 	self = [super initWithFrame:frame];
@@ -29,6 +47,9 @@
 
 	_plateView = [[UIView alloc] initWithFrame:CGRectZero];
 	_plateView.clipsToBounds = YES;
+	// The plate took the finger and the tile, a control, never saw the tap:
+	// every grid (avatar emoji, backgrounds, icons) was dead to touch.
+	_plateView.userInteractionEnabled = NO;
 	[self addSubview:_plateView];
 
 	_pictureView = [[UIImageView alloc] initWithFrame:CGRectZero];
@@ -67,7 +88,27 @@
 	_captionLabel.backgroundColor = [UIColor clearColor];
 	[self addSubview:_captionLabel];
 
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(emojiLoaded:)
+			name:TGCustomEmojiLoadedNotification object:nil];
 	return self;
+}
+
+- (void)dealloc {
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)emojiLoaded:(NSNotification *)note {
+	if (!self.emojiId || self.pictureView.image || self.hidden)
+		return;
+	NSSet *ids = note.userInfo[@"ids"];
+	if (ids ? ![ids containsObject:self.emojiId] : ![note.userInfo[@"id"] isEqual:self.emojiId])
+		return;
+	UIImage *image = [[TGCustomEmojiStore shared] imageForId:self.emojiId.longLongValue side:self.emojiSide];
+	if (!image)
+		return;
+	self.pictureView.image = TGTemplateTinted(image, self.tint);
+	self.pictureView.hidden = NO;
+	self.placeholderLabel.hidden = YES;
 }
 
 - (void)configureWithItem:(NSDictionary *)item theme:(TGTheme *)theme {
@@ -75,8 +116,13 @@
 	self.plateView.backgroundColor = fill ?: [theme fileTileColour];
 
 	UIImage *image = item[TGGridItemImage];
+	self.emojiId = [item[TGGridItemCustomEmojiId] isKindOfClass:NSNumber.class] ? item[TGGridItemCustomEmojiId] : nil;
+	self.emojiSide = [item[TGGridItemCustomEmojiSide] floatValue];
+	self.tint = [item[TGGridItemTint] isKindOfClass:UIColor.class] ? item[TGGridItemTint] : nil;
+	if (!image && self.emojiId)
+		image = [[TGCustomEmojiStore shared] imageForId:self.emojiId.longLongValue side:self.emojiSide];
 	if ([image isKindOfClass:UIImage.class]){
-		self.pictureView.image = image;
+		self.pictureView.image = TGTemplateTinted(image, self.tint);
 		self.pictureView.hidden = NO;
 		self.placeholderLabel.hidden = YES;
 	} else {

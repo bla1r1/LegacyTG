@@ -169,6 +169,31 @@ static char kTGReactionChipsShownKey;
 		cell.sender.attributedText = TGNameWithStatus(layout.senderName, statusId, cell.sender.font, TGSenderColour(senderId));
 		cell.sender.frame = layout.senderFrame;
 	}
+	// The sender's group tag (ChatMessageBubbleItemNode's admin badge): a
+	// tinted pill for an owner or administrator, a grey word for a member.
+	UILabel *tag = (UILabel *)[cell.bubble viewWithTag:0x900E];
+	if (layout.senderName.length && layout.senderTag.length){
+		if (!tag){
+			tag = [[UILabel alloc] initWithFrame:CGRectZero];
+			tag.tag = 0x900E;
+			tag.backgroundColor = [UIColor clearColor];
+			tag.font = TGFontMicro();
+			tag.textAlignment = NSTextAlignmentCenter;
+			[cell.bubble addSubview:tag];
+		}
+		BOOL role = [layout.senderTagRole isEqualToString:@"owner"] ||
+				[layout.senderTagRole isEqualToString:@"admin"];
+		UIColor *colour = [[TGTheme shared] memberTagColourForRole:layout.senderTagRole];
+		tag.text = layout.senderTag;
+		tag.textColor = colour;
+		tag.frame = layout.senderTagFrame;
+		// The layer's own fill takes a radius without a mask.
+		tag.layer.backgroundColor = role ? [colour colorWithAlphaComponent:TGAlphaTagFill].CGColor : NULL;
+		tag.layer.cornerRadius = TGHalf(layout.senderTagFrame.size.height);
+		tag.hidden = NO;
+	} else {
+		tag.hidden = YES;
+	}
 	// A booster's bolt, with the count past one, at the end of the name
 	// line in the name's colour (ChatMessageBubbleItemNode's boost badge).
 	UIButton *boost = (UIButton *)[cell.bubble viewWithTag:0x900B];

@@ -13,6 +13,7 @@
 #import "TGSessionsStore.h"
 #import "TGSettingsStore.h"
 #import "TGPresent.h"
+#import "TGAvatarPicker.h"
 #import "TGLabel.h"
 #import "TGControls.h"
 #import "TGURLSafety.h"
@@ -21,25 +22,6 @@
 
 /// The bar button's QR glyph: three finder squares and a centre dot, drawn at
 /// whatever size the navigation bar asks for.
-static const CGFloat kSettingsQRIconSide = 24.0f;
-static const CGFloat kSettingsQRSide = 220.0f;
-static const CGFloat kSettingsQRTopOffset = 30.0f;
-
-/// The bar button's QR glyph, from TGIconPaths.
-static UIImage *TGSettingsQRIcon(void) {
-	// iOS 6 bar items are never tinted, so on a dark bar the glyph gets the
-	// bar's own colour baked in instead of black.
-	BOOL skeuomorphic = [TGTheme drawsSkeuomorphicChrome];
-	UIImage *image = [TGIcons glyphNamed:@"qr"
-							   colour:skeuomorphic
-										  ? [[TGTheme shared] barButtonColour]
-										  : [UIColor blackColor]
-								 side:kSettingsQRIconSide];
-	// Template rendering is iOS 7+; iOS 6 bar items tint the glyph anyway.
-	if (!skeuomorphic && [image respondsToSelector:@selector(imageWithRenderingMode:)])
-		image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-	return image;
-}
 
 #import "TGAccountQRViewController.h"
 
@@ -148,9 +130,7 @@ static UIImage *TGSettingsQRIcon(void) {
 }
 
 - (void)openEditProfile {
-	TGEditProfileViewController *edit = [[TGEditProfileViewController alloc] init];
-	edit.hidesBottomBarWhenPushed = YES;
-	[self.navigationController pushViewController:edit animated:YES];
+	[TGPresent openInPlace:[[TGEditProfileViewController alloc] init] from:self];
 }
 
 - (void)openUsername {
@@ -158,10 +138,6 @@ static UIImage *TGSettingsQRIcon(void) {
 			[[TGUsernameSettingsViewController alloc] init];
 	username.hidesBottomBarWhenPushed = YES;
 	[self.navigationController pushViewController:username animated:YES];
-}
-
-- (UIImage *)qrBarIcon {
-	return TGSettingsQRIcon();
 }
 
 - (void)openQRCode {
@@ -223,11 +199,16 @@ static UIImage *TGSettingsQRIcon(void) {
 
 - (void)pickProfilePhoto {
 	__weak typeof(self) weakSelf = self;
-	[TGPresent pickMediaFrom:self source:TGMediaSourceLibrary videos:NO sourceView:nil
-					  onPick:^(NSDictionary *info){
-		UIImage *image = info[UIImagePickerControllerOriginalImage];
-		if (image)
-			[weakSelf uploadProfilePhoto:image];
+	[TGAvatarPicker pickFrom:self sourceView:nil onRemove:nil onPick:^(NSString *path, UIImage *still){
+		[[TGSettingsStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
+			if (!ok){
+				[weakSelf toast:@"An error occurred."];
+				return;
+			}
+			// The new file id arrives with the updateUser that follows.
+			weakSelf.profileCell = nil;
+			[weakSelf rebuild];
+		}];
 	}];
 }
 
@@ -685,31 +666,6 @@ static UIImage *TGSettingsQRIcon(void) {
 	}];
 }
 
-/// TDLib uploads from a file, and a camera frame is far larger than a picture
-/// anyone will ever see as an avatar - so it is scaled before it is written.
-- (void)uploadProfilePhoto:(UIImage *)image {
-	UIImage *scaled = [TGIcons decodedImage:image
-								fittingSize:CGSizeMake(TGMetricUploadPhotoSide, TGMetricUploadPhotoSide)
-									   fill:NO scale:TGMetricScaleFull];
-	NSString *path = [NSTemporaryDirectory()
-			stringByAppendingPathComponent:@"profile-photo.jpg"];
-	if (![UIImageJPEGRepresentation(scaled, TGCompressionQualityStandard) writeToFile:path atomically:YES]){
-		[self toast:@"An error occurred."];
-		return;
-	}
-
-	__weak typeof(self) weakSelf = self;
-	[[TGSettingsStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
-		if (!ok){
-			[weakSelf toast:@"An error occurred."];
-			return;
-		}
-		// The new file id arrives with the updateUser that follows.
-		weakSelf.profileCell = nil;
-		[weakSelf rebuild];
-	}];
-}
-
 #pragma mark - password recovery inside the account
 
 /// A time Telegram named, written by the same formatter the scheduled-message
@@ -929,126 +885,6 @@ static NSString *TGSettingsDateString(double stamp) {
 				}
 				[TGAlertSheet showMessage:@"Done"
 									title:@"Login Email" inView:me.view];
-			}];
-		}];
-	}];
-}
-
-#pragma mark - phone number
-
-/// The change-number flow. Telegram sends the code to the new number and
-/// only moves the account when it is checked; the old number keeps working
-/// until then, which is what the first sheet has to say.
-- (void)showChangePhoneFlow {
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showInput:@"Change Phone Number"
-					message:nil
-				placeholder:@"+380..."
-					   text:nil
-					 action:@"Next"
-					 inView:self.view
-				   onSubmit:^(NSString *number){
-		TGSettingsViewController *me = weakSelf;
-		// The synchronous answer is what a sheet needs before it can name the
-		// country and the way Telegram would write the number.
-		NSDictionary *info = [[TGAccountStore shared] phoneNumberInfoForPrefixSync:number];
-		NSString *said = info
-				? [NSString stringWithFormat:@"%@ %@\n%@",
-						info[@"flag"] ?: @"", info[@"name"] ?: @"",
-						info[@"formatted"] ?: number]
-				: number;
-		[TGAlertSheet showConfirm:said
-							title:@"Change Phone Number"
-						   action:@"Send"
-					  destructive:NO
-						   inView:me.view
-						onConfirm:^{
-			[[TGAccountStore shared] sendPhoneNumberChangeCode:number
-											  completion:^(NSDictionary *codeInfo,
-														   NSString *error){
-				if (error){
-					[TGAlertSheet showMessage:error title:@"Change Phone Number"
-									   inView:me.view];
-					return;
-				}
-				[me showPhoneChangeCodeStep:codeInfo];
-			}];
-		}];
-	}];
-}
-
-- (void)showPhoneChangeCodeStep:(NSDictionary *)info {
-	__weak typeof(self) weakSelf = self;
-	NSString *type = info[@"type"] ?: @"";
-	BOOL firebase = [type hasPrefix:@"authenticationCodeTypeFirebase"];
-	NSMutableArray *choices = [NSMutableArray arrayWithObjects:
-			@"Enter Code", @"Re-send Code", @"It Never Arrived", nil];
-	if (firebase)
-		[choices addObject:@"Send Push Secret"];
-
-	[TGAlertSheet showChoices:choices
-						title:@"Change Phone Number"
-					  message:info[@"phone"]
-			 destructiveIndex:-1
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		TGSettingsViewController *me = weakSelf;
-		if (index == 1){
-			[[TGAccountStore shared] resendPhoneNumberChangeCodeWithCompletion:
-					^(NSDictionary *resent, NSString *error){
-				if (error){
-					[TGAlertSheet showMessage:error
-										title:@"Change Phone Number" inView:me.view];
-					return;
-				}
-				[me showPhoneChangeCodeStep:resent];
-			}];
-			return;
-		}
-		if (index == 2){
-			[[TGAccountStore shared] reportPhoneNumberCodeMissingWithCompletion:
-					^(NSString *error){
-				[TGAlertSheet showMessage:(error ?: @"Done")
-									title:@"Change Phone Number" inView:me.view];
-				[me showPhoneChangeCodeStep:info];
-			}];
-			return;
-		}
-		if (index == 3){
-			[TGAlertSheet showInput:@"Verify"
-							message:nil
-						placeholder:@"Secret"
-							   text:nil
-							 action:@"Send"
-							 inView:me.view
-						   onSubmit:^(NSString *token){
-				[[TGAccountStore shared] sendPhoneNumberFirebaseSms:token
-												   completion:^(NSString *error){
-					[TGAlertSheet showMessage:(error ?: @"Done")
-												title:@"Change Phone Number"
-											   inView:me.view];
-					[me showPhoneChangeCodeStep:info];
-				}];
-			}];
-			return;
-		}
-		[TGAlertSheet showInput:@"Enter Code"
-						message:(info[@"phone"] ?: nil)
-					placeholder:@"Code"
-						   text:nil
-						 action:@"Confirm"
-						 inView:me.view
-					   onSubmit:^(NSString *code){
-			[[TGAccountStore shared] checkPhoneNumberChangeCode:code
-											   completion:^(NSString *error){
-				if (error){
-					[TGAlertSheet showMessage:error
-										title:@"Change Phone Number" inView:me.view];
-					[me showPhoneChangeCodeStep:info];
-					return;
-				}
-				[TGAlertSheet showMessage:@"Done"
-									title:@"Change Phone Number" inView:me.view];
 			}];
 		}];
 	}];

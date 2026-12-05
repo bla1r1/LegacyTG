@@ -1,8 +1,10 @@
 #import "TGProfileStore.h"
 #import "TGErrorText.h"
 #import "TGClient.h"
+#import "TGProfilePhotos.h"
 #import "TGClientInternal.h"
 #import "TGStyle.h"
+#import "TGGiftFlatten.h"
 
 /// TDLib answers a failed request with @type "error" and a human sentence in
 /// "message". Every screen in this category shows that sentence rather than
@@ -148,10 +150,7 @@ static NSArray *TGAccentIdsOrDefault(NSArray *ids) {
 	[[TGClient shared] request:@{
 		@"@type"   : @"suggestUserProfilePhoto",
 		@"user_id" : @(userId),
-		@"photo"   : @{
-			@"@type" : @"inputChatPhotoStatic",
-			@"photo" : @{@"@type" : @"inputFileLocal", @"path" : path ?: @""},
-		},
+		@"photo"   : TGInputChatPhoto(path),
 	} completion:^(NSDictionary *result){
 		if (completion)
 			completion(TGProfileError(result) == nil, TGProfileError(result));
@@ -166,8 +165,7 @@ static NSArray *TGAccentIdsOrDefault(NSArray *ids) {
 		@"user_id" : @(userId),
 		// A nil picture is how the schema says "remove it".
 		@"photo"   : path.length
-				? @{@"@type" : @"inputChatPhotoStatic",
-					@"photo" : @{@"@type" : @"inputFileLocal", @"path" : path}}
+				? TGInputChatPhoto(path)
 				: [NSNull null],
 	} completion:^(NSDictionary *result){
 		if (completion)
@@ -272,20 +270,102 @@ static NSArray *TGAccentIdsOrDefault(NSArray *ids) {
 // TGColourFromRGB lives in TGStylePalette with the other server colours.
 
 - (UIColor *)accentColourForId:(NSInteger)colourId profile:(BOOL)profile {
+	return [[self accentColoursForId:colourId profile:profile] firstObject];
+}
+
+- (NSArray *)accentColoursForId:(NSInteger)colourId profile:(BOOL)profile {
+	NSMutableArray *out = [NSMutableArray array];
 	for (NSDictionary *record in (profile ? [TGClient shared].profileAccentColors : [TGClient shared].accentColors) ?: @[]){
 		if (![record isKindOfClass:NSDictionary.class] || [record[@"id"] integerValue] != colourId)
 			continue;
 		id colours = record[@"light_theme_colors"];
-		if (profile)
-			colours = [colours isKindOfClass:NSDictionary.class] ? colours[@"palette_colors"] : nil;
-		if (![colours isKindOfClass:NSArray.class] || ![colours count])
-			return nil;
-		return TGColourFromRGB([colours[0] intValue]);
+		// A profile entry's palette can come empty; its cover colours are the
+		// same hues. A built-in name colour carries no list at all, only the
+		// id of the classic colour it stands for.
+		if (profile && [colours isKindOfClass:NSDictionary.class])
+			colours = [colours[@"palette_colors"] count] ? colours[@"palette_colors"] : colours[@"background_colors"];
+		if ([colours isKindOfClass:NSArray.class])
+			for (NSNumber *rgb in colours)
+				[out addObject:TGColourFromRGB(rgb.intValue)];
+		if (out.count)
+			return out;
+		if (!profile && record[@"built_in_accent_color_id"])
+			colourId = [record[@"built_in_accent_color_id"] integerValue];
+		break;
 	}
 	static const int32_t builtIn[] = {0xE17076, 0xEDA86C, 0xA695E7, 0x7BC862, 0x6EC9CB, 0x65AADD, 0xEE7AAE};
 	if (!profile && colourId >= 0 && colourId <= 6)
-		return TGColourFromRGB(builtIn[colourId]);
-	return nil;
+		return @[TGColourFromRGB(builtIn[colourId])];
+	return out;
+}
+
+- (void)giftNamed:(NSString *)name completion:(void (^)(NSDictionary *gift))completion {
+	if (!name.length)
+		return;
+	[[TGClient shared] request:@{@"@type" : @"getUpgradedGift", @"name" : name}
+	   completion:^(NSDictionary *result){
+		BOOL ok = [result[@"@type"] isEqualToString:@"upgradedGift"];
+		if (completion)
+			completion(ok ? TGFlattenReceivedGift(@{@"gift" :
+					@{@"@type" : @"sentGiftUpgraded", @"gift" : result}}) : nil);
+	}];
+}
+
+- (void)similarBotsForBot:(int64_t)botId completion:(void (^)(NSArray *users))completion {
+	[[TGClient shared] request:@{@"@type" : @"getBotSimilarBots", @"bot_user_id" : @(botId)}
+	   completion:^(NSDictionary *result){
+		NSMutableArray *users = [NSMutableArray array];
+		if ([result[@"users"] isKindOfClass:NSArray.class])
+			for (NSDictionary *user in result[@"users"])
+				if ([user isKindOfClass:NSDictionary.class] && [user[@"id"] longLongValue])
+					[users addObject:user];
+		if (completion)
+			completion(users);
+	}];
+}
+
+- (void)openSimilarBot:(int64_t)openedBotId fromBot:(int64_t)botId {
+	[[TGClient shared] send:@{@"@type" : @"openBotSimilarBot",
+			@"bot_user_id" : @(botId), @"opened_bot_user_id" : @(openedBotId)}];
+}
+
+- (NSDictionary *)profileCoverForRecord:(NSDictionary *)record dark:(BOOL)dark {
+	NSMutableDictionary *cover = [NSMutableDictionary dictionary];
+	if (![record isKindOfClass:NSDictionary.class])
+		return cover;
+	NSDictionary *status = [record[@"emoji_status"] isKindOfClass:NSDictionary.class]
+			? record[@"emoji_status"][@"type"] : nil;
+	NSDictionary *backdrop = [status isKindOfClass:NSDictionary.class] &&
+			[status[@"backdrop_colors"] isKindOfClass:NSDictionary.class]
+			? status[@"backdrop_colors"] : nil;
+	int64_t emojiId = 0;
+	if (backdrop){
+		cover[@"topColour"] = TGColourFromRGB([backdrop[@"center_color"] intValue]);
+		cover[@"bottomColour"] = TGColourFromRGB([backdrop[@"edge_color"] intValue]);
+		cover[@"symbolColour"] = TGColourFromRGB([backdrop[@"symbol_color"] intValue]);
+		emojiId = [status[@"symbol_custom_emoji_id"] longLongValue];
+	} else {
+		emojiId = [record[@"profile_background_custom_emoji_id"] longLongValue];
+		NSNumber *colourId = record[@"profile_accent_color_id"];
+		for (NSDictionary *entry in [TGClient shared].profileAccentColors ?: @[]){
+			if (!colourId || ![entry isKindOfClass:NSDictionary.class] ||
+					[entry[@"id"] integerValue] != [colourId integerValue])
+				continue;
+			NSDictionary *set = entry[dark ? @"dark_theme_colors" : @"light_theme_colors"];
+			if (![set isKindOfClass:NSDictionary.class])
+				set = entry[@"light_theme_colors"];
+			NSArray *colours = [set isKindOfClass:NSDictionary.class] ? set[@"background_colors"] : nil;
+			if (![colours isKindOfClass:NSArray.class] || !colours.count)
+				break;
+			// The first colour is the main one and sits at the bottom.
+			cover[@"bottomColour"] = TGColourFromRGB([colours[0] intValue]);
+			cover[@"topColour"] = TGColourFromRGB([colours[colours.count > 1 ? 1 : 0] intValue]);
+			break;
+		}
+	}
+	if (emojiId)
+		cover[@"emojiId"] = @(emojiId);
+	return cover;
 }
 
 - (void)setAccountAccentColor:(NSInteger)accentId

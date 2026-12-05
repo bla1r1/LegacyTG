@@ -6,6 +6,8 @@
 #import "TGTestRunner.h"
 #import "TGRows.h"
 #import "TGProfileLogic.h"
+#import "TGProfileTabs.h"
+#import "TGUIFormat.h"
 
 @interface TGProfileRowsTests : XCTestCase @end
 
@@ -22,14 +24,13 @@ static NSDictionary *InfoRow(NSString *kind, NSString *label, NSString *value) {
 
 @implementation TGProfileRowsTests
 
-- (void)testUserFixtureIsDetailsDangerThenMedia {
+- (void)testUserFixtureIsDetailsThenMedia {
 	__block NSString *tappedKind = nil;
 	NSArray *sections = TGProfileSectionsForFixture(@{
 		@"details" : @[
 			InfoRow(@"phone", @"Mobile", @"+1 555 0100"),
 			InfoRow(@"bio", @"Bio", @"Mathematician"),
 		],
-		@"danger" : @YES,
 		@"mediaTabs" : @[
 			@{@"title" : @"Media", @"kind" : @"media"},
 			@{@"title" : @"Files", @"kind" : @"files"},
@@ -41,14 +42,13 @@ static NSDictionary *InfoRow(NSString *kind, NSString *label, NSString *value) {
 		},
 	});
 
-	XCTAssertEqual(sections.count, (NSUInteger)3);
+	// Delete Contact is in Edit, as in official.
+	XCTAssertEqual(sections.count, (NSUInteger)2);
 	XCTAssertEqualObjects(ProfileRowKinds(sections[0][@"rows"]),
 			(@[TGKindDisclosure, TGKindDisclosure]));
 	XCTAssertEqualObjects(sections[1][@"rows"][0][TGRowKind],
-			TGKindDestructive);
-	XCTAssertEqualObjects(sections[2][@"rows"][0][TGRowKind],
 			TGKindTabStrip);
-	XCTAssertEqualObjects(sections[2][@"rows"][1][TGRowKind],
+	XCTAssertEqualObjects(sections[1][@"rows"][1][TGRowKind],
 			TGKindPicture);
 
 	((void (^)(void))sections[0][@"rows"][0][TGRowTap])();
@@ -87,7 +87,7 @@ static NSDictionary *InfoRow(NSString *kind, NSString *label, NSString *value) {
 			TGKindTabStrip);
 }
 
-- (void)testChannelFixtureSaysSubscribersAndHasNoDangerSection {
+- (void)testChannelFixtureListsNoReadersAndHasNoDangerSection {
 	NSArray *sections = TGProfileSectionsForFixture(@{
 		@"isChannel" : @YES,
 		@"details" : @[
@@ -103,11 +103,11 @@ static NSDictionary *InfoRow(NSString *kind, NSString *label, NSString *value) {
 		@"mediaKind" : @"media",
 	});
 
-	XCTAssertEqual(sections.count, (NSUInteger)3);
-	XCTAssertEqualObjects(sections[1][@"header"], @"42 subscribers");
-	XCTAssertEqualObjects(sections[2][@"rows"][0][TGRowKind],
+	// Subscribers open from the administrator's rows, never inline.
+	XCTAssertEqual(sections.count, (NSUInteger)2);
+	XCTAssertEqualObjects(sections[1][@"rows"][0][TGRowKind],
 			TGKindTabStrip);
-	XCTAssertEqualObjects(sections[2][@"rows"][0][TGRowTabStripSelected],
+	XCTAssertEqualObjects(sections[1][@"rows"][0][TGRowTabStripSelected],
 			@"media");
 }
 
@@ -151,6 +151,72 @@ static NSDictionary *InfoRow(NSString *kind, NSString *label, NSString *value) {
 	void (^tap)(NSInteger) = rows[1][TGRowGridTap];
 	tap(1);
 	XCTAssertEqual(seen, (NSInteger)3);
+}
+
+
+#pragma mark - header
+
+- (void)testChatTiles_FollowTheOfficialOrderAndKeepFive {
+	XCTAssertEqualObjects(TGProfileChatTiles(@{@"isChannel" : @YES, @"isSupergroup" : @YES,
+			@"isMember" : @YES, @"hasDiscussion" : @YES, @"canSearch" : @YES}),
+			(@[@"mute", @"discuss", @"search", @"leave", @"more"]));
+	// A sixth tile: search goes first beside Discuss.
+	XCTAssertEqualObjects(TGProfileChatTiles(@{@"isChannel" : @YES, @"isSupergroup" : @YES,
+			@"isMember" : @YES, @"hasDiscussion" : @YES, @"canSearch" : @YES, @"hasVideoChat" : @YES}),
+			(@[@"voice", @"mute", @"discuss", @"leave", @"more"]));
+	// Direct messages take the discussion's place for a reader.
+	XCTAssertEqualObjects(TGProfileChatTiles(@{@"isChannel" : @YES, @"isSupergroup" : @YES,
+			@"isMember" : @YES, @"hasDiscussion" : @YES, @"hasDirect" : @YES}),
+			(@[@"message", @"mute", @"leave", @"more"]));
+	// The owner may start one and does not leave from a tile.
+	XCTAssertEqualObjects(TGProfileChatTiles(@{@"isSupergroup" : @YES, @"isMember" : @YES,
+			@"canManage" : @YES, @"canStartVideoChat" : @YES}), (@[@"voice", @"mute", @"more"]));
+	// A basic group has no Leave tile.
+	XCTAssertEqualObjects(TGProfileChatTiles(@{@"isMember" : @YES}), (@[@"mute", @"more"]));
+}
+
+- (void)testUserTiles_FollowTheOfficialOrder {
+	XCTAssertEqualObjects(TGProfileUserTiles(@{@"canCall" : @YES, @"canVideo" : @YES}),
+			(@[@"message", @"call", @"video", @"mute", @"more"]));
+	XCTAssertEqualObjects(TGProfileUserTiles(@{@"canCall" : @YES, @"inChat" : @YES}),
+			(@[@"call", @"mute", @"search", @"more"]));
+	// A bot's Stop stands after Mute and Search, and goes once it is blocked.
+	XCTAssertEqualObjects(TGProfileUserTiles(@{@"isBot" : @YES, @"inChat" : @YES, @"canCall" : @YES}),
+			(@[@"mute", @"search", @"stop", @"more"]));
+	XCTAssertEqualObjects(TGProfileUserTiles(@{@"isBot" : @YES, @"blocked" : @YES}),
+			(@[@"message", @"mute", @"more"]));
+	XCTAssertEqualObjects(TGProfileUserTiles(@{@"isSupport" : @YES, @"canCall" : @YES}),
+			(@[@"message", @"mute"]));
+	XCTAssertEqualObjects(TGProfileUserTiles(@{@"isDeleted" : @YES, @"canCall" : @YES}),
+			(@[@"message", @"mute", @"more"]));
+}
+
+- (void)testNameMarks_AWarningTakesTheStatusPlace {
+	NSDictionary *fake = TGProfileNameMarks(@{@"isFake" : @YES, @"isScam" : @YES,
+			@"isPremium" : @YES, @"hasStatus" : @YES});
+	XCTAssertEqualObjects(fake, (@{@"tag" : @"Fake", @"verified" : @NO, @"status" : @NO, @"premium" : @NO}));
+	XCTAssertEqualObjects(TGProfileNameMarks(@{@"isScam" : @YES})[@"tag"], @"Scam");
+	// The mark of a verified peer stands beside its status and replaces the star.
+	XCTAssertEqualObjects(TGProfileNameMarks(@{@"isVerified" : @YES, @"isPremium" : @YES, @"hasStatus" : @YES}),
+			(@{@"verified" : @YES, @"status" : @YES, @"premium" : @NO}));
+	XCTAssertEqualObjects(TGProfileNameMarks(@{@"isPremium" : @YES}),
+			(@{@"verified" : @NO, @"status" : @NO, @"premium" : @YES}));
+}
+
+- (void)testWrappedLines_BreakAtSpacesAndInsideALongWord {
+	CGFloat (^measure)(NSString *) = ^CGFloat(NSString *text){ return (CGFloat)text.length; };
+	XCTAssertEqualObjects(TGWrappedLines(@"Telegram News", 20, measure), (@[@"Telegram News"]));
+	XCTAssertEqualObjects(TGWrappedLines(@"one two three", 7, measure), (@[@"one two", @"three"]));
+	XCTAssertEqualObjects(TGWrappedLines(@"abcdefgh", 3, measure), (@[@"abc", @"def", @"gh"]));
+	XCTAssertEqualObjects(TGWrappedLines(@"", 3, measure), (@[@""]));
+	// Nothing fits, and it still ends; the emoji stays whole.
+	XCTAssertEqualObjects(TGWrappedLines(@"😀😀", 1, measure), (@[@"😀", @"😀"]));
+}
+
+- (void)testTabs_DropOnlyWhatIsKnownToBeEmpty {
+	NSArray *kinds = @[@"stories", @"media", @"files", @"links"];
+	XCTAssertEqualObjects(TGProfileTabsWithContent(kinds,
+			@{@"media" : @3, @"files" : @0, @"stories" : @0}), (@[@"stories", @"media", @"links"]));
 }
 
 @end

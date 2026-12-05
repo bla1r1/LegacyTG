@@ -10,6 +10,12 @@ CGFloat TGMainScreenScale(void);
 
 FOUNDATION_EXPORT dispatch_semaphore_t TGIconsDecodeGate(void);
 
+typedef NS_ENUM(NSInteger, TGFileDiscState) {
+	TGFileDiscRemote = 0,
+	TGFileDiscLoading,
+	TGFileDiscReady,
+};
+
 @interface TGIcons : NSObject
 
 + (UIImage *)chats;        ///< tab bar
@@ -86,6 +92,10 @@ FOUNDATION_EXPORT dispatch_semaphore_t TGIconsDecodeGate(void);
 /// The same disc carrying a sheet of paper, which is what their file block puts
 /// on its tile.
 + (UIImage *)fileDiscOfSide:(CGFloat)side;
+
+/// The disc of a file message, in the bubble's own accent with the glyph cut
+/// out of it: an arrow to fetch the file, an X to stop, a sheet once it is here.
++ (UIImage *)fileDiscOfSide:(CGFloat)side colour:(UIColor *)colour state:(TGFileDiscState)state;
 
 /// The microphone drawn solid in one colour, for the record button - the tab
 /// bar glyphs are template images and cannot carry a fill of their own.

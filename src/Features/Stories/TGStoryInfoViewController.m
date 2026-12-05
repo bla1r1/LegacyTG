@@ -1,3 +1,4 @@
+#import "TGReportViewController.h"
 #import "TGStoryInfoViewController.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
@@ -17,9 +18,7 @@
 @property (nonatomic, assign) int64_t chatId;
 @property (nonatomic, assign) int32_t storyId;
 @property (nonatomic, strong) NSDictionary *story;
-@property (nonatomic, assign) TGStoryInfoMode mode;
 @property (nonatomic, strong) NSMutableArray *rows;
-@property (nonatomic, assign) BOOL reportStarted;
 /// The sheet has no navigation bar, so closing is this control over the table.
 @property (nonatomic, strong) UIButton *closeButton;
 @end
@@ -28,14 +27,12 @@
 
 - (instancetype)initWithChatId:(int64_t)chatId
 					   storyId:(int32_t)storyId
-						 story:(NSDictionary *)story
-						  mode:(TGStoryInfoMode)mode {
+						 story:(NSDictionary *)story {
 	self = [super initWithStyle:UITableViewStyleGrouped];
 	if (self){
 		_chatId = chatId;
 		_storyId = storyId;
 		_story = [story copy] ?: @{};
-		_mode = mode;
 		_rows = [NSMutableArray array];
 	}
 	return self;
@@ -44,7 +41,7 @@
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.pageKind = TGPageKindDetail;
-	self.title = self.mode == TGStoryInfoModeReport ? @"Report Story" : @"Story";
+	self.title = @"Story";
 	[[TGTheme shared] styleGroupedTable:self.tableView];
 
 	self.closeButton = TGGlyphButton([TGIcons glyphNamed:@"close"
@@ -55,31 +52,21 @@
 	[self buildRows];
 }
 
-- (void)viewDidAppear:(BOOL)animated {
-	[super viewDidAppear:animated];
-	if (self.mode == TGStoryInfoModeReport && !self.reportStarted){
-		self.reportStarted = YES;
-		[self startReport];
-	}
-}
-
 /// The one place the sheet's sections are built. Rows are shared-model rows;
 /// interactions, forwards and statistics append to `rows` and call this again,
 /// so a reload never reads a half-built list.
 - (void)publishRows {
 	self.sections = @[TGSection(
-			self.mode == TGStoryInfoModeReport ? TGLocalized(@"Report")
-											   : TGLocalized(@"Story"),
+			TGLocalized(@"Story"),
 			nil, self.rows)];
 	[self reloadRows];
 }
 
 - (void)buildRows {
-	NSMutableArray *rows = [TGStoryInfoRowsModel(self.story,
-			self.mode == TGStoryInfoModeReport) mutableCopy];
+	NSMutableArray *rows = [TGStoryInfoRowsModel(self.story) mutableCopy];
 	__weak typeof(self) weakSelf = self;
 	NSInteger firstAction = rows.count - 4;
-	if (self.mode == TGStoryInfoModeInfo && firstAction >= 0){
+	if (firstAction >= 0){
 		rows[(NSUInteger)firstAction][TGRowTap] =
 				^{ [weakSelf loadInteractions]; };
 		rows[(NSUInteger)firstAction + 1][TGRowTap] =
@@ -87,7 +74,8 @@
 		rows[(NSUInteger)firstAction + 2][TGRowTap] =
 				^{ [weakSelf loadStatistics]; };
 		rows[(NSUInteger)firstAction + 3][TGRowTap] =
-				^{ [weakSelf startReport]; };
+				^{ [TGStoryInfoViewController reportStory:weakSelf.storyId
+						ofChat:weakSelf.chatId from:weakSelf]; };
 	}
 	self.rows = rows;
 	[self publishRows];
@@ -217,76 +205,12 @@
 
 #pragma mark - reporting
 
-- (void)startReport {
-	__weak typeof(self) weakSelf = self;
-	[[TGStoryStore shared]reportStory:self.storyId
-						  fromChat:self.chatId
-						  optionId:@""
-							  text:@""
-						completion:^(NSDictionary *result, NSString *error){
-		[weakSelf handleReport:result error:error];
-	}];
-}
-
-- (void)handleReport:(NSDictionary *)result error:(NSString *)error {
-	if (!result){
-		[TGAlertSheet showMessage:error ?: @"An error occurred."
-							title:@"Report Story" inView:self.view];
-		return;
-	}
-	NSString *state = result[@"state"];
-	if ([state isEqualToString:@"ok"]){
-		[TGAlertSheet showMessage:@"Telegram moderators will review your report. Thank you!"
-							title:@"Report Story" inView:self.view];
-		return;
-	}
-	if ([state isEqualToString:@"options"]){
-		NSArray *options = result[@"options"] ?: @[];
-		NSMutableArray *titles = [NSMutableArray array];
-		for (NSDictionary *option in options)
-			[titles addObject:option[@"text"] ?: @"Report"];
-		__weak typeof(self) weakSelf = self;
-		[TGAlertSheet showChoices:titles title:result[@"title"] ?: @"Report Story"
-					destructiveIndex:-1 inView:self.view onChoice:^(NSInteger choice){
-			TGStoryInfoViewController *me = weakSelf;
-			if (!me || choice < 0 || choice >= (NSInteger)options.count)
-				return;
-			NSDictionary *option = options[choice];
-			[[TGStoryStore shared]reportStory:me.storyId
-								  fromChat:me.chatId
-								  optionId:option[@"id"] ?: @""
-									  text:@""
-								completion:^(NSDictionary *next, NSString *why){
-				[me handleReport:next error:why];
-			}];
-		}];
-		return;
-	}
-	if ([state isEqualToString:@"text"]){
-		NSString *optionId = result[@"optionId"] ?: @"";
-		BOOL optional = [result[@"optional"] boolValue];
-		__weak typeof(self) weakSelf = self;
-		[TGAlertSheet showInput:@"Report Story"
-						message:optional ? nil : @"Additional details..."
-					placeholder:@"Additional details..."
-						   text:nil
-						 action:@"Send"
-						 inView:self.view
-					   onSubmit:^(NSString *text){
-			TGStoryInfoViewController *me = weakSelf;
-			if (!me)
-				return;
-			[[TGStoryStore shared]reportStory:me.storyId
-								  fromChat:me.chatId
-								  optionId:optionId
-									  text:text
-								completion:^(NSDictionary *next, NSString *why){
-				[me handleReport:next error:why];
-			}];
-		}];
-		return;
-	}
-	[TGAlertSheet showMessage:@"An error occurred." title:@"Report Story" inView:self.view];
++ (void)reportStory:(int32_t)storyId ofChat:(int64_t)chatId from:(UIViewController *)host {
+	[TGReportViewController reportWithTitle:TGLocalized(@"Report Story") optionId:nil
+			send:^(NSString *optionId, NSString *text, void (^answer)(NSDictionary *, NSString *)){
+		[[TGStoryStore shared] reportStory:storyId fromChat:chatId optionId:optionId
+									  text:text completion:answer];
+	} selectMessages:nil from:host];
 }
 
 #pragma mark - table

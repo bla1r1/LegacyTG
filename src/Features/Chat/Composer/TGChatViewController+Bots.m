@@ -4,6 +4,7 @@
 // one. Neither was drawn before, so a bot that asked a question offered no
 // way to answer it.
 //
+#import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGProfileViewController.h"
 #import "TGDevShowcase.h"
@@ -115,6 +116,12 @@
 		TGProfileViewController *profile = [[TGProfileViewController alloc]
 				initWithChatId:userId userId:userId title:button[@"text"]];
 		[self.navigationController pushViewController:profile animated:YES];
+	} else if ([kind isEqualToString:@"webApp"]) {
+		// A message sent through a bot carries that bot's keys.
+		int64_t botId = [m[@"viaBotId"] longLongValue] ?: [m[@"senderId"] longLongValue];
+		[TGWebAppLauncher openURL:button[@"url"] ofBot:botId
+				name:[[TGMessageStore shared] titleForChat:botId] ?: button[@"text"]
+				chat:chatId from:self];
 	} else {
 		[TGSnackbar showInView:self.view text:@"Update Telegram" seconds:2 onCommit:nil];
 	}
@@ -460,6 +467,11 @@ static void TGStyleBotKeyboardKey(UIButton *key, TGTheme *theme) {
 			if (idx == 0 && key.currentTitle.length)
 				[[TGSendStore shared] sendText:key.currentTitle toChat:weakSelf.chatId thread:weakSelf.threadId];
 		}];
+	} else if ([btype isEqualToString:@"keyboardButtonTypeWebApp"]) {
+		// Telegram allows these keys in the bot's own chat only.
+		[TGWebAppLauncher openSimpleURL:spec[@"url"] ofBot:self.chatId name:self.chatTitle
+								 button:key.currentTitle from:self];
+		return;
 	} else {
 		NSString *text = key.currentTitle;
 		if (!text.length)
@@ -916,9 +928,8 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 	NSDictionary *type = [button[@"type"] isKindOfClass:NSDictionary.class] ? button[@"type"] : nil;
 	NSString *kind = type[@"@type"];
 	if ([kind isEqualToString:@"inlineQueryResultsButtonTypeWebApp"]) {
-		NSString *url = type[@"url"];
-		if (url.length)
-			[self handleOpenLink:url];
+		[TGWebAppLauncher openSimpleURL:type[@"url"] ofBot:self.inlineBotUserId
+								   name:self.inlineBotName ?: button[@"text"] button:nil from:self];
 		return;
 	}
 	if ([kind isEqualToString:@"inlineQueryResultsButtonTypeStartBot"] && self.inlineBotUserId) {

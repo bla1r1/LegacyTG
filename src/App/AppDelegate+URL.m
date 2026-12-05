@@ -382,7 +382,7 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 			} else if ([name isEqualToString:@"photos"]){
 				int64_t userId = value.longLongValue ?:
 						[[TGProfileStore shared].me[@"id"] longLongValue];
-				screen = [[TGProfilePhotosViewController alloc] initWithUserId:userId];
+				screen = [[TGProfilePhotosViewController alloc] initWithUserId:userId chatId:0];
 			} else if ([name isEqualToString:@"stickerpacks"]){
 				screen = [[TGStickerPacksViewController alloc] init];
 			} else if ([name isEqualToString:@"stickereditor"]){
@@ -743,6 +743,14 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 				[toggle setOn:!toggle.on animated:YES];
 				[toggle sendActionsForControlEvents:UIControlEventValueChanged];
 				NSLog(@"touch: switch -> %@", toggle.on ? @"on" : @"off");
+				return;
+			}
+
+			if ([control isKindOfClass:UISegmentedControl.class]){
+				UISegmentedControl *tabs = (UISegmentedControl *)control;
+				tabs.selectedSegmentIndex = (NSInteger)([tabs convertPoint:point fromView:window].x
+						/ (tabs.bounds.size.width / tabs.numberOfSegments));
+				[tabs sendActionsForControlEvents:UIControlEventValueChanged];
 				return;
 			}
 
@@ -1700,10 +1708,11 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 			if (![tabs isKindOfClass:UITabBarController.class])
 				return;
 			UINavigationController *nc = tabs.viewControllers[tabs.selectedIndex];
+			if ([tabs.presentedViewController isKindOfClass:UINavigationController.class])
+				nc = (UINavigationController *)tabs.presentedViewController;   // a modal's rows
 			UIViewController *top = nc.topViewController;
 			// Any table screen can answer this, not only a chat: rows are not
-			// controls, so touch/ cannot reach them and every list would
-			// otherwise be unreachable without a finger.
+			// controls, so touch/ cannot reach them.
 			UITableView *table = [top isKindOfClass:UITableViewController.class]
 					? [(UITableViewController *)top tableView] : nil;
 			if ([top isKindOfClass:[TGChatViewController class]]){
@@ -1742,51 +1751,6 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 		[args removeObject:@"/"];
 		dispatch_async(dispatch_get_main_queue(), ^{
 			[TGDevBench runWithArguments:args window:self.window];
-		});
-		return YES;
-	}
-
-	if ([host isEqualToString:@"screenshot"]){
-		dispatch_async(dispatch_get_main_queue(), ^{
-			// The framebuffer itself where UIKit still offers it (iOS 6 and
-			// earlier): renderInContext redraws layers and misses what the
-			// system draws, like the tab bar's glow and the status bar.
-			CGImageRef (*grab)(void) = (CGImageRef (*)(void))dlsym(RTLD_DEFAULT, "UIGetScreenImage");
-			CGImageRef screen = grab ? grab() : NULL;
-			if (screen) {
-				NSString *dir = [NSSearchPathForDirectoriesInDomains(
-						NSCachesDirectory, NSUserDomainMask, YES) objectAtIndex:0];
-				BOOL ok = [UIImagePNGRepresentation([UIImage imageWithCGImage:screen])
-						writeToFile:[dir stringByAppendingPathComponent:@"screen.png"] atomically:YES];
-				CGImageRelease(screen);
-				NSLog(@"screenshot (framebuffer) %@", ok ? @"saved" : @"FAILED");
-				return;
-			}
-			// Opaque: with an alpha channel, white text over a solid bubble
-			// composited wrongly and came out orange in the capture - a
-			// screenshot artifact that looked exactly like a colour bug.
-			UIGraphicsBeginImageContextWithOptions(self.window.bounds.size, YES, 0.0f);
-			CGContextRef ctx = UIGraphicsGetCurrentContext();
-			// An action sheet, an alert and the keyboard each live in a window
-			// of their own, so rendering only ours photographed the screen
-			// underneath them and made a menu that was open look like one that
-			// had never opened.
-			for (UIWindow *w in [UIApplication sharedApplication].windows){
-				if (w.hidden || w.alpha <= 0.01f)
-					continue;
-				CGContextSaveGState(ctx);
-				CGContextTranslateCTM(ctx, w.frame.origin.x, w.frame.origin.y);
-				[w.layer renderInContext:ctx];
-				CGContextRestoreGState(ctx);
-			}
-			UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
-			UIGraphicsEndImageContext();
-
-			NSString *dir = [NSSearchPathForDirectoriesInDomains(
-					NSCachesDirectory, NSUserDomainMask, YES) objectAtIndex:0];
-			NSString *path = [dir stringByAppendingPathComponent:@"screen.png"];
-			BOOL ok = [UIImagePNGRepresentation(img) writeToFile:path atomically:YES];
-			NSLog(@"screenshot %@", ok ? @"saved" : @"FAILED");
 		});
 		return YES;
 	}

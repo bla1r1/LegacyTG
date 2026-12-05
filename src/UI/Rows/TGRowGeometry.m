@@ -47,8 +47,9 @@ CGRect TGRowCentredTitleFrame(CGRect title, CGFloat contentWidth) {
 }
 
 CGRect TGGridSelectedMarkFrame(CGFloat side) {
-	CGFloat mark = MAX(0, MIN(TGMetricGridSelectedMark,
-			side - TGDoubled(TGMetricPadLarge)));
+	// Half an emoji's tile; the plain margin left a 4 pt dot of it.
+	CGFloat mark = MIN(TGMetricGridSelectedMark,
+			MAX(TGHalf(side), side - TGDoubled(TGMetricPadLarge)));
 	return CGRectMake(TGCenteredOrigin(side, mark), TGCenteredOrigin(side, mark),
 			mark, mark);
 }

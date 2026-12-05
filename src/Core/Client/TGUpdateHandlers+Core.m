@@ -21,6 +21,30 @@
 
 @implementation TGUpdateHandlers (Core)
 
+/// A new name or picture shows at once where it is drawn: our own in Settings
+/// and Edit (client.me), anyone's in an open profile. Before, both waited for
+/// a reopen or the next launch.
+- (void)noteUserChanged:(NSDictionary *)u {
+	NSNumber *userId = u[@"id"];
+	// First, so the avatar cache has dropped the old face before Settings
+	// redraws from the notification below.
+	[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGFullInfoChangedNotification object:self
+						userInfo:@{@"kind" : @"user", @"id" : userId}];
+	NSDictionary *me = self.client.me;
+	if (me && [me[@"id"] isEqual:userId]){
+		NSMutableDictionary *now = [me mutableCopy];
+		now[@"first_name"] = u[@"first_name"] ?: @"";
+		now[@"last_name"] = u[@"last_name"] ?: @"";
+		now[@"username"] = TGUFirstActiveUsername(u) ?: @"";
+		if ([u[@"phone_number"] length])
+			now[@"phone"] = u[@"phone_number"];
+		self.client.me = now;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGAccountMeChangedNotification object:self.client];
+	}
+}
+
 - (BOOL)handleCoreUpdates:(NSString *)type kind:(TGUpdateType)kind obj:(NSDictionary *)obj {
 	switch (kind){
 
@@ -30,6 +54,7 @@
 	}
 	case TGUpdateUser: {
 		NSDictionary *u = obj[@"user"];
+		BOOL looksChanged = TGUUserLooksChanged(u[@"id"] ? self.client.rawUsersById[u[@"id"]] : nil, u);
 		if (u[@"id"]){
 			if (!self.client.rawUsersById)
 				self.client.rawUsersById = [[TGObjectLruCache alloc] initWithCapacity:TGRawUserCacheCap];
@@ -49,6 +74,8 @@
 		if (u[@"id"] && name.length)
 			self.client.usersById[u[@"id"]] = name;
 		[self.client cacheProfilePhoto:u];
+		if (!u[@"profile_photo"][@"small"][@"id"] && u[@"id"])
+			[self.client.userPhotosById removeObjectForKey:u[@"id"]];   // a removed picture
 		NSMutableDictionary *privateChat = u[@"id"] ? self.client.chatsById[u[@"id"]] : nil;
 		BOOL dirty = NO;
 		if (privateChat) {
@@ -64,6 +91,10 @@
 				if (name.length)
 					privateChat[@"title"] = name;
 				dirty = YES;
+			} else if (name.length && ![privateChat[@"title"] isEqualToString:name]
+					&& [u[@"id"] longLongValue] != [self.client savedMessagesChatId]) {
+				privateChat[@"title"] = name;   // renamed, or a contact's name set
+				dirty = YES;
 			}
 		}
 		NSNumber *ring = @(TGUStoryRing(u[@"active_story_state"]));
@@ -76,6 +107,8 @@
 		if (u[@"id"] && self.client.updateCoalescer) {
 			[self.client.updateCoalescer markUserDirty:[u[@"id"] longLongValue]];
 		}
+		if (looksChanged && u[@"id"])
+			[self noteUserChanged:u];
 		return YES;
 	}
 

@@ -5,6 +5,7 @@
 #import "TGChatViewControllerInternal.h"
 #import <QuartzCore/QuartzCore.h>
 #import "TGStyle.h"
+#import "TGFileRow.h"
 #import "TGPollPresentation.h"
 #import "TGLocalization.h"
 #import "TGLiveLocation.h"
@@ -626,50 +627,28 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 
 		for (NSUInteger i = 0; i < docs.count; i++) {
 			NSDictionary *docMsg = docs[i];
-			NSString *fileName = [docMsg[@"docName"] length] ? docMsg[@"docName"] : nil;
-			long long size = [docMsg[@"docSize"] longLongValue];
-			NSString *fileSize = size > 0 ? TGBytes(size) : @"";
-			if (!fileName.length) {
-				NSArray *lines = [docMsg[@"text"] componentsSeparatedByString:@"\n"];
-				fileName = lines.count ? lines[0] : @"Document";
-				if (!fileSize.length && lines.count > 1) fileSize = lines[1];
-			}
-
-			UIButton *rowBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-			rowBtn.tag = 0x9200 + (NSInteger)i;
-			rowBtn.frame = CGRectMake(kPadH, curY, rowW, kFileTile);
-			[rowBtn addTarget:self action:@selector(docRowTapped:) forControlEvents:UIControlEventTouchUpInside];
-			[cell.bubble addSubview:rowBtn];
-
-			UIView *tile = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero, TGMetricZero, kFileTile, kFileTile)];
-			tile.userInteractionEnabled = NO;
-			tile.backgroundColor = [cardTheme bubblePlaceholderColour:mine];
-			tile.layer.cornerRadius = TGMetricCornerSmall;
-			[rowBtn addSubview:tile];
-
-			UIImageView *disc = [[UIImageView alloc] initWithFrame:CGRectMake(TGCenteredOrigin(kFileTile, kFileDisc),
-																			  TGCenteredOrigin(kFileTile, kFileDisc),
-																			  kFileDisc, kFileDisc)];
-			disc.userInteractionEnabled = NO;
-			disc.image = [TGIcons fileDiscOfSide:kFileDisc];
-			[tile addSubview:disc];
-
 			NSNumber *thumbId = [docMsg[@"docThumbFileId"] isKindOfClass:NSNumber.class]
 					? docMsg[@"docThumbFileId"] : nil;
-			if (thumbId.longLongValue > 0) {
-				UIImageView *thumb = [[UIImageView alloc] initWithFrame:
-						CGRectMake(TGMetricZero, TGMetricZero, kFileTile, kFileTile)];
-				thumb.contentMode = UIViewContentModeScaleAspectFill;
-				thumb.clipsToBounds = YES;
-				thumb.userInteractionEnabled = NO;
-				thumb.hidden = YES;
-				[tile addSubview:thumb];
+			BOOL preview = thumbId.longLongValue > 0;
+			CGFloat rowH = TGFileRowHeight(preview);
+			TGFileRow *row = [[TGFileRow alloc] initWithFrame:CGRectMake(kPadH, curY, rowW, rowH)
+					name:TGMessageFileName(docMsg) hasPreview:preview
+					accent:[cardTheme bubbleAccentColour:mine]
+					detail:[cardTheme bubbleSecondaryColour:mine]
+					plate:[cardTheme bubblePlaceholderColour:mine]];
+			row.tag = 0x9200 + (NSInteger)i;
+			row.fileId = [docMsg[@"docId"] isKindOfClass:NSNumber.class] ? [docMsg[@"docId"] integerValue] : 0;
+			row.bytes = [docMsg[@"docSize"] longLongValue];
+			[row addTarget:self action:@selector(docRowTapped:) forControlEvents:UIControlEventTouchUpInside];
+			[cell.bubble addSubview:row];
+			[self showFileStateInRow:row ready:[docMsg[@"docReady"] boolValue]
+							 sending:[m[@"sending"] boolValue]];
 
+			if (thumbId.longLongValue > 0) {
+				UIImageView *thumb = row.previewView;
 				UIImage *cached = self.images[thumbId];
 				if (cached) {
 					thumb.image = cached;
-					thumb.hidden = NO;
-					disc.hidden = YES;
 				} else if (![self.imagesRequested containsObject:thumbId]) {
 					[self.imagesRequested addObject:thumbId];
 					int64_t guardId = [m[@"id"] longLongValue];
@@ -689,7 +668,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 							__block UIImage *image = nil;
 							@autoreleasepool {
 								image = [TGIcons decodedImageAtPath:path
-										fittingSize:CGSizeMake(kFileTile, kFileTile)
+										fittingSize:CGSizeMake(rowH, rowH)
 											   fill:YES scale:screenScale];
 							}
 							dispatch_semaphore_signal(TGIconsDecodeGate());
@@ -710,46 +689,16 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 								me.images[thumbId] = image;
 								[me.imagesRequested removeObject:thumbId];
 								thumb.image = image;
-								thumb.hidden = NO;
-								disc.hidden = YES;
 							});
 						});
 					}];
 				}
 			}
 
-			CGFloat textX = kFileTile + kTileTextGap;
-			CGFloat textW = rowW - textX;
-
-			UILabel *nameLabel = [[UILabel alloc] initWithFrame:CGRectMake(textX, TGMetricPadTiny, textW, TGMetricLineBody)];
-			// Clear, or iOS 6 paints the label's default white box.
-			nameLabel.backgroundColor = [UIColor clearColor];
-			nameLabel.userInteractionEnabled = NO;
-			nameLabel.font = TGFontBody();
-			nameLabel.textColor = mine ? [cardTheme bubbleAccentColour:YES] : [cardTheme fileNameColour];
-			nameLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-			nameLabel.text = fileName;
-			[rowBtn addSubview:nameLabel];
-
-			UILabel *sizeLabel = [[UILabel alloc] initWithFrame:CGRectMake(textX, TGMetricPadTiny + TGMetricLineBody, textW, TGMetricLineSubhead)];
-			// Clear, or iOS 6 paints the label's default white box.
-			sizeLabel.backgroundColor = [UIColor clearColor];
-			sizeLabel.userInteractionEnabled = NO;
-			sizeLabel.font = TGFontCaption();
-			sizeLabel.textColor = [cardTheme bubbleSecondaryColour:mine];
-			sizeLabel.text = fileSize;
-			[rowBtn addSubview:sizeLabel];
-
-			curY += kFileTile + TGMetricPadSmall;
+			curY += rowH + TGMetricPad;
 		}
 
-		NSString *caption = [m[@"caption"] length] ? m[@"caption"] : nil;
-		if (!caption.length && [m[@"text"] length]) {
-			NSString *docName = m[@"docName"] ?: @"";
-			if (docName.length == 0 || ![m[@"text"] hasPrefix:docName]) {
-				caption = m[@"text"];
-			}
-		}
+		NSString *caption = TGMessageFileCaption(m);
 
 		if (layout.bodyFrame.size.height > 0 && caption.length) {
 			cell.captionLabel.hidden = NO;

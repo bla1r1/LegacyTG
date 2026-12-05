@@ -107,10 +107,10 @@
 	hold.minimumPressDuration = 0.5;
 	[self.backdrop addGestureRecognizer:hold];
 
+	self.startIndex = self.index;
 	[self loadPagesAround:self.index];
 	[self refreshChrome];
 
-	self.startIndex = self.index;
 	[self runOpenTransition];
 }
 

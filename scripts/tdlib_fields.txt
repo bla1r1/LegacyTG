@@ -23,10 +23,10 @@ skip  -         attachmentMenuBot.macos_icon  macOS icons
 skip  -         attachmentMenuBot.macos_side_menu_icon  macOS icons
 skip  -         attachmentMenuBot.show_disclaimer_in_side_menu  the side menu exists only in official Android and desktop
 skip  -         attachmentMenuBot.show_in_side_menu  the side menu exists only in official Android and desktop
-skip  -         botInfo.web_app_background_dark_color  Mini Apps open in the system browser; no web view header to colour
-skip  -         botInfo.web_app_background_light_color  Mini Apps open in the system browser; no web view header to colour
-skip  -         botInfo.web_app_header_dark_color  Mini Apps open in the system browser; no web view header to colour
-skip  -         botInfo.web_app_header_light_color  Mini Apps open in the system browser; no web view header to colour
+skip  -         botInfo.web_app_background_dark_color  the Mini App screen keeps the app's own bar and theme background
+skip  -         botInfo.web_app_background_light_color  the Mini App screen keeps the app's own bar and theme background
+skip  -         botInfo.web_app_header_dark_color  the Mini App screen keeps the app's own bar and theme background
+skip  -         botInfo.web_app_header_light_color  the Mini App screen keeps the app's own bar and theme background
 skip  -         businessConnection.user_chat_id  bot-side Business API; a user client receives none
 skip  -         businessMessage.reply_to_message  bot-side Business API; a user client receives none
 skip  -         callServer.ipv6_address  call engine internals: reflectors over IPv4 UDP, no WebRTC, no debug log upload
@@ -187,7 +187,7 @@ skip  -         updateStickerSet.sticker_set  the panel re-asks the set
 skip  -         updateSupergroupFullInfo.supergroup_full_info  screens re-ask full info when told it changed
 skip  -         updateTonWalletTonConnectSessionDisconnectRequired.session_ids  TON wallet is not offered
 skip  -         updateTrendingStickerSets.sticker_sets  the panel re-asks trending sets
-skip  -         updateTrustedMiniAppBots.bot_user_ids  Mini Apps open in the system browser
+skip  -         updateTrustedMiniAppBots.bot_user_ids  the terms are asked once for every bot
 skip  -         updateUnconfirmedSession.unconfirmed_session_count  the sessions screen already shows the unconfirmed session from the update object
 skip  -         updateUserFullInfo.user_full_info  screens re-ask full info when told it changed
 skip  -         updateWebProxyCarrierOpened.carrier  dev-only web proxy experiment
@@ -195,7 +195,6 @@ skip  -         userFullInfo.has_posted_to_profile_stories  official shows the s
 skip  -         userFullInfo.has_private_forwards  hidden forwards already arrive as messageOriginHiddenUser
 skip  -         userFullInfo.ton_wallet_card  TON wallet is not offered
 skip  -         userLink.can_get_permanent_link  this client always asks getUserLink for the permanent link (TGProfileStore+AccountProfileMedia myUserLink); official shows no expiring user link
-skip  -         userTypeBot.has_main_web_app  Mini Apps open in the system browser
 skip  -         vectorPathCommandCubicBezierCurve.end_control_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandCubicBezierCurve.end_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandCubicBezierCurve.start_control_point  sticker outlines; thumbnails stand in
@@ -205,7 +204,7 @@ skip  -         videoMessageAdvertisements.between_delay  the owner decided agai
 skip  -         videoMessageAdvertisements.start_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         videoStoryboard.map_file  scrubbing storyboards are not drawn
 skip  -         videoStoryboard.storyboard_file  scrubbing storyboards are not drawn
-skip  -         webAppUrl.require_same_origin  Mini Apps open in the system browser
+skip  -         webAppUrl.require_same_origin  only the top document has the bridge; a frame of another origin cannot reach it
 skip  -         webBrowserSettings.external_exceptions  links open in the system browser; no in-app browser
 skip  -         webBrowserSettings.in_app_exceptions  links open in the system browser; no in-app browser
 skip  -         webDomainException.favicon_custom_emoji_id  links open in the system browser; no in-app browser
@@ -290,3 +289,8 @@ open  -  upgradedGift.fee_basis_points
 open  -  upgradedGift.min_on_chain_purchase_offer_gram_amount
 open  -  upgradedGift.uses_on_chain_resale
 open  -  upgradedGiftValueInfo.min_price
+skip  -         botInfo.edit_commands_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
+skip  -         botInfo.edit_description_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
+skip  -         botInfo.edit_description_media_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
+skip  -         botInfo.edit_settings_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
+skip  -         botVerificationParameters.organization_name  official never shows it to the verifier itself

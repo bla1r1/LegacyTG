@@ -58,4 +58,11 @@ static NSDictionary *saArea(double x, double y, double w, double h, double rotat
 	XCTAssertEqualObjects(TGStoriesPinnedFirst(stories, nil), stories);
 }
 
+// An album showed its first 60 stories, the page its first 20.
+- (void)testStories_NextPageAppendsOnce {
+	NSArray *held = @[ @{@"storyId" : @2}, @{@"storyId" : @9}, @{@"storyId" : @7} ];
+	NSArray *all = TGStoriesAppending(held, @[ @{@"storyId" : @7}, @{@"storyId" : @5} ]);
+	XCTAssertEqualObjects([all valueForKey:@"storyId"], (@[ @2, @9, @7, @5 ]));
+}
+
 @end

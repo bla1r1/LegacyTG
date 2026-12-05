@@ -21,5 +21,9 @@ typedef NS_ENUM(NSInteger, TGEmojiStatusTarget) {
 @property (nonatomic, assign) int64_t userId;
 @property (nonatomic, assign) int64_t chatId;
 @property (nonatomic, copy)   NSString *subjectTitle;
+/// Set, the grid is official's icon picker for the profile cover or for
+/// replies (getDefaultBackgroundCustomEmojiStickers): a tap hands the id back,
+/// Clear hands back 0, and nothing is written here.
+@property (nonatomic, copy)   void (^onPickBackground)(int64_t emojiId);
 
 @end

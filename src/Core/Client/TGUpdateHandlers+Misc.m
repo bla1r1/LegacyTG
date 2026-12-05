@@ -102,7 +102,8 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			};
 			[[NSNotificationCenter defaultCenter]
 					postNotificationName:TGFileUploadProgressNotification object:self
-								  userInfo:@{@"fileId" : @(fid), @"file" : filePayload}];
+								  userInfo:@{@"fileId" : @(fid), @"file" : filePayload,
+											 @"fraction" : @(fraction), @"name" : path.lastPathComponent ?: @""}];
 			if (expected > 0)
 				[self.client noteUploadProgress:fid fraction:fraction];
 		}
@@ -651,13 +652,16 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 				                          @"was_online" : @(u->status.as.userStatusOffline.was_online)};
 				break;
 			case TG_TYPE_userStatusRecently:
-				cachedUser[@"status"] = @{@"@type" : @"userStatusRecently"};
+				cachedUser[@"status"] = @{@"@type" : @"userStatusRecently",
+				                          @"by_my_privacy_settings" : @(u->status.as.userStatusRecently.by_my_privacy_settings != 0)};
 				break;
 			case TG_TYPE_userStatusLastWeek:
-				cachedUser[@"status"] = @{@"@type" : @"userStatusLastWeek"};
+				cachedUser[@"status"] = @{@"@type" : @"userStatusLastWeek",
+				                          @"by_my_privacy_settings" : @(u->status.as.userStatusLastWeek.by_my_privacy_settings != 0)};
 				break;
 			case TG_TYPE_userStatusLastMonth:
-				cachedUser[@"status"] = @{@"@type" : @"userStatusLastMonth"};
+				cachedUser[@"status"] = @{@"@type" : @"userStatusLastMonth",
+				                          @"by_my_privacy_settings" : @(u->status.as.userStatusLastMonth.by_my_privacy_settings != 0)};
 				break;
 			default:
 				cachedUser[@"status"] = @{@"@type" : @"userStatusEmpty"};

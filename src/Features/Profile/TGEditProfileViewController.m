@@ -1,36 +1,33 @@
 #import "TGEditProfileViewController.h"
 #import "TGProfileLogic.h"
-#import "TGSheet.h"
 #import "TGProfileStore.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
-#import <QuartzCore/QuartzCore.h>
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGLocalization.h"
 #import "TGUsernameSettingsViewController.h"
-#import "TGEmojiStatusViewController.h"
 #import "TGProfileAppearanceViewController.h"
 #import "TGProfilePhotosViewController.h"
 #import "TGRows.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
-#import "TGSegmentedControl.h"
+#import "TGAvatarPicker.h"
+#import "TGPrivacyRuleViewController.h"
+#import "TGAccountStore.h"
+#import "TGContactsStore.h"
+#import "TGAvatarFill.h"
+#import "TGBirthdayPicker.h"
+#import "TGChangePhoneFlow.h"
+#import "TGChatAutomationViewController.h"
+#import "TGPersonalChannelViewController.h"
+#import "TGProfileSupport.h"
+#import "TGSnackbar.h"
 
-// Profile editing: avatar photo, names, bio, birthday, phone, username and the
-// profile's default tab.
-static const CGFloat kBirthdayYearRow = TGMetricRow;
+// Your own profile turned into its form: photo, names, bio and birthday with who
+// sees them, then the account rows.
 
 typedef void (^TGEditRequest)(void (^completion)(BOOL ok, NSString *error));
-
-/// The three answers the privacy sheet offers, spelled as the Settings page
-/// spells them.
-static NSString *TGBirthdayPrivacyLabel(NSString *value) {
-	if ([value isEqualToString:@"everybody"]) return @"Everybody";
-	if ([value isEqualToString:@"contacts"])  return @"My Contacts";
-	if ([value isEqualToString:@"nobody"])    return @"Nobody";
-	return @"...";
-}
 
 @interface TGEditProfileViewController ()
 @property (nonatomic, copy) NSString *firstText;
@@ -51,12 +48,16 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 @property (nonatomic, assign) NSInteger birthYear;
 @property (nonatomic, assign) BOOL birthdayChanged;
 @property (nonatomic, copy) NSString *birthdayPrivacy;
+@property (nonatomic, copy) NSString *bioPrivacy;
+@property (nonatomic, assign) int64_t photoId;
+@property (nonatomic, assign) BOOL uploading;
+@property (nonatomic, assign) int64_t channelId;
+@property (nonatomic, strong) NSArray *channels;        // the ones a profile can show
+@property (nonatomic, strong) UIImage *colourDiscs;
+@property (nonatomic, copy) NSString *botName;          // Chat Automation's "@bot"
 @property (nonatomic, copy) NSString *username;
 @property (nonatomic, copy) NSString *phoneNumber;
-@property (nonatomic, copy) NSString *mainProfileTab;
-@property (nonatomic, strong) TGSheet *birthdaySheet;
-@property (nonatomic, strong) UIDatePicker *birthdayPicker;
-@property (nonatomic, strong) UISegmentedControl *birthdayYearSwitch;
+@property (nonatomic, strong) TGBirthdayPicker *birthdayPicker;   // while its row is unfolded
 @property (nonatomic, assign) BOOL saving;
 @end
 
@@ -100,15 +101,20 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 		if (![bio isKindOfClass:NSString.class])
 			bio = @"";
 		weakSelf.originalBio = bio;
-		if (!weakSelf.bioEdited){
+		NSDictionary *photo = [full[@"photo"] isKindOfClass:NSDictionary.class] ? full[@"photo"] : nil;
+		weakSelf.photoId = [photo[@"id"] longLongValue];
+		weakSelf.channelId = [full[@"personal_chat_id"] longLongValue];
+		if (!weakSelf.bioEdited)
 			weakSelf.bioText = bio;
-			[weakSelf rebuildSections];
-			[weakSelf reloadRows];
-		}
+		[weakSelf rebuildSections];
+		[weakSelf reloadRows];
 	}];
 
-	// `me` is built from getMe and has no last name; the user record does.
-	[self loadUserInfo];
+	[[TGProfileStore shared] suitablePersonalChatsWithCompletion:^(NSArray *chats){
+		weakSelf.channels = chats;
+		[weakSelf rebuildSections];
+		[weakSelf reloadRows];
+	}];
 
 	[[TGProfileStore shared] myBirthdayWithCompletion:^(NSInteger day, NSInteger month,
 												 NSInteger year){
@@ -125,17 +131,31 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 		[weakSelf reloadRows];
 	}];
 
+	[self loadPrivacy];
+}
+
+/// Both rules, again after their page closes: the lines under the fields say
+/// what is in force now.
+- (void)loadPrivacy {
+	__weak typeof(self) weakSelf = self;
+	[[TGProfileStore shared] privacyRule:@"ShowBio" completion:^(NSString *value){
+		weakSelf.bioPrivacy = value;
+		[weakSelf rebuildSections];
+		[weakSelf reloadRows];
+	}];
 	[[TGProfileStore shared] privacyRule:@"ShowBirthdate" completion:^(NSString *value){
 		weakSelf.birthdayPrivacy = value;
 		[weakSelf rebuildSections];
 		[weakSelf reloadRows];
 	}];
+}
 
-	[[TGProfileStore shared] myMainProfileTabWithCompletion:^(NSString *tab){
-		weakSelf.mainProfileTab = tab;
-		[weakSelf rebuildSections];
-		[weakSelf reloadRows];
-	}];
+- (void)openPrivacy:(NSString *)setting title:(NSString *)title {
+	TGPrivacyRuleViewController *page = [[TGPrivacyRuleViewController alloc]
+			initWithSetting:setting title:title];
+	__weak typeof(self) weakSelf = self;
+	page.onChanged = ^(NSString *changed, NSString *rule){ [weakSelf loadPrivacy]; };
+	[TGPresent openController:page from:self];
 }
 
 #pragma mark - rows
@@ -155,10 +175,11 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 			size:TGMetricProfileAvatar
 			colourId:[me[@"id"] longLongValue]];
 	photo[TGRowAccessoryTitle] = fileId ? @"Change Photo" : @"Set Photo";
+	photo[TGRowBusy] = @(self.uploading);
 	photo[TGRowAccessoryTap] = ^{
 		[weakSelf changePhoto];
 	};
-	if (fileId){
+	if (fileId && !self.photoImage){
 		NSInteger value = fileId.integerValue;
 		photo[TGRowImageLoader] = ^(UIImageView *view){
 			[[TGProfileStore shared] downloadFile:value
@@ -170,7 +191,7 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	}
 	[sections addObject:TGSection(nil, nil, @[photo])];
 
-	NSMutableDictionary *first = TGFieldRow(@"First name", self.firstText,
+	NSMutableDictionary *first = TGFieldRow(@"First Name", self.firstText,
 			^(NSString *text){
 		weakSelf.firstText = text;
 		weakSelf.firstEdited = YES;
@@ -191,7 +212,7 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	};
 	// Official SettingsUI: no header over the names, the hint as a footer.
 	[sections addObject:TGSection(nil,
-			@"Enter your name and add an optional profile photo.", @[first, last])];
+			@"Enter your name and add an optional profile photo or video.", @[first, last])];
 
 	NSMutableDictionary *bio = TGMultilineFieldRow(@"Bio", self.bioText,
 			^(NSString *text){
@@ -201,80 +222,78 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	bio[TGRowFieldIdentifier] = @"bio";
 	if (self.bioLengthMax > 0)
 		bio[TGRowFieldMaxLength] = @(self.bioLengthMax);
-	// Official edit profile: the field's own placeholder says Bio, the hint
-	// is the footer; no header label over it (D6).
-	[sections addObject:TGSection(nil,
-			@"Any details such as age, occupation or city.\nExample: 23 y.o. designer from San Francisco.",
-			@[bio])];
+	[sections addObject:TGSectionWithFooterLink(nil,
+			TGProfilePrivacyLine(@"bio", self.bioText.length ? self.bioPrivacy : nil), @[bio],
+			^{ [weakSelf openPrivacy:@"ShowBio" title:@"Bio"]; })];
 
-	NSMutableArray *birthdayRows = [NSMutableArray array];
-	[birthdayRows addObject:TGTapRow(@"Birthday", [self birthdayText], ^{
-		[weakSelf editBirthday];
-	})];
-	if (self.birthDay > 0){
-		[birthdayRows addObject:TGTapRow(@"Birthday",
-				self.birthdayPrivacy.length
-						? TGBirthdayPrivacyLabel(self.birthdayPrivacy) : nil,
-				^{
-			[weakSelf askBirthdayPrivacy];
-		})];
+	NSMutableDictionary *birthday = [TGTapRow(@"Date of Birth", [self birthdayText] ?: TGLocalized(@"Add"),
+			^{ [weakSelf toggleBirthday]; }) mutableCopy];
+	NSMutableArray *birthdayRows = [NSMutableArray arrayWithObject:birthday];
+	if (self.birthdayPicker){
+		birthday[TGRowDetailColour] = [[TGTheme shared] accentColour];
+		NSMutableDictionary *wheels = TGRow(TGKindHost, @"");
+		wheels[TGRowView] = self.birthdayPicker;
+		// The separator is part of the cell, and a picker a point short drops to
+		// its next smaller size.
+		wheels[TGRowHeight] = @(TGMetricPickerHeight + TGMetricBorderThick);
+		[birthdayRows addObject:wheels];
 	}
-	[sections addObject:TGSection(@"Birthday", nil, birthdayRows)];
+	if (self.birthDay > 0)
+		[birthdayRows addObject:TGRedRow(@"Remove Date of Birth", ^{ [weakSelf clearBirthday]; })];
+	[sections addObject:TGSectionWithFooterLink(nil,
+			TGProfilePrivacyLine(@"birthday", self.birthdayPrivacy), birthdayRows,
+			^{ [weakSelf openPrivacy:@"ShowBirthdate" title:@"Birthday"]; })];
 
-	NSMutableArray *accountRows = [NSMutableArray array];
-	NSString *phoneDetail = self.phoneNumber.length
-			? [NSString stringWithFormat:@"+%@", self.phoneNumber] : nil;
-	NSMutableDictionary *phoneRow = TGRow(TGKindDisclosure, @"Phone Number");
-	if (phoneDetail)
-		phoneRow[TGRowDetail] = phoneDetail;
-	[accountRows addObject:phoneRow];
-	[accountRows addObject:TGOpenRow(@"Username",
-			self.username.length ? [NSString stringWithFormat:@"@%@", self.username] : nil,
-			^{
-		[weakSelf openUsernames];
-	})];
-	BOOL hasStatus = [[TGProfileStore shared] emojiStatusIdForUser:
-			[[TGProfileStore shared].me[@"id"] longLongValue]] != 0;
-	[accountRows addObject:TGOpenRow(hasStatus ? @"Change Emoji Status"
-			: @"Set Emoji Status", nil, ^{
-		[weakSelf openEmojiStatus];
-	})];
-	[accountRows addObject:TGOpenRow(@"Channel", nil, ^{
-		[weakSelf choosePersonalChannel];
-	})];
-	[sections addObject:TGSection(@"Edit Account", nil, accountRows)];
+	// The order is official's settingsEditingItems; Photo History is ours, the
+	// page where an old picture is made the main one again or deleted.
+	NSMutableArray *account = [NSMutableArray array];
+	if (self.phoneNumber.length){
+		// On two lines: side by side neither fits 320 points.
+		NSMutableDictionary *phone = [TGSubtitleOpenRow(@"Change Number",
+				TGFormatPhoneNumber([@"+" stringByAppendingString:self.phoneNumber]), ^{
+			[TGChangePhoneFlow startFrom:weakSelf changed:^{ [weakSelf loadUserInfo]; }];
+		}) mutableCopy];
+		phone[TGRowRawDetail] = @YES;
+		[account addObject:phone];
+	}
+	[account addObject:TGOpenRow(@"Username",
+			self.username.length ? [@"@" stringByAppendingString:self.username] : nil,
+			^{ [weakSelf openUsernames]; })];
+	NSMutableDictionary *colour = [TGOpenRow(@"Your Color", nil, ^{
+		[TGPresent openController:[[TGProfileAppearanceViewController alloc] init] from:weakSelf];
+	}) mutableCopy];
+	if (self.colourDiscs)
+		colour[TGRowTrailingImage] = self.colourDiscs;
+	[account addObject:colour];
+	// Nothing to show and nothing to choose from: no row.
+	if (self.channelId || self.channels.count){
+		NSString *title = self.channelId ? [[TGProfileStore shared] titleForChat:self.channelId] : nil;
+		NSMutableDictionary *channel = [TGOpenRow(@"Channel", title ?: TGLocalized(@"Add"),
+				^{ [weakSelf choosePersonalChannel]; }) mutableCopy];
+		channel[TGRowRawDetail] = @YES;
+		[account addObject:channel];
+	}
+	if (fileId)
+		[account addObject:TGOpenRow(@"Photo History", nil, ^{
+			[TGPresent openController:[[TGProfilePhotosViewController alloc]
+					initWithUserId:[me[@"id"] longLongValue] chatId:0] from:weakSelf];
+		})];
+	[sections addObject:TGSection(nil, nil, account)];
 
-	static NSArray *names = nil;
-	if (!names)
-		names = @[@"posts", @"gifts", @"media", @"files",
-				  @"links", @"music", @"voice", @"gifs"];
-	NSString *tab = self.mainProfileTab.length ? self.mainProfileTab : @"posts";
-	NSUInteger index = [names indexOfObject:tab];
-	NSString *tabTitle = index == NSNotFound ? tab
-			: [tab stringByReplacingCharactersInRange:NSMakeRange(0, 1)
-					withString:[[tab substringToIndex:1] uppercaseString]];
-	NSDictionary *mainTab = TGTapRow(@"Set as Main Tab", tabTitle, ^{
-		[weakSelf chooseMainProfileTab];
-	});
-	NSDictionary *colourRow = TGTapRow(@"Your Name Color", nil, ^{
-		TGProfileAppearanceViewController *vc = [[TGProfileAppearanceViewController alloc] init];
-		[weakSelf.navigationController pushViewController:vc animated:YES];
-	});
-	NSDictionary *photosRow = TGTapRow(@"Photo History", nil, ^{
-		int64_t ownId = [[TGProfileStore shared].me[@"id"] longLongValue];
-		if (!ownId) return;
-		TGProfilePhotosViewController *vc = [[TGProfilePhotosViewController alloc] initWithUserId:ownId];
-		[weakSelf.navigationController pushViewController:vc animated:YES];
-	});
-	NSDictionary *channelRow = TGTapRow(@"Channel", nil, ^{
-		[weakSelf choosePersonalChannel];
-	});
-	[sections addObject:TGSection(@"Profile", nil, @[mainTab, channelRow, colourRow, photosRow])];
+	NSMutableDictionary *bot = [TGOpenRow(@"Chat Automation", self.botName ?: TGLocalized(@"Off"), ^{
+		[TGPresent openController:[[TGChatAutomationViewController alloc] init] from:weakSelf];
+	}) mutableCopy];
+	bot[TGRowRawDetail] = @YES;
+	[sections addObject:TGSection(nil, @"Add a bot to reply to messages on your behalf.", @[bot])];
 
-	NSMutableDictionary *logOut = TGRedRow(@"Log out", ^{
-		[weakSelf confirmLogOut];
-	});
-	[sections addObject:TGSection(nil, nil, @[logOut])];
+	[sections addObject:TGSection(nil,
+			@"You can add up to three accounts with different phone numbers.",
+			@[TGTapRow(@"Add Another Account", nil, ^{
+		NSInteger slot = [TGAccountStore addAccount];
+		if (slot >= 0)
+			[[TGAccountStore shared] switchToAccountSlot:slot];
+	})])];
+	[sections addObject:TGSection(nil, nil, @[TGRedRow(@"Log Out", ^{ [weakSelf confirmLogOut]; })])];
 
 	self.sections = sections;
 }
@@ -308,16 +327,43 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 			controller.firstText = first;
 		if (!controller.lastEdited)
 			controller.lastText = last;
-		id usernames = user[@"usernames"];
-		id active = [usernames isKindOfClass:NSDictionary.class] ? usernames[@"active_usernames"] : nil;
-		controller.username = ([active isKindOfClass:NSArray.class] ? [active firstObject] : nil)
-				?: (user[@"username"] ?: @"");
+		controller.username = TGFirstUsername(user) ?: @"";
 		controller.phoneNumber = user[@"phone_number"] ?: @"";
 		controller.userInfoLoaded = YES;
 		[controller rebuildSections];
 		[controller reloadRows];
 		if (waiting)
 			[controller save];
+	}];
+}
+
+/// The values other pages change, read again when they close.
+- (void)loadLinkedValues {
+	__weak typeof(self) weakSelf = self;
+	TGProfileStore *store = [TGProfileStore shared];
+	[store myAccentColoursWithCompletion:^(NSInteger name, NSInteger profile, int64_t emoji, int64_t profileEmoji){
+		NSMutableArray *colours = [NSMutableArray array];
+		for (UIColor *colour in @[[store accentColourForId:name profile:NO] ?: [NSNull null],
+								  [store accentColourForId:profile profile:YES] ?: [NSNull null]])
+			if ([colour isKindOfClass:UIColor.class])
+				[colours addObject:colour];
+		weakSelf.colourDiscs = TGColourDiscsImage(colours);
+		[weakSelf rebuildSections];
+		[weakSelf reloadRows];
+	}];
+	[store request:@{@"@type" : @"getBusinessConnectedBot"} completion:^(NSDictionary *answer){
+		id bot = answer[@"bot"];
+		int64_t botId = [bot isKindOfClass:NSDictionary.class] ? [bot[@"bot_user_id"] longLongValue] : 0;
+		void (^show)(NSString *) = ^(NSString *name){
+			weakSelf.botName = name.length ? [@"@" stringByAppendingString:name] : nil;
+			[weakSelf rebuildSections];
+			[weakSelf reloadRows];
+		};
+		if (!botId){
+			show(nil);
+			return;
+		}
+		[store userInfo:botId completion:^(NSDictionary *user){ show(TGFirstUsername(user)); }];
 	}];
 }
 
@@ -328,7 +374,7 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 }
 
 - (void)cancel {
-	[self.navigationController popViewControllerAnimated:YES];
+	[TGPresent closeInPlace:self];
 }
 
 - (void)save {
@@ -370,12 +416,16 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 			[[TGProfileStore shared] setBirthdayDay:self.birthDay
 										month:self.birthMonth
 										 year:self.birthYear
-								   completion:done];
+								   completion:^(BOOL ok, NSString *error){
+				// The birthday has a limit of its own, and official says which.
+				done(ok, [error hasPrefix:@"Too many requests"]
+						? TGLocalized(@"Sorry, you can’t change your birthday so often.") : error);
+			}];
 		}];
 	}
 
 	if (!operations.count){
-		[self.navigationController popViewControllerAnimated:YES];
+		[TGPresent closeInPlace:self];
 		return;
 	}
 
@@ -395,7 +445,7 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 									inView:weakSelf.view];
 				return;
 			}
-			[weakSelf.navigationController popViewControllerAnimated:YES];
+			[TGPresent closeInPlace:weakSelf];
 		});
 	}
 }
@@ -404,6 +454,9 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	[super viewWillAppear:animated];
 	[self rebuildSections];
 	[self applyTheme];
+	// `me` is built from getMe and has no last name; the user record does.
+	[self loadUserInfo];
+	[self loadLinkedValues];
 }
 
 #pragma mark - birthday
@@ -412,132 +465,94 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	return TGProfileBirthdayFieldText(self.birthDay, self.birthMonth, self.birthYear);
 }
 
-/// A date picker in a sheet: iOS 7 has no way to put one in a row, and a
-/// birthday is picked once. The card is edge to edge, as a modal sheet is,
-/// with the picker's own toolbar across the top of it. The year is a switch
-/// because Telegram allows a day and month with no year.
-- (void)editBirthday {
-	static const CGFloat kBar = TGMetricRow, kPicker = TGMetricPickerHeight;
-
-	TGSheet *sheet = [TGSheet sheetForView:self.view.window ?: self.view];
-	UIView *card = [sheet addCardOfHeight:kBar + kBirthdayYearRow + kPicker
-							 edgeToEdge:YES];
-
-	UISegmentedControl *year = TGContentSegments(@[@"Year", @"No"]);
-	year.selectedSegmentIndex = (self.birthDay > 0 && self.birthYear <= 0) ? 1 : 0;
-	year.frame = CGRectMake(TGMetricGutter, kBar,
-			card.bounds.size.width - TGDoubled(TGMetricGutter),
-			TGMetricSegmentedHeight);
-	year.center = CGPointMake(year.center.x,
-			kBar + TGHalf(kBirthdayYearRow));
-	[card addSubview:year];
-
-	UIDatePicker *picker = [[UIDatePicker alloc] initWithFrame:
-			CGRectMake(0, kBar + kBirthdayYearRow, card.bounds.size.width, kPicker)];
-	picker.datePickerMode = UIDatePickerModeDate;
-	picker.maximumDate = [NSDate date];
-	if (self.birthDay > 0){
-		NSDateComponents *components = [[NSDateComponents alloc] init];
-		components.day = self.birthDay;
-		components.month = self.birthMonth;
-		components.year = self.birthYear > 0 ? self.birthYear : 1990;
-		NSDate *date = [[NSCalendar currentCalendar] dateFromComponents:components];
-		if (date) picker.date = date;
+/// The wheels unfold under the row. With no date yet they start at 1 January
+/// and no year, which is already a birthday, as in official.
+- (void)toggleBirthday {
+	[self.view endEditing:YES];
+	if (self.birthdayPicker){
+		self.birthdayPicker = nil;
+	} else {
+		if (self.birthDay <= 0)
+			[self setBirthday:1 month:1 year:0];
+		self.birthdayPicker = [[TGBirthdayPicker alloc] initWithFrame:
+				CGRectMake(0, 0, TGMetricScreenWidth, TGMetricPickerHeight)];
+		[self.birthdayPicker setDay:self.birthDay month:self.birthMonth year:self.birthYear];
+		__weak typeof(self) weakSelf = self;
+		self.birthdayPicker.changed = ^(NSInteger day, NSInteger month, NSInteger year){
+			[weakSelf setBirthday:day month:month year:year];
+			[weakSelf showBirthday];
+		};
 	}
-	[card addSubview:picker];
-
-	UIToolbar *bar = [[UIToolbar alloc] initWithFrame:
-			CGRectMake(0, 0, card.bounds.size.width, kBar)];
-	bar.items = @[
-		[TGBarItem plainItemWithTitle:(self.birthDay > 0 ? @"Remove" : @"Cancel")
-				target:self action:@selector(clearBirthday)],
-		[TGBarItem flexibleSpace],
-		[TGBarItem itemWithRole:TGBarRoleDone target:self action:@selector(commitBirthday)],
-	];
-	[card addSubview:bar];
-
-	self.birthdayPicker = picker;
-	self.birthdayYearSwitch = year;
-	self.birthdaySheet = sheet;
-	[sheet present];
-}
-
-- (void)commitBirthday {
-	NSDateComponents *c = [[NSCalendar currentCalendar]
-			components:(NSDayCalendarUnit | NSMonthCalendarUnit | NSYearCalendarUnit)
-			  fromDate:self.birthdayPicker.date];
-	self.birthDay = c.day;
-	self.birthMonth = c.month;
-	self.birthYear = self.birthdayYearSwitch.selectedSegmentIndex == 0 ? c.year : 0;
-	self.birthdayChanged = YES;
-	[self closeBirthdaySheet];
-}
-
-- (void)clearBirthday {
-	self.birthDay = self.birthMonth = self.birthYear = 0;
-	self.birthdayChanged = YES;
-	[self closeBirthdaySheet];
-}
-
-- (void)closeBirthdaySheet {
-	[self.birthdaySheet dismiss];
-	self.birthdaySheet = nil;
-	self.birthdayPicker = nil;
-	self.birthdayYearSwitch = nil;
 	[self rebuildSections];
 	[self reloadRows];
 }
 
-- (void)askBirthdayPrivacy {
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:@[@"Everybody", @"My Contacts", @"Nobody"]
-						title:@"Birthday"
-			 destructiveIndex:-1
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		if (index < 0 || index > 2)
-			return;
-		NSString *value = @[@"everybody", @"contacts", @"nobody"][(NSUInteger)index];
-		weakSelf.birthdayPrivacy = value;
-		[[TGProfileStore shared] setPrivacyRule:@"ShowBirthdate" to:value];
-		[weakSelf rebuildSections];
-		[weakSelf reloadRows];
-	}];
+- (void)setBirthday:(NSInteger)day month:(NSInteger)month year:(NSInteger)year {
+	self.birthDay = day;
+	self.birthMonth = month;
+	self.birthYear = year;
+	self.birthdayChanged = YES;
+}
+
+/// Only the date's own row: a reload would stop the wheel that still turns.
+- (void)showBirthday {
+	[self rebuildSections];
+	for (NSUInteger section = 0; section < self.sections.count; section++)
+		if ([self.sections[section][@"rows"][0][TGRowTitle] isEqual:@"Date of Birth"])
+			[self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:0 inSection:(NSInteger)section]]
+								  withRowAnimation:UITableViewRowAnimationNone];
+}
+
+- (void)clearBirthday {
+	[self setBirthday:0 month:0 year:0];
+	self.birthdayPicker = nil;
+	[self rebuildSections];
+	[self reloadRows];
 }
 
 #pragma mark - photo
 
 - (void)changePhoto {
-	if (![UIImagePickerController isSourceTypeAvailable:
-			UIImagePickerControllerSourceTypePhotoLibrary])
+	if (self.uploading)
 		return;
 	__weak typeof(self) weakSelf = self;
-	[TGPresent pickMediaFrom:self source:TGMediaSourceLibrary videos:NO sourceView:nil
-					  onPick:^(NSDictionary *info){ [weakSelf didPickMedia:info]; }];
+	[TGAvatarPicker pickFrom:self sourceView:nil
+					onRemove:(self.photoId ? ^{ [weakSelf removePhoto]; } : nil)
+					  onPick:^(NSString *path, UIImage *still){
+		weakSelf.photoImage = still;      // shown under the spinner while it uploads
+		weakSelf.uploadingPhoto = path;
+		[weakSelf showUploading:YES];
+		[[TGProfileStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
+			if (!ok){
+				weakSelf.photoImage = nil;
+				[TGAlertSheet showMessage:@"An error occurred." title:nil inView:weakSelf.view];
+			}
+			weakSelf.uploadingPhoto = nil;
+			[weakSelf showUploading:NO];
+		}];
+	}];
 }
 
-/// What the library handed back, once the picker has gone.
-- (void)didPickMedia:(NSDictionary *)info {
-	UIImage *image = info[UIImagePickerControllerOriginalImage];
-	if (!image)
-		return;
-
-	UIImage *scaled = [TGIcons decodedImage:image
-								fittingSize:CGSizeMake(TGMetricUploadPhotoSide, TGMetricUploadPhotoSide) fill:NO scale:TGMetricScaleFull];
-	NSString *path = [NSTemporaryDirectory()
-			stringByAppendingPathComponent:@"profile-photo.jpg"];
-	if (![UIImageJPEGRepresentation(scaled, TGCompressionQualityStandard) writeToFile:path atomically:YES])
-		return;
-
-	self.photoImage = scaled;      // show it before the upload finishes
+- (void)showUploading:(BOOL)uploading {
+	self.uploading = uploading;
 	[self rebuildSections];
 	[self reloadRows];
+}
+
+- (void)removePhoto {
+	int64_t photoId = self.photoId;
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
-		if (ok)
-			return;
-		[TGAlertSheet showMessage:@"An error occurred."
-							title:@"Set Profile Photo" inView:weakSelf.view];
+	[TGAlertSheet showConfirm:nil title:@"Remove Photo?" action:@"Remove" destructive:YES
+					   inView:self.view onConfirm:^{
+		[[TGProfileStore shared] deleteProfilePhoto:photoId completion:^(BOOL ok){
+			if (!ok){
+				[TGAlertSheet showMessage:@"An error occurred." title:nil inView:weakSelf.view];
+				return;
+			}
+			weakSelf.photoId = 0;
+			weakSelf.photoImage = nil;
+			[weakSelf showUploading:NO];
+		}];
 	}];
 }
 
@@ -550,74 +565,28 @@ static NSString *TGBirthdayPrivacyLabel(NSString *value) {
 	[self.navigationController pushViewController:usernames animated:YES];
 }
 
-- (void)openEmojiStatus {
-	TGEmojiStatusViewController *status =
-			[[TGEmojiStatusViewController alloc] init];
-	status.target = TGEmojiStatusTargetSelf;
-	status.userId = [[TGProfileStore shared].me[@"id"] longLongValue];
-	status.subjectTitle = @"Emoji Status";
-	status.hidesBottomBarWhenPushed = YES;
-	[self.navigationController pushViewController:status animated:YES];
-}
-
 - (void)choosePersonalChannel {
+	TGPersonalChannelViewController *page = [[TGPersonalChannelViewController alloc]
+			initWithChats:self.channels current:self.channelId];
+	int64_t before = self.channelId;
 	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] suitablePersonalChatsWithCompletion:^(NSArray *chats){
-		NSMutableArray *titles = [NSMutableArray arrayWithObject:@"None"];
-		NSMutableArray *ids = [NSMutableArray arrayWithObject:@0];
-		for (NSDictionary *chat in chats){
-			NSString *title = chat[@"title"] ?: [[TGProfileStore shared]
-					titleForChat:[chat[@"id"] longLongValue]];
-			[titles addObject:title.length ? title : @"Channel"];
-			[ids addObject:chat[@"id"] ?: @0];
-		}
-		[TGAlertSheet showChoices:titles title:@"Channel"
-				 destructiveIndex:-1 inView:weakSelf.view
-						 onChoice:^(NSInteger index){
-			[[TGProfileStore shared] setPersonalChat:[ids[(NSUInteger)index] longLongValue]
-									completion:^(BOOL ok){
-				if (!ok)
-					[TGAlertSheet showMessage:@"An error occurred."
-										title:@"Channel"
-									   inView:weakSelf.view];
-			}];
-		}];
-	}];
+	page.onChanged = ^(int64_t chatId){
+		weakSelf.channelId = chatId;
+		[weakSelf rebuildSections];
+		[weakSelf reloadRows];
+		[TGSnackbar showInView:weakSelf.view text:TGLocalized(!chatId ? @"Personal channel removed."
+				: before ? @"Personal channel updated." : @"Personal channel added.") seconds:2 onCommit:nil];
+	};
+	[TGPresent openController:page from:self];
 }
 
 - (void)confirmLogOut {
-	[TGAlertSheet showConfirm:@"Are you sure you want to log out from this device?"
-						title:@"Log out" action:@"Log Out"
+	[TGAlertSheet showConfirm:[TGLocalizedKey(@"Settings.LogoutConfirmationText",
+			@"\nNote that you can seamlessly use Telegram on all your devices at once.\n\nRemember, logging out kills all your Secret Chats.")
+			stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+						title:@"Log out?" action:@"Log Out"
 				  destructive:YES inView:self.view onConfirm:^{
 		[[TGProfileStore shared] logOut];
-	}];
-}
-
-- (void)chooseMainProfileTab {
-	NSArray *tabs = @[@"posts", @"gifts", @"media", @"files",
-					  @"links", @"music", @"voice", @"gifs"];
-	NSArray *titles = @[@"Posts", @"Gifts", @"Media", @"Files",
-						@"Links", @"Music", @"Voice", @"GIFs"];
-	NSString *current = self.mainProfileTab.length ? self.mainProfileTab : @"posts";
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:titles
-						title:@"Set as Main Tab"
-			 destructiveIndex:-1
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		if (index < 0 || index >= (NSInteger)tabs.count)
-			return;
-		NSString *tab = tabs[(NSUInteger)index];
-		[[TGProfileStore shared] setMainProfileTab:tab completion:^(BOOL ok, NSString *error){
-			if (!ok){
-				[TGAlertSheet showMessage:(error ?: @"An error occurred.")
-									title:@"Set as Main Tab" inView:weakSelf.view];
-				return;
-			}
-			weakSelf.mainProfileTab = tab;
-			[weakSelf rebuildSections];
-			[weakSelf reloadRows];
-		}];
 	}];
 }
 

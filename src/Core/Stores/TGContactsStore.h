@@ -46,11 +46,12 @@ FOUNDATION_EXPORT NSString *TGStripPhoneFormatting(NSString *formatted);
 
 /// The same, and with `sharePhone` this account's number becomes visible to
 /// the new contact (addContact share_phone_number, official "Share My Phone
-/// Number").
+/// Number"). `note` is a formattedText; nil clears the one there is.
 - (void)addContactWithUserId:(int64_t)userId
 				   firstName:(NSString *)firstName
 					lastName:(NSString *)lastName
 					   phone:(NSString *)phone
+						note:(NSDictionary *)note
 				  sharePhone:(BOOL)sharePhone
 				  completion:(void (^)(BOOL ok))completion;
 
@@ -62,6 +63,11 @@ FOUNDATION_EXPORT NSString *TGStripPhoneFormatting(NSString *formatted);
 				completion:(void (^)(int64_t userId))completion;
 
 /// The picker's one-member form: addChatMember.
+/// Invites up to ten people to a private chat with a bot this account owns.
+/// `error` is nil when at least one was invited, else a line for the screen.
+- (void)inviteUsers:(NSArray *)userIds
+			  toBot:(int64_t)botUserId
+		 completion:(void (^)(NSString *error))completion;
 - (void)addUser:(int64_t)userId
 		 toChat:(int64_t)chatId
 	 completion:(void (^)(BOOL ok, NSArray *refused))completion;

@@ -10,6 +10,7 @@
 #import "TGAccountStore.h"
 #import "TGSettingsStore.h"
 #import "TGPresent.h"
+#import "TGAvatarPicker.h"
 #import "TGBarItem.h"
 #import "TGProxySetupViewController.h"
 
@@ -900,30 +901,13 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
 }
 
 - (void)avatarTapped {
-    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
-    picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
-    picker.delegate = self;
-    [TGPresent presentSystem:picker from:self sourceView:nil];
-}
-
-- (void)imagePickerController:(UIImagePickerController *)picker
-        didFinishPickingMediaWithInfo:(NSDictionary *)info {
-    UIImage *image = info[UIImagePickerControllerOriginalImage];
-    [TGPresent dismissSystem:picker];
-    if (!image)
-        return;
-    NSData *data = UIImageJPEGRepresentation(image, 0.9f);
-    NSString *path = [NSTemporaryDirectory()
-            stringByAppendingPathComponent:@"tg_signup_avatar.jpg"];
-    if (data && [data writeToFile:path atomically:YES]) {
-        self.registrationPhotoPath = path;
-        self.avatarImageView.image = image;
-        [self.avatarButton setImage:nil forState:UIControlStateNormal];
-    }
-}
-
-- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
-    [TGPresent dismissSystem:picker];
+    __weak typeof(self) weakSelf = self;
+    [TGAvatarPicker pickFrom:self sourceView:self.avatarButton onRemove:nil
+                      onPick:^(NSString *path, UIImage *still){
+        weakSelf.registrationPhotoPath = path;
+        weakSelf.avatarImageView.image = still;
+        [weakSelf.avatarButton setImage:nil forState:UIControlStateNormal];
+    }];
 }
 
 - (void)lastNameChanged:(UITextField *)sender {

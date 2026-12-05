@@ -6,6 +6,7 @@
 // to get subtly wrong — editChatFolder replaces a folder rather than patching
 // it, reportChat answers before it accepts — so what the tests hold is the
 // shape going out and the branch taken on the way back.
+#import "TGReportStep.h"
 #import "TGTestRunner.h"
 #import "TGMessageStore.h"
 #import "TGClient.h"
@@ -318,52 +319,45 @@ static void answerLastRequest(TGClient *c, NSDictionary *answer) {
 /// nothing has been sent yet.
 - (void)testReportChat_FirstCallAnswersWithTheReasons {
 	TGClient *c = F2();
-	__block NSArray *options = nil;
-	__block NSString *title = nil;
-	__block BOOL done = YES;
-	[c reportChat:7 optionId:nil text:nil
-	   completion:^(NSString *t, NSArray *o, BOOL d){
-		title = t; options = o; done = d;
-	}];
-	XCTAssertEqualObjects(lastOfType(c, @"reportChat")[@"option_id"], @"");
+	__block NSDictionary *step = nil;
+	[c reportChat:7 messageIds:@[@15, @16] optionId:nil text:nil
+	   completion:^(NSDictionary *s, NSString *e){ step = s; }];
+	NSDictionary *r = lastOfType(c, @"reportChat");
+	XCTAssertEqualObjects(r[@"option_id"], @"");
+	XCTAssertEqualObjects(r[@"message_ids"], (@[@15, @16]));
 
 	answerLastRequest(c, @{@"@type" : @"reportChatResultOptionRequired",
 			@"title" : @"Report", @"options" : @[
 					@{@"id" : @"c3BhbQ", @"text" : @"Spam"},
 					@{@"id" : @"dmlvbA", @"text" : @"Violence"}]});
 
-	XCTAssertEqualObjects(title, @"Report");
-	XCTAssertEqual(options.count, (NSUInteger)2);
-	XCTAssertEqualObjects(options[0][@"text"], @"Spam");
-	XCTAssertEqualObjects(options[0][@"id"], @"c3BhbQ");
-	XCTAssertFalse(done);
+	XCTAssertEqualObjects(step[@"state"], @"options");
+	XCTAssertEqualObjects(step[@"title"], @"Report");
+	XCTAssertEqualObjects(step[@"options"][0], (@{@"id" : @"c3BhbQ", @"text" : @"Spam"}));
+	XCTAssertEqual([step[@"options"] count], (NSUInteger)2);
 }
 
 - (void)testReportChat_SecondCallCarriesTheChosenOptionAndIsAccepted {
 	TGClient *c = F2();
-	__block BOOL done = NO;
-	__block NSArray *options = nil;
-	[c reportChat:7 optionId:@"c3BhbQ" text:@""
-	   completion:^(NSString *t, NSArray *o, BOOL d){ options = o; done = d; }];
+	__block NSDictionary *step = nil;
+	[c reportChat:7 messageIds:nil optionId:@"c3BhbQ" text:@"details"
+	   completion:^(NSDictionary *s, NSString *e){ step = s; }];
 	XCTAssertEqualObjects(lastOfType(c, @"reportChat")[@"option_id"], @"c3BhbQ");
-
+	XCTAssertEqualObjects(lastOfType(c, @"reportChat")[@"text"], @"details");
 	answerLastRequest(c, @{@"@type" : @"reportChatResultOk"});
-	XCTAssertTrue(done);
-	XCTAssertEqual(options.count, (NSUInteger)0);
+	XCTAssertEqualObjects(step[@"state"], @"ok");
 }
 
-/// A reason that wants free text or named messages is a step this app has
-/// none for; it must read as not done rather than as accepted.
-- (void)testReportChat_AStepTheAppCannotTakeIsNotReportedAsDone {
-	TGClient *c = F2();
-	__block BOOL done = YES;
-	__block NSArray *options = nil;
-	[c reportChat:7 optionId:@"x" text:nil
-	   completion:^(NSString *t, NSArray *o, BOOL d){ options = o; done = d; }];
-	answerLastRequest(c, @{@"@type" : @"reportChatResultTextRequired",
-						   @"option_id" : @"x", @"is_optional" : @NO});
-	XCTAssertFalse(done);
-	XCTAssertEqual(options.count, (NSUInteger)0);
+/// A reason may ask for words or for the messages themselves; neither is a
+/// report that went through, and neither is a refusal.
+- (void)testReportStep_TextMessagesAndRefusal {
+	NSDictionary *text = TGReportStep(@{@"@type" : @"reportChatResultTextRequired",
+			@"option_id" : @"x", @"is_optional" : @YES});
+	XCTAssertEqualObjects(text[@"state"], @"text");
+	XCTAssertEqualObjects(text[@"optionId"], @"x");
+	XCTAssertTrue([text[@"optional"] boolValue]);
+	XCTAssertEqualObjects(TGReportStep(@{@"@type" : @"reportChatResultMessagesRequired"})[@"state"], @"messages");
+	XCTAssertNil(TGReportStep(@{@"@type" : @"error", @"message" : @"NO"}));
 }
 
 #pragma mark - polls and the action bar

@@ -51,6 +51,22 @@
 /// A right bar button that copies the whole list as text.
 @property (nonatomic, assign) BOOL offersCopy;
 
+/// The file a TGKindPhoto row is uploading: its ring fills as TDLib sends it.
+/// A spinner stands in until the first part has gone. Nil when done.
+@property (nonatomic, copy) NSString *uploadingPhoto;
+
+/// A bar that stays over the rows while they scroll (a pack strip over an
+/// emoji feed). The table makes room for its height.
+@property (nonatomic, strong) UIView *pinnedTopView;
+/// Bring a section's first row up under the pinned bar.
+- (void)scrollToSection:(NSInteger)section;
+/// The section at the top of the visible rows, under the pinned bar.
+- (NSInteger)topVisibleSection;
+#if TARGET_OS_IPHONE
+/// Subclasses that override it call super, which keeps the pinned bar put.
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView;
+#endif
+
 - (void)reloadRows;
 - (void)applyTheme;
 - (void)toast:(NSString *)text;

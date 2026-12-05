@@ -8,8 +8,7 @@
 #import "TGMemberCell.h"
 #import "TGPeerRowCell.h"
 #import "TGRows.h"
-#import "TGBadge.h"
-#import "TGLocalization.h"
+#import "TGGroupLogic.h"
 
 @implementation TGMemberCell
 
@@ -47,18 +46,7 @@
 	if (statusEmojiId > 0)
 		row[TGRowStatusEmojiId] = @(statusEmojiId);
 
-	NSString *label = [tag isKindOfClass:NSString.class]
-			? [tag stringByTrimmingCharactersInSet:
-					[NSCharacterSet whitespaceAndNewlineCharacterSet]] : nil;
-	if ([status isEqualToString:@"owner"]){
-		row[TGRowBadge] = label.length ? label : TGLocalized(@"Owner");
-		row[TGRowBadgeVariant] = @(TGBadgeVariantAccent);
-		row[TGRowBadgeInline] = @YES;
-	} else if ([status isEqualToString:@"admin"]){
-		row[TGRowBadge] = label.length ? label : TGLocalized(@"Admin");
-		row[TGRowBadgeVariant] = @(TGBadgeVariantMuted);
-		row[TGRowBadgeInline] = @YES;
-	}
+	TGApplyMemberTag(row, @{@"status" : status ?: @"", @"tag" : tag ?: @""});
 
 	[self configureWithRow:row inTable:tableView];
 }

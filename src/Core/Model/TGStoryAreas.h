@@ -22,3 +22,6 @@ FOUNDATION_EXPORT NSDictionary *TGStoryAreaAt(NSArray *areas, CGPoint point, CGR
 /// order, each marked "isPinned" (official shows pinned stories first on a
 /// profile's stories pane). `stories` are flattened, keyed "storyId".
 FOUNDATION_EXPORT NSArray *TGStoriesPinnedFirst(NSArray *stories, NSArray *pinnedIds);
+
+/// `held` with the stories of `more` it does not have yet.
+FOUNDATION_EXPORT NSArray *TGStoriesAppending(NSArray *held, NSArray *more);

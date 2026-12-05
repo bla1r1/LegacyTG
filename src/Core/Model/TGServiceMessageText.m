@@ -70,7 +70,7 @@ static NSString *TGServicePremiumPeriod(int64_t months, int64_t days) {
 	return nil;
 }
 
-static NSString *TGServiceTon(int64_t grams) {
+NSString *TGServiceTon(int64_t grams) {
 	int64_t value = grams < 0 ? -grams : grams;
 	int64_t whole = value / 1000000000LL;
 	int64_t fraction = value % 1000000000LL;
@@ -528,6 +528,12 @@ NSString *TGServiceMessageText(NSDictionary *message,
 		return TGServiceGiveawayResultsText(message, content);
 	if ([type isEqualToString:@"messageContactRegistered"])
 		return TGLocalizedFormat(@"%@ joined Telegram", actor);
+	if ([type isEqualToString:@"messageBotInvite"]) {
+		int64_t inviter = [content[@"inviter_user_id"] longLongValue];
+		NSString *name = inviter && userName ? userName(inviter) : nil;
+		return name.length ? TGLocalizedFormat(@"%@ invited you to this bot", name)
+				: TGLocalized(@"You were invited to this bot");
+	}
 	if ([type isEqualToString:@"messageBotWriteAccessAllowed"]) {
 		NSDictionary *reason = content[@"reason"];
 		NSString *reasonType = [reason isKindOfClass:[NSDictionary class]]

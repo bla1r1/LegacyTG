@@ -13,6 +13,8 @@
 #import "TGEditProfileViewController.h"
 #import "TGCapabilities.h"
 
+@class TGTabStripRowCell, TGProfilePhotoPager;
+
 @class TGProfileHeaderView;
 
 static const CGFloat kActionTile = TGMetricActionTile;
@@ -66,6 +68,8 @@ static const NSInteger kSectionMedia           = 8;
 static const NSInteger kStoryGridCols  = 3;
 static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 
+@class TGGiftPickerViewController;
+
 @interface TGProfileViewController () <TGStreamingVoicePlayerDelegate, UISearchBarDelegate, UIDocumentInteractionControllerDelegate>
 
 @property (nonatomic, strong) UIDocumentInteractionController *docInteractionController;
@@ -80,6 +84,12 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @property (nonatomic, strong) NSArray *voice;
 @property (nonatomic, strong) NSArray *links;
 @property (nonatomic, strong) NSArray *gifs;
+@property (nonatomic, strong) NSArray *polls;
+@property (nonatomic, strong) NSArray *botPreviews;
+/// The server had no more people than these, whatever the count says.
+@property (nonatomic, assign) BOOL membersEnded;
+/// The story list whose next page came back with nothing new.
+@property (nonatomic, strong) NSArray *endedStoryList;
 @property (nonatomic, strong) NSArray *music;     // audio messages (Music tab)
 @property (nonatomic, strong) NSArray *groupsInCommon;
 @property (nonatomic, strong) NSMutableDictionary *coverImages;
@@ -126,21 +136,18 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 /// The note kept on this person's profile, and whether a private picture is
 /// already set. Both are read back from userFullInfo and change the menu.
 @property (nonatomic, copy) NSString *personalNote;
-@property (nonatomic, assign) BOOL hasPersonalPhoto;
 /// Which user action the photo picker is answering: "suggest", "personal".
-@property (nonatomic, copy) NSString *pendingPhotoAction;
 
 // Wave 1 additions: what the header and card read from the two profile calls.
 @property (nonatomic, assign) NSInteger onlineCount;
 @property (nonatomic, assign) NSInteger commonGroupCount;
 @property (nonatomic, assign) BOOL isVerified;
 @property (nonatomic, assign) BOOL isPremium;
-@property (nonatomic, assign) NSInteger profileAccentColorId;
+/// The user or chat record the cover is read from on every header build, so a
+/// theme change or a late palette needs no second request.
+@property (nonatomic, strong) NSDictionary *coverRecord;
 @property (nonatomic, assign) int64_t profileBackgroundEmojiId;
 @property (nonatomic, strong) UIImage *profileBackgroundEmojiImage;
-@property (nonatomic, strong) UIColor *giftCoverColour;
-@property (nonatomic, strong) UIColor *giftCoverEdgeColour;
-@property (nonatomic, strong) UIColor *giftCoverSymbolColour;
 @property (nonatomic, assign) BOOL isScam;
 @property (nonatomic, assign) BOOL isFake;
 @property (nonatomic, assign) BOOL isContact;
@@ -160,7 +167,11 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @property (nonatomic, strong) UIImage *similarChannelsCompositeImage;
 @property (nonatomic, assign) BOOL isBot;
 /// The status line is "support", "bot" or "N users", never a last seen.
-@property (nonatomic, assign) BOOL fixedStatus;
+@property (nonatomic, assign) BOOL isSupport;
+@property (nonatomic, assign) BOOL isForum;
+@property (nonatomic, assign) BOOL isDeletedUser;
+/// Their last seen is approximate because ours is hidden from them.
+@property (nonatomic, assign) BOOL statusHiddenByUs;
 /// userFullInfo.uses_unofficial_app: the card opens with official's warning.
 @property (nonatomic, assign) BOOL usesUnofficialApp;
 /// userFullInfo.need_phone_number_privacy_exception: Add to Contacts offers
@@ -183,14 +194,51 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 /// userTypeBot can_join_groups: official offers "Add to Group or Channel".
 @property (nonatomic, assign) BOOL botCanJoinGroups;
 @property (nonatomic, copy) NSString *botVerification;
-@property (nonatomic, strong) NSDictionary *botVerificationParams;
 @property (nonatomic, assign) BOOL botCanGetRevenueStatistics;
 @property (nonatomic, assign) BOOL addedToAttachmentMenu;
 @property (nonatomic, strong) NSDictionary *botFlags;
+@property (nonatomic, strong) NSArray *botCommands;      // command names
+@property (nonatomic, copy) NSString *botPrivacyUrl;
 @property (nonatomic, strong) NSDictionary *acceptedGiftTypes;
-@property (nonatomic, strong) NSDictionary *botEditLinks;
 @property (nonatomic, assign) BOOL botHasMediaPreviews;
+@property (nonatomic, assign) BOOL botCanBeEdited;
+@property (nonatomic, assign) BOOL openedEdit;
+/// Whether the bot may change this account's emoji status; nil for a bot that
+/// has not had the right while this screen is open.
+@property (nonatomic, strong) NSNumber *botEmojiStatusAccess;
+/// The bot that made and runs this one.
+@property (nonatomic, assign) int64_t managerBotId;
+@property (nonatomic, copy) NSString *managerBotName;
+@property (nonatomic, assign) NSInteger administratorCount;
+@property (nonatomic, assign) NSInteger requestCount;
 @property (nonatomic, assign) BOOL birthdayToday;
+/// The card's own text, kept so a late answer (the balance, the secret key)
+/// rebuilds the rows without a second full-info request.
+@property (nonatomic, copy) NSString *bioText;
+@property (nonatomic, copy) NSString *birthdayText;
+/// The kinds of the rows a tap unfolded: about, bio, note, businessHours.
+@property (nonatomic, strong) NSMutableSet *expandedKinds;
+/// The business hours in the owner's zone rather than the reader's.
+@property (nonatomic, assign) BOOL hoursTheirZone;
+@property (nonatomic, strong) UIImage *businessMapImage;
+@property (nonatomic, assign) BOOL hasMainWebApp;
+@property (nonatomic, strong) NSData *encryptionKeyHash;
+/// TGProfileBalanceText, empty until there is something to show.
+@property (nonatomic, copy) NSString *balanceText;
+@property (nonatomic, strong) NSDictionary *tonRevenue;
+@property (nonatomic, strong) NSDictionary *starsRevenue;
+@property (nonatomic, copy) NSArray *groupActiveUsernames;
+/// activeStoryRowForChat: while this peer has live stories, nil otherwise.
+@property (nonatomic, strong) NSDictionary *activeStories;
+/// The Gifts and Stories panes' own strips. Zero is everything; another id
+/// shows one collection or album out of the lists beside it.
+@property (nonatomic, strong) NSArray *giftCollections;
+@property (nonatomic, assign) NSInteger giftCollectionId;
+@property (nonatomic, strong) NSArray *collectionGifts;
+@property (nonatomic, weak) TGGiftPickerViewController *giftPicker;
+@property (nonatomic, copy) NSString *collectionNextOffset;
+@property (nonatomic, assign) NSInteger storyAlbumId;
+@property (nonatomic, strong) NSArray *albumStories;
 @property (nonatomic, assign) int64_t emojiStatusId;
 @property (nonatomic, strong) UIImage *emojiStatusImage;
 /// verificationStatus.bot_verification_icon_custom_emoji_id, decoded.
@@ -198,6 +246,13 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @property (nonatomic, assign) int64_t botVerificationIconId;
 @property (nonatomic, strong) NSArray *storyAlbums;
 @property (nonatomic, assign) CGFloat mediaTabsOffset;
+/// What the tab strip still waits for; nil once it may be drawn.
+@property (nonatomic, strong) NSMutableSet *tabsPending;
+/// The strip's second copy, under the bar while the first is scrolled away.
+@property (nonatomic, strong) TGTabStripRowCell *pinnedTabs;
+/// The header's photos while they are open, and what they show.
+@property (nonatomic, strong) TGProfilePhotoPager *photoPager;
+@property (nonatomic, strong) NSArray *profilePhotos;
 @property (nonatomic, assign) NSInteger mediaFilterIndex;
 @property (nonatomic, assign) BOOL mediaSelecting;
 @property (nonatomic, strong) NSMutableSet *selectedMediaIds;
@@ -233,6 +288,7 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @property (nonatomic, assign) int64_t playingVoiceId;
 
 - (void)buildHeader;
+- (NSArray *)headerActions;
 - (void)openDirectMessages;
 - (void)loadDetails;
 - (void)reloadTableDebounced;
@@ -251,6 +307,8 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 - (void)setMainTabKind:(NSString *)kind;
 - (NSInteger)mediaSectionIndex;
 - (void)avatarTapped;
+- (void)openAvatarPhotos;
+- (void)profilePhotosChanged;
 
 /// The description the group profile's details section reads.
 @property (nonatomic, copy) NSString *chatDescription;
@@ -272,11 +330,12 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @property (nonatomic, assign) BOOL isChannel;
 @property (nonatomic, strong) NSDictionary *chatPermissions;
 @property (nonatomic, assign) int64_t linkedChatId;
+/// chat.video_chat.group_call_id, 0 while nothing is on.
+@property (nonatomic, assign) int32_t videoChatId;
 @property (nonatomic, copy) NSString *linkedChatTitle;
 /// The invite link the info card and menu copy; kept apart from the rows so
 /// a reload can name it without rebuilding the card.
 @property (nonatomic, copy) NSString *inviteLink;
-@property (nonatomic, assign) BOOL descriptionExpanded;
 
 - (void)loadOwnRole;
 - (void)updateGroupStatus;
@@ -288,6 +347,15 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 - (void)reloadCommunityRow;
 - (void)loadCommunityPhotoOrAvatars;
 - (void)openChat:(int64_t)chatId title:(NSString *)title message:(int64_t)messageId;
+
+@end
+
+@interface TGProfileViewController (TGProfileScrolling)
+
+- (void)waitForTabs:(NSArray *)keys;
+- (void)tabAnswered:(NSString *)key;
+- (void)pinTabsAfterReload;
+- (void)collapsePhotos;
 
 @end
 
@@ -327,6 +395,7 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 - (void)fetchCustomEmojiImage:(int64_t)emojiId done:(void (^)(UIImage *image))done;
 - (NSArray *)basicDetailsRows;
 - (NSArray *)fullDetailsRowsWithBio:(NSString *)bio birthday:(NSString *)birthday;
+- (NSArray *)groupDetailsRows;
 - (void)fetchPersonalChannel:(int64_t)chatId;
 - (void)checkAndCompositeSimilarChannelsAvatars;
 - (void)loadAvatarForChatId:(int64_t)chatId kind:(NSString *)kind;
@@ -335,3 +404,45 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 @end
 
 #endif // TGPROFILEVIEWCONTROLLERINTERNAL_H
+
+/// The card's fields that need more than a tap to copy.
+@interface TGProfileViewController (TGProfileFields)
+- (void)phoneTapped;
+- (void)inviteToBotTapped;
+- (void)openMainWebApp;
+- (void)openEncryptionKey;
+- (UIImage *)encryptionKeyPictureWithSide:(CGFloat)side;
+- (void)loadEncryptionKey;
+- (void)loadBusinessMap;
+- (void)loadBalanceWithTon:(BOOL)ton stars:(BOOL)stars;
+- (void)loadActiveStories;
+- (void)openActiveStories;
+- (void)setBotEmojiStatusAccessOn:(BOOL)on;
+- (void)setBotAccess:(NSString *)kind on:(BOOL)on;
+- (void)openManagerBot;
+- (void)openAdministrators;
+- (void)openSubscribers;
+- (void)openJoinRequests;
+- (void)deleteSourceReaction;
+- (void)reportSourceReaction;
+- (void)emojiStatusTapped;
+- (void)openGift:(NSDictionary *)gift;
+- (void)refreshPresence;
+- (void)loadForumAvatar;
+- (void)hiddenStatusTapped;
+- (void)presenceChanged:(NSNotification *)note;
+- (void)updateBarTitle;
+/// The card again from what the profile already knows.
+- (void)rebuildDetails;
+@end
+
+@interface TGProfileViewController (GiftCollections)
+- (BOOL)managesGifts;
+- (void)showGroup:(NSInteger)groupId ofKind:(NSString *)kind;
+- (NSDictionary *)giftTileForItem:(NSDictionary *)tile;
+- (void)loadGiftCollections;
+- (void)createGiftCollectionWithGift:(NSDictionary *)gift;
+- (void)addGiftsToCollection:(NSInteger)collectionId;
+- (void)giftCollectionHeld:(NSInteger)collectionId;
+- (void)giftHeld:(NSDictionary *)gift;
+@end

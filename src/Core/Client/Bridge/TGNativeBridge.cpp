@@ -161,6 +161,17 @@ TG_BRIDGE_EXPORT void tg_td_event_free(TGNativeEvent *event) {
 	event->data = nullptr;
 }
 
+// build.py finds this string in the dylib and refuses to package an app
+// whose bridge differs, before it ever reaches a phone.
+#define TG_LAYOUT_STR2(x) #x
+#define TG_LAYOUT_STR(x) TG_LAYOUT_STR2(x)
+__attribute__((used)) static const char kTGLayoutTag[] =
+    "tg-bridge-layout:" TG_LAYOUT_STR(TG_NATIVE_LAYOUT_HASH);
+
+TG_BRIDGE_EXPORT uint32_t tg_td_layout_hash(void) {
+	return TG_NATIVE_LAYOUT_HASH;
+}
+
 TG_BRIDGE_EXPORT void tg_td_set_log_verbosity(int level) {
 	td::ClientManager::execute(
 	    td::td_api::make_object<td::td_api::setLogVerbosityLevel>(level));

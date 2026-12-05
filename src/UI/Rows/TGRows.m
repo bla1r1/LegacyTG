@@ -2,6 +2,7 @@
 // TGRows.m
 //
 #import "TGRows.h"
+#import "TGLocalization.h"
 #import "TGChatListStore.h"
 #import "TGSendStore.h"
 #import "TGStyle.h"
@@ -70,6 +71,26 @@ NSDictionary *TGSection(NSString *header, NSString *footer, NSArray *rows) {
 	if (header) section[@"header"] = header;
 	if (footer) section[@"footer"] = footer;
 	section[@"rows"] = rows ?: @[];
+	return section;
+}
+
+NSDictionary *TGSectionWithFooterLink(NSString *header, NSString *footer, NSArray *rows,
+		void (^tap)(void)) {
+	// The whole sentence is looked up first: the brackets are part of the key.
+	if (!footer.length)
+		return TGSection(header, nil, rows);
+	NSString *text = TGLocalized(footer);
+	NSMutableDictionary *section = [TGSection(header, nil, rows) mutableCopy];
+	NSRange open = [text rangeOfString:@"["], close = [text rangeOfString:@"]()"];
+	if (open.length && close.length && close.location > open.location){
+		section[@"footerLink"] = [text substringWithRange:
+				NSMakeRange(open.location + 1, close.location - open.location - 1)];
+		text = [[text stringByReplacingCharactersInRange:close withString:@""]
+				stringByReplacingCharactersInRange:open withString:@""];
+		if (tap)
+			section[@"footerTap"] = [tap copy];
+	}
+	section[@"footer"] = text;
 	return section;
 }
 
@@ -297,6 +318,9 @@ NSString *const TGGridItemLocked   = @"locked";
 NSString *const TGGridItemBadge    = @"badge";
 NSString *const TGGridItemEnabled  = @"enabled";
 NSString *const TGGridItemTap      = @"tileTap";
+NSString *const TGGridItemCustomEmojiId   = @"customEmojiId";
+NSString *const TGGridItemCustomEmojiSide = @"customEmojiSide";
+NSString *const TGGridItemTint            = @"tint";
 NSString *const TGGridItemHold     = @"tileHold";
 
 NSMutableDictionary *TGGridRow(NSArray *items, NSInteger columns,
@@ -328,6 +352,8 @@ NSString *const TGRowFieldAutocorrection     = @"fieldAutocorrection";
 NSString *const TGRowTextTone         = @"textTone";
 NSString *const TGRowImage            = @"image";
 NSString *const TGRowImageLoader      = @"imageLoader";
+NSString *const TGRowBusy            = @"busy";
+NSString *const TGRowView             = @"hostedView";
 NSString *const TGRowCanMove          = @"canMove";
 NSString *const TGRowMove             = @"move";
 
@@ -337,6 +363,7 @@ NSString *const TGKindNote           = @"note";
 NSString *const TGKindPageHeader     = @"pageHeader";
 NSString *const TGKindPhoto          = @"photo";
 NSString *const TGKindChart          = @"chart";
+NSString *const TGKindHost           = @"host";
 NSString *const TGKindImageCheck     = @"imagecheck";
 
 NSMutableDictionary *TGFieldRow(NSString *placeholder, NSString *text,
@@ -452,6 +479,7 @@ NSArray *TGRowsApplyingFieldTexts(NSArray *sections, NSDictionary *texts) {
 
 NSString *const TGRowLabelAbove = @"labelAbove";
 NSString *const TGRowDetailAccent = @"detailAccent";
+NSString *const TGRowDetailAccentTail = @"detailAccentTail";
 
 #pragma mark - call screen rows
 

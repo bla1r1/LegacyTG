@@ -57,6 +57,8 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 }
 
 - (void)refreshSpinnerForPage:(NSInteger)page {
+	if (page == self.index)
+		[self refreshTransport];
 	UIScrollView *zoom = self.pages[@(page)];
 	if (!zoom)
 		return;
@@ -114,6 +116,8 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 		if (fixture) {
 			self.originals[@(page)] = fixture;
 			picture.image = fixture;
+			if (item[@"devPath"] && page == self.index)
+				[self toggleMovie];
 			return;
 		}
 	}
@@ -148,9 +152,11 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 				});
 			}];
 		}
-		// A media timestamp opens the video playing from its second; a
-		// video's own start time only says where play begins.
-		if ((isAnim || [item[@"playNow"] boolValue]) && page == self.index){
+		// The video that was tapped plays at once, as official's does; one that is
+		// paged to waits for its button. A GIF always plays.
+		BOOL opened = !self.openedMovie && page == self.startIndex;
+		if ((isAnim || opened) && page == self.index){
+			self.openedMovie = YES;
 			[self toggleMovie];
 		}
 		return;
@@ -255,9 +261,7 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 		self.dragOrigin = page.center;
 		// The chrome is in the way of a picture being thrown off screen.
 		[UIView animateWithDuration:TGAnimationDurationFast animations:^{
-			self.topBar.alpha = TGAlphaTransparent;
-			self.bottomBar.alpha = TGAlphaTransparent;
-			self.thumbStrip.alpha = TGAlphaTransparent;
+			[self setChromeAlpha:TGAlphaTransparent];
 		}];
 		return;
 	}
@@ -296,9 +300,7 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 	[UIView animateWithDuration:TGAnimationDurationMedium animations:^{
 		page.center = self.dragOrigin;
 		self.backdrop.backgroundColor = [[TGTheme shared] mediaViewerBackdropColour];
-		self.topBar.alpha = self.chromeHidden ? 0 : 1;
-		self.bottomBar.alpha = self.chromeHidden ? 0 : 1;
-		self.thumbStrip.alpha = self.chromeHidden ? 0 : 1;
+		[self setChromeAlpha:self.chromeHidden ? TGAlphaTransparent : TGAlphaOpaque];
 	}];
 }
 
@@ -320,7 +322,6 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 	[self loadPagesAround:page];
 	[self fadeChromeText];
 	[self refreshChrome];
-	[self updateThumbStripSelection:YES];
 }
 
 

@@ -4,10 +4,14 @@
 #import "TGMessageCard.h"
 #import "TGMessageCardView.h"
 #import "TGStyle.h"
+#import "TGUIFormat.h"
 #import "TGLocalization.h"
 #import "TGCapabilities.h"
 
 @implementation TGMessageRowInput
+- (BOOL)senderTagIsRole {
+	return [self.senderTagRole isEqualToString:@"owner"] || [self.senderTagRole isEqualToString:@"admin"];
+}
 @end
 
 /// The album's tile frames as the cell reads them back with -CGRectValue.
@@ -27,6 +31,20 @@ static NSValue *TGRectValue(CGRect rect) {
 #else
 	return [NSValue valueWithBytes:&rect objCType:@encode(CGRect)];
 #endif
+}
+
+NSString *TGMessageFileName(NSDictionary *doc) {
+	if ([doc[@"docName"] length])
+		return doc[@"docName"];
+	NSString *first = [[doc[@"text"] componentsSeparatedByString:@"\n"] firstObject];
+	return first.length ? first : @"Document";
+}
+
+NSString *TGMessageFileCaption(NSDictionary *m) {
+	if ([m[@"caption"] length])
+		return m[@"caption"];
+	NSString *name = m[@"docName"] ?: @"", *text = m[@"text"];
+	return text.length && (!name.length || ![text hasPrefix:name]) ? text : nil;
 }
 
 BOOL TGMessageIsLocation(NSDictionary *m) {
@@ -50,10 +68,30 @@ NSString *TGMessageSenderLine(NSString *name, NSDictionary *m) {
 	if ([via isKindOfClass:NSString.class] && via.length)
 		name = [NSString stringWithFormat:@"%@ %@", name,
 				TGLocalizedFormat(@"via %@", [@"@" stringByAppendingString:via])];
-	NSString *tag = m[@"senderTag"];
-	if ([tag isKindOfClass:NSString.class] && tag.length)
-		return [NSString stringWithFormat:@"%@ · %@", name, tag];
 	return name;
+}
+
+/// The room a tag takes at the end of the name line: the word, the pill round
+/// an owner's or administrator's, and the gap before it.
+static CGFloat TGSenderTagWidth(TGMessageRowInput *in) {
+	if (!in.senderTag.length)
+		return TGMetricZero;
+	CGFloat word = TGTextSize(in.senderTag, TGFontMicro(), 0).width;
+	return ceilf(word) + (in.senderTagIsRole ? TGDoubled(TGMetricPadTiny + TGMetricPadTiny) : TGMetricZero);
+}
+
+/// Cuts the tag's frame off the right end of the name line. The name keeps at
+/// least half of it: a narrow bubble clips the tag first.
+static void TGPlaceSenderTag(TGMessageLayout *layout, TGMessageRowInput *in) {
+	CGRect line = layout.senderFrame;
+	CGFloat w = MIN(TGSenderTagWidth(in), TGHalf(line.size.width));
+	if (w <= TGMetricZero)
+		return;
+	layout.senderTag = in.senderTag;
+	layout.senderTagRole = in.senderTagRole;
+	layout.senderTagFrame = CGRectMake(CGRectGetMaxX(line) - w, line.origin.y, w, line.size.height);
+	line.size.width -= w + TGMetricPadSmall;
+	layout.senderFrame = line;
 }
 
 CGSize TGMessageBodySizeForWidth(NSDictionary *m, CGFloat fontSize, CGFloat contentMaxW) {
@@ -103,8 +141,9 @@ BOOL TGMessageStampOnPicture(NSDictionary *m, CGSize imageSize, CGFloat fontSize
 /// Cards, polls and checklists from someone else in a group say who sent
 /// them, like every other bubble: a name line on top, the avatar beside the
 /// bubble's foot. Returns the bubble height with the name line in it.
-static CGFloat TGPlaceGroupSender(TGMessageLayout *layout, NSString *senderName,
+static CGFloat TGPlaceGroupSender(TGMessageLayout *layout, TGMessageRowInput *in,
 		CGFloat width, CGFloat height, CGFloat *x) {
+	NSString *senderName = in.senderName;
 	if (!senderName.length)
 		return height;
 	height += TGMetricSenderLineHeight;
@@ -113,6 +152,7 @@ static CGFloat TGPlaceGroupSender(TGMessageLayout *layout, NSString *senderName,
 		*x += kAvatarSide + TGMetricPadSmall + kTailWidth;
 	layout.senderName = senderName;
 	layout.senderFrame = CGRectMake(kPadH, kPadV, width - TGDoubled(kPadH), TGMetricLineMicro);
+	TGPlaceSenderTag(layout, in);
 	if (showAvatar) {
 		layout.senderAvatarFrame = CGRectMake(TGMetricPad,
 				MAX(TGMetricPadTiny, TGMetricBubbleRowInset + height - kAvatarSide), kAvatarSide, kAvatarSide);
@@ -222,7 +262,7 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 		CGFloat width = maxContentW;
 		CGFloat x = mine ? (tableW - width - TGMetricPad) : TGMetricPad;
 		CGFloat cardH = TGMessageCardLayout(card, width - TGDoubled(kPadH)).size.height;
-		CGFloat height = TGPlaceGroupSender(layout, in.senderName, width, kPadV + cardH + kPadV + kPollStampRoom, &x);
+		CGFloat height = TGPlaceGroupSender(layout, in, width, kPadV + cardH + kPadV + kPollStampRoom, &x);
 		layout.bubbleFrame = CGRectMake(x, TGMetricBubbleRowInset, width, height);
 		layout.rowHeight = height + TGDoubled(TGMetricBubbleRowInset);
 		return layout;
@@ -231,7 +271,7 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 	if (isChecklist) {
 		CGFloat width = maxContentW;
 		CGFloat x = mine ? (tableW - width - TGMetricPad) : TGMetricPad;
-		CGFloat height = TGPlaceGroupSender(layout, in.senderName, width, TGMessageChecklistHeight(m), &x);
+		CGFloat height = TGPlaceGroupSender(layout, in, width, TGMessageChecklistHeight(m), &x);
 		layout.bubbleFrame = CGRectMake(x, TGMetricBubbleRowInset, width, height);
 		layout.rowHeight = height + TGDoubled(TGMetricBubbleRowInset);
 		return layout;
@@ -240,7 +280,7 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 	if (isPoll) {
 		CGFloat width = maxContentW;
 		CGFloat x = mine ? (tableW - width - TGMetricPad) : TGMetricPad;
-		CGFloat height = TGPlaceGroupSender(layout, in.senderName, width, TGMessagePollHeight(m, in.pendingVotes), &x);
+		CGFloat height = TGPlaceGroupSender(layout, in, width, TGMessagePollHeight(m, in.pendingVotes), &x);
 		layout.bubbleFrame = CGRectMake(x, TGMetricBubbleRowInset, width, height);
 		layout.rowHeight = height + TGDoubled(TGMetricBubbleRowInset);
 		return layout;
@@ -259,31 +299,37 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 	}
 
 	if (isDoc) {
-		CGFloat width = kDocBubble;
-		NSUInteger docCount = 1;
-		if (isAlbum && [m[@"albumMessages"] isKindOfClass:NSArray.class]) {
-			docCount = [m[@"albumMessages"] count];
-			if (docCount == 0) docCount = 1;
+		NSArray *docs = isAlbum && [m[@"albumMessages"] isKindOfClass:NSArray.class]
+				&& [m[@"albumMessages"] count] ? m[@"albumMessages"] : @[m];
+		// The bubble hugs its longest line, as official does, and leaves room
+		// for the clock beside the last size.
+		CGFloat docsH = TGMetricZero, contentW = TGMetricZero;
+		for (NSDictionary *doc in docs){
+			BOOL preview = [doc[@"docThumbFileId"] longLongValue] > 0;
+			CGFloat textX = TGFileRowTextX(preview);
+			long long bytes = [doc[@"docSize"] longLongValue];
+			CGFloat detailW = TGTextSize(TGFileSizeText(bytes, YES, 1.0f),
+					TGFontCaption(), 0).width;
+			if (doc == docs.lastObject && !preview)
+				detailW += TGMetricPad + TGMessageStampWidth(m);
+			CGFloat nameW = TGTextSize(TGMessageFileName(doc), TGFontBodyStrong(), 0).width;
+			contentW = MAX(contentW, textX + MAX(nameW, detailW) + TGMetricHairline);
+			docsH += TGFileRowHeight(preview) + (doc == docs.lastObject ? TGMetricZero : TGMetricPad);
 		}
-		CGFloat docsH = docCount * kFileTile + (docCount > 1 ? (docCount - 1) * TGMetricPadSmall : 0);
-		CGFloat height = docsH + TGDoubled(kPadV) + forwarded;
-		layout.documentFrame = CGRectMake(kPadH, forwarded + kPadV, width - TGDoubled(kPadH), docsH);
+		contentW = ceilf(MIN(contentW, textMaxW));
 
-		NSString *caption = m[@"caption"];
-		if (!caption.length && [m[@"text"] length]) {
-			NSString *docName = m[@"docName"] ?: @"";
-			NSString *text = m[@"text"];
-			if (docName.length == 0 || ![text hasPrefix:docName]) {
-				caption = text;
-			}
-		}
-
+		NSString *caption = TGMessageFileCaption(m);
 		CGSize capSize = CGSizeZero;
 		if (caption.length) {
-			capSize = TGTextSizeWithEntities(caption, m[@"entities"], TGFontBody(), width - TGDoubled(kPadH));
-			height += capSize.height + TGMetricPadSmall;
+			capSize = TGTextSizeWithEntities(caption, m[@"entities"], TGFontBody(), textMaxW);
+			contentW = MAX(contentW, MIN(textMaxW, capSize.width));
 		}
-		height += TGMetricStampHeight;
+		CGFloat width = contentW + TGDoubled(kPadH);
+		CGFloat height = forwarded + kPadV + docsH + kPadV;
+		// Without a caption the clock shares the last line of the file.
+		if (caption.length)
+			height += TGMetricPadSmall + capSize.height + TGMetricStampHeight;
+		layout.documentFrame = CGRectMake(kPadH, forwarded + kPadV, contentW, docsH);
 
 		CGFloat x = mine ? (tableW - width - TGMetricPad) : TGMetricPad;
 		layout.bubbleFrame = CGRectMake(x, TGMetricBubbleRowInset, width, height);
@@ -479,6 +525,8 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 	CGFloat senderW = TGMetricZero;
 	if (senderName.length){
 		senderW = in.senderLineWidth ? in.senderLineWidth(senderName) : 0;
+		if (in.senderTag.length)
+			senderW += TGSenderTagWidth(in) + TGMetricPadSmall;
 		contentW = MAX(contentW, senderW);
 	}
 
@@ -599,6 +647,7 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 			x += kAvatarSide + TGMetricPadSmall + kTailWidth;   // the tail hangs between picture and bubble
 		layout.senderName = senderName;
 		layout.senderFrame = CGRectMake(kPadH, kPadV, bubbleW - TGDoubled(kPadH), TGMetricLineMicro);
+		TGPlaceSenderTag(layout, in);
 		if (showAvatar) {
 			CGFloat avatarY = MAX(TGMetricPadTiny, top + bubbleH - kAvatarSide);
 			layout.senderAvatarFrame = CGRectMake(TGMetricPad, avatarY, kAvatarSide, kAvatarSide);

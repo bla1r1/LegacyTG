@@ -104,7 +104,7 @@ BRIDGE_O="${BUILD_DIR}/TGNativeBridge.o"
 	-c "${ROOT_DIR}/src/Core/Client/Bridge/TGNativeBridge.cpp" -o "${BRIDGE_O}"
 echo "[+] native bridge: ${BRIDGE_O}"
 
-BRIDGE_EXPORTS="-Wl,-exported_symbol,_tg_td_create_client_id -Wl,-exported_symbol,_tg_td_send -Wl,-exported_symbol,_tg_td_receive -Wl,-exported_symbol,_tg_td_execute -Wl,-exported_symbol,_tg_td_event_free -Wl,-exported_symbol,_tg_td_set_log_verbosity"
+BRIDGE_EXPORTS="-Wl,-exported_symbol,_tg_td_create_client_id -Wl,-exported_symbol,_tg_td_send -Wl,-exported_symbol,_tg_td_receive -Wl,-exported_symbol,_tg_td_execute -Wl,-exported_symbol,_tg_td_event_free -Wl,-exported_symbol,_tg_td_set_log_verbosity -Wl,-exported_symbol,_tg_td_layout_hash"
 
 # scripts/build_openssl.sh gives AES and SHA-256 their assembly: on the iPod touch
 # 4 AES-IGE goes from 11 to 19 MB/s and SHA-256 from 17 to 49 MB/s.

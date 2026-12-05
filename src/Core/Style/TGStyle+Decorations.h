@@ -116,6 +116,8 @@ static const CGSize TGMetricShadowOffsetArt     = {0.0f, 3.0f};
 static const CGFloat TGAlphaOpaque            = 1.0f;
 /// Inactive folder pill / panel tab (0.85).
 static const CGFloat TGAlphaPillInactive      = 0.85f;
+/// The media viewer's bars: white text has to read over any picture.
+static const CGFloat TGAlphaViewerPlate       = 0.65f;
 /// Secondary button / hint icon (0.75).
 static const CGFloat TGAlphaSecondary         = 0.75f;
 /// Dimmed control / call end button (0.50).
@@ -126,6 +128,8 @@ static const CGFloat TGAlphaDisabled          = 0.40f;
 static const CGFloat TGAlphaHighlight         = 0.30f;
 /// Pulse ring / track trace opacity (0.25).
 static const CGFloat TGAlphaRingTrack         = 0.25f;
+/// The tint behind an owner's or administrator's tag on a bubble (0.14).
+static const CGFloat TGAlphaTagFill           = 0.14f;
 /// Minimum threshold alpha to consider non-empty (0.01).
 static const CGFloat TGAlphaEpsilon           = 0.01f;
 /// Fully transparent (0.0).

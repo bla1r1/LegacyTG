@@ -1194,8 +1194,9 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] replyKeyboardForChat:chatId completion:completion];
 }
 
-- (void)reportChat:(int64_t)chatId optionId:(NSString *)optionId text:(NSString *)text completion:(void (^)(NSString *title, NSArray *options, BOOL done))completion {
-	[[TGClient shared] reportChat:chatId optionId:optionId text:text completion:completion];
+- (void)reportChat:(int64_t)chatId messageIds:(NSArray *)messageIds optionId:(NSString *)optionId
+			  text:(NSString *)text completion:(void (^)(NSDictionary *step, NSString *error))completion {
+	[[TGClient shared] reportChat:chatId messageIds:messageIds optionId:optionId text:text completion:completion];
 }
 
 - (void)reportChatPhotoInChat:(int64_t)chatId reason:(NSString *)reason detail:(NSString *)detail completion:(void (^)(BOOL ok))completion {

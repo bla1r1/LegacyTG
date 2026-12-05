@@ -225,7 +225,7 @@ static void peopleTestReply(TGClient *c, NSDictionary *request, NSDictionary *an
 	XCTAssertEqualObjects([rows valueForKey:@"kind"],
 			(@[@"invite", @"about", @"settings"]));
 	XCTAssertEqualObjects(rows[0][@"value"], @"https://t.me/+abc");
-	XCTAssertEqualObjects(rows[2][@"label"], @"Group Settings");
+	XCTAssertEqualObjects(rows[2][@"value"], @"Group Settings");
 }
 
 - (void)testProfileGroupInfoRows_PublicUsernameIsTheLink {

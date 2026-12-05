@@ -7,5 +7,7 @@
 @interface TGProfileBirthdaySuggestViewController : TGViewController
 
 @property (nonatomic, assign) int64_t userId;
+/// The first name, for the title.
+@property (nonatomic, copy) NSString *name;
 
 @end

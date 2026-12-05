@@ -6,4 +6,6 @@
 #import "TGRowsViewController.h"
 
 @interface TGUsernameSettingsViewController : TGRowsViewController
+/// An owned bot's links instead of the account's.
+@property (nonatomic, assign) int64_t botUserId;
 @end

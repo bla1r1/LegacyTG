@@ -237,7 +237,6 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 // it so the timer fires inside a test runtime.
 extern double TGFileWaiterTimeoutSeconds;
 FOUNDATION_EXPORT NSString *const TGFileDownloadedNotification;
-FOUNDATION_EXPORT NSString *const TGFileUploadProgressNotification;
 FOUNDATION_EXPORT NSString *const TGFileGenerationUpdateNotification;
 FOUNDATION_EXPORT NSString *const TGCallUpdateNotification;
 - (void)cacheProfilePhoto:(NSDictionary *)user;
@@ -310,6 +309,7 @@ extern "C" {
 // Common helpers shared between TGClient and categories
 NSDictionary *TGFlattenMessage(NSDictionary *m);
 NSDictionary *TGFlattenStory(NSDictionary *story);
+NSDictionary *TGBotPreviewItem(NSDictionary *preview);
 NSNumber *TGPlayableVideoFileId(NSDictionary *video, NSArray *alternatives, int maxSide,
 								NSNumber **fallback);
 /// Vintage's software decoder: 720 pixels on the long side, square frames

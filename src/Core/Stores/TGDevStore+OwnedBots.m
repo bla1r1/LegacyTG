@@ -8,6 +8,7 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGClient+AuditSupport.h"
+#import "TGProfilePhotos.h"
 
 @implementation TGDevStore (OwnedBots)
 
@@ -173,13 +174,19 @@
 
 - (void)removeBotProfilePhoto:(int64_t)botUserId
 				   completion:(void (^)(BOOL, NSString *))completion {
+	[self setBotProfilePhotoAtPath:nil forBot:botUserId completion:completion];
+}
+
+- (void)setBotProfilePhotoAtPath:(NSString *)path
+						  forBot:(int64_t)botUserId
+					  completion:(void (^)(BOOL, NSString *))completion {
 	if (!botUserId){
 		if (completion) completion(NO, @"A bot id is needed.");
 		return;
 	}
 	[[TGClient shared] request:@{@"@type" : @"setBotProfilePhoto",
 					@"bot_user_id" : @(botUserId),
-					@"photo" : [NSNull null]}
+					@"photo" : path ? TGInputChatPhoto(path) : [NSNull null]}
 	   completion:^(NSDictionary *result){
 		BOOL failed = TGAuditFailed(result);
 		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);

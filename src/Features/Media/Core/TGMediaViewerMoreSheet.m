@@ -4,6 +4,7 @@
 #import "TGMediaStore.h"
 #import "TGMessageStore.h"
 #import "TGSendStore.h"
+#import "TGProfileStore.h"
 #import "TGDevice.h"
 #import "TGSoftVideoPlayer.h"
 #import "TGStickerStore.h"
@@ -24,6 +25,7 @@
 #import "TGMessageLayout.h"
 #import "TGMediaViewerInternal.h"
 #import "TGPresent.h"
+#import "TGPresentRules.h"
 
 
 // The chrome sits over the picture rather than beside it, which is what makes
@@ -71,37 +73,30 @@ static const NSInteger kZoomTag = 0x7001;
 	// TGPopupMenu reads each item's title and destructive flag, so the rows
 	// are dictionaries - a plain string crashed on item[@"title"].
 	NSMutableArray *choices = [NSMutableArray array];
-	void (^add)(NSString *, BOOL) = ^(NSString *title, BOOL destructive){
-		[choices addObject:destructive
-				? @{@"title" : title, @"destructive" : @YES}
-				: @{@"title" : title}];
+	void (^add)(NSString *, NSString *) = ^(NSString *title, NSString *icon){
+		[choices addObject:@{@"title" : title, @"icon" : icon}];
 	};
+	BOOL video = [m[@"kind"] isEqualToString:@"messageVideo"];
+	NSString *save = video ? @"Save Video" : @"Save Image";
 	if (saveable){
-		add(@"Share", NO);
-		add(@"Forward", NO);
-		add(@"Copy", NO);
+		if ([self currentFileId])
+			add(save, @"download");
+		add(@"Share", @"share");
+		if ([m[@"text"] length])
+			add(@"Copy", @"copy");
 	}
-	if ([self currentFileId]){
-		if (saveable){
-			add(@"Save to Photos", NO);
-			add(@"Downloads", NO);
-		}
-		add(@"File", NO);
-		add(@"Delete", YES);
-	}
-	if ([m[@"hasStickers"] boolValue])
-		add(@"Stickers", NO);
+	NSString *setMain = TGLocalized(@"Set as Main Photo");
+	if (m[@"profilePhotoId"] && self.index > 0)
+		add(setMain, @"gallery");
+	if ([self canDeleteCurrent])
+		[choices addObject:@{@"title" : @"Delete", @"icon" : @"delete", @"destructive" : @YES}];
+	if (!choices.count)
+		return;
 
 	// An anchored menu, not an action sheet: iOS 6 has no UIContextMenu, so
 	// TGPopupMenu supplies the arrow and the card.
-	CGPoint anchor = CGPointMake(TGHalf(self.backdrop.bounds.size.width),
-			TGMetricPadLarge);
-	if (self.moreButton.window) {
-		CGRect buttonInBackdrop = [self.moreButton.superview
-				convertRect:self.moreButton.frame toView:self.backdrop];
-		anchor = CGPointMake(CGRectGetMidX(buttonInBackdrop),
-				CGRectGetMaxY(buttonInBackdrop));
-	}
+	CGRect bar = [self.navigationBar convertRect:self.navigationBar.bounds toView:self.backdrop];
+	CGPoint anchor = TGMenuAnchorUnder(TGBarItemFallbackRect(bar, TGBarSideRight));
 	__weak typeof(self) weakSelf = self;
 	// The header variant builds the drawn callout; the plain one hands the
 	// rows to a bottom action sheet, which is not what the More button is.
@@ -113,20 +108,14 @@ static const NSInteger kZoomTag = 0x7001;
 			return;
 		if ([title isEqualToString:@"Share"])
 			[me shareCurrent];
-		else if ([title isEqualToString:@"Forward"])
-			[me forwardCurrent];
 		else if ([title isEqualToString:@"Copy"])
 			[me copyCaption];
-		else if ([title isEqualToString:@"Save to Photos"])
+		else if ([title isEqualToString:save])
 			[me saveCurrent];
-		else if ([title isEqualToString:@"Downloads"])
-			[me addCurrentToDownloads];
-		else if ([title isEqualToString:@"File"])
-			[me showFileInfo];
 		else if ([title isEqualToString:@"Delete"])
 			[me deleteCurrentFromDevice];
-		else if ([title isEqualToString:@"Stickers"])
-			[me showStickerPacksOfFile:[me currentFileId].integerValue];
+		else if ([title isEqualToString:setMain])
+			[me finishProfilePhotoMakingMain:YES];
 	}];
 }
 
@@ -231,8 +220,35 @@ static const NSInteger kZoomTag = 0x7001;
 	});
 }
 
+/// A profile photo leaves the viewer once it is deleted or made the main one:
+/// the pages are the old order, and the grid and the pager behind re-read it.
+- (void)finishProfilePhotoMakingMain:(BOOL)main {
+	int64_t photoId = [[self currentItem][@"profilePhotoId"] longLongValue];
+	__weak typeof(self) weakSelf = self;
+	void (^done)(BOOL) = ^(BOOL ok){
+		TGMediaViewer *me = weakSelf;
+		if (!ok){
+			[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:nil inView:me.backdrop];
+			return;
+		}
+		[me dismiss];
+	};
+	if (main)
+		[[TGProfileStore shared] setMainProfilePhoto:photoId completion:done];
+	else
+		[[TGProfileStore shared] deleteProfilePhoto:photoId completion:done];
+}
+
 - (void)deleteCurrentFromDevice {
 	NSDictionary *m = [self currentItem];
+	if (m[@"profilePhotoId"]){
+		__weak typeof(self) weakSelf = self;
+		[TGAlertSheet showConfirm:nil title:TGLocalized(@"Delete Photo") action:TGLocalized(@"Delete")
+					  destructive:YES inView:self.backdrop onConfirm:^{
+			[weakSelf finishProfilePhotoMakingMain:NO];
+		}];
+		return;
+	}
 	int64_t messageId = [m[@"id"] longLongValue];
 	if (!messageId || !self.chatId)
 		return;

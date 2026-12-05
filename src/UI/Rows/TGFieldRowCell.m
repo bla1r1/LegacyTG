@@ -224,7 +224,11 @@
 
 	if (!self.textView.hidden){
 		CGFloat counterHeight = self.counterLabel.hidden ? TGMetricPad : TGMetricLineCaption;
-		self.textView.frame = CGRectMake(left, TGMetricPad, width,
+		// A text view pads its line: 8 pt on iOS 6, 5 pt after. The text starts where
+		// the field above it does.
+		CGFloat inset = [self.textView respondsToSelector:@selector(textContainer)]
+				? self.textView.textContainer.lineFragmentPadding : TGMetricPad;
+		self.textView.frame = CGRectMake(left - inset, TGMetricPad, width + TGDoubled(inset),
 				MAX(0, bounds.size.height - TGMetricPad - counterHeight));
 		self.placeholderLabel.frame = CGRectMake(left, TGMetricPad, width,
 				MIN(TGMetricLineRow, MAX(0, bounds.size.height - TGMetricPad)));
@@ -406,6 +410,8 @@
 #pragma mark - photo row
 
 @interface TGPhotoRowCell ()
+@property (nonatomic, strong) CAShapeLayer *ring;
+@property (nonatomic, strong) UIActivityIndicatorView *busyView;
 @property (nonatomic, strong) NSDictionary *row;
 @property (nonatomic, strong) UIImageView *avatarView;
 @property (nonatomic, strong) UIButton *actionButton;
@@ -417,9 +423,8 @@
 @implementation TGPhotoRowCell
 
 + (CGFloat)heightForRow:(NSDictionary *)row inTableView:(UITableView *)tableView {
-	(void)row;
 	(void)tableView;
-	return TGMetricEditProfileHeaderRow;
+	return TGMetricEditProfileHeaderRow - ([row[TGRowAccessoryTitle] length] ? 0 : TGMetricRow);
 }
 
 + (instancetype)cellForTableView:(UITableView *)tableView row:(NSDictionary *)row {
@@ -441,6 +446,12 @@
 	_avatarView.contentMode = UIViewContentModeScaleAspectFill;
 	_avatarView.clipsToBounds = YES;
 	[self.contentView addSubview:_avatarView];
+	_busyView = [[UIActivityIndicatorView alloc]
+			initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+	_busyView.hidesWhenStopped = YES;
+	_busyView.backgroundColor = [[TGTheme shared] mediaOverlayColour];
+	_busyView.layer.cornerRadius = TGHalf(TGMetricProfileAvatar);
+	[self.contentView addSubview:_busyView];
 	_actionButton = [UIButton buttonWithType:UIButtonTypeCustom];
 	[_actionButton addTarget:self action:@selector(actionTapped:)
 			forControlEvents:UIControlEventTouchUpInside];
@@ -464,6 +475,13 @@
 	// a card of its own.
 	TGRowCellStandOnPage(self);
 	self.avatarView.image = self.row[TGRowImage];
+	if ([self.row[TGRowBusy] boolValue])
+		[self.busyView startAnimating];
+	else {
+		[self.busyView stopAnimating];
+		[self.ring removeFromSuperlayer];
+		self.ring = nil;
+	}
 	self.avatarView.layer.cornerRadius = TGHalf(TGMetricProfileAvatar);
 	self.avatarView.layer.borderColor = [theme separatorColour].CGColor;
 	self.avatarView.layer.borderWidth = 1.0f;
@@ -481,6 +499,7 @@
 	self.avatarView.frame = CGRectMake(TGCenteredOrigin(bounds.size.width,
 			TGMetricProfileAvatar), TGMetricPad, TGMetricProfileAvatar,
 			TGMetricProfileAvatar);
+	self.busyView.frame = self.avatarView.frame;
 	self.actionButton.frame = CGRectMake(0, TGMetricProfileAvatar + TGMetricPadMedium,
 			bounds.size.width, TGMetricLineTitle);
 	if (!self.imageLoaderStarted && self.imageLoader &&
@@ -488,6 +507,24 @@
 		self.imageLoaderStarted = YES;
 		self.imageLoader(self.avatarView);
 	}
+}
+
+- (void)setProgress:(float)progress {
+	if (![self.row[TGRowBusy] boolValue] || progress <= 0)
+		return;
+	if (!self.ring){
+		CGFloat middle = TGHalf(TGMetricProfileAvatar);
+		self.ring = [CAShapeLayer layer];
+		self.ring.fillColor = [UIColor clearColor].CGColor;
+		self.ring.strokeColor = [[TGTheme shared] onMediaColour].CGColor;
+		self.ring.lineWidth = TGMetricBorderThick;
+		self.ring.path = [UIBezierPath bezierPathWithArcCenter:CGPointMake(middle, middle)
+				radius:middle - TGDoubled(TGMetricBorderThick) startAngle:(CGFloat)-M_PI_2
+				endAngle:(CGFloat)(M_PI + M_PI_2) clockwise:YES].CGPath;
+		self.ring.strokeEnd = 0;
+		[self.busyView.layer addSublayer:self.ring];
+	}
+	self.ring.strokeEnd = progress;
 }
 
 - (void)actionTapped:(UIButton *)button {

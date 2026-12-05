@@ -79,6 +79,14 @@ NSString *TGStatusTextFromTDStatus(NSDictionary *status){
 	return text;
 }
 
+NSString *TGStatusGroupDigits(NSString *text, NSInteger count){
+	if (count < 1000)
+		return text;
+	NSString *plain = [NSString stringWithFormat:@"%ld", (long)count];
+	return [text stringByReplacingOccurrencesOfString:plain withString:
+			[NSNumberFormatter localizedStringFromNumber:@(count) numberStyle:NSNumberFormatterDecimalStyle]];
+}
+
 BOOL TGStatusHiddenByMyPrivacy(NSDictionary *status) {
 	if (![status isKindOfClass:NSDictionary.class])
 		return NO;

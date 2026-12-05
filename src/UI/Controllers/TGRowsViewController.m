@@ -21,6 +21,7 @@
 #import "TGPageHeaderRowCell.h"
 #import "TGEmptyView.h"
 #import "TGTheme.h"
+#import "TGClientNotifications.h"
 
 @interface TGRowsViewController () <TGFieldRowCellDelegate>
 @property (nonatomic, strong) NSMutableDictionary *storedFieldText;
@@ -29,6 +30,12 @@
 /// The shown empty state is the one tg_updateEmptyState put up; a screen
 /// that shows its own (with a picture or a button) keeps it.
 @property (nonatomic, weak) UIView *ownEmptyView;
+@end
+
+@interface TGFooterTap : UITapGestureRecognizer
+@end
+
+@implementation TGFooterTap
 @end
 
 @implementation TGRowsViewController
@@ -128,6 +135,25 @@
 		[self focusFieldWithIdentifier:activeKey];
 }
 
+#pragma mark - photo upload
+
+- (void)setUploadingPhoto:(NSString *)path {
+	_uploadingPhoto = [path copy];
+	NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+	[center removeObserver:self name:TGFileUploadProgressNotification object:nil];
+	if (path.length)
+		[center addObserver:self selector:@selector(photoUploaded:)
+					   name:TGFileUploadProgressNotification object:nil];
+}
+
+- (void)photoUploaded:(NSNotification *)note {
+	if (![note.userInfo[@"name"] isEqualToString:self.uploadingPhoto.lastPathComponent])
+		return;
+	for (UITableViewCell *cell in self.tableView.visibleCells)
+		if ([cell isKindOfClass:TGPhotoRowCell.class])
+			[(TGPhotoRowCell *)cell setProgress:[note.userInfo[@"fraction"] floatValue]];
+}
+
 #pragma mark - empty state
 
 /// What the empty page says, or nil when it should not show. emptyText
@@ -221,6 +247,53 @@
 	return _storedFieldText;
 }
 
+#pragma mark - pinned bar
+
+- (void)setPinnedTopView:(UIView *)view {
+	CGFloat before = CGRectGetHeight(_pinnedTopView.frame);
+	[_pinnedTopView removeFromSuperview];
+	_pinnedTopView = view;
+	UIEdgeInsets inset = self.tableView.contentInset;
+	inset.top += CGRectGetHeight(view.frame) - before;
+	self.tableView.contentInset = inset;
+	self.tableView.scrollIndicatorInsets = inset;
+	if (view){
+		view.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+		[self.tableView addSubview:view];
+	}
+	self.tableView.contentOffset = CGPointMake(0, -inset.top);
+	[self scrollViewDidScroll:self.tableView];
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+	UIView *bar = self.pinnedTopView;
+	if (!bar || scrollView != self.tableView)
+		return;
+	CGFloat height = CGRectGetHeight(bar.frame);
+	bar.frame = CGRectMake(0, scrollView.contentOffset.y + scrollView.contentInset.top - height,
+			CGRectGetWidth(scrollView.bounds), height);
+	[scrollView bringSubviewToFront:bar];
+}
+
+- (void)scrollToSection:(NSInteger)section {
+	UITableView *table = self.tableView;
+	if (section < 0 || section >= table.numberOfSections)
+		return;
+	CGFloat top = table.contentInset.top;
+	CGFloat y = [table rectForSection:section].origin.y - top;
+	CGFloat bottom = table.contentSize.height + table.contentInset.bottom - CGRectGetHeight(table.bounds);
+	[table setContentOffset:CGPointMake(0, MAX(-top, MIN(y, bottom))) animated:NO];
+}
+
+- (NSInteger)topVisibleSection {
+	UITableView *table = self.tableView;
+	CGFloat y = table.contentOffset.y + table.contentInset.top + 1;
+	for (NSInteger section = table.numberOfSections - 1; section >= 0; section--)
+		if ([table rectForSection:section].origin.y <= y)
+			return section;
+	return 0;
+}
+
 #pragma mark - keyboard
 
 - (void)keyboardWillChange:(NSNotification *)note {
@@ -295,6 +368,39 @@ titleForHeaderInSection:(NSInteger)section {
 titleForFooterInSection:(NSInteger)section {
 	(void)tableView;
 	return TGLocalizedOrNil(self.sections[(NSUInteger)section][@"footer"]);
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayFooterView:(UIView *)view
+	   forSection:(NSInteger)section {
+	[super tableView:tableView willDisplayFooterView:view forSection:section];
+	NSDictionary *data = section < (NSInteger)self.sections.count
+			? self.sections[(NSUInteger)section] : nil;
+	// Footer views are reused: the tap belongs to the view, what it runs to the
+	// section the view shows now.
+	BOOL wired = NO;
+	for (UIGestureRecognizer *tap in view.gestureRecognizers)
+		wired = wired || [tap isKindOfClass:TGFooterTap.class];
+	if (data[@"footerTap"] && !wired)
+		[view addGestureRecognizer:[[TGFooterTap alloc] initWithTarget:self
+				action:@selector(footerTapped:)]];
+	view.tag = section;
+	if (!data[@"footerLink"] || ![view respondsToSelector:@selector(textLabel)])
+		return;
+	UILabel *label = [(id)view textLabel];
+	NSString *text = data[@"footer"];
+	NSMutableAttributedString *line = [[NSMutableAttributedString alloc] initWithString:text
+			attributes:@{NSForegroundColorAttributeName : label.textColor, NSFontAttributeName : label.font}];
+	[line addAttribute:NSForegroundColorAttributeName value:[[TGTheme shared] accentColour]
+				 range:[text rangeOfString:data[@"footerLink"]]];
+	label.attributedText = line;
+}
+
+- (void)footerTapped:(UITapGestureRecognizer *)tap {
+	NSInteger section = tap.view.tag;
+	void (^action)(void) = section < (NSInteger)self.sections.count
+			? self.sections[(NSUInteger)section][@"footerTap"] : nil;
+	if (action)
+		action();
 }
 
 - (CGFloat)tableView:(UITableView *)tableView
@@ -374,6 +480,8 @@ heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 		return [TGTabStripRowCell cellForTableView:tableView row:row];
 	if ([kind isEqualToString:TGKindChart])
 		return TGChartRowCellFor(tableView, row);
+	if ([kind isEqualToString:TGKindHost])
+		return TGHostRowCellFor(tableView, row);
 	return [TGRowCell cellForTableView:tableView row:row
 							 rowIndex:indexPath.row totalRows:rows.count];
 }
@@ -398,9 +506,27 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
 }
 
 - (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath {
-	(void)tableView;
-	(void)indexPath;
+	// UIKit draws no drag handle on a row it may not edit.
+	return [self tableView:tableView canMoveRowAtIndexPath:indexPath];
+}
+
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tableView
+		   editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath {
+	// A row that only moves has no red circle and no swipe.
+	return [self tableView:tableView canMoveRowAtIndexPath:indexPath]
+			? UITableViewCellEditingStyleNone : UITableViewCellEditingStyleDelete;
+}
+
+- (BOOL)tableView:(UITableView *)tableView
+		shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)indexPath {
 	return NO;
+}
+
+/// The rows of one section are one list; a drag past its end stays in it.
+- (NSIndexPath *)tableView:(UITableView *)tableView
+		targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)from
+							 toProposedIndexPath:(NSIndexPath *)to {
+	return to.section == from.section && [self tableView:tableView canMoveRowAtIndexPath:to] ? to : from;
 }
 
 - (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath {

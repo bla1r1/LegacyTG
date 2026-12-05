@@ -118,7 +118,7 @@ void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab) {
 	self.tabsLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.tabs addSubview:self.tabsLine];
 
-	NSArray *titles = @[@"Emoji", @"Stickers", @"GIFs", @"Custom"];
+	NSArray *titles = @[@"Emoji", @"Stickers", @"GIFs"];
 	NSMutableArray *buttons = [NSMutableArray array];
 	CGFloat tabW = TGMetricPersonRow;
 	CGFloat x = TGCenteredOrigin(w, tabW * titles.count);
@@ -165,10 +165,8 @@ void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab) {
 }
 
 /// Installing a set fires one update per list it touches, so the re-read waits
-/// out the burst. The emoji tab reads none of these lists.
+/// out the burst. The emoji tab reads the custom emoji packs.
 - (void)stickerListsChanged {
-	if (self.tab == TGEmojiPanelTabEmoji)
-		return;
 	self.customEmojiLoaded = NO;
 	[NSObject cancelPreviousPerformRequestsWithTarget:self
 			selector:@selector(reselectCurrentTab) object:nil];

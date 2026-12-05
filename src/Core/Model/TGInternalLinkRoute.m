@@ -147,6 +147,12 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 				 @"starCount" : @([type[@"star_count"] longLongValue]),
 				 @"purpose" : [type[@"purpose"] isKindOfClass:NSDictionary.class] ? type[@"purpose"] : @{}};
 	}
+	if ([kind isEqualToString:@"internalLinkTypeMainWebApp"] || [kind isEqualToString:@"internalLinkTypeWebApp"]) {
+		NSString *bot = TGLinkString(type, @"bot_username");
+		return bot.length ? @{@"route" : @"webApp", @"botUsername" : bot,
+							  @"shortName" : TGLinkString(type, @"web_app_short_name"),
+							  @"startParameter" : TGLinkString(type, @"start_parameter")} : nil;
+	}
 	if ([kind isEqualToString:@"internalLinkTypeRequestManagedBot"]) {
 		return @{@"route" : @"requestManagedBot",
 				 @"managerUsername" : TGLinkString(type, @"manager_bot_username"),

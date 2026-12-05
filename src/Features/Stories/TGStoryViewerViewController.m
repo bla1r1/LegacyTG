@@ -921,7 +921,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	[self pause];
 	__weak typeof(self) weakSelf = self;
 	[TGPopupMenu showItems:@[@{@"title" : link ? TGLocalized(@"Open Link") : TGLocalized(@"View Message"),
-							   @"icon" : @"forward"}]
+							   @"icon" : (link ? @"browser" : @"chat")}]
 				   atPoint:point inView:self.view reactions:nil selectedReaction:nil onReaction:nil
 				  onChoice:^(NSInteger index, NSString *title){
 		TGStoryViewerViewController *me = weakSelf;
@@ -1036,6 +1036,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
+	[self pause];   // a sheet over the story, the report among them
 	[self.navigationController setNavigationBarHidden:NO animated:NO];
 	if ([[[UIDevice currentDevice] systemVersion] floatValue] < 7.0f) {
 #pragma clang diagnostic push
@@ -1048,6 +1049,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 
 - (void)viewDidAppear:(BOOL)animated {
 	[super viewDidAppear:animated];
+	[self resume];
 }
 
 - (void)closeTapped {
@@ -1298,19 +1300,13 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	TGStoryInfoViewController *info = [[TGStoryInfoViewController alloc]
 			initWithChatId:self.chatId
 				   storyId:[story[@"storyId"] intValue]
-					  story:story
-					  mode:TGStoryInfoModeInfo];
+					  story:story];
 	[self presentStoryInfo:info];
 }
 
 - (void)openReport {
-	NSDictionary *story = self.currentStory;
-	TGStoryInfoViewController *info = [[TGStoryInfoViewController alloc]
-			initWithChatId:self.chatId
-				   storyId:[story[@"storyId"] intValue]
-					  story:story
-					  mode:TGStoryInfoModeReport];
-	[self presentStoryInfo:info];
+	[TGStoryInfoViewController reportStory:[self.currentStory[@"storyId"] intValue]
+									ofChat:self.chatId from:self];
 }
 
 /// An in-story panel, not a full-screen modal: the panel rises from the

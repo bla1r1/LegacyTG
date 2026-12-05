@@ -141,16 +141,26 @@
 	return TGLocalizedFormat(@"%@ h", @(seconds / 3600));
 }
 
+/// Cancel and Done while the name and the description are fields; a chat with
+/// several usernames also reorders them here.
 - (void)updateEditButton {
 	BOOL canOrder = self.canManage && self.canChangeInfo &&
 			self.active.count > 1 && self.settings != nil;
-	if (!canOrder){
-		self.navigationItem.rightBarButtonItem = nil;
-		return;
-	}
-	self.navigationItem.rightBarButtonItem =
-			[TGBarItem itemWithRole:(self.editingNames ? TGBarRoleDone : TGBarRoleEdit)
-							 target:self action:@selector(toggleEditing)];
+	BOOL form = [self editsIdentity];
+	NSMutableArray *items = [NSMutableArray array];
+	if (form)
+		[items addObject:(self.savingIdentity ? [TGBarItem activityItem]
+				: [TGBarItem itemWithRole:TGBarRoleDone target:self action:@selector(saveIdentity)])];
+	if (canOrder)
+		[items addObject:(self.editingNames && !form
+				? [TGBarItem itemWithRole:TGBarRoleDone target:self action:@selector(toggleEditing)]
+				: [TGBarItem plainItemWithTitle:@"Reorder" target:self action:@selector(toggleEditing)])];
+	self.navigationItem.rightBarButtonItems = items;
+	if (form && !self.navigationItem.leftBarButtonItem)
+		self.navigationItem.leftBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
+				target:self action:@selector(closeForm)];
+	if (form)
+		self.title = @"";
 }
 
 - (void)toggleEditing {
@@ -174,42 +184,32 @@
 	// ── identity ────────────────────────────────────────────────────────
 	NSMutableArray *info = [NSMutableArray array];
 	BOOL editInfo = manager && self.canChangeInfo;
-	NSString *photoDetail = self.hasPhoto ? TGLocalized(@"Change")
-			: TGLocalized(@"Set");
 	NSString *nameDetail = self.chatTitle ?: @"";
 	NSString *photoTitle = channel ? TGLocalized(@"Set Channel Photo")
 			: TGLocalized(@"Set Group Photo");
 	NSString *nameTitle = channel ? TGLocalized(@"Channel Name")
 			: TGLocalized(@"Group Name");
-	if (manager && !self.canChangeInfo){
+	if ([self editsIdentity]){
+		[sections addObjectsFromArray:[self identitySections:photoTitle name:nameTitle]];
+	} else if (manager){
 		[info addObject:[self valueRow:photoTitle detail:nil action:@"photo"
 				opens:NO destructive:NO disabled:YES]];
 		[info addObject:[self valueRow:nameTitle detail:nameDetail
 				action:@"name" opens:NO destructive:NO disabled:YES]];
 	} else {
 		[info addObject:[self valueRow:photoTitle
-				detail:manager ? photoDetail : (self.hasPhoto
-						? TGLocalized(@"Set") : TGLocalized(@"None"))
-				action:(manager ? @"photo" : nil) opens:manager
-				destructive:NO disabled:NO]];
+				detail:self.hasPhoto ? TGLocalized(@"Set") : TGLocalized(@"None")
+				action:nil opens:NO destructive:NO disabled:NO]];
 		[info addObject:[self valueRow:nameTitle detail:nameDetail
-				action:(manager ? @"name" : nil) opens:manager
-				destructive:NO disabled:NO]];
+				action:nil opens:NO destructive:NO disabled:NO]];
 	}
 	if (supergroup){
-		if (manager && !self.canChangeInfo){
+		if (![self editsIdentity])
 			[info addObject:[self valueRow:TGLocalized(@"Description")
 					detail:self.descriptionText.length ? self.descriptionText
 							: TGLocalized(@"None")
-					action:@"description" opens:NO destructive:NO disabled:YES]];
-		} else {
-			[info addObject:[self valueRow:TGLocalized(@"Description")
-					detail:self.descriptionText.length ? self.descriptionText
-							: (manager ? TGLocalized(@"Description")
-									: TGLocalized(@"None"))
-					action:(manager ? @"description" : nil) opens:manager
-					destructive:NO disabled:NO]];
-		}
+					action:(manager ? @"description" : nil) opens:NO
+					destructive:NO disabled:manager]];
 		if (manager && !self.canInvite){
 			[info addObject:[self valueRow:TGLocalized(@"Invite Link")
 					detail:self.inviteLink.length ? self.inviteLink

@@ -10,6 +10,7 @@ migrate off JSON/NSDictionary without rebuilding libtdjson.dylib per file.
 import collections
 import glob
 import os
+import zlib
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -266,7 +267,11 @@ def scan_used_roots(constructors, by_abstract, functions):
     at_types = set(re.findall(r'@?"@type"\s*:\s*@?"(\w+)"', src))
     updates = set(re.findall(r'"(update\w+)"', src))
 
-    target_funcs = sorted(at_types & set(functions.keys()))
+    # A name picked at run time (a ternary, a parameter) still sits in the
+    # source as a quoted string; missing from the table, its request is never
+    # sent and its completion never runs.
+    named = set(re.findall(r'"(\w+)"', src))
+    target_funcs = sorted((at_types | named) & set(functions.keys()))
     target_types = set((at_types | updates) & set(constructors.keys()))
     target_types.update(["ok", "error"])
 
@@ -701,7 +706,17 @@ def generate():
     for fname in fn_files:
         umbrella.append(f'#include "Types/{fname}"')
 
+    # The app and libtdjson.dylib are built apart; ids or a struct that moved
+    # between them read one object as another and crash. Both halves carry
+    # this, and TGTransport refuses a dylib whose answer differs.
+    layout = zlib.crc32(open(os.path.join(BRIDGE_DIR, "TGNativeBridge.h"), "rb").read())
+    for line in umbrella:
+        if line.startswith('#include "Types/'):
+            with open(os.path.join(BRIDGE_DIR, line[10:-1]), "rb") as lf:
+                layout = zlib.crc32(lf.read(), layout)
     umbrella.extend([
+        "",
+        f"#define TG_NATIVE_LAYOUT_HASH 0x{layout & 0xffffffff:08x}u",
         "",
         "#ifdef __cplusplus",
         "}",

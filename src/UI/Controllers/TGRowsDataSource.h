@@ -35,6 +35,7 @@ CGFloat TGRowsDataSourceHeight(NSDictionary *row, CGFloat width);
 
 /// The TGKindChart cell: its picture across the card, inset to the text column.
 UITableViewCell *TGChartRowCellFor(UITableView *tableView, NSDictionary *row);
+UITableViewCell *TGHostRowCellFor(UITableView *tableView, NSDictionary *row);
 
 @interface TGRowsDataSource : NSObject <UITableViewDataSource, UITableViewDelegate>
 

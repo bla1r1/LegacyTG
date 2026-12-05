@@ -116,7 +116,8 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
     TGButtonStyleSecondary = TGButtonStyleSilver, ///< Alias for secondary button
     TGButtonStyleDestructive,   ///< Glossy crimson destructive button
     TGButtonStyleSuccess,       ///< Glossy green accept/call button
-    TGButtonStyleGhost          ///< Subtle translucent / etched ghost button
+    TGButtonStyleGhost,         ///< Subtle translucent / etched ghost button
+    TGButtonStylePurple         ///< Glossy purple, behind a group owner's tag
 };
 
 @interface TGTheme (Skeuomorphism)
@@ -155,6 +156,14 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 
 /// Metallic circular thumb for scrubbers and volume sliders.
 + (UIImage *)skeuomorphicSliderThumbWithRadius:(CGFloat)radius;
+
+/// A white disc that stretches into a rounded line: the knob and both halves of
+/// the track of the media viewer's scrubber, the same in every theme.
++ (UIImage *)mediaDiscOfDiameter:(CGFloat)diameter alpha:(CGFloat)alpha;
+
+/// The two pictures above and below as iOS 6 has them, whatever chrome the app draws.
++ (UIImage *)metalKnobOfDiameter:(CGFloat)diameter;
++ (UIImage *)recessedTrackFilled:(BOOL)filled;
 
 /// Recessed track image for skeuomorphic slider (6pt height).
 + (UIImage *)skeuomorphicSliderTrackImageFilled:(BOOL)filled;
@@ -308,6 +317,8 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 - (UIColor *)mutedBadgeColour;      ///< the same count in a muted chat
 - (UIColor *)typingColour;          ///< "typing..." in place of the preview
 - (UIColor *)onlineColour;          ///< the dot on an avatar
+/// A group member's tag: "owner" purple, "admin" green, anyone else grey.
+- (UIColor *)memberTagColourForRole:(NSString *)role;
 - (UIColor *)ticksColour;           ///< delivery checkmarks in outgoing bubble
 - (UIColor *)separatorColour;       ///< hairlines between rows and around bars
 - (UIColor *)padSplitDividerColour;  ///< vertical divider between master and detail on iPad

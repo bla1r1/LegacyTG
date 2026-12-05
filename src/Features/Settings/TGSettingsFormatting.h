@@ -114,14 +114,37 @@ static inline NSArray *TGSettingsStorageCategoryRowModels(NSArray *categories,
 
 #pragma mark - usernames
 
-/// TDLib compares usernames without case, and the field lets people type the
-/// leading @ they see on every link.
+/// The field lets people type the leading @ they see on every link. The case
+/// is kept: it is how the name is shown, and lowering it changed "@Durov" to
+/// "@durov" on save. TDLib compares without case, and so do the checks below.
 static inline NSString *TGUsernameNormalized(NSString *text) {
 	NSString *trimmed = [text ?: @"" stringByTrimmingCharactersInSet:
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	if ([trimmed hasPrefix:@"@"])
 		trimmed = [trimmed substringFromIndex:1];
-	return [trimmed lowercaseString];
+	return trimmed;
+}
+
+/// What official finds wrong before asking the server, in its order
+/// (checkAddressNameFormat): a digit or "_" first, any character outside
+/// a-z 0-9 _, "_" last, then fewer than 5 characters. nil for a good name.
+static inline NSString *TGUsernameFormatProblem(NSString *name) {
+	NSUInteger length = name.length;
+	for (NSUInteger i = 0; i < length; i++){
+		unichar c = [name characterAtIndex:i];
+		BOOL digit = c >= '0' && c <= '9';
+		BOOL letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+		if (digit && i == 0)
+			return @"startsWithNumber";
+		if (c == '_'){
+			if (i == 0)
+				return @"startsWithUnderscore";
+			if (i == length - 1)
+				return @"endsWithUnderscore";
+		} else if (!digit && !letter)
+			return @"invalidCharacters";
+	}
+	return length < 5 ? @"tooShort" : nil;
 }
 
 /// Empty and unchanged text need no request. The rest is one check per pause
@@ -129,12 +152,10 @@ static inline NSString *TGUsernameNormalized(NSString *text) {
 static inline BOOL TGUsernameShouldCheck(NSString *typed, NSString *current) {
 	NSString *normalized = TGUsernameNormalized(typed);
 	return normalized.length > 0 &&
-			![normalized isEqualToString:TGUsernameNormalized(current)];
+			[normalized caseInsensitiveCompare:TGUsernameNormalized(current)] != NSOrderedSame;
 }
 
-/// The line under the username field. The four answers the official setup
-/// screen names; anything else Telegram can answer (purchasable, too many
-/// public chats) is not an available name either, so it reads as invalid.
+/// The line under the username field, in official's words (Username.*).
 static inline NSString *TGUsernameAvailabilityText(NSString *result,
 												   NSString *username) {
 	if ([result isEqualToString:@"checking"])
@@ -143,6 +164,16 @@ static inline NSString *TGUsernameAvailabilityText(NSString *result,
 		return TGLocalizedFormat(@"%@ is available.", username ?: @"");
 	if ([result isEqualToString:@"occupied"])
 		return TGLocalized(@"Sorry, this username is already taken.");
+	if ([result isEqualToString:@"purchasable"])
+		return TGLocalized(@"This username is already taken. However, it is currently available for purchase.");
+	if ([result isEqualToString:@"tooShort"])
+		return TGLocalized(@"A username must have at least 5 characters.");
+	if ([result isEqualToString:@"startsWithNumber"])
+		return TGLocalized(@"Sorry, a username can't start with a number.");
+	if ([result isEqualToString:@"startsWithUnderscore"])
+		return TGLocalized(@"Sorry, a username can't start with an underscore.");
+	if ([result isEqualToString:@"endsWithUnderscore"])
+		return TGLocalized(@"Sorry, a username can't end with an underscore.");
 	return TGLocalized(@"Sorry, this username is invalid.");
 }
 
@@ -150,8 +181,8 @@ static inline NSString *TGUsernameAvailabilityText(NSString *result,
 /// in flight must not paint the old answer under the new name.
 static inline BOOL TGUsernameAnswerStillApplies(NSString *answerFor,
 												NSString *current) {
-	return [TGUsernameNormalized(answerFor) isEqualToString:
-			TGUsernameNormalized(current)];
+	return [TGUsernameNormalized(answerFor) caseInsensitiveCompare:
+			TGUsernameNormalized(current)] == NSOrderedSame;
 }
 
 #pragma mark - notifications

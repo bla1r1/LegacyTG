@@ -1,3 +1,4 @@
+#import "TGWebAppAccess.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGProfileStore.h"
 #import "TGRows.h"
@@ -9,7 +10,6 @@
 #import "TGChatViewController.h"
 #import "TGSimilarChannelsViewController.h"
 #import "TGDMTopicsViewController.h"
-#import "TGStoryAlbumsViewController.h"
 #import "TGProfileLogic.h"
 #import "TGContactsStore.h"
 #import "TGSendStore.h"
@@ -21,30 +21,38 @@
 #import "TGURLSafety.h"
 #import <AVFoundation/AVFoundation.h>
 
-/// The card's own height is the label over the value, with the value wrapping
-/// to four lines for prose. The shared cell cannot measure the account's text
-/// (it is deliberately raw), so the profile sets the row height here.
+static CGFloat TGProfileDetailTextHeight(NSString *text, UIFont *font, CGFloat width) {
+	return [text sizeWithFont:font constrainedToSize:CGSizeMake(width, CGFLOAT_MAX)
+			lineBreakMode:NSLineBreakByWordWrapping].height;
+}
+
+/// The column a card row's value wraps in, beside whatever its trailing edge
+/// holds.
+static CGFloat TGProfileDetailTextWidth(NSDictionary *row, CGFloat width) {
+	CGFloat textWidth = width - TGMetricPadLarge - TGMetricPadLarge -
+			TGDoubled(TGMetricPad);
+	if (row[TGRowAccessoryImage])
+		textWidth -= TGMetricRow;
+	else if ([row[TGRowAccessoryTitle] length])
+		textWidth -= TGMetricStoryBubble;
+	return MAX(TGMetricActionRow, textWidth);
+}
+
+/// The card's own height is the label over the value. The shared cell cannot
+/// measure the account's text (it is deliberately raw), so the profile sets
+/// the row height here.
 static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 	NSString *kind = row[@"profileKind"] ?: @"";
 	NSString *value = row[TGRowDetail] ?: row[TGRowTitle] ?: @"";
-	CGFloat textWidth = width - TGMetricPadLarge - TGMetricPadLarge -
-			TGDoubled(TGMetricPad);
-	if (textWidth < TGMetricActionRow)
-		textWidth = TGMetricActionRow;
-	if ([kind isEqualToString:@"invite"] ||
-			[kind isEqualToString:@"username"] ||
-			[kind isEqualToString:@"settings"]){
-		textWidth -= TGMetricMenuGlyph + TGMetricPadMedium;
-	}
-	BOOL ownText = [kind isEqualToString:@"warning"] ||
-			[kind isEqualToString:@"addContact"] ||
+	BOOL ownText = [kind isEqualToString:@"addContact"] ||
 			[kind isEqualToString:@"addBotToChat"] ||
 			[kind isEqualToString:@"block"];
 	NSString *measured = ownText ? TGLocalized(value) : value;
-	CGFloat textHeight = [measured sizeWithFont:TGFontBody()
-			constrainedToSize:CGSizeMake(MAX(TGMetricActionRow, textWidth),
-					CGFLOAT_MAX)
-			lineBreakMode:NSLineBreakByWordWrapping].height;
+	if (TGProfileKindIsFooter(kind))
+		return TGDoubled(TGMetricPadMedium) + ceilf(TGProfileDetailTextHeight(measured,
+				TGFontMeta(), TGProfileDetailTextWidth(row, width)));
+	CGFloat textHeight = TGProfileDetailTextHeight(measured, TGFontBody(),
+			TGProfileDetailTextWidth(row, width));
 	BOOL labelled = [row[TGRowLabelAbove] boolValue];
 	CGFloat labelHeight = labelled ? TGMetricLineCaption + TGMetricPadTiny : 0;
 	return MAX(TGMetricPersonRow, TGMetricPadSmall + labelHeight +
@@ -87,14 +95,12 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 	fixture[@"members"] = self.members ?: @[];
 	fixture[@"memberCount"] = @(self.memberCount);
 	fixture[@"isChannel"] = @(self.isChannel);
-	fixture[@"danger"] = @(self.userId && self.isContact && !self.isBot &&
-			![self isOwnProfile]);
 	NSArray *tabs = [self currentMediaTabs];
 	fixture[@"mediaTabs"] = tabs;
-	fixture[@"mediaKind"] = [self selectedMediaKind];
+	fixture[@"mediaKind"] = [self selectedMediaKind] ?: @"";
 	fixture[@"mediaRows"] = tabs.count ? [self mediaContentRows] : @[];
 	fixture[@"tabStripOffset"] = @(self.mediaTabsOffset);
-	fixture[@"handlers"] = @{
+	NSMutableDictionary *handlers = [@{
 		@"community" : ^(id ignored){ [weakSelf openCommunity]; },
 		@"channel" : ^(id ignored){
 			TGProfileViewController *me = weakSelf;
@@ -102,7 +108,6 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 				 title:me.personalChannel[@"title"] message:0];
 		},
 		@"detail" : ^(id kind){ [weakSelf openDetailKind:kind]; },
-		@"danger" : ^(id ignored){ [weakSelf runMoreAction:@"Delete Contact"]; },
 		@"member" : ^(id index){
 			TGProfileViewController *me = weakSelf;
 			NSInteger row = [index integerValue];
@@ -112,7 +117,10 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 		},
 		@"mediaTab" : ^(id kind){ [weakSelf mediaTabSelected:kind]; },
 		@"mediaTabHold" : ^(id kind){ [weakSelf setMainTabKind:kind]; },
-	};
+	} mutableCopy];
+	if (self.canInvite)
+		handlers[@"addMember"] = ^{ [weakSelf addMemberTapped]; };
+	fixture[@"handlers"] = handlers;
 
 	NSArray *sections = TGProfileSectionsForFixture(fixture);
 	NSMutableArray *styled = [NSMutableArray arrayWithCapacity:sections.count];
@@ -123,11 +131,24 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 		NSMutableArray *newRows = [NSMutableArray arrayWithCapacity:rows.count];
 		for (NSMutableDictionary *row in rows){
 			NSDictionary *detail = row[@"profileDetail"];
-			if ([detail isKindOfClass:NSDictionary.class]){
+			if (row == rows.firstObject && [row[TGRowKind] isEqualToString:TGKindTabStrip])
+				row[TGRowTabStripOffsetChanged] = ^(CGFloat offset){
+					weakSelf.mediaTabsOffset = offset;
+				};
+			if ([detail[@"kind"] isEqualToString:@"emojiStatusAccess"])
+				row[TGRowToggle] = ^(BOOL on){ [weakSelf setBotEmojiStatusAccessOn:on]; };
+			if ([detail[@"kind"] isEqualToString:@"locationAccess"])
+				row[TGRowToggle] = ^(BOOL on){ [weakSelf setBotAccess:TGWebAppAccessLocation on:on]; };
+			if ([detail[@"kind"] isEqualToString:@"biometryAccess"])
+				row[TGRowToggle] = ^(BOOL on){ [weakSelf setBotAccess:TGWebAppAccessBiometry on:on]; };
+			// The rows round the card are drawn by the shared cell as they are.
+			if ([detail isKindOfClass:NSDictionary.class] && !detail[@"opens"] && !detail[@"on"]){
 				NSString *kind = detail[@"kind"] ?: @"";
 				NSString *label = detail[@"label"] ?: @"";
 				if ([kind isEqualToString:@"warning"] ||
-						[kind isEqualToString:@"block"]){
+						[kind isEqualToString:@"block"] ||
+						[kind isEqualToString:@"deleteReaction"] ||
+						[kind isEqualToString:@"reportReaction"]){
 					if (label.length)
 						row[TGRowDetailColour] = [theme destructiveColour];
 					else
@@ -137,11 +158,10 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 					row[TGRowDetailColour] = [theme onlineColour];
 				} else if ([kind isEqualToString:@"verification"] ||
 						[kind isEqualToString:@"unofficial"] ||
-						[kind isEqualToString:@"affiliateInfo"]){
+						[kind isEqualToString:@"affiliateInfo"] ||
+						TGProfileKindIsFooter(kind)){
 					row[TGRowTitleColour] = [theme secondaryTextColour];
-				} else if ([kind isEqualToString:@"bio"] ||
-						[kind isEqualToString:@"note"] ||
-						[kind isEqualToString:@"about"]){
+				} else if (TGProfileKindUnfolds(kind) || [kind isEqualToString:@"call"]){
 					if (label.length)
 						row[TGRowDetailColour] = [theme primaryTextColour];
 					else
@@ -156,16 +176,40 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 							row[TGRowDetail] ?: @"", detail[@"also"]];
 					row[TGRowDetailLines] = @2;
 				}
+				__weak typeof(self) weak = self;
+				if ([kind isEqualToString:@"birthday"] && self.birthdayToday &&
+						self.canSendGift && !self.isOwnProfile){
+					row[TGRowAccessoryImage] = [TGIcons glyphNamed:@"gift"
+							colour:[theme accentColour] side:TGMetricMenuGlyph];
+					row[TGRowAccessoryTap] = ^{ [weak runMoreAction:@"Send a Gift"]; };
+				}
+				if ([kind isEqualToString:@"businessLocation"] && self.businessMapImage){
+					row[TGRowAccessoryImage] = self.businessMapImage;
+					row[TGRowAccessoryTap] = ^{ [weak openDetailKind:@"businessLocation"]; };
+				}
+				if ([kind isEqualToString:@"encryptionKey"]){
+					row[TGRowAccessoryImage] = [self encryptionKeyPictureWithSide:TGMetricMenuGlyph];
+					row[TGRowAccessoryTap] = ^{ [weak openEncryptionKey]; };
+				}
 				if ([kind isEqualToString:@"username"] ||
 						[kind isEqualToString:@"invite"]){
 					row[TGRowAccessoryImage] = [TGIcons glyphNamed:@"qr"
 							colour:[theme accentColour]
 							side:TGMetricMenuGlyph];
 					NSString *value = detail[@"value"];
-					__weak typeof(self) weak = self;
 					row[TGRowAccessoryTap] = ^{
 						[weak showQRCodeForValue:value];
 					};
+				}
+				if ([row[TGRowAccessoryTitle] length])
+					row[TGRowAccessoryTap] = ^{
+						weak.hoursTheirZone = !weak.hoursTheirZone;
+						[weak rebuildDetails];
+					};
+				NSString *cut = [self collapsedDetail:detail width:width];
+				if (cut){
+					row[TGRowDetail] = cut;
+					row[TGRowDetailAccentTail] = [self moreWord];
 				}
 				row[TGRowHeight] = @(TGProfileDetailRowHeight(row, width));
 			}
@@ -175,25 +219,27 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 		copy[@"rows"] = newRows;
 		[styled addObject:copy];
 	}
-	if (self.storyAlbums.count > 0) {
-		NSMutableArray *albumRows = [NSMutableArray arrayWithCapacity:self.storyAlbums.count];
-		for (NSDictionary *album in self.storyAlbums) {
-			NSString *title = album[@"title"] ?: TGLocalized(@"Stories");
-			NSInteger count = [album[@"storyCount"] integerValue];
-			NSString *detail = count > 0 ? [NSString stringWithFormat:@"%ld", (long)count] : @"";
-			[albumRows addObject:TGOpenRow(title, detail, ^{
-				TGStoryAlbumsViewController *vc = [[TGStoryAlbumsViewController alloc]
-						initWithChatId:weakSelf.chatId storyToAdd:0];
-				vc.hidesBottomBarWhenPushed = YES;
-				[weakSelf.navigationController pushViewController:vc animated:YES];
-			})];
-		}
-		[styled addObject:TGSection(TGLocalized(@"Story Albums"), nil, albumRows)];
-	}
 	self.sections = styled;
 	[self reloadRows];
+	[self pinTabsAfterReload];
 }
 
+
+- (NSString *)moreWord {
+	return TGLocalizedKey(@"PeerInfo.BioExpand", @"more");
+}
+
+/// The first four lines of a folded about, bio or note; nil when it is
+/// unfolded or fits.
+- (NSString *)collapsedDetail:(NSDictionary *)detail width:(CGFloat)width {
+	if (!TGProfileKindUnfolds(detail[@"kind"]) || [detail[@"expanded"] boolValue])
+		return nil;
+	CGFloat textWidth = TGProfileDetailTextWidth(@{}, width);
+	CGFloat limit = ceilf(4 * TGFontBody().lineHeight);
+	return TGProfileCollapsedText(detail[@"value"], [self moreWord], ^BOOL(NSString *candidate){
+		return TGProfileDetailTextHeight(candidate, TGFontBody(), textWidth) <= limit;
+	});
+}
 
 #pragma mark - media search header
 
@@ -212,6 +258,9 @@ viewForHeaderInSection:(NSInteger)section {
 heightForHeaderInSection:(NSInteger)section {
 	if (self.mediaSearchActive && section == [self mediaSectionIndex])
 		return TGMetricSearchBarHeight;
+	// The table's own height is the bare gap, which cut "3 members" to "3.".
+	if ([self tableView:tableView titleForHeaderInSection:section].length)
+		return UITableViewAutomaticDimension;
 	return [super tableView:tableView heightForHeaderInSection:section];
 }
 
@@ -234,6 +283,11 @@ heightForHeaderInSection:(NSInteger)section {
 		}
 	if (!row)
 		return;
+	if ([self collapsedDetail:row width:self.tableView.bounds.size.width]){
+		[self.expandedKinds addObject:kind];
+		[self rebuildDetails];
+		return;
+	}
 	if ([kind isEqualToString:@"channel"]){
 		[self openChat:[self.personalChannel[@"chatId"] longLongValue]
 				 title:self.personalChannel[@"title"] message:0];
@@ -256,14 +310,18 @@ heightForHeaderInSection:(NSInteger)section {
 	} else if ([kind isEqualToString:@"affiliate"]){
 		[self runMoreAction:@"Affiliate Program"];
 	} else if ([kind isEqualToString:@"businessHours"]){
-		// ponytail: official unfolds the week under the row; one alert
-		// carries the same seven lines.
-		[TGAlertSheet showMessage:row[@"week"] title:row[@"label"] inView:self.view];
+		if ([self.expandedKinds containsObject:kind])
+			[self.expandedKinds removeObject:kind];
+		else
+			[self.expandedKinds addObject:kind];
+		[self rebuildDetails];
 	} else if ([kind isEqualToString:@"businessLocation"]){
 		NSString *encoded = [row[@"value"] stringByAddingPercentEscapesUsingEncoding:
 				NSUTF8StringEncoding];
-		NSDictionary *loc = [self.businessInfo[@"location"] isKindOfClass:NSDictionary.class]
+		NSDictionary *where = [self.businessInfo[@"location"] isKindOfClass:NSDictionary.class]
 				? self.businessInfo[@"location"] : nil;
+		NSDictionary *loc = [where[@"location"] isKindOfClass:NSDictionary.class]
+				? where[@"location"] : nil;
 		double lat = [loc[@"latitude"] doubleValue];
 		double lon = [loc[@"longitude"] doubleValue];
 		NSString *maps = (lat != 0.0 || lon != 0.0)
@@ -276,33 +334,28 @@ heightForHeaderInSection:(NSInteger)section {
 						(long)self.boostLevel, (long)self.myBoostCount]
 				: [NSString stringWithFormat:@"Level %ld", (long)self.boostLevel];
 		[TGAlertSheet showMessage:msg title:TGLocalized(@"Boosts") inView:self.view];
-	} else if ([kind isEqualToString:@"editBot"]){
-		NSMutableArray *titles = [NSMutableArray array];
-		NSMutableArray *urls = [NSMutableArray array];
-		NSDictionary *links = self.botEditLinks ?: @{};
-		if ([links[@"settings"] isKindOfClass:NSString.class] && [links[@"settings"] length]) { [titles addObject:@"Change Bot Settings"]; [urls addObject:links[@"settings"]]; }
-		if ([links[@"description"] isKindOfClass:NSString.class] && [links[@"description"] length]) { [titles addObject:@"Edit Intro"]; [urls addObject:links[@"description"]]; }
-		if ([links[@"commands"] isKindOfClass:NSString.class] && [links[@"commands"] length]) { [titles addObject:@"Edit Commands"]; [urls addObject:links[@"commands"]]; }
-		if ([links[@"media"] isKindOfClass:NSString.class] && [links[@"media"] length]) { [titles addObject:@"Edit Intro Media"]; [urls addObject:links[@"media"]]; }
-		if (titles.count) {
-			[TGAlertSheet showChoices:titles title:TGLocalized(@"Edit Bot")
-					 destructiveIndex:-1 inView:self.view onChoice:^(NSInteger idx){
-				NSURL *u = [NSURL URLWithString:urls[(NSUInteger)idx]];
-				if (u) TGOpenSafeExternalURL(u);
-			}];
-		}
-	} else if ([kind isEqualToString:@"botPreviews"]){
-		[self mediaTabSelected:@"stories"];
-	} else if ([kind isEqualToString:@"verifyAccounts"]){
-		NSDictionary *vp = self.botVerificationParams ?: @{};
-		NSString *org = vp[@"organization_name"] ?: @"";
-		NSString *desc = vp[@"default_custom_description"] ?: @"";
-		BOOL canCustom = [vp[@"can_set_custom_description"] boolValue];
-		NSString *msg = desc.length
-				? [NSString stringWithFormat:@"%@: %@%@", org, desc, canCustom ? @" (customizable)" : @""]
-				: org;
-		[TGAlertSheet showMessage:msg title:TGLocalized(@"Verification") inView:self.view];
-	} else if ([kind isEqualToString:@"botRevenue"]){
+	} else if ([kind isEqualToString:@"administrators"]){
+		[self openAdministrators];
+	} else if ([kind isEqualToString:@"subscribers"]){
+		[self openSubscribers];
+	} else if ([kind isEqualToString:@"joinRequests"]){
+		[self openJoinRequests];
+	} else if ([kind isEqualToString:@"botSettings"]){
+		[self editProfileTapped];
+	} else if ([kind isEqualToString:@"inviteToBot"]){
+		[self inviteToBotTapped];
+	} else if ([kind isEqualToString:@"botReport"]){
+		[self runMoreAction:@"Report"];
+	} else if ([kind isEqualToString:@"managedBy"]){
+		[self openManagerBot];
+	} else if ([kind isEqualToString:@"appFooter"]){
+		TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/privacy"]);
+	} else if ([kind isEqualToString:@"deleteReaction"]){
+		[self deleteSourceReaction];
+	} else if ([kind isEqualToString:@"reportReaction"]){
+		[self reportSourceReaction];
+	} else if ([kind isEqualToString:@"botRevenue"] || [kind isEqualToString:@"balanceTon"] ||
+			[kind isEqualToString:@"balanceStars"]){
 		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc] initWithChatId:self.chatId rows:@[]];
 		stats.hidesBottomBarWhenPushed = YES;
 		[self.navigationController pushViewController:stats animated:YES];
@@ -314,7 +367,7 @@ heightForHeaderInSection:(NSInteger)section {
 			if (!me) return;
 			if (ok) {
 				me.addedToAttachmentMenu = next;
-				[me reloadTableDebounced];
+				[me rebuildDetails];
 			} else if (err.length) {
 				[TGAlertSheet showMessage:err title:nil inView:me.view];
 			}
@@ -344,15 +397,22 @@ heightForHeaderInSection:(NSInteger)section {
 		NSURL *url = TGProfileFirstURL(row[@"value"], self.bioEntities);
 		if (url)
 			TGOpenSafeExternalURL(url);
+	} else if ([kind isEqualToString:@"note"]){
+		NSURL *url = TGProfileFirstURL(row[@"value"], self.noteEntities);
+		if (url)
+			TGOpenSafeExternalURL(url);
+	} else if ([kind isEqualToString:@"openApp"]){
+		[self openMainWebApp];
+	} else if ([kind isEqualToString:@"encryptionKey"]){
+		[self openEncryptionKey];
+	} else if ([kind isEqualToString:@"phone"]){
+		[self phoneTapped];
+	} else if ([kind isEqualToString:@"birthday"] && self.birthdayToday &&
+			self.canSendGift && !self.isOwnProfile){
+		[self runMoreAction:@"Send a Gift"];
 	} else if ([kind isEqualToString:@"about"]){
-		if (!self.descriptionExpanded){
-			self.descriptionExpanded = YES;
-			[self reloadTableDebounced];
-			return;
-		}
 		[self copyDetailValue:row[@"value"]];
-	} else if ([kind isEqualToString:@"phone"] ||
-			[kind isEqualToString:@"username"] ||
+	} else if ([kind isEqualToString:@"username"] ||
 			[kind isEqualToString:@"invite"] ||
 			[kind isEqualToString:@"birthday"]){
 		[self copyDetailValue:row[@"value"]];
@@ -425,6 +485,13 @@ heightForHeaderInSection:(NSInteger)section {
 			TGOpenSafeExternalURL(url);
 	} else if ([kind isEqualToString:@"groups"]){
 		[self openChat:[m[@"chatId"] longLongValue] title:m[@"title"] message:0];
+	} else if ([kind isEqualToString:@"similar"] && self.isBot){
+		int64_t botId = [m[@"id"] longLongValue];
+		[[TGProfileStore shared] openSimilarBot:botId fromBot:self.userId];
+		__weak typeof(self) weakSelf = self;
+		[[TGProfileStore shared] privateChatWithUser:botId completion:^(int64_t chatId){
+			[weakSelf openChat:chatId title:TGProfileUserName(m) message:0];
+		}];
 	} else if ([kind isEqualToString:@"similar"]){
 		int64_t chatId = [m[@"id"] longLongValue];
 		[[TGProfileStore shared] openSimilarChat:chatId fromChat:self.chatId];
@@ -452,7 +519,7 @@ heightForHeaderInSection:(NSInteger)section {
 		} else {
 			[self openChat:self.chatId title:self.name message:messageId];
 		}
-	} else if ([kind isEqualToString:@"voice"]){
+	} else if ([kind isEqualToString:@"voice"] || [kind isEqualToString:@"polls"]){
 		[self openChat:self.chatId title:self.name message:messageId];
 	}
 }
@@ -513,6 +580,7 @@ heightForHeaderInSection:(NSInteger)section {
 
 - (void)viewDidAppear:(BOOL)animated {
 	[super viewDidAppear:animated];
+	[self loadActiveStories];
 	[self loadVisibleMediaTabIfNeeded];
 	[self reloadOwnStories];
 }

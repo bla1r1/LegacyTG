@@ -24,6 +24,8 @@ static inline UIColor *TGThemeRGB(int r, int g, int b) {
 #define TG_BLUE_LIGHT4    TGThemeRGB(0x4C, 0xB3, 0xF5)   // links, dark accent
 #define TG_BLUE_MEDIUM8   TGThemeRGB(0x3D, 0x95, 0xD4)   // unread badge
 #define TG_BLUE_BUBBLE_LIGHT TGThemeRGB(0xDF, 0xEE, 0xFA)   // outgoing bubble (Telegram celestial blue)
+#define TG_TAG_OWNER      TGThemeRGB(0x95, 0x6A, 0xC8)   // an owner's group tag
+#define TG_TAG_ADMIN      TGThemeRGB(0x49, 0xA3, 0x55)   // an administrator's
 #define TG_GREEN_BRIGHT1  TGThemeRGB(0x5A, 0xCD, 0x30)   // online dot
 #define TG_GRAY_LIGHT3    TGThemeRGB(0xF7, 0xF7, 0xF7)   // input strip
 #define TG_STEEL_LIGHT1   TGThemeRGB(0xED, 0xEE, 0xF0)   // light gray surface

@@ -166,6 +166,9 @@
 								 completion:(void (^)(BOOL ok,
 													  NSString *error))completion;
 
+/// themeParameters for every Web App address asked for from now on.
+- (void)setWebAppTheme:(NSDictionary *)theme;
+
 - (void)openWebAppInChat:(int64_t)chatId
 				   bot:(int64_t)botUserId
 					 url:(NSString *)url
@@ -235,6 +238,11 @@
 						forBot:(int64_t)botUserId
 					  language:(NSString *)language
 					completion:(void (^)(BOOL ok, NSString *error))completion;
+
+/// `path` as TGInputChatPhoto takes it.
+- (void)setBotProfilePhotoAtPath:(NSString *)path
+						  forBot:(int64_t)botUserId
+					  completion:(void (^)(BOOL ok, NSString *error))completion;
 
 - (void)removeBotProfilePhoto:(int64_t)botUserId
 				   completion:(void (^)(BOOL ok, NSString *error))completion;

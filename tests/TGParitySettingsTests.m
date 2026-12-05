@@ -237,8 +237,9 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 }
 
 - (void)testUsernameAvailability_NamesTheFourOfficialStates {
-	XCTAssertEqualObjects(TGUsernameNormalized(@" @Durov "), @"durov");
+	XCTAssertEqualObjects(TGUsernameNormalized(@" @Durov "), @"Durov", @"the case is the user's");
 	XCTAssertFalse(TGUsernameShouldCheck(@"durov", @"durov"));
+	XCTAssertFalse(TGUsernameShouldCheck(@"Durov", @"durov"));
 	XCTAssertFalse(TGUsernameShouldCheck(@"", @"durov"));
 	XCTAssertTrue(TGUsernameShouldCheck(@"durov2", @"durov"));
 
@@ -250,7 +251,20 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 						  @"Sorry, this username is already taken.");
 	XCTAssertEqualObjects(TGUsernameAvailabilityText(@"invalid", @"durov"),
 						  @"Sorry, this username is invalid.");
+	XCTAssertEqualObjects(TGUsernameAvailabilityText(@"purchasable", @"durov"),
+			@"This username is already taken. However, it is currently available for purchase.");
 	XCTAssertTrue(TGUsernameAnswerStillApplies(@"@Durov", @"durov"));
+}
+
+/// Official's order of local complaints, before the server is asked.
+- (void)testUsernameFormatProblem_InOfficialOrder {
+	XCTAssertNil(TGUsernameFormatProblem(@"Durov_2"));
+	XCTAssertEqualObjects(TGUsernameFormatProblem(@"2durov"), @"startsWithNumber");
+	XCTAssertEqualObjects(TGUsernameFormatProblem(@"_durov"), @"startsWithUnderscore");
+	XCTAssertEqualObjects(TGUsernameFormatProblem(@"durov_"), @"endsWithUnderscore");
+	XCTAssertEqualObjects(TGUsernameFormatProblem(@"du-rov"), @"invalidCharacters");
+	XCTAssertEqualObjects(TGUsernameFormatProblem(@"duro"), @"tooShort");
+	XCTAssertEqualObjects(TGUsernameFormatProblem(@"\u0434\u0443\u0440\u043e\u0432"), @"invalidCharacters");
 	XCTAssertFalse(TGUsernameAnswerStillApplies(@"old", @"new"));
 }
 

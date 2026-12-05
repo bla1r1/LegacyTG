@@ -140,14 +140,14 @@ static BOOL TGNotificationsWarning(void) {
 			([me[@"id"] longLongValue] != 0 &&
 			 [TGAccountStore shared].authState == TGAuthStateUnknown);
 	if (!signedIn){
-		[accountRows addObject:TGIconRow(@"Log in to Telegram", @"privacy", TGIconTileAzure(), ^{
+		[accountRows addObject:TGIconRow(@"Log in to Telegram", @"login", TGIconTileAzure(), ^{
 			[[AppDelegate sharedDelegate] showLoginUI];
 		})];
 		[sections addObject:TGSection(nil, nil, accountRows)];
 	} else {
 		// One row opens the account sheet, as before the parity pass: the
 		// inline list of accounts read worse on the device.
-		[accountRows addObject:TGIconRow(@"Switch Account", @"select", TGIconTileAzure(), ^{
+		[accountRows addObject:TGIconRow(@"Switch Account", @"switchAccount", TGIconTileAzure(), ^{
 			[weakSelf showAccountChoices];
 		})];
 		[accountRows addObject:TGIconOpenRow(@"My Profile", @"contacts", TGIconTileSky(), ^{
@@ -177,7 +177,7 @@ static BOOL TGNotificationsWarning(void) {
 		])];
 
 	[sections addObject:TGSection(nil, nil, @[
-		TGIconOpenRow(TGLocalized(@"Saved Messages"), @"savedMessagesAvatar", TGIconTileSky(), ^{
+		TGIconOpenRow(TGLocalized(@"Saved Messages"), @"bookmark", TGIconTileSky(), ^{
 			[weakSelf openSavedMessages];
 		}),
 		TGIconOpenRow(TGLocalized(@"Recent Calls"), @"call", TGIconTileGreen(), ^{
@@ -207,7 +207,7 @@ static BOOL TGNotificationsWarning(void) {
 		TGIconTapOpenRow(TGLocalized(@"Data and Storage"), cacheDetail, @"data", TGIconTileGreen(), ^{
 			[weakSelf openPage:TGSettingsPageData];
 		}),
-		TGIconOpenRow(TGLocalized(@"Appearance"), @"gallery", TGIconTileSky(), ^{
+		TGIconOpenRow(TGLocalized(@"Appearance"), @"brush", TGIconTileSky(), ^{
 			[weakSelf openPage:TGSettingsPageAppearance];
 		}),
 		TGIconTapOpenRow(TGLocalized(@"Power Saving"),
@@ -298,7 +298,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Privacy and Security",
 			@"subtitle": @"Settings > Privacy",
-			@"icon": @"lock",
+			@"icon": @"privacy",
 			@"kw": @"privacy security passcode password 2fa two-step verification blocked users last seen profile photos calls forward groups",
 			@"action": ^{ [weakSelf openPage:TGSettingsPagePrivacy]; }
 		},
@@ -319,7 +319,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Storage Usage",
 			@"subtitle": @"Settings > Data and Storage > Storage",
-			@"icon": @"data",
+			@"icon": @"folder",
 			@"kw": @"storage cache clean clear disk usage keep media maximum size",
 			@"action": ^{
 				TGStorageViewController *storage = [[TGStorageViewController alloc] init];
@@ -330,14 +330,14 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Appearance",
 			@"subtitle": @"Settings > Appearance",
-			@"icon": @"gallery",
+			@"icon": @"brush",
 			@"kw": @"appearance theme night mode dark mode auto-night color wallpaper chat themes font size text size",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageAppearance]; }
 		},
 		@{
 			@"title": @"Auto-Night Theme",
 			@"subtitle": @"Settings > Appearance > Auto-Night",
-			@"icon": @"gallery",
+			@"icon": @"timer",
 			@"kw": @"auto-night night dark scheduled theme schedule sunset sunrise time",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageAutoNight]; }
 		},
@@ -355,14 +355,14 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Chat Themes",
 			@"subtitle": @"Settings > Appearance > Chat Themes",
-			@"icon": @"gallery",
+			@"icon": @"brush",
 			@"kw": @"chat themes emoji themes bubble color palette custom classic",
 			@"action": ^{ [weakSelf openPage:TGSettingsPageChatThemes]; }
 		},
 		@{
 			@"title": @"Your Color",
 			@"subtitle": @"Settings > Appearance > Your Color",
-			@"icon": @"gallery",
+			@"icon": @"brush",
 			@"kw": @"your color profile color name color accent reply color",
 			@"action": ^{
 				TGProfileAppearanceViewController *colours = [[TGProfileAppearanceViewController alloc] init];
@@ -416,7 +416,7 @@ static BOOL TGNotificationsWarning(void) {
 		@{
 			@"title": @"Saved Messages",
 			@"subtitle": @"Cloud storage",
-			@"icon": @"savedMessagesAvatar",
+			@"icon": @"bookmark",
 			@"kw": @"saved messages cloud notes bookmarks files personal",
 			@"action": ^{
 				int64_t savedId = [[TGProfileStore shared] savedMessagesChatId];
@@ -1172,6 +1172,12 @@ static NSString *TGCallDebugText(NSDictionary *call) {
 			row[TGRowInfoTap] = [^{
 				TGProfileViewController *profile = [[TGProfileViewController alloc]
 						initWithChatId:userId userId:userId title:name];
+				// ponytail: the ten newest loaded calls; official groups one
+				// row's calls and shows that group.
+				NSArray *theirs = [weakSelf.calls filteredArrayUsingPredicate:
+						[NSPredicate predicateWithFormat:@"userId == %@", @(userId)]];
+				profile.callMessages = [theirs subarrayWithRange:
+						NSMakeRange(0, MIN(theirs.count, (NSUInteger)10))];
 				profile.hidesBottomBarWhenPushed = YES;
 				[weakSelf.navigationController pushViewController:profile animated:YES];
 			} copy];

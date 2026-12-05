@@ -282,6 +282,9 @@ static NSString *TGAudienceDate(NSTimeInterval unix) {
 					initWithChatId:userId userId:userId title:title];
 			if (!profile)
 				return;
+			if (me.kind == TGMessageAudienceKindReactions)
+				profile.sourceReaction = @{@"chatId" : @(me.chatId), @"messageId" : @(me.messageId),
+						@"canDelete" : @(me.canDeleteReactions)};
 			profile.hidesBottomBarWhenPushed = YES;
 			[me.navigationController pushViewController:profile animated:YES];
 		};

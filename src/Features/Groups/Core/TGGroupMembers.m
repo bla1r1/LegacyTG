@@ -75,6 +75,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	// The people section this row lives beside is group-only; a channel's
 	// subscribers are added through invite links, not this list.
 	list.canAddMembers = self.canInvite && !self.isChannelChat;
+	list.pagesMembers = YES;
 	list.listTitle = self.isChannelChat ? @"Subscribers" : @"Members";
 	list.hidesBottomBarWhenPushed = YES;
 	[TGPresent openController:list from:self];

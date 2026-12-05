@@ -82,6 +82,10 @@ static inline NSInteger TGGridIndexAtPoint(CGPoint point, CGFloat width,
 - (void)applyTheme;
 
 @end
+
+/// The shape of a template emoji (it arrives black) in one colour; nil tint
+/// gives the picture back.
+UIImage *TGTemplateTinted(UIImage *image, UIColor *tint);
 #endif
 
 // vim:ft=objc

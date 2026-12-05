@@ -40,6 +40,56 @@ static int countingRecv(double timeout, TGNativeEvent *out_event) {
 	XCTAssertTrue(recvCalls < 30, "the idle loop polled too often");
 }
 
+static volatile int32_t insideRecv;
+
+static int slowRecv(double timeout, TGNativeEvent *out_event) {
+	(void)timeout;
+	(void)out_event;
+	OSAtomicIncrement32(&insideRecv);
+	usleep(60000);
+	OSAtomicDecrement32(&insideRecv);
+	return 0;
+}
+
+// exit() frees TDLib's manager: no thread may be inside a receive by then.
+- (void)testStopReceiving_WaitsForTheThreadToLeaveTDLib {
+	TGTransport *transport = TGTransport.shared;
+	[transport testSetNativeReceive:slowRecv running:YES available:NO];
+	[NSThread detachNewThreadSelector:@selector(receiveLoop) toTarget:transport withObject:nil];
+	while (!insideRecv)
+		usleep(1000);
+	XCTAssertFalse([transport stopReceivingWithin:0.001]);
+	XCTAssertTrue([transport stopReceivingWithin:1.0]);
+	XCTAssertEqual(insideRecv, 0);
+}
+
+/// A libtdjson.dylib left over from an older bridge was loaded anyway and
+/// segfaulted in TGNativeDictFrom_* on the first update.
+- (void)testNativeBridge_RefusesDylibFromAnotherLayout {
+	XCTAssertTrue(TGNativeLayoutMatches(TG_NATIVE_LAYOUT_HASH));
+	XCTAssertFalse(TGNativeLayoutMatches(0));   // a dylib without tg_td_layout_hash
+	XCTAssertFalse(TGNativeLayoutMatches(TG_NATIVE_LAYOUT_HASH ^ 1u));
+}
+
+/// These names reach the request through a variable or a ternary; the bridge
+/// generator once packed only literal @"@type" : @"name" pairs, so they were
+/// never sent and the status picker stayed empty.
+- (void)testNativeBridge_PacksFunctionsNamedAtRunTime {
+	for (NSString *name in @[@"getThemedEmojiStatuses", @"getDefaultEmojiStatuses",
+			@"getDefaultChatEmojiStatuses", @"getThemedChatEmojiStatuses",
+			@"getDisallowedChatEmojiStatuses"]){
+		TGNativePackArena *arena = [[TGNativePackArena alloc] init];
+		int32_t fnId = 0;
+		const void *args = NULL;
+		XCTAssertTrue(TGNativePackFunctionFromDict(@{@"@type" : name}, &fnId, &args, arena), "packs %@", name);
+	}
+	TGNativePackArena *arena = [[TGNativePackArena alloc] init];
+	int32_t fnId = 0;
+	const void *args = NULL;
+	XCTAssertTrue(TGNativePackFunctionFromDict(@{@"@type" : @"addFavoriteSticker",
+			@"sticker" : @{@"@type" : @"inputFileId", @"id" : @7}}, &fnId, &args, arena), "packs addFavoriteSticker");
+}
+
 - (void)testNativeBridge_ConnectionStateAndOptionAndUnread {
 	TGClient *client = [TGClient shared];
 	TGNative_updateConnectionState conn = {};
@@ -158,6 +208,23 @@ static int countingRecv(double timeout, TGNativeEvent *out_event) {
 	[client handleNativeEvent:TG_TYPE_updateAvailableMessageEffects requestId:0 data:&fx];
 	XCTAssertEqual((int)client.reactionMessageEffectIds.count, 2, "native updateAvailableMessageEffects");
 	XCTAssertEqualObjects(client.reactionMessageEffectIds[1], @(202), "native effect id 202");
+}
+
+- (void)testNativeBridge_ProfileAccentColorsKeepTheThemePalettes {
+	TGClient *client = [TGClient shared];
+	int32_t background[] = {0x102030, 0x405060};
+	TGNative_profileAccentColor colour = {};
+	colour.id = 5;
+	colour.light_theme_colors.background_colors = background;
+	colour.light_theme_colors.background_colors_count = 2;
+	TGNative_updateProfileAccentColors u = {};
+	u.colors = &colour;
+	u.colors_count = 1;
+	[client handleNativeEvent:TG_TYPE_updateProfileAccentColors requestId:0 data:&u];
+	NSDictionary *entry = [client.profileAccentColors lastObject];
+	XCTAssertEqualObjects(entry[@"light_theme_colors"][@"background_colors"],
+			(@[@(0x102030), @(0x405060)]), "the cover reads the palette from here");
+	XCTAssertEqualObjects(entry[@"backgroundColors"], (@[@(0x102030), @(0x405060)]));
 }
 
 - (void)testNativeBridge_MiscAndChatsUpdates {

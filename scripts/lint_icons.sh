@@ -19,6 +19,9 @@ src/Core/Style/TGTheme+Drawing.m:skeuomorphicButtonImageWithColor
 src/Core/Style/TGTheme+Drawing.m:skeuomorphicWellImageWithHeight
 src/Core/Style/TGTheme+Drawing.m:skeuomorphicSliderTrackImageFilled
 src/Core/Style/TGTheme+Drawing.m:skeuomorphicSliderThumbWithRadius
+src/Core/Style/TGTheme+Drawing.m:mediaDiscOfDiameter
+src/Core/Style/TGTheme+Drawing.m:metalKnobOfDiameter
+src/Core/Style/TGTheme+Drawing.m:recessedTrackFilled
 src/Core/Style/TGTheme+Drawing.m:skeuomorphicSwitchTrackImageOn
 src/Core/Style/TGTheme+Drawing.m:skeuomorphicSwitchThumbImage
 src/Core/Style/TGTheme+Drawing.m:skeuomorphicInputBarImageWithHeight
@@ -27,6 +30,8 @@ src/Features/Calls/TGCallViewController.m:TGCallCircleImage
 src/Features/Calls/Views/TGCallMiniBar.m:TGCallCircleImage
 src/Features/Chat/Composer/TGChatViewController+Media.m:mapCardForLatitude
 src/Features/Chat/Rendering/TGChatViewController+Cells.m:TGBubbleBackImage
+src/UI/Controls/TGProfileHeaderView.m:TGHeaderStoryRingImage
+src/UI/Controls/TGProfileHeaderView.m:TGHeaderForumInitials
 src/Features/Chat/Views/TGAttachSheet.m:tickForPosition
 src/Features/Chat/Views/TGMessageCardView.m:TGRoundImage
 src/Features/Profile/Core/TGProfileAvatars.m:TGProfileCompositeSimilarAvatars

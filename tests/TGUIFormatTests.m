@@ -213,4 +213,42 @@
 	XCTAssertEqual(TGMediaTimestampFromLink(@"https://t.me/x"), -1);
 }
 
+- (void)testCropSquare_StaysInsideThePicture {
+	// A 400x200 picture at zoom 2 under a 300 pt circle: 150 points of it.
+	CGRect cut = TGCropSquare(CGSizeMake(400, 200), CGPointMake(100, 40), 2, 300);
+	XCTAssertTrue(fabs(cut.origin.x - 0.125) < 0.001);
+	XCTAssertTrue(fabs(cut.origin.y - 0.1) < 0.001);
+	XCTAssertTrue(fabs(cut.size.width * 400 - 150) < 0.01);
+	XCTAssertTrue(fabs(cut.size.height * 200 - 150) < 0.01);
+	// Scrolled past the end: the square stops at the edge.
+	cut = TGCropSquare(CGSizeMake(400, 200), CGPointMake(5000, -50), 1, 200);
+	XCTAssertTrue(fabs(CGRectGetMaxX(cut) - 1) < 0.001);
+	XCTAssertTrue(fabs(cut.origin.y - 0) < 0.001);
+	XCTAssertTrue(fabs(TGCropSquare(CGSizeZero, CGPointZero, 1, 200).size.width - 1) < 0.001);
+}
+
+- (void)testTrim_KeepsItsLimitsAndTheCoverInside {
+	TGTrim trim = TGTrimWhole(30, 10);
+	XCTAssertTrue(trim.start == 0 && trim.end == 10 && trim.cover == 0);
+	trim = TGTrimDragged(trim, TGTrimEnd, 14, 30, 10);      // the window slides
+	XCTAssertTrue(trim.start == 4 && trim.end == 14 && trim.cover == 4);
+	trim = TGTrimDragged(trim, TGTrimCover, 99, 30, 10);
+	XCTAssertTrue(trim.cover == 14);
+	trim = TGTrimDragged(trim, TGTrimStart, 13.9, 30, 10);  // a second is the least
+	XCTAssertTrue(trim.start == 13 && trim.end == 14);
+	trim = TGTrimDragged(trim, TGTrimStart, -3, 30, 10);
+	XCTAssertTrue(trim.start == 0 && trim.end == 10 && trim.cover == 10);
+	trim = TGTrimWhole(0.5, 10);
+	trim = TGTrimDragged(trim, TGTrimStart, 0.4, 0.5, 10);  // shorter than that: whole
+	XCTAssertTrue(trim.start == 0 && trim.end == 0.5);
+}
+
+- (void)testDaysInMonth_FebruaryWithNoYearHas29 {
+	XCTAssertEqual(TGDaysInMonth(2, 0), (NSInteger)29);
+	XCTAssertEqual(TGDaysInMonth(2, 1900), (NSInteger)28);
+	XCTAssertEqual(TGDaysInMonth(2, 2000), (NSInteger)29);
+	XCTAssertEqual(TGDaysInMonth(4, 1999), (NSInteger)30);
+	XCTAssertEqual(TGDaysInMonth(12, 1999), (NSInteger)31);
+}
+
 @end

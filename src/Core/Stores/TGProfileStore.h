@@ -6,6 +6,10 @@
 #import "TGClientNotifications.h"
 #import "TGDownloadPriority.h"
 
+/// The account's photo list changed here (a photo deleted or made the main
+/// one): the grid and the profile pager re-read it. No payload.
+extern NSString *const TGProfilePhotosChangedNotification;
+
 @interface TGProfileStore : NSObject
 
 - (void)closeFriendsWithCompletion:(void (^)(NSArray *userIds))completion;
@@ -18,6 +22,30 @@
 @property (nonatomic, readonly) TGConnectionState connectionState;
 
 - (id)accentColourForId:(NSInteger)colourId profile:(BOOL)profile;
+/// Every colour of the palette entry, as official's swatch draws it: one to
+/// three for a name colour, the profile's palette colours for a profile one.
+/// Empty when the id is unknown.
+- (NSArray *)accentColoursForId:(NSInteger)colourId profile:(BOOL)profile;
+
+/// What official paints behind a profile header, off a user or chat record:
+/// topColour, bottomColour, symbolColour (UIColor) and emojiId (NSNumber). A
+/// key is absent when the peer has no such thing. A gift worn as the status
+/// decides everything on its own; the chosen profile colour comes second.
+- (NSDictionary *)profileCoverForRecord:(NSDictionary *)record dark:(BOOL)dark;
+
+/// getUpgradedGift in the shape a received gift has, for the gift screen: the
+/// name is the one a gift worn as the emoji status carries. Nil when unknown.
+- (void)giftNamed:(NSString *)name completion:(void (^)(NSDictionary *gift))completion;
+
+/// The gifts in one of the owner's collections; giftsForOwner:offset: is all.
+- (void)giftsForOwner:(NSDictionary *)ownerId
+		 inCollection:(NSInteger)collectionId
+			   offset:(NSString *)offset
+		   completion:(void (^)(NSArray *gifts, NSString *nextOffset, NSInteger totalCount))completion;
+
+/// User records of the bots Telegram finds similar to this one.
+- (void)similarBotsForBot:(int64_t)botId completion:(void (^)(NSArray *users))completion;
+- (void)openSimilarBot:(int64_t)openedBotId fromBot:(int64_t)botId;
 
 - (void)addProfileAudioAtPath:(NSString *)path
                         title:(NSString *)title
@@ -88,6 +116,9 @@
 - (void)deleteProfilePhoto:(int64_t)photoId
 				completion:(void (^)(BOOL ok))completion;
 
+/// An older photo of the account made the main one again (inputChatPhotoPrevious).
+- (void)setMainProfilePhoto:(int64_t)photoId completion:(void (^)(BOOL ok))completion;
+
 - (void)deleteStory:(int32_t)storyId
 		   fromChat:(int64_t)chatId
 		 completion:(void (^)(BOOL ok, NSString *error))completion;
@@ -135,6 +166,17 @@
 
 - (void)membersOfChat:(int64_t)chatId completion:(void (^)(NSArray *members))completion;
 
+/// The next page starts at the count already held; TDLib gives 200 at most.
+- (void)membersOfChat:(int64_t)chatId offset:(NSInteger)offset limit:(NSInteger)limit
+		   completion:(void (^)(NSArray *members))completion;
+
+/// A bot's media previews as TGMediaViewer items.
+- (void)mediaPreviewsOfBot:(int64_t)botId completion:(void (^)(NSArray *items))completion;
+
+/// Stories kept on the page older than `storyId`, newest first.
+- (void)storiesForChat:(int64_t)chatId after:(int64_t)storyId
+			completion:(void (^)(NSArray *stories))completion;
+
 - (void)messageCountInChat:(int64_t)chatId
 					filter:(NSString *)filterType
 				completion:(void (^)(NSInteger count))completion;
@@ -177,15 +219,23 @@
                      completion:(void (^)(BOOL ok, NSString *error))completion;
 
 - (void)reportChat:(int64_t)chatId
+		messageIds:(NSArray *)messageIds
 		  optionId:(NSString *)optionId
 			  text:(NSString *)text
-		completion:(void (^)(NSString *title, NSArray *options, BOOL done))completion;
+		completion:(void (^)(NSDictionary *step, NSString *error))completion;
 
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *result))completion;
 
 - (int64_t)savedMessagesChatId;
 
 - (void)sendText:(NSString *)text toChat:(int64_t)chatId;
+
+/// The name colour and the icons behind replies, both as the colour page has them.
+- (void)setAccountAccentColor:(NSInteger)accentId backgroundEmojiId:(int64_t)emojiId
+				   completion:(void (^)(BOOL ok, NSString *error))completion;
+/// The profile colour and the cover pattern; -1 takes the colour off.
+- (void)setAccountProfileAccentColor:(NSInteger)accentId backgroundEmojiId:(int64_t)emojiId
+						  completion:(void (^)(BOOL ok, NSString *error))completion;
 
 - (void)setAccountAccentColorPreservingBackgroundEmoji:(NSInteger)accentId
 											completion:(void (^)(BOOL ok,
@@ -304,11 +354,12 @@
 
 - (void)userProfile:(int64_t)userId completion:(void (^)(NSDictionary *info))completion;
 
-/// Every photo the account still has, newest first: "photoId" (to delete
-/// it by), "fileId" (the smallest size, for a grid tile), "bigFileId" (the
-/// largest, for the full-screen viewer) and "date".
-- (void)userProfilePhotos:(int64_t)userId
-			   completion:(void (^)(NSArray *photos))completion;
+/// The photos of a person (userId) or of a group or channel (chatId, with
+/// userId 0), in the order the profile pages them: "photoId" (to delete it
+/// by), "fileId" (the smallest size, for a grid tile), "bigFileId" (the
+/// largest, for the full-screen viewer) and "date". nil when Telegram refused.
+- (void)photosOfUser:(int64_t)userId chat:(int64_t)chatId
+		  completion:(void (^)(NSArray *photos))completion;
 
 /// "Last seen" as a date rather than a phrase, and the switch that shows it.
 - (void)readDatePrivacySettingsWithCompletion:(void (^)(BOOL shown))completion;

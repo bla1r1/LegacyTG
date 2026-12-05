@@ -7,6 +7,17 @@
 
 @implementation TGInternalLinkRouteTests
 
+- (void)testWebAppLinks_NameTheBotTheAppAndTheParameter {
+	NSDictionary *main = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeMainWebApp",
+			@"bot_username" : @"shop", @"start_parameter" : @"a"});
+	XCTAssertEqualObjects(main, (@{@"route" : @"webApp", @"botUsername" : @"shop",
+			@"shortName" : @"", @"startParameter" : @"a"}));
+	NSDictionary *app = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeWebApp",
+			@"bot_username" : @"shop", @"web_app_short_name" : @"cart"});
+	XCTAssertEqualObjects(app[@"shortName"], @"cart");
+	XCTAssertNil(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeWebApp"}));
+}
+
 - (void)testInstantView_CarriesTheFallback {
 	NSDictionary *route = TGInternalLinkRoute(@{ @"@type" : @"internalLinkTypeInstantView",
 			@"url" : @"https://t.me/iv?url=x", @"fallback_url" : @"https://example.com/x" });

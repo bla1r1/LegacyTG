@@ -245,7 +245,7 @@ static void answerA(TGClient *c, NSDictionary *answer) {
 - (void)testProfilePhotos_CarryBothTheirOwnIdAndTheFileToDraw {
 	TGClient *c = A();
 	__block NSArray *photos = nil;
-	[[TGProfileStore shared] userProfilePhotos:1001 completion:^(NSArray *found){ photos = found; }];
+	[[TGProfileStore shared] photosOfUser:1001 chat:0 completion:^(NSArray *found){ photos = found; }];
 	// td_api's chatPhoto: the pictures are in sizes ("a" 160 px, "c" 640 px)
 	// and the date is added_date. The answer used to be read as a
 	// profilePhoto (small, date), which a chatPhoto never has: every photo
@@ -260,6 +260,7 @@ static void answerA(TGClient *c, NSDictionary *answer) {
 			@{@"@type" : @"chatPhoto", @"id" : @"7789", @"sizes" : @[
 				@{@"@type" : @"photoSize", @"type" : @"a", @"width" : @160, @"height" : @160,
 				  @"photo" : @{@"@type" : @"file", @"id" : @(32)}}]}]});
+	answerA(c, @{@"@type" : @"userFullInfo"});
 
 	XCTAssertEqual(photos.count, (NSUInteger)2);
 	XCTAssertEqual([photos[0][@"photoId"] longLongValue], 7788LL);
@@ -280,15 +281,60 @@ static void answerA(TGClient *c, NSDictionary *answer) {
 - (void)testProfilePhotos_SkipsAnythingItCouldNotDrawOrDelete {
 	TGClient *c = A();
 	__block NSArray *photos = nil;
-	[[TGProfileStore shared] userProfilePhotos:1001 completion:^(NSArray *found){ photos = found; }];
+	[[TGProfileStore shared] photosOfUser:1001 chat:0 completion:^(NSArray *found){ photos = found; }];
 	NSArray *one = @[@{@"@type" : @"photoSize", @"type" : @"a", @"width" : @160,
 			@"photo" : @{@"@type" : @"file", @"id" : @(33)}}];
 	answerA(c, @{@"@type" : @"chatPhotos", @"photos" : @[
 			@{@"id" : @"7788", @"sizes" : @[]},
 			@{@"sizes" : one},
 			@{@"id" : @"7790", @"sizes" : one}]});
+	answerA(c, @{@"@type" : @"userFullInfo"});
 	XCTAssertEqual(photos.count, (NSUInteger)1);
 	XCTAssertEqual([photos[0][@"photoId"] longLongValue], 7790LL);
+}
+
+static NSDictionary *chatPhotoA(NSString *photoId, NSInteger file) {
+	return @{@"@type" : @"chatPhoto", @"id" : photoId, @"sizes" : @[
+			@{@"@type" : @"photoSize", @"type" : @"a", @"width" : @160,
+			  @"photo" : @{@"@type" : @"file", @"id" : @(file)}}]};
+}
+
+/// getUserProfilePhotos leaves out the picture only this account sees and the
+/// public one: a person with nothing else said "No Photos".
+- (void)testProfilePhotos_PutThePersonalOneFirstAndThePublicOneLast {
+	TGClient *c = A();
+	__block NSArray *photos = nil;
+	[[TGProfileStore shared] photosOfUser:1001 chat:0 completion:^(NSArray *found){ photos = found; }];
+	answerA(c, @{@"@type" : @"chatPhotos", @"photos" : @[chatPhotoA(@"2", 2), chatPhotoA(@"3", 3)]});
+	answerA(c, @{@"@type" : @"userFullInfo", @"personal_photo" : chatPhotoA(@"1", 1),
+			@"photo" : chatPhotoA(@"2", 2), @"public_photo" : chatPhotoA(@"4", 4)});
+	XCTAssertEqualObjects([photos valueForKey:@"photoId"], (@[@1, @2, @3, @4]));
+}
+
+/// A group has no user behind it. Its profile asked for the photos of user 0,
+/// was refused, and said "No Photos" over the group's own picture.
+- (void)testChatPhotos_ComeFromTheChatItself {
+	TGClient *c = A();
+	__block NSArray *photos = nil;
+	[[TGProfileStore shared] photosOfUser:0 chat:-1000000000077LL completion:^(NSArray *found){ photos = found; }];
+	NSDictionary *ask = lastA(c, @"searchChatMessages");
+	XCTAssertEqualObjects(ask[@"filter"][@"@type"], @"searchMessagesFilterChatPhoto");
+	XCTAssertEqual(countA(c, @"getUserProfilePhotos"), (NSUInteger)0);
+	answerA(c, @{@"@type" : @"foundChatMessages", @"messages" : @[
+			@{@"content" : @{@"@type" : @"messageChatChangePhoto", @"photo" : chatPhotoA(@"6", 6)}},
+			@{@"content" : @{@"@type" : @"messageText"}}]});
+	XCTAssertEqual([lastA(c, @"getSupergroupFullInfo")[@"supergroup_id"] longLongValue], 77LL);
+	answerA(c, @{@"@type" : @"supergroupFullInfo", @"photo" : chatPhotoA(@"7", 7)});
+	XCTAssertEqualObjects([photos valueForKey:@"photoId"], (@[@7, @6]));
+}
+
+- (void)testProfilePhotos_ARefusalIsNotAnEmptyList {
+	TGClient *c = A();
+	__block NSArray *photos = @[];
+	[[TGProfileStore shared] photosOfUser:1001 chat:0 completion:^(NSArray *found){ photos = found; }];
+	answerA(c, @{@"@type" : @"error", @"message" : @"USER_ID_INVALID"});
+	answerA(c, @{@"@type" : @"error", @"message" : @"USER_ID_INVALID"});
+	XCTAssertNil(photos);
 }
 
 - (void)testDeleteProfilePhoto_RefusesAZeroIdRatherThanSendingOne {

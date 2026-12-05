@@ -15,6 +15,7 @@ import json
 import os
 import platform
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -48,7 +49,18 @@ def ensure_td_bridge():
 def load_sources():
     ensure_td_bridge()
     with open(SOURCES_JSON, encoding="utf-8") as f:
-        data = json.load(f)
+        text = f.read()
+    data = json.loads(text)
+    # A category left out of the list still links and crashes at its first call.
+    unlisted = sorted(
+        rel
+        for ext in ("m", "mm")
+        for p in glob.glob(os.path.join(ROOT, "src/**/*." + ext), recursive=True)
+        for rel in [os.path.relpath(p, ROOT)]
+        if f'"{rel}"' not in text and not rel.startswith("src/Core/Client/Bridge/")
+    )
+    if unlisted:
+        sys.exit("[-] Not in scripts/sources.json: " + ", ".join(unlisted))
     bridge_m = sorted(
         os.path.relpath(p, ROOT)
         for pat in ("src/Core/Client/Bridge/Dict/*.m", "src/Core/Client/Bridge/Pack/*.m")
@@ -351,7 +363,11 @@ def generate_ninja(dev=False):
     ipa_arm64 = f"build/out/{APP_NAME}-arm64{dev_suffix}.ipa"
     ipa_fat = f"build/out/{APP_NAME}.ipa"
 
-    lines.append(f"build {ipa_armv7}: package_arch {' '.join(arch_objs['armv7'])} | {machofix_bin} {tlottie_stamp}")
+    # The dylib is copied into the bundle at packaging: a rebuilt one with no
+    # app change left the old one in, and the bridge structs no longer matched.
+    tdjson = "build/deps/armv7/tdlib/lib/libtdjson.dylib"
+    tdjson_dep = f" {tdjson}" if os.path.exists(os.path.join(ROOT, tdjson)) else ""
+    lines.append(f"build {ipa_armv7}: package_arch {' '.join(arch_objs['armv7'])} | {machofix_bin} {tlottie_stamp}{tdjson_dep}")
     lines.append("  arch = armv7")
     lines.append(f"build {ipa_arm64}: package_arch {' '.join(arch_objs['arm64'])} | {tlottie_stamp}")
     lines.append("  arch = arm64")
@@ -518,6 +534,18 @@ def copy_bundle_resources(app_dir, dev=False):
                 os.remove(p)
 
 
+def check_dylib_layout(dylib):
+    """A dylib built from another bridge layout segfaults on the first update;
+    TGTransport refuses it at start, this stops it reaching the phone at all."""
+    types_h = os.path.join(ROOT, "src/Core/Client/Bridge/TGNativeTypes.h")
+    m = re.search(r"#define TG_NATIVE_LAYOUT_HASH (0x[0-9a-f]+u)", open(types_h).read())
+    if not m:
+        sys.exit("[-] no TG_NATIVE_LAYOUT_HASH in TGNativeTypes.h: run scripts/gen_td_bridge.py")
+    if f"tg-bridge-layout:{m.group(1)}".encode() not in open(dylib, "rb").read():
+        sys.exit(f"[-] {dylib} was built from another bridge layout than {m.group(1)}: "
+                 "run scripts/build_tdlib_dylib.sh --install")
+
+
 def zip_ipa(app_dir, out_ipa):
     os.makedirs(os.path.dirname(out_ipa), exist_ok=True)
     if os.path.exists(out_ipa):
@@ -647,10 +675,8 @@ def package_arch(arch, dev=False):
             "-Wl,-u,_td_json_client_destroy",
             "-Wl,-u,_tg_td_create_client_id",
             "-Wl,-u,_tg_td_send",
-            "-Wl,-u,_tg_td_send_json",
             "-Wl,-u,_tg_td_receive",
             "-Wl,-u,_tg_td_execute",
-            "-Wl,-u,_tg_td_execute_json",
             "-Wl,-u,_tg_td_event_free",
             "-Wl,-u,_tg_td_set_log_verbosity",
         ]
@@ -685,6 +711,7 @@ def package_arch(arch, dev=False):
     if arch == "armv7":
         dylib = os.path.join(DEPS_DIR, "armv7/tdlib/lib/libtdjson.dylib")
         if os.path.exists(dylib):
+            check_dylib_layout(dylib)
             shutil.copy2(dylib, os.path.join(app_dir, "libtdjson.dylib"))
         else:
             print("[!] no libtdjson.dylib - run scripts/build_tdlib_dylib.sh")

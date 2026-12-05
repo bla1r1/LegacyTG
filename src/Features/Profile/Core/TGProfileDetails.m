@@ -1,3 +1,5 @@
+#import "TGWebAppAccess.h"
+#import "TGChatListStore.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGProfileStore.h"
 #import "TGNameWithStatus.h"
@@ -38,10 +40,20 @@
 /// The whole card, rebuilt once full info answers. Order and row kinds come
 /// from TGProfileUserInfoRows so the host tests can check them without UIKit.
 - (NSArray *)fullDetailsRowsWithBio:(NSString *)bio birthday:(NSString *)birthday {
-	return TGProfileUserInfoRows(@{
+	NSArray *rows = TGProfileUserInfoRows(@{
 		@"phoneNumber"     : self.phoneNumber ?: @"",
 		@"username"        : self.username ?: @"",
 		@"activeUsernames" : self.activeUsernames ?: @[],
+		@"botCanBeEdited"  : @(self.botCanBeEdited),
+		@"botEmojiStatusAccess" : self.botEmojiStatusAccess ?: (id)[NSNull null],
+		@"botLocationAccess" : TGWebAppAccess([TGChatListStore activeAccountSlot], self.userId,
+				TGWebAppAccessLocation) ?: (id)[NSNull null],
+		@"botBiometryAccess" : TGWebAppAccess([TGChatListStore activeAccountSlot], self.userId,
+				TGWebAppAccessBiometry) ?: (id)[NSNull null],
+		@"managerBotName"  : self.managerBotName ?: @"",
+		@"hoursTheirZone"  : @(self.hoursTheirZone),
+		@"fromReaction"    : @(self.sourceReaction != nil),
+		@"canDeleteReaction" : @([self.sourceReaction[@"canDelete"] boolValue]),
 		@"isScam"          : @(self.isScam),
 		@"isFake"          : @(self.isFake),
 		@"birthday"        : birthday ?: @"",
@@ -54,18 +66,54 @@
 		@"isBot"           : @(self.isBot),
 		@"botCanJoinGroups": @(self.botCanJoinGroups),
 		@"botVerification" : self.botVerification ?: @"",
-		@"botVerificationParams" : self.botVerificationParams ?: (id)[NSNull null],
-		@"botCanGetRevenueStatistics" : @(self.botCanGetRevenueStatistics),
+		@"birthdayToday"   : @(self.birthdayToday),
+		@"hasMainWebApp"   : @(self.hasMainWebApp),
+		@"hasEncryptionKey": @(self.encryptionKeyHash != nil),
+		@"tonRevenue"      : self.tonRevenue ?: @{},
+		@"starsRevenue"    : self.starsRevenue ?: @{},
 		@"addedToAttachmentMenu" : @(self.addedToAttachmentMenu),
 		@"botFlags" : self.botFlags ?: @{},
 		@"acceptedGiftTypes" : self.acceptedGiftTypes ?: @{},
-		@"botEditLinks"    : self.botEditLinks ?: @{},
-		@"botHasMediaPreviews" : @(self.botHasMediaPreviews),
 		@"blocked"         : @(self.blocked),
 		@"unofficialApp"   : @(self.usesUnofficialApp),
 		@"affiliatePermille": @(self.affiliatePermille),
 		@"name"            : self.name ?: @"",
 	});
+	return [TGProfileCallDetails(self.callMessages)
+			arrayByAddingObjectsFromArray:[self unfoldedRows:rows]];
+}
+
+- (NSArray *)unfoldedRows:(NSArray *)rows {
+	NSMutableArray *out = [NSMutableArray arrayWithCapacity:rows.count];
+	for (NSDictionary *row in rows){
+		NSMutableDictionary *copy = [row mutableCopy];
+		if ([self.expandedKinds containsObject:row[@"kind"]])
+			copy[@"expanded"] = @YES;
+		[out addObject:copy];
+	}
+	return out;
+}
+
+/// The community is its own section before the card, so the card keeps only
+/// the link, the description and Settings.
+- (NSArray *)groupDetailsRows {
+	return [self unfoldedRows:TGProfileGroupInfoRows(@{
+		@"canRestrict"     : @([self isOwner] || [self.myRights[@"can_restrict_members"] boolValue]),
+		@"administratorCount" : @(self.administratorCount),
+		@"memberCount"     : @(self.memberCount),
+		@"requestCount"    : @(self.requestCount),
+		@"inviteLink"      : self.inviteLink ?: @"",
+		@"username"        : self.groupUsername ?: @"",
+		@"activeUsernames" : self.groupActiveUsernames ?: @[],
+		@"isScam"          : @(self.isScam),
+		@"isFake"          : @(self.isFake),
+		@"description"     : self.chatDescription ?: @"",
+		@"botVerification" : self.botVerification ?: @"",
+		@"boostLevel"      : @(self.boostLevel),
+		@"balance"         : self.balanceText ?: @"",
+		@"canManage"       : @(self.canManage),
+		@"isChannel"       : @(self.isChannel),
+	})];
 }
 
 /// The person's personal channel: one getChat, then a row at the top of the
@@ -73,17 +121,26 @@
 - (void)fetchEmojiStatusImage:(int64_t)emojiId {
 	__weak typeof(self) weakSelf = self;
 	[self fetchCustomEmojiImage:emojiId done:^(UIImage *image){
+		if (weakSelf.emojiStatusId != emojiId)
+			return;
 		weakSelf.emojiStatusImage = image;
 		[weakSelf buildHeader];
 	}];
 }
 
 - (void)fetchProfileBackgroundEmojiImage:(int64_t)emojiId {
-	if (!emojiId || emojiId == self.profileBackgroundEmojiId)
+	if (emojiId == self.profileBackgroundEmojiId)
 		return;
 	self.profileBackgroundEmojiId = emojiId;
+	self.profileBackgroundEmojiImage = nil;
+	if (!emojiId)
+		return;
 	__weak typeof(self) weakSelf = self;
 	[self fetchCustomEmojiImage:emojiId done:^(UIImage *image){
+		// The chat and the user record can each name a symbol; the last one
+		// asked for wins, not the last one downloaded.
+		if (weakSelf.profileBackgroundEmojiId != emojiId)
+			return;
 		weakSelf.profileBackgroundEmojiImage = image;
 		[weakSelf buildHeader];
 	}];

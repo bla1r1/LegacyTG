@@ -10,22 +10,32 @@
 
 - (void)testProfileTabs_StoriesThenGiftsThenMediaLikeTheOfficialClient {
 	NSArray *want = @[@"stories", @"gifts", @"media", @"files", @"music", @"voice", @"links", @"groups"];
-	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, YES, NO, nil), want);
+	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, YES, NO, NO, nil, nil), want);
 	NSArray *bare = @[@"media", @"files", @"music", @"voice", @"links"];
-	XCTAssertEqualObjects(TGProfileTabKinds(NO, NO, NO, NO, @"posts"), bare,
+	XCTAssertEqualObjects(TGProfileTabKinds(NO, NO, NO, NO, NO, @"posts", nil), bare,
 			@"a person with no stories has no Stories tab to move");
 }
 
 - (void)testProfileTabs_MainTabMovesFirstAndPostsMeansStories {
-	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, NO, NO, @"gifts")[0], @"gifts");
-	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, NO, NO, @"gifts")[1], @"stories");
+	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, NO, NO, NO, @"gifts", nil)[0], @"gifts");
+	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, NO, NO, NO, @"gifts", nil)[1], @"stories");
 	// The default main tab read as Media and pushed Media in front of everything.
-	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, NO, NO, @"posts")[0], @"stories");
+	XCTAssertEqualObjects(TGProfileTabKinds(YES, YES, NO, NO, NO, @"posts", nil)[0], @"stories");
 }
 
 - (void)testProfileTabs_MyProfileIsStoriesAndArchiveWithoutSavedMessages {
-	NSArray *mine = TGProfileTabKinds(NO, YES, NO, YES, @"posts");
+	NSArray *mine = TGProfileTabKinds(NO, YES, NO, NO, YES, @"posts", nil);
 	XCTAssertEqualObjects(mine, (@[@"stories", @"gifts", @"archive"]));
+}
+
+- (void)testProfileTabs_MembersAndPreviewsComeFirstPollsAfterMedia {
+	NSSet *extra = [NSSet setWithObjects:@"members", @"polls", nil];
+	NSArray *kinds = TGProfileTabKinds(NO, YES, NO, YES, NO, @"gifts", extra);
+	XCTAssertEqualObjects(kinds, (@[@"members", @"gifts", @"media", @"files", @"music", @"voice", @"links", @"gifs", @"polls"]));
+	XCTAssertEqualObjects(TGProfileTabKinds(NO, NO, NO, NO, NO, nil, [NSSet setWithObject:@"previews"])[0], @"previews");
+	XCTAssertEqual(TGProfileMediaTabs(kinds, nil).count, kinds.count);
+	XCTAssertEqualObjects(TGProfileTabFilter(@"polls"), @"searchMessagesFilterPoll");
+	XCTAssertNil(TGProfileTabFilter(@"members"));
 }
 
 - (void)testPrefetch_TakesTheNextTrackAndStopsAtTheEnd {

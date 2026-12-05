@@ -25,6 +25,9 @@
 /// The message a link opened this chat to show: scrolled to on the first
 /// load, fetched around if the first page does not carry it.
 @property (nonatomic, assign) int64_t initialMessageId;
+/// Set by a report that wants its messages named ("title" and "id" of the
+/// reason): the chat opens picking them, and the bar reports instead.
+@property (nonatomic, copy) NSDictionary *reportReason;
 
 /// Run the tap handler for a row, without a touch. Used by
 /// itglegacy://tap/N so playback and viewers can be exercised remotely.
@@ -43,6 +46,7 @@
 - (void)deleteSelectedMessages;
 - (void)executeDeleteMessages:(NSArray *)ids revoke:(BOOL)revoke;
 - (void)forwardSelectedMessages;
+- (void)reportMessages:(NSArray *)ids title:(NSString *)title optionId:(NSString *)optionId;
 
 /// Opens a community: its chats as a list to pick from (the full community
 /// screen in dev builds, where its admin tools live).
@@ -51,5 +55,8 @@
 			 inView:(UIView *)view;
 
 - (void)clearMemoryCaches;
+
+/// Opens a link the way a tap on it in a message does.
+- (void)handleOpenLink:(NSString *)urlStr;
 
 @end

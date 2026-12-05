@@ -104,7 +104,7 @@
 		// Only the bar's title is cleared: self.title = nil also blanked the
 		// tab bar's "Settings" label and the subpages' back button.
 		self.navigationItem.title = @"";
-		self.navigationItem.leftBarButtonItem = [TGBarItem itemWithImage:[self qrBarIcon]
+		self.navigationItem.leftBarButtonItem = [TGBarItem itemWithGlyph:@"qr"
 				label:@"QR Code" target:self action:@selector(openQRCode)];
 		self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleEdit
 				target:self action:@selector(openEditProfile)];

@@ -96,13 +96,11 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 		@"canComment" : @NO, @"failed" : @NO, @"service" : @NO,
 	};
 	NSArray *actions = TGMenuActions(message, TGMenuContext(NO, YES, NO));
-	NSUInteger report = [actions indexOfObject:@"Report Spam"];
+	NSUInteger report = [actions indexOfObject:@"Report"];
 	NSUInteger select = [actions indexOfObject:@"Select"];
 	XCTAssertNotEqual(report, (NSUInteger)NSNotFound);
 	XCTAssertNotEqual(select, (NSUInteger)NSNotFound);
 	XCTAssertTrue(report < select);
-	XCTAssertFalse([actions containsObject:@"Report"],
-			@"a group reports spam, not a private-chat user");
 	XCTAssertFalse([actions containsObject:@"Delete"],
 			@"somebody else's message is not yours to delete");
 }

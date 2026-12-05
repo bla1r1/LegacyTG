@@ -3,14 +3,11 @@
 #import "TGClientInternal.h"
 #import "TGStatusText.h"
 #import "TGGiftFlatten.h"
+#import "TGProfilePhotos.h"
 #import "TGClient+AccountProfileMedia.h"
 #import "TGClient+AccountSupport.h"
 
-
-
-
-
-
+NSString *const TGProfilePhotosChangedNotification = @"TGProfilePhotosChangedNotification";
 
 @implementation TGProfileStore (AccountProfileMedia)
 
@@ -27,47 +24,60 @@
 		@"@type"            : @"deleteProfilePhoto",
 		@"profile_photo_id" : @(photoId),
 	} completion:^(NSDictionary *result){
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		if (ok)
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGProfilePhotosChangedNotification object:nil];
 		if (completion)
-			completion(![result[@"@type"] isEqualToString:@"error"]);
+			completion(ok);
 	}];
 }
 
-/// The account's whole photo history: what the avatar tap shows, and the
-/// only place a photoId worth deleting answers from.
-- (void)userProfilePhotos:(int64_t)userId
-			   completion:(void (^)(NSArray *))completion {
+- (void)setMainProfilePhoto:(int64_t)photoId completion:(void (^)(BOOL))completion {
 	[[TGClient shared] request:@{
-		@"@type"   : @"getUserProfilePhotos",
-		@"user_id" : @(userId),
-		@"offset"  : @(0),
-		@"limit"   : @(50),
+		@"@type" : @"setProfilePhoto",
+		@"photo" : @{@"@type" : @"inputChatPhotoPrevious", @"chat_photo_id" : @(photoId)},
+		@"is_public" : @NO,
 	} completion:^(NSDictionary *result){
-		NSMutableArray *out = [NSMutableArray array];
-		NSArray *photos = [result[@"photos"] isKindOfClass:NSArray.class] ? result[@"photos"] : @[];
-		for (NSDictionary *photo in photos){
-			// A chatPhoto, not a profilePhoto: its pictures are in sizes and
-			// its date is added_date. Read as small/date, every photo was
-			// dropped and every gallery said "No Photos".
-			int64_t photoId = [photo[@"id"] longLongValue];
-			NSDictionary *smallest = nil, *largest = nil;
-			NSArray *sizes = [photo[@"sizes"] isKindOfClass:NSArray.class] ? photo[@"sizes"] : @[];
-			for (NSDictionary *size in sizes){
-				if (![size[@"photo"][@"id"] isKindOfClass:NSNumber.class])
-					continue;
-				NSInteger width = [size[@"width"] integerValue];
-				if (!smallest || width < [smallest[@"width"] integerValue])
-					smallest = size;
-				if (!largest || width > [largest[@"width"] integerValue])
-					largest = size;
-			}
-			if (!photoId || !smallest)
-				continue;
-			[out addObject:@{@"photoId" : @(photoId),
-							  @"fileId" : smallest[@"photo"][@"id"],
-							  @"bigFileId" : largest[@"photo"][@"id"],
-							  @"date" : photo[@"added_date"] ?: @(0)}];
-		}
-		if (completion) completion(out);
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		if (ok)
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGProfilePhotosChangedNotification object:nil];
+		if (completion)
+			completion(ok);
+	}];
+}
+
+- (void)photosOfUser:(int64_t)userId chat:(int64_t)chatId
+		  completion:(void (^)(NSArray *))completion {
+	if (!completion)
+		return;
+	NSDictionary *list = nil, *full = nil;
+	if (userId > 0){
+		list = @{@"@type" : @"getUserProfilePhotos", @"user_id" : @(userId),
+				 @"offset" : @0, @"limit" : @50};
+		full = @{@"@type" : @"getUserFullInfo", @"user_id" : @(userId)};
+	} else if (chatId < 0){
+		list = @{@"@type" : @"searchChatMessages", @"chat_id" : @(chatId), @"query" : @"",
+				 @"from_message_id" : @0, @"offset" : @0, @"limit" : @50,
+				 @"filter" : @{@"@type" : @"searchMessagesFilterChatPhoto"}};
+		static const int64_t kSupergroupBase = -1000000000000LL;
+		full = chatId < kSupergroupBase
+				? @{@"@type" : @"getSupergroupFullInfo", @"supergroup_id" : @(kSupergroupBase - chatId)}
+				: @{@"@type" : @"getBasicGroupFullInfo", @"basic_group_id" : @(-chatId)};
+	} else {
+		completion(nil);
+		return;
+	}
+	[[TGClient shared] request:list completion:^(NSDictionary *found){
+		BOOL listFailed = [found[@"@type"] isEqualToString:@"error"];
+		NSArray *history = userId > 0 ? found[@"photos"]
+				: TGProfilePhotosInMessages(found[@"messages"]);
+		[[TGClient shared] request:full completion:^(NSDictionary *info){
+			NSArray *photos = TGProfilePhotoHistory(info, history);
+			// A refusal with nothing to show is not "no photos".
+			completion(listFailed && !photos.count ? nil : photos);
+		}];
 	}];
 }
 

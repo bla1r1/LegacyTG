@@ -509,16 +509,16 @@ static dispatch_queue_t TGChatImageDecodeQueue(void) {
 	}
 	self.downloadHUD.hidden = NO;
 
-	__weak typeof(self) weakSelf = self;
-	[TGMessageStore shared].onFileProgress = ^(NSInteger updatedId, float progress){
-		TGChatViewController *me = weakSelf;
-		if (!me || updatedId != me.downloadingFileId)
-			return;
-		UIProgressView *bar = (UIProgressView *)[me.downloadHUD viewWithTag:kHUDBarTag];
-		bar.progress = progress;
-		UILabel *percent = (UILabel *)[me.downloadHUD viewWithTag:kHUDPercentTag];
-		percent.text = [NSString stringWithFormat:@"%d%%", (int)(progress * 100)];
-	};
+	[self watchFileProgress];
+}
+
+- (void)showDownloadHUDProgress:(float)progress ofFile:(NSInteger)fileId {
+	if (!self.downloadHUD || fileId != self.downloadingFileId)
+		return;
+	UIProgressView *bar = (UIProgressView *)[self.downloadHUD viewWithTag:kHUDBarTag];
+	bar.progress = progress;
+	UILabel *percent = (UILabel *)[self.downloadHUD viewWithTag:kHUDPercentTag];
+	percent.text = [NSString stringWithFormat:@"%d%%", (int)(progress * 100)];
 }
 
 - (void)endDownloadHUD {

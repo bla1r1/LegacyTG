@@ -9,8 +9,8 @@ official, svg or ours (ours stays drawn by TGIcons and is skipped here).
   official <Set/Name>       a PDF in official_ref/Images.xcassets
   svg <w> <h> <d>           a path written by hand
 
-Without the package dirs the mdi and fa rows reuse the path strings already in
-TGIconPaths.m, so the catalogue can be regenerated with no network.
+Without the package dirs (or the official assets) those rows reuse the path
+strings already in TGIconPaths.m, so the catalogue can be regenerated with no network.
 """
 import os
 import re
@@ -95,8 +95,11 @@ with open(os.path.join(ROOT, 'scripts', 'icon_picks.txt')) as picks:
                 d, w, h, pad = fa(glyph)
         elif source == 'official':
             glyph = ' '.join(parts[3:])
-            d, w, h = official_icon.icon_path(glyph)
-            pad = 0
+            if not os.path.isdir(official_icon.ASSETS) and name in old:
+                d, w, h, pad = old[name]
+            else:
+                d, w, h = official_icon.icon_path(glyph)
+                pad = 0
         elif source == 'svg':
             if len(parts) < 6:
                 sys.exit('svg row needs <w> <h> <d>: ' + line)

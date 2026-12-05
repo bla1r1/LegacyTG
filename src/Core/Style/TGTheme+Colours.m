@@ -265,7 +265,15 @@ static inline BOOL TGColourIsDark(UIColor *colour) {
 #pragma mark - media and file blocks
 
 - (UIColor *)fileTileColour {
-	return TG_FILE_TILE;
+	if (![self isDark])
+		return TG_FILE_TILE;
+	// A step off the card towards the text, so the plate keeps the theme's
+	// tint and still shows on a card. Opaque: it sits under scrolling rows.
+	CGFloat a[4] = {0}, b[4] = {0};
+	[[self cardBackgroundColour] getRed:&a[0] green:&a[1] blue:&a[2] alpha:&a[3]];
+	[[self primaryTextColour] getRed:&b[0] green:&b[1] blue:&b[2] alpha:&b[3]];
+	return [UIColor colorWithRed:a[0] + (b[0] - a[0]) * 0.08f green:a[1] + (b[1] - a[1]) * 0.08f
+							blue:a[2] + (b[2] - a[2]) * 0.08f alpha:1.0f];
 }
 
 - (UIColor *)mediaCircleColour {
@@ -330,6 +338,12 @@ static inline BOOL TGColourIsDark(UIColor *colour) {
 
 - (UIColor *)typingColour {
 	return TGRole(@"accent", TG_BLUE_BLURPLE3);
+}
+
+- (UIColor *)memberTagColourForRole:(NSString *)role {
+	if ([role isEqualToString:@"owner"])
+		return TG_TAG_OWNER;
+	return [role isEqualToString:@"admin"] ? TG_TAG_ADMIN : [self secondaryTextColour];
 }
 
 - (UIColor *)onlineColour {

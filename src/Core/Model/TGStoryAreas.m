@@ -93,3 +93,15 @@ NSArray *TGStoriesPinnedFirst(NSArray *stories, NSArray *pinnedIds) {
 	}
 	return [pinned arrayByAddingObjectsFromArray:rest];
 }
+
+NSArray *TGStoriesAppending(NSArray *held, NSArray *more) {
+	NSMutableSet *known = [NSMutableSet setWithArray:[held valueForKey:@"storyId"] ?: @[]];
+	NSMutableArray *out = [NSMutableArray arrayWithArray:held ?: @[]];
+	for (NSDictionary *story in more){
+		if (!story[@"storyId"] || [known containsObject:story[@"storyId"]])
+			continue;
+		[known addObject:story[@"storyId"]];
+		[out addObject:story];
+	}
+	return out;
+}

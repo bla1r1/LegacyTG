@@ -3,6 +3,9 @@
 #import "TGGiftViewController.h"
 #import "TGAlertSheet.h"
 #import "TGStoryViewerViewController.h"
+#import "TGStoryAlbumsViewController.h"
+#import "TGStarsStore.h"
+#import "TGStoryStore.h"
 #import "TGProfileTabs.h"
 #import "TGProfileStore.h"
 #import "TGMessageStore.h"
@@ -12,12 +15,15 @@
 #import "TGCapabilities.h"
 #import "TGLocalization.h"
 #import "TGProfileLogic.h"
+#import "TGGroupMemberActions.h"
+#import "TGStoryAreas.h"
 #import "TGRows.h"
 #import "TGGridRowCell.h"
 #import "TGPictureRowCell.h"
 #import "TGMusicPlayer.h"
 #import "TGUIFormat.h"
 #import "TGPresent.h"
+#import "TGGiftCollectionPages.h"
 #import "TGTLottie.h"
 #import "TGLottieSupport.h"
 #import "TGWebMDecoder.h"
@@ -42,34 +48,39 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 @implementation TGProfileViewController (Media)
 
 - (void)loadMedia {
+	[self waitForTabs:[TGProfileFilteredTabKinds() arrayByAddingObjectsFromArray:
+			self.userId ? @[@"stories", @"gifts", @"details"]
+					: @[@"stories", @"gifts", @"details", @"members"]]];
 	[self fetchMediaForKind:@"stories"];
 	[self fetchMediaForKind:@"gifts"];
 	[self fetchAllMediaCounts];
 }
 
 - (void)fetchAllMediaCounts {
-	if (!self.chatId)
-		return;
-	NSDictionary *filters = @{
-		@"media" : @"searchMessagesFilterPhotoAndVideo",
-		@"files" : @"searchMessagesFilterDocument",
-		@"music" : @"searchMessagesFilterAudio",
-		@"voice" : @"searchMessagesFilterVoiceAndVideoNote",
-		@"links" : @"searchMessagesFilterUrl",
-		@"gifs"  : @"searchMessagesFilterAnimation",
-	};
 	__weak typeof(self) weakSelf = self;
-	[filters enumerateKeysAndObjectsUsingBlock:^(NSString *kind, NSString *filterType, BOOL *stop){
-		[[TGProfileStore shared] messageCountInChat:weakSelf.chatId
-									   filter:filterType
+	for (NSString *kind in TGProfileFilteredTabKinds()){
+		// A contact nobody has written to has no chat and nothing shared in it.
+		if (!self.chatId){
+			self.mediaCounts[kind] = @0;
+			[self tabAnswered:kind];
+			continue;
+		}
+		[[TGProfileStore shared] messageCountInChat:self.chatId
+									   filter:TGProfileTabFilter(kind)
 								   completion:^(NSInteger count){
 			TGProfileViewController *me = weakSelf;
-			if (!me || count <= 0)
+			if (!me)
 				return;
-			me.mediaCounts[kind] = @(count);
-			[me reloadTableDebounced];
+			if (count >= 0)
+				me.mediaCounts[kind] = @(count);
+			[me tabAnswered:kind];
 		}];
-	}];
+	}
+}
+
+/// Where a tab of shared messages keeps its list.
++ (NSString *)listKeyForKind:(NSString *)kind {
+	return [kind isEqualToString:@"media"] ? @"photos" : kind;
 }
 
 - (void)fetchMediaForKind:(NSString *)kind {
@@ -82,13 +93,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		return;
 	[self.loadingMediaKinds addObject:kind];
 
-	NSDictionary *filters = @{@"media" : @"searchMessagesFilterPhotoAndVideo",
-							  @"files" : @"searchMessagesFilterDocument",
-							  @"music" : @"searchMessagesFilterAudio",
-							  @"voice" : @"searchMessagesFilterVoiceAndVideoNote",
-							  @"links" : @"searchMessagesFilterUrl",
-							  @"gifs"  : @"searchMessagesFilterAnimation"};
-	NSString *filterForCount = filters[kind];
+	NSString *filterForCount = TGProfileTabFilter(kind);
 	__weak typeof(self) weakSelf = self;
 	void (^done)(NSArray *) = ^(NSArray *rows){
 		TGProfileViewController *me = weakSelf;
@@ -97,18 +102,10 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		[me.loadingMediaKinds removeObject:kind];
 		[me.loadedMediaKinds addObject:kind];
 		NSArray *safe = rows ?: @[];
-		if ([kind isEqualToString:@"media"])
-			me.photos = safe;
-		else if ([kind isEqualToString:@"files"])
-			me.files = safe;
-		else if ([kind isEqualToString:@"music"])
-			me.music = safe;
-		else if ([kind isEqualToString:@"voice"])
-			me.voice = safe;
-		else if ([kind isEqualToString:@"links"])
-			me.links = safe;
-		else if ([kind isEqualToString:@"gifs"])
-			me.gifs = safe;
+		if (filterForCount)
+			[me setValue:safe forKey:[me.class listKeyForKind:kind]];
+		else if ([kind isEqualToString:@"previews"])
+			me.botPreviews = safe;
 		else if ([kind isEqualToString:@"groups"])
 			me.groupsInCommon = safe;
 		else if ([kind isEqualToString:@"stories"])
@@ -120,11 +117,13 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		if (filterForCount)
 			[[TGProfileStore shared] messageCountInChat:me.chatId filter:filterForCount
 									   completion:^(NSInteger count){
-				me.mediaCounts[kind] = @(count);
+				if (count >= 0)
+					me.mediaCounts[kind] = @(count);
 				[me reloadTableDebounced];
 			}];
 		else if (![kind isEqualToString:@"gifts"])
 			me.mediaCounts[kind] = @(safe.count);
+		[me tabAnswered:kind];
 		[me reloadTableDebounced];
 	};
 
@@ -133,7 +132,15 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		return;
 	}
 
-	if ([kind isEqualToString:@"stories"]){
+	// loadDetails asks for the people; the tab only shows them.
+	if ([kind isEqualToString:@"members"]){
+		[self.loadingMediaKinds removeObject:kind];
+		return;
+	}
+
+	if ([kind isEqualToString:@"previews"]){
+		[[TGProfileStore shared] mediaPreviewsOfBot:self.userId completion:done];
+	} else if ([kind isEqualToString:@"stories"]){
 		[[TGProfileStore shared] storiesForChat:self.chatId completion:done];
 	} else if ([kind isEqualToString:@"archive"]){
 		[[TGProfileStore shared] archivedStoriesForChat:self.chatId completion:done];
@@ -150,6 +157,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				done(gifts);
 				[me buildHeader];
 			}];
+			[self loadGiftCollections];
 		} else {
 			done(@[]);
 		}
@@ -187,11 +195,23 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 }
 
 - (NSArray *)currentMediaTabs {
+	if (self.tabsPending)
+		return @[];
 	BOOL own = self.isOwnProfile;
 	BOOL ownPublic = own && ![self showsSavedMessages];
-	return TGProfileMediaTabs(TGProfileTabKinds(!own && self.stories.count,
-			self.gifts.count > 0, self.commonGroupCount > 0, ownPublic,
-			self.mainMediaKind), self.isChannel && self.similarChatIds.count);
+	NSMutableSet *extra = [NSMutableSet set];
+	if (!self.userId && !self.isChannel && self.members.count && TGProfileMembersAreTab(self.memberCount))
+		[extra addObject:@"members"];
+	if ([self.mediaCounts[@"polls"] integerValue] > 0)
+		[extra addObject:@"polls"];
+	if (self.isBot && self.botHasMediaPreviews)
+		[extra addObject:@"previews"];
+	return TGProfileMediaTabs(TGProfileTabsWithContent(TGProfileTabKinds(!own && self.stories.count,
+			self.gifts.count > 0, self.commonGroupCount > 0,
+			[self.mediaCounts[@"gifs"] integerValue] > 0, ownPublic, self.mainMediaKind, extra),
+			self.mediaCounts),
+			!self.similarChatIds.count ? nil
+					: (self.isBot ? @"Similar Bots" : (self.isChannel ? @"Similar Channels" : nil)));
 }
 
 - (void)mediaTabSelected:(NSString *)kind {
@@ -237,6 +257,70 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	}];
 }
 
+/// The strip inside the Gifts pane: everything, then the owner's collections
+/// (PeerInfoGiftsPaneNode). The same for albums inside Stories.
+- (NSDictionary *)innerStripForKind:(NSString *)kind {
+	BOOL giftKind = [kind isEqualToString:@"gifts"];
+	NSArray *tabs = nil;
+	if (giftKind)
+		tabs = TGGiftCollectionTabs(self.giftCollections, self.gifts.count && [self managesGifts]);
+	else if ([kind isEqualToString:@"stories"])
+		tabs = TGStoryAlbumTabs(self.storyAlbums);
+	if (!tabs.count)
+		return nil;
+	NSInteger current = giftKind ? self.giftCollectionId : self.storyAlbumId;
+	__weak typeof(self) weakSelf = self;
+	NSMutableDictionary *strip = TGTabStripRow(tabs,
+			[NSString stringWithFormat:@"%ld", (long)current], ^(NSString *picked){
+		if ([picked isEqualToString:@"add"])
+			[weakSelf createGiftCollectionWithGift:nil];
+		else
+			[weakSelf showGroup:picked.integerValue ofKind:kind];
+	});
+	if (giftKind)
+		strip[TGRowTabStripHold] = ^(NSString *held){ [weakSelf giftCollectionHeld:held.integerValue]; };
+	if (!giftKind && (self.isOwnProfile || self.canManage))
+		strip[TGRowTabStripHold] = ^(NSString *held){
+			TGStoryAlbumsViewController *albums = [[TGStoryAlbumsViewController alloc]
+					initWithChatId:weakSelf.chatId storyToAdd:0];
+			albums.hidesBottomBarWhenPushed = YES;
+			[weakSelf.navigationController pushViewController:albums animated:YES];
+		};
+	return strip;
+}
+
+- (void)showGroup:(NSInteger)groupId ofKind:(NSString *)kind {
+	__weak typeof(self) weakSelf = self;
+	if ([kind isEqualToString:@"gifts"]){
+		self.giftCollectionId = groupId;
+		self.collectionGifts = nil;
+		self.collectionNextOffset = nil;
+		if (groupId)
+			[[TGProfileStore shared] giftsForOwner:[self giftOwnerSenderId] inCollection:groupId
+					offset:@"" completion:^(NSArray *gifts, NSString *nextOffset, NSInteger total){
+				TGProfileViewController *me = weakSelf;
+				if (!me || me.giftCollectionId != groupId)
+					return;
+				me.collectionGifts = gifts;
+				me.collectionNextOffset = nextOffset;
+				[me reloadTableDebounced];
+			}];
+	} else {
+		self.storyAlbumId = groupId;
+		self.albumStories = nil;
+		if (groupId)
+			[[TGStoryStore shared] storiesInAlbum:(int32_t)groupId inChat:self.chatId offset:0
+					limit:60 completion:^(NSArray *stories, NSString *error){
+				TGProfileViewController *me = weakSelf;
+				if (!me || me.storyAlbumId != groupId)
+					return;
+				me.albumStories = stories;
+				[me reloadTableDebounced];
+			}];
+	}
+	[self rebuildSections];
+}
+
 - (BOOL)selectedTabIsGrid {
 	return TGProfileTabIsGrid([self selectedMediaKind]);
 }
@@ -262,15 +346,13 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	NSString *kind = [self selectedMediaKind];
 	NSArray *rows = @[];
 	if ([kind isEqualToString:@"media"])   rows = TGProfileMediaSplitFilter(self.photos ?: @[], self.mediaFilterIndex);
-	else if ([kind isEqualToString:@"files"])   rows = self.files ?: @[];
-	else if ([kind isEqualToString:@"music"])   rows = self.music ?: @[];
-	else if ([kind isEqualToString:@"voice"])   rows = self.voice ?: @[];
-	else if ([kind isEqualToString:@"links"])   rows = self.links ?: @[];
-	else if ([kind isEqualToString:@"gifs"])    rows = self.gifs ?: @[];
+	else if (TGProfileTabFilter(kind)) rows = [self valueForKey:[self.class listKeyForKind:kind]] ?: @[];
+	else if ([kind isEqualToString:@"members"]) rows = self.members ?: @[];
+	else if ([kind isEqualToString:@"previews"]) rows = self.botPreviews ?: @[];
 	else if ([kind isEqualToString:@"groups"])  rows = self.groupsInCommon ?: @[];
 	else if ([kind isEqualToString:@"archive"]) rows = self.archivedStories ?: @[];
-	else if ([kind isEqualToString:@"stories"]) rows = self.stories ?: @[];
-	else if ([kind isEqualToString:@"gifts"])   rows = self.gifts ?: @[];
+	else if ([kind isEqualToString:@"stories"]) rows = (self.storyAlbumId ? self.albumStories : self.stories) ?: @[];
+	else if ([kind isEqualToString:@"gifts"])   rows = (self.giftCollectionId ? self.collectionGifts : self.gifts) ?: @[];
 	else if ([kind isEqualToString:@"similar"]) rows = self.similarChatIds ?: @[];
 	return TGProfileMediaRowsMatchingQuery(rows, self.mediaSearchQuery, kind);
 }
@@ -389,6 +471,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				return;
 			me.mediaImages[fileId] = image;
 			[me reloadTableDebounced];
+			[me.giftPicker rebuildSections];
 			for (NSDictionary *g in me.gifts) {
 				NSNumber *tid = [g[@"isCollectible"] boolValue]
 						? (g[@"modelThumbFileId"] ?: g[@"modelStickerFileId"])
@@ -464,6 +547,10 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				@"%@ Star", @"%@ Stars",
 				[NSString stringWithFormat:@"%ld", (long)stars], stars);
 	}
+	if ([self managesGifts]){
+		__weak typeof(self) weakSelf = self;
+		item[TGGridItemHold] = ^{ [weakSelf giftHeld:tile]; };
+	}
 	return item;
 }
 
@@ -480,6 +567,9 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		BOOL giftKind = [kind isEqualToString:@"gifts"];
 		BOOL storyKind = TGProfileTabIsStories(kind);
 		NSMutableArray *allRows = [NSMutableArray array];
+		NSDictionary *innerStrip = [self innerStripForKind:kind];
+		if (innerStrip)
+			[allRows addObject:innerStrip];
 		if ([kind isEqualToString:@"media"] && items.count) {
 			NSArray *filterLabels = @[@"All", @"Photos", @"Videos"];
 			NSString *filterTitle = [NSString stringWithFormat:@"%@: %@", TGLocalized(@"Filter"),
@@ -504,7 +594,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				}];
 			})];
 		}
-		NSArray *monthGroups = (!giftKind && !storyKind && !self.mediaSearchActive)
+		NSArray *monthGroups = (!giftKind && !storyKind && ![kind isEqualToString:@"previews"] && !self.mediaSearchActive)
 				? TGProfileGroupItemsByMonth(items) : @[@{@"title" : @"", @"items" : items}];
 		for (NSDictionary *group in monthGroups) {
 			NSString *monthTitle = group[@"title"];
@@ -547,6 +637,14 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			});
 			[allRows addObjectsFromArray:chunked];
 		}
+		if (giftKind && self.giftCollectionId && self.collectionGifts && !items.count){
+			[allRows addObject:TGEmptyPaneRow([self managesGifts]
+					? @"Add some gifts to this collection." : @"No Matching Gifts")];
+			NSInteger collectionId = self.giftCollectionId;
+			if ([self managesGifts])
+				[allRows addObject:TGActionRow(@"Add to Collection",
+						^{ [weakSelf addGiftsToCollection:collectionId]; })];
+		}
 		if (self.mediaSelecting && self.selectedMediaIds.count) {
 			[allRows addObject:TGActionRow([NSString stringWithFormat:@"%@ (%lu)",
 					TGLocalized(@"Delete Selected"), (unsigned long)self.selectedMediaIds.count], ^{
@@ -580,6 +678,13 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 
 	NSMutableArray *rows = [NSMutableArray array];
 	__weak typeof(self) weakSelf = self;
+	if ([kind isEqualToString:@"members"])
+		return TGProfileMemberRows(items, self.canInvite ? ^{ [weakSelf addMemberTapped]; } : nil,
+				^(NSNumber *index){
+			TGProfileViewController *me = weakSelf;
+			if (index.unsignedIntegerValue < me.members.count)
+				[TGGroupMemberActions openProfileForMember:me.members[index.unsignedIntegerValue] from:me];
+		});
 	for (NSUInteger index = 0; index < items.count; index++){
 		NSDictionary *m = items[index];
 		NSMutableDictionary *row = nil;
@@ -649,7 +754,14 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			row = TGPictureRow(title, detail, ^{ [weakSelf openMediaRow:(NSInteger)index]; });
 			row[TGRowRawTitle] = @YES;
 			row[TGRowRawDetail] = @YES;
-			row[TGRowPictureGlyph] = @"forward";
+			row[TGRowPictureGlyph] = @"link";
+			row[TGRowPictureGlyphColour] = [[TGTheme shared] secondaryTextColour];
+		} else if ([kind isEqualToString:@"polls"]){
+			row = TGPictureRow([m[@"pollQuestion"] length] ? m[@"pollQuestion"] : TGLocalized(@"Poll"),
+					TGProfileShortDate(m[@"date"]), ^{ [weakSelf openMediaRow:(NSInteger)index]; });
+			row[TGRowRawTitle] = @YES;
+			row[TGRowRawDetail] = @YES;
+			row[TGRowPictureGlyph] = @"poll";
 			row[TGRowPictureGlyphColour] = [[TGTheme shared] secondaryTextColour];
 		} else if ([kind isEqualToString:@"groups"]){
 			int64_t chatId = [m[@"chatId"] longLongValue];
@@ -657,6 +769,14 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 					^{ [weakSelf openMediaRow:(NSInteger)index]; });
 			row[TGRowAccessory] = TGRowAccessoryDisclosure;
 		} else if ([kind isEqualToString:@"similar"]){
+			if (self.isBot){
+				row = TGPeerRow(m[@"id"], TGProfileUserName(m), TGProfileFixedStatus(m),
+						^{ [weakSelf openMediaRow:(NSInteger)index]; });
+				row[TGRowAvatarUser] = @YES;
+				row[TGRowAccessory] = TGRowAccessoryDisclosure;
+				[rows addObject:row];
+				continue;
+			}
 			int64_t chatId = [m[@"id"] longLongValue];
 			NSInteger members = [m[@"members"] integerValue];
 			NSString *detail = members > 0
@@ -687,10 +807,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		return;
 	}
 	if ([kind isEqualToString:@"gifts"]){
-		TGGiftViewController *vc = [[TGGiftViewController alloc]
-				initWithGift:rows[(NSUInteger)index]];
-		vc.hidesBottomBarWhenPushed = YES;
-		[self.navigationController pushViewController:vc animated:YES];
+		[self openGift:rows[(NSUInteger)index]];
 		return;
 	}
 	[TGMediaViewer presentItems:rows startAt:index inChat:self.chatId];
@@ -769,7 +886,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		return;
 	TGStoryViewerViewController *viewer = [[TGStoryViewerViewController alloc]
 			initWithChatId:self.chatId
-					 title:self.title ?: TGLocalized(@"Stories")
+					 title:self.name ?: TGLocalized(@"Stories")
 				   stories:rows
 				startIndex:index
 				 canManage:self.chatId == [[TGProfileStore shared] savedMessagesChatId]];
@@ -782,18 +899,28 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	if (self.isLoadingMoreMedia) return;
 	NSString *kind = [self selectedMediaKind];
 	if ([kind isEqualToString:@"gifts"]) {
-		if (!self.giftsNextOffset.length)
+		NSInteger collectionId = self.giftCollectionId;
+		NSString *offset = collectionId ? self.collectionNextOffset : self.giftsNextOffset;
+		if (!offset.length)
 			return;
 		NSDictionary *owner = [self giftOwnerSenderId];
 		if (!owner)
 			return;
 		self.isLoadingMoreMedia = YES;
 		__weak typeof(self) weakProfile = self;
-		[[TGProfileStore shared] giftsForOwner:owner offset:self.giftsNextOffset completion:^(NSArray *more, NSString *nextOffset, NSInteger totalCount){
+		[[TGProfileStore shared] giftsForOwner:owner inCollection:collectionId offset:offset completion:^(NSArray *more, NSString *nextOffset, NSInteger totalCount){
 			dispatch_async(dispatch_get_main_queue(), ^{
 				TGProfileViewController *me = weakProfile;
 				if (!me) return;
 				me.isLoadingMoreMedia = NO;
+				if (collectionId) {
+					if (me.giftCollectionId != collectionId)
+						return;
+					me.collectionNextOffset = nextOffset;
+					me.collectionGifts = [me.collectionGifts ?: @[] arrayByAddingObjectsFromArray:more ?: @[]];
+					[me reloadTableDebounced];
+					return;
+				}
 				me.giftsNextOffset = nextOffset;
 				if (totalCount > 0)
 					me.mediaCounts[@"gifts"] = @(totalCount);
@@ -808,28 +935,19 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		return;
 	}
 
-	NSString *filter = nil;
-	NSArray *currentList = nil;
-	if ([kind isEqualToString:@"media"]) {
-		filter = @"searchMessagesFilterPhotoAndVideo";
-		currentList = self.photos;
-	} else if ([kind isEqualToString:@"files"]) {
-		filter = @"searchMessagesFilterDocument";
-		currentList = self.files;
-	} else if ([kind isEqualToString:@"music"]) {
-		filter = @"searchMessagesFilterAudio";
-		currentList = self.music;
-	} else if ([kind isEqualToString:@"voice"]) {
-		filter = @"searchMessagesFilterVoiceAndVideoNote";
-		currentList = self.voice;
-	} else if ([kind isEqualToString:@"links"]) {
-		filter = @"searchMessagesFilterUrl";
-		currentList = self.links;
-	} else if ([kind isEqualToString:@"gifs"]) {
-		filter = @"searchMessagesFilterAnimation";
-		currentList = self.gifs;
+	if ([kind isEqualToString:@"members"]) {
+		[self loadMoreMembers];
+		return;
 	}
-	if (!filter || !currentList.count) return;
+	if ([kind isEqualToString:@"stories"]) {
+		[self loadMoreStories];
+		return;
+	}
+
+	NSString *filter = TGProfileTabFilter(kind);
+	NSString *listKey = [self.class listKeyForKind:kind];
+	NSArray *currentList = filter ? [self valueForKey:listKey] : nil;
+	if (!currentList.count) return;
 	int64_t lastId = [currentList.lastObject[@"id"] longLongValue];
 	if (!lastId) return;
 	self.isLoadingMoreMedia = YES;
@@ -840,19 +958,65 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			if (!me) return;
 			me.isLoadingMoreMedia = NO;
 			if (!more.count) return;
-			if ([kind isEqualToString:@"media"])
-				me.photos = TGMediaPageAppending(me.photos, more);
-			else if ([kind isEqualToString:@"files"])
-				me.files = TGMediaPageAppending(me.files, more);
-			else if ([kind isEqualToString:@"music"])
-				me.music = TGMediaPageAppending(me.music, more);
-			else if ([kind isEqualToString:@"voice"])
-				me.voice = TGMediaPageAppending(me.voice, more);
-			else if ([kind isEqualToString:@"links"])
-				me.links = TGMediaPageAppending(me.links, more);
+			[me setValue:TGMediaPageAppending([me valueForKey:listKey], more) forKey:listKey];
 			[me reloadTableDebounced];
 		});
 	}];
+}
+
+- (void)loadMoreMembers {
+	NSUInteger held = self.members.count;
+	if (!held || (NSInteger)held >= self.memberCount || self.membersEnded)
+		return;
+	self.isLoadingMoreMedia = YES;
+	__weak typeof(self) weakSelf = self;
+	[[TGProfileStore shared] membersOfChat:self.chatId offset:(NSInteger)held limit:50 completion:^(NSArray *more){
+		TGProfileViewController *me = weakSelf;
+		if (!me) return;
+		me.isLoadingMoreMedia = NO;
+		// A reload in between already replaced the list this page follows.
+		if (me.members.count != held) return;
+		me.members = TGMediaPageAppending(me.members, more);
+		// The count includes people the server will not list.
+		me.membersEnded = me.members.count == held;
+		[me reloadTableDebounced];
+	}];
+}
+
+- (void)loadMoreStories {
+	NSInteger albumId = self.storyAlbumId;
+	NSArray *held = albumId ? self.albumStories : self.stories;
+	// A short first page is the whole list.
+	if (!held.count || self.endedStoryList == held || held.count < (albumId ? 60 : 20))
+		return;
+	self.isLoadingMoreMedia = YES;
+	__weak typeof(self) weakSelf = self;
+	void (^append)(NSArray *) = ^(NSArray *more){
+		TGProfileViewController *me = weakSelf;
+		if (!me) return;
+		me.isLoadingMoreMedia = NO;
+		if (me.storyAlbumId != albumId || (albumId ? me.albumStories : me.stories) != held)
+			return;
+		NSArray *all = TGStoriesAppending(held, more);
+		if (all.count == held.count){
+			me.endedStoryList = held;
+			return;
+		}
+		if (albumId)
+			me.albumStories = all;
+		else
+			me.stories = all;
+		[me reloadTableDebounced];
+	};
+	if (albumId){
+		[[TGStoryStore shared] storiesInAlbum:(int32_t)albumId inChat:self.chatId offset:(NSInteger)held.count
+				limit:60 completion:^(NSArray *more, NSString *error){ append(more); }];
+		return;
+	}
+	// Pinned stories stand first whatever their age, so the last one, not the
+	// oldest, is where the page ended.
+	[[TGProfileStore shared] storiesForChat:self.chatId
+			after:[held.lastObject[@"storyId"] longLongValue] completion:append];
 }
 
 @end

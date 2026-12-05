@@ -50,10 +50,10 @@ static const int kSoftVideoMaxLongSide = 720;
 	if (self.softPlayer){
 		if (self.softPlayer.isPlaying){
 			[self.softPlayer pause];
-			[self.playButton setImage:[self playGlyph] forState:UIControlStateNormal];
+			[self showPlaying:NO];
 		} else {
 			[self.softPlayer play];
-			[self.playButton setImage:[self pauseGlyph] forState:UIControlStateNormal];
+			[self showPlaying:YES];
 		}
 		return;
 	}
@@ -62,15 +62,21 @@ static const int kSoftVideoMaxLongSide = 720;
 		// and a rate of zero is what paused means.
 		if (self.player.rate > TGPlaybackSpeedStopped){
 			[self.player pause];
-			[self.playButton setImage:[self playGlyph] forState:UIControlStateNormal];
+			[self showPlaying:NO];
 		} else {
 			[self.player play];
-			[self.playButton setImage:[self pauseGlyph] forState:UIControlStateNormal];
+			[self showPlaying:YES];
 		}
 		return;
 	}
 
 	NSDictionary *item = self.items[self.index];
+#if TG_DEV
+	if ([item[@"devPath"] length]){
+		[self startMovieAtPath:item[@"devPath"]];
+		return;
+	}
+#endif
 	NSNumber *fileId = [self fileIdForItem:item];
 	if (!fileId)
 		return;
@@ -128,7 +134,7 @@ static const int kSoftVideoMaxLongSide = 720;
 	[page addSubview:self.playerView];
 
 	self.moviePage = self.index;
-	[self.playButton setImage:[self pauseGlyph] forState:UIControlStateNormal];
+	[self showPlaying:YES];
 
 	[[NSNotificationCenter defaultCenter] addObserver:self
 			selector:@selector(movieFinished)
@@ -271,7 +277,7 @@ static const int kSoftVideoMaxLongSide = 720;
 
 	self.softPlayer = soft;
 	self.moviePage = self.index;
-	[self.playButton setImage:[self pauseGlyph] forState:UIControlStateNormal];
+	[self showPlaying:YES];
 
 	__weak typeof(self) weakSelf = self;
 	__weak TGSoftVideoPlayer *weakSoft = soft;
@@ -279,7 +285,7 @@ static const int kSoftVideoMaxLongSide = 720;
 		TGMediaViewer *me = weakSelf;
 		if (!me || me.softPlayer != weakSoft)
 			return;
-		[me.playButton setImage:[me playGlyph] forState:UIControlStateNormal];
+		[me showPlaying:NO];
 		me.scrubber.value = 0;
 	};
 	soft.failed = ^(NSError *error){
@@ -300,16 +306,40 @@ static const int kSoftVideoMaxLongSide = 720;
 			selector:@selector(movieTicked) userInfo:nil repeats:YES];
 }
 
+- (void)showPosition:(NSTimeInterval)at of:(NSTimeInterval)duration {
+	if (self.shownPlaying != [self moviePlaying])
+		[self showPlaying:!self.shownPlaying];
+	if (!self.scrubber.tracking)
+		self.scrubber.value = (float)(at / duration);
+	self.positionLabel.text = TGUIFormatCallDuration(at);
+	self.timeLabel.text = [@"-" stringByAppendingString:TGUIFormatCallDuration(duration - at)];
+}
+
+- (BOOL)moviePlaying {
+	return self.softPlayer ? self.softPlayer.isPlaying : self.player.rate > TGPlaybackSpeedStopped;
+}
+
+- (void)seekBy:(NSTimeInterval)seconds {
+	NSTimeInterval duration = [self movieDuration];
+	if (duration <= 0)
+		return;
+	NSTimeInterval at = MAX(0, MIN(duration, [self moviePosition] + seconds));
+	if (self.softPlayer)
+		[self.softPlayer seekToTime:at];
+	else
+		[self.player seekToTime:CMTimeMakeWithSeconds(at, NSEC_PER_SEC)
+				toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+	[self showPosition:at of:duration];
+	[self showPlaying:[self moviePlaying]];
+}
+
 - (void)movieTicked {
 	if (self.softPlayer){
 		NSTimeInterval duration = [self movieDuration];
 		if (duration <= 0)
 			return;
 		NSTimeInterval at = [self moviePosition];
-		if (!self.scrubber.tracking)
-			self.scrubber.value = (float)(at / duration);
-		self.timeLabel.text = [@"-" stringByAppendingString:
-				TGUIFormatCallDuration(duration - at)];
+		[self showPosition:at of:duration];
 		return;
 	}
 	if (self.player.currentItem.status == AVPlayerItemStatusFailed){
@@ -320,10 +350,7 @@ static const int kSoftVideoMaxLongSide = 720;
 	if (duration <= 0)
 		return;
 	NSTimeInterval at = [self moviePosition];
-	if (!self.scrubber.tracking)
-		self.scrubber.value = (float)(at / duration);
-	self.timeLabel.text = [@"-" stringByAppendingString:
-			TGUIFormatCallDuration(duration - at)];
+	[self showPosition:at of:duration];
 }
 
 /// Exact, which is the point of the change: MPMoviePlayerController seeks to
@@ -405,7 +432,7 @@ static const int kSoftVideoMaxLongSide = 720;
 		[self.player play];
 		return;
 	}
-	[self.playButton setImage:[self playGlyph] forState:UIControlStateNormal];
+	[self showPlaying:NO];
 	self.scrubber.value = 0;
 	[self.player seekToTime:kCMTimeZero];
 }
@@ -434,7 +461,7 @@ static const int kSoftVideoMaxLongSide = 720;
 	}
 	self.moviePage = NSNotFound;
 	self.movieLoops = NO;
-	[self.playButton setImage:[self playGlyph] forState:UIControlStateNormal];
+	[self showPlaying:NO];
 	self.scrubber.value = 0;
 }
 

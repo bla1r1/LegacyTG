@@ -81,10 +81,10 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 		return TGDoubled(TGMetricRow);
 	if (row[TGRowTitleLines]){
 		CGFloat width = tableView.bounds.size.width - TGMetricPadLarge -
-				TGMetricViewerBottomBar;
+				TGMetricRowAccessoryRoom;
 		if (width <= 0)
 			width = TGMetricScreenWidth - TGMetricPadLarge -
-					TGMetricViewerBottomBar;
+					TGMetricRowAccessoryRoom;
 		CGSize title = [TGLocalized(row[TGRowTitle] ?: @"")
 				sizeWithFont:TGFontBody()
 				constrainedToSize:CGSizeMake(width, CGFLOAT_MAX)
@@ -470,11 +470,43 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 	if ([detailColour isKindOfClass:UIColor.class])
 		self.detailTextLabel.textColor = detailColour;
 
+	NSString *tail = row[TGRowDetailAccentTail];
+	NSString *detailText = self.detailTextLabel.text;
+	if (tail.length && [detailText hasSuffix:tail]){
+		NSMutableAttributedString *painted = [[NSMutableAttributedString alloc]
+				initWithString:detailText attributes:@{
+					NSFontAttributeName : self.detailTextLabel.font,
+					NSForegroundColorAttributeName : self.detailTextLabel.textColor,
+				}];
+		[painted addAttribute:NSForegroundColorAttributeName value:[[TGTheme shared] accentColour]
+						range:NSMakeRange(detailText.length - tail.length, tail.length)];
+		self.detailTextLabel.attributedText = painted;
+	}
+
 	if ([row[TGRowCentred] boolValue]){
 		self.textLabel.textAlignment = NSTextAlignmentCenter;
 		self.detailTextLabel.text = nil;
 		self.accessoryView = nil;
 		self.accessoryType = UITableViewCellAccessoryNone;
+	}
+
+	UIImage *mark = row[TGRowTrailingImage];
+	if ([mark isKindOfClass:UIImage.class] && [row[TGRowOpens] boolValue] &&
+			self.accessoryView && !self.accessoryView.subviews.count){   // this runs twice a row
+		UIView *chevron = self.accessoryView;
+		self.accessoryView = nil;   // or the cell takes the chevron out of its new place
+		CGSize size = chevron.bounds.size;
+		CGFloat height = MAX(size.height, mark.size.height);
+		UIView *both = [[UIView alloc] initWithFrame:CGRectMake(0, 0,
+				mark.size.width + TGMetricPad + size.width, height)];
+		UIImageView *picture = [[UIImageView alloc] initWithImage:mark];
+		picture.frame = CGRectMake(0, TGCenteredOrigin(height, mark.size.height),
+				mark.size.width, mark.size.height);
+		chevron.frame = CGRectMake(both.bounds.size.width - size.width,
+				TGCenteredOrigin(height, size.height), size.width, size.height);
+		[both addSubview:picture];
+		[both addSubview:chevron];
+		self.accessoryView = both;
 	}
 
 	UIImage *accessoryImage = row[TGRowAccessoryImage];

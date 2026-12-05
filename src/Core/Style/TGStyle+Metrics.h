@@ -221,16 +221,30 @@ static const CGFloat TGMetricProfileAvatar      = 80.0f;
 
 #pragma mark - viewer and panel metrics
 
-static const CGFloat TGMetricViewerTopBar       = 54.0f;
-static const CGFloat TGMetricViewerBottomBar    = 62.0f;
-static const CGFloat TGMetricViewerTitleSide       = 70.0f;
-/// The Save button and a gap: a two-line caption must stop short of it.
-static const CGFloat TGMetricViewerCaptionMarginRight = 96.0f;
-static const CGFloat TGMetricViewerScrubberMarginRight = 104.0f;
-/// The author's round picture in the viewer's header, beside their name.
-static const CGFloat TGMetricViewerAvatarSide   = 28.0f;
-static const CGFloat TGMetricViewerHeaderGap    = 8.0f;
-static const CGFloat TGMetricViewerHeaderIcon   = 32.0f;
+/// What a wrapped row title leaves free on its right.
+static const CGFloat TGMetricRowAccessoryRoom   = 62.0f;
+
+/// The media viewer, as official lays it out: name and date in the middle of the
+/// top bar; caption, scrubber, album strip and buttons on one plate below.
+static const CGFloat TGMetricViewerTopBar       = 44.0f;
+static const CGFloat TGMetricViewerButtons      = 44.0f;
+static const CGFloat TGMetricViewerScrubber     = 34.0f;
+static const CGFloat TGMetricViewerClock        = 46.0f;
+static const CGFloat TGMetricViewerCaptionMax   = 80.0f;
+static const CGFloat TGMetricViewerSideButton   = 80.0f;
+static const CGFloat TGMetricViewerIcon         = 24.0f;
+static const CGFloat TGMetricViewerPlay         = 64.0f;
+static const CGFloat TGMetricViewerSeek         = 44.0f;
+static const CGFloat TGMetricViewerSeekGap      = 28.0f;
+static const CGFloat TGMetricViewerTrack        = 3.0f;
+static const CGFloat TGMetricViewerKnob         = 12.0f;
+/// iOS 6's knob has a rim and a shadow to show.
+static const CGFloat TGMetricViewerMetalKnob    = 18.0f;
+/// An album's strip: narrow slices, the open one widened.
+static const CGFloat TGMetricViewerThumbW       = 18.0f;
+static const CGFloat TGMetricViewerThumbOpenW   = 44.0f;
+static const CGFloat TGMetricViewerThumbH       = 30.0f;
+static const CGFloat TGMetricViewerThumbGap     = 2.0f;
 
 /// Search's scope row: All, Chats, Messages, Media, Links, Files, Music, Voice.
 static const CGFloat TGMetricSearchScopeRow     = 42.0f;
@@ -517,8 +531,16 @@ static inline CGFloat TGMetricBubbleTextWidthForTableWidth(CGFloat tableWidth) {
 static const CGFloat TGMetricBubbleTailHeight   = 13.0f;
 static const CGFloat TGMetricBubbleTailWidth    = 6.0f;
 static const CGFloat TGMetricChatAvatar         = 60.0f;
-static const CGFloat TGMetricFileDisc           = 37.0f;
-static const CGFloat TGMetricFileTile           = 71.0f;
+static const CGFloat TGMetricFileDisc           = 44.0f;
+static const CGFloat TGMetricFilePreview        = 74.0f;
+/// A file in a message has official's two shapes: the disc with the text
+/// beside it, or a larger picture when the file has a preview.
+static inline CGFloat TGFileRowHeight(BOOL hasPreview) {
+	return hasPreview ? TGMetricFilePreview : TGMetricFileDisc;
+}
+static inline CGFloat TGFileRowTextX(BOOL hasPreview) {
+	return TGFileRowHeight(hasPreview) + (hasPreview ? TGMetricPadMedium : TGMetricPad);
+}
 static const CGFloat TGMetricInputBarHeight     = 48.0f;
 /// The composer grows like official's input panel: one line keeps the old
 /// capsule height, each further line adds one body line, and it stops at
