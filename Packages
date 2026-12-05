@@ -20,7 +20,7 @@ SHA256: 0036f28fcbdb165d4f58968a237ca9fe7b6ed33fea25b9a5eb1fc141f6bf5a09
 
 Package: org.legacy.itg
 Name: LegacyTG
-Version: 2.1-7
+Version: 2.2-8
 Architecture: iphoneos-arm
 Section: Social
 Depends: firmware (>= 6.0)
@@ -29,7 +29,7 @@ Author: bla1r1
 Description: LegacyTG: Telegram for iOS 6.0-12.5.7 on old iPhones and iPads.
 Depiction: https://bla1r1.github.io/LegacyTG/depiction/org.legacy.itg/
 Icon: https://bla1r1.github.io/LegacyTG/CydiaIcon.png
-Filename: debs/org.legacy.itg_2.1-7_iphoneos-arm.deb
-Size: 38218846
-MD5sum: 7a32f40a0acd52c195aadcbc3d797afa
-SHA256: 7e31b3e22e2cfc411feca67a7511b9a2b46ace22b62805c84ca2b9224a322edc
+Filename: debs/org.legacy.itg_2.2-8_iphoneos-arm.deb
+Size: 41677260
+MD5sum: 1c27735a57cea40ae54041c1d17d8582
+SHA256: 058dcc1228d35ed8aefe456a96557e9ba6756f196df9d15a485a5d29b49133a9

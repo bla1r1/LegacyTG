@@ -165,7 +165,36 @@ summary { cursor: pointer; font-weight: 600; color: #0077b5; font-size: 14px; ma
   <div class="card">
     <h2>История изменений</h2>
     <!--changelog-->
-<h3>2.1 (7) - 2026-11-25</h3>
+<h3>2.2 (8) - 2026-12-05</h3>
+<ul>
+<li>Profile editing: name, bio, username, birthday and personal channel; a new avatar from a photo, a trimmed video or an emoji on a background; the profile photo pager and grid.</li>
+<li>Bot pages: the bot profile with its &quot;...&quot; menu, description limit and locked username; report flow, gift collections and Change Number.</li>
+<li>Profiles show emoji status, covers and gifts; deleted accounts are handled in chats and the chat list.</li>
+<li>The Emoji tab is one feed as in official Telegram: the standard emoji groups first, then your custom emoji packs, with pack icons at the end of the strip.</li>
+<li>Installed emoji and sticker packs in the avatar &quot;Use an Emoji&quot; picker and the emoji status picker.</li>
+<li>Favourite stickers, saved GIFs and status lists load again.</li>
+<li>Emoji on iOS 6 are drawn from the bundled colour font; stickers play faster (NEON Lottie, WebP decoded at display size).</li>
+<li>Sending photos and albums fixed; picked photos send at once, with a separate Timer button for view-once and self-destruct.</li>
+<li>Chat wallpapers from the server, blurred and dimmed in the dark theme; per-chat wallpapers.</li>
+<li>Inline bot buttons sit below the bubble; reply keyboards update live and follow the theme; request-poll, request-chat and request-users buttons.</li>
+<li>Mini apps (launcher, device access), business chat automation, contact import, story and gift features, group statistics and boosts, translation controls and text size.</li>
+<li>TDLib is called through a direct C bridge instead of JSON: no JSON parsing for updates and requests, less CPU and memory on armv7.</li>
+<li>The app refuses a TDLib library built for another bridge layout at start, instead of crashing on the first update.</li>
+<li>Settings shows the signed-in account immediately at launch.</li>
+<li>iOS 6: settings cards no longer stay dark after switching from the dark theme to the light one.</li>
+<li>Message detail and TDLib fields: channel posts and forwarded messages display <code>author_signature</code> even without view counts, <code>forward_count</code> and <code>forwardSource</code> attribution, <code>via_bot_user_id</code>, <code>linkPreview</code> media, and all fields in Message Info.</li>
+<li>Rich messages (<code>messageRichMessage</code>): formatted text entities (bold, italic, underline, strikethrough, code, spoiler, links, mentions), tables, embedded media blocks, and tappable article button rows.</li>
+<li>Timed messages and service actions: live timer countdown (<code>deleteAt</code>) in the message stamp, and interactive accept/set actions on <code>messageSuggestProfilePhoto</code>, <code>messageSuggestBirthdate</code>, and <code>messageSuggestedPost*</code> service messages.</li>
+<li>In-chat search filters: horizontal filter chips (<code>All</code>, <code>Photos</code>, <code>Videos</code>, <code>Files</code>, <code>Links</code>, <code>Music</code>, <code>Voice</code>, <code>Sender</code>, <code>Date</code>) and tap-to-jump to the exact message.</li>
+<li>Global search scopes and tokens: <code>Channels</code>, <code>Apps</code>, and <code>Posts</code> scopes alongside search tokens (<code>Archive</code>, <code>Folder</code>, <code>Peer</code>, <code>Date</code>).</li>
+<li>Forum topic forwarding: <code>TGForwardPicker</code> lets you pick a target topic (<code>topic_id</code>) when forwarding into a forum supergroup.</li>
+<li>Secret chat key verification: Encryption Key row added to secret chat profiles.</li>
+<li>Group administration: per-administrator rights editor with custom title (<code>setAdminRights</code>), <code>Administrators</code> and <code>Removed Users</code> lists, <code>Linked Channel</code> / <code>Discussion</code> row, scam/fake warning rows, invite-link details with QR code and revoked grouping, and join-request date/bio rows.</li>
+<li>Settings and privacy: added <code>Bio</code>, <code>Voice Messages</code>, <code>Finding by Phone Number</code>, and <code>Gifts</code> privacy rules; official wallpaper collection (<code>getBackgrounds</code>) merged into Chat Wallpaper; fixed <code>setAutoDownloadOverMobile</code> overwriting limits with 10 MB and <code>setChatAccentColour</code> clearing a group&#x27;s background custom emoji.</li>
+<li>Notifications and media: per-scope custom notification sound picker, <code>Names on Lock Screen</code> toggle, live/motion photo (<code>content.video</code>) metadata extraction, and throttled <code>AVAssetImageGenerator</code> scrub preview frames in the video viewer.</li>
+<li>Error mapping and dev gating: unified <code>TGErrorText</code> mapper translates raw TDLib error codes (<code>PHONE_CODE_INVALID</code>, <code>Bad Request: ...</code>) into user-facing sentences with <code>&quot;Telegram refused that.&quot;</code> fallback; diagnostic consoles (<code>File Tools</code>, <code>Active Notifications</code>, <code>TDLib State</code>, <code>Stars</code> console, call diagnostics) gated behind <code>TG_DEV</code>.</li>
+</ul>
+<details><summary>2.1 (7) - 2026-11-25</summary>
 <ul>
 <li>Quote selection: select a span of text inside a message bubble and reply quoting that fragment (<code>inputTextQuote</code>).</li>
 <li>Inline bots (<code>@bot query</code>): recent inline bot suggestions, richer result cards and action buttons.</li>
@@ -193,6 +222,7 @@ summary { cursor: pointer; font-weight: 600; color: #0077b5; font-size: 14px; ma
 <li>Link and parser safety: external URL allowlist (<code>http</code>, <code>https</code>, <code>tg</code>, <code>telegram</code>, <code>mailto</code>), timed pasteboard clear for sensitive values, and hardened parsers across core, calls (ICE/STUN/DTLS/SRTP), themes, Lottie and the video player.</li>
 <li>Fixes: chat pagination stays anchored during trimming, login code length and focused box border fixed, story viewer hides the status bar on iOS 6+.</li>
 </ul>
+</details>
 <details><summary>2.0 (6) - 2026-11-24</summary>
 <ul>
 <li>The local Telegram database is now encrypted. On the first launch of 2.0 an existing database is re-encrypted with a key kept in the keychain; chats, media and the login stay. After that, 1.5 and older cannot open it: going back to an older version means signing in again and downloading the chats anew.</li>
