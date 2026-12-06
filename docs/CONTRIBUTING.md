@@ -8,7 +8,7 @@ Done = matches the official client, with a row in [CHECKS.md](CHECKS.md) and, wh
 
 ## Tests
 
-`make -j8 -f tests/Makefile test` compiles real `src/` against stubs. Every fix ships with the regression test that failed before it; a silent re-fix needs the check row that would have caught it. UIKit lifecycle: record why next to the check and use `devrun.sh`.
+`./build.sh test` compiles real `src/` against stubs. Every fix ships with the regression test that failed before it; a silent re-fix needs the check row that would have caught it. UIKit lifecycle: record why next to the check and use `devrun.sh`.
 
 ## Style
 
@@ -16,7 +16,7 @@ Colours from `TGTheme+Colours`, sizes from `src/Core/Style/TGStyle.h`; screens a
 
 No mastodons: a source file over 1800 lines is split by responsibility. The main type stays in its feature folder; its parts go to a thematic subfolder (`Chat/Actions`, `Chat/Composer`, `Core/Client/Chats`, …). `scripts/lint_size.sh` fails on any file over the limit; there is no baseline.
 
-`scripts/split_source.py` does the mechanical part. It is a dry run unless `--apply` is passed, and it updates both Makefiles and docs line references:
+`scripts/split_source.py` does the mechanical part. It is a dry run unless `--apply` is passed, and it updates `scripts/sources.json` and docs line references:
 
 ```sh
 scripts/split_source.py plan src/Features/Business/TGBusinessViewController.m

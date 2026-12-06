@@ -37,6 +37,13 @@ FOUNDATION_EXPORT BOOL TGProfileOwnsFullInfo(NSDictionary *info, int64_t chatId,
 /// dial it.
 FOUNDATION_EXPORT BOOL TGProfilePhoneIsAnonymous(NSString *phone);
 
+/// CollectibleItemInfo.UsernameText: where and for how much a collectible
+/// username was bought, from getCollectibleItemInfo as TGStarsStore gives it.
+/// `amount` is in the currency's cents, `cryptocurrencyAmount` in nanotons.
+/// "durov" from "@durov", "t.me/durov" or "https://t.me/durov".
+FOUNDATION_EXPORT NSString *TGProfileBareUsername(NSString *value);
+FOUNDATION_EXPORT NSString *TGProfileCollectibleUsernameText(NSString *username, NSDictionary *info);
+
 /// The collectible a user or chat record wears as its emoji status, by the
 /// name getUpgradedGift takes; nil for an ordinary status.
 FOUNDATION_EXPORT NSString *TGProfileStatusGiftName(NSDictionary *record);

@@ -356,6 +356,8 @@ NSString *const TGRowBusy            = @"busy";
 NSString *const TGRowView             = @"hostedView";
 NSString *const TGRowCanMove          = @"canMove";
 NSString *const TGRowMove             = @"move";
+NSString *const TGRowSwipe            = @"swipe";
+NSString *const TGRowSwipeTitle       = @"swipeTitle";
 
 NSString *const TGKindField          = @"field";
 NSString *const TGKindMultilineField = @"multilinefield";

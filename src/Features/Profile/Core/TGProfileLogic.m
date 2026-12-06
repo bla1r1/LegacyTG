@@ -200,9 +200,39 @@ BOOL TGProfileOwnsFullInfo(NSDictionary *info, int64_t chatId, int64_t userId) {
 	return chatId == ([kind isEqualToString:@"supergroup"] ? -1000000000000LL - peer : -peer);
 }
 
+/// 12.5 stays 12.5 and 1000 stays 1000: official prints no trailing zeros.
+static NSString *TGProfileTrimmedAmount(double value) {
+	NSString *text = [NSString stringWithFormat:@"%.2f", value];
+	while ([text hasSuffix:@"0"])
+		text = [text substringToIndex:text.length - 1];
+	return [text hasSuffix:@"."] ? [text substringToIndex:text.length - 1] : text;
+}
+
 BOOL TGProfilePhoneIsAnonymous(NSString *phone) {
 	return [TGStripPhoneFormatting(phone) hasPrefix:@"+888"] ||
 			[TGStripPhoneFormatting(phone) hasPrefix:@"888"];
+}
+
+NSString *TGProfileBareUsername(NSString *value) {
+	NSString *bare = [value isKindOfClass:NSString.class] ? value : @"";
+	for (NSString *prefix in @[@"https://", @"http://", @"t.me/", @"@"])
+		if ([bare hasPrefix:prefix])
+			bare = [bare substringFromIndex:prefix.length];
+	return bare;
+}
+
+NSString *TGProfileCollectibleUsernameText(NSString *username, NSDictionary *info) {
+	NSString *name = [username hasPrefix:@"@"] ? username : [@"@" stringByAppendingString:username ?: @""];
+	NSString *date = TGAppDate([info[@"purchaseDate"] doubleValue], NSDateFormatterMediumStyle,
+			NSDateFormatterNoStyle) ?: @"";
+	NSString *crypto = [NSString stringWithFormat:@"~%@ %@",
+			TGProfileTrimmedAmount([info[@"cryptocurrencyAmount"] doubleValue] / 1e9),
+			[info[@"cryptocurrency"] length] ? info[@"cryptocurrency"] : @"TON"];
+	NSString *money = [NSString stringWithFormat:@"%@ %@",
+			TGProfileTrimmedAmount([info[@"amount"] doubleValue] / 100.0), info[@"currency"] ?: @""];
+	return TGLocalizedFormat(@"The username %1$@ was acquired on %2$@ on %3$@ for %4$@ (%5$@).",
+			name, TGLocalized(@"Fragment"), date, crypto,
+			[money stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]);
 }
 
 NSString *TGProfileStatusGiftName(NSDictionary *record) {

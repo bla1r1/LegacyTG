@@ -68,6 +68,8 @@
 #endif
 
 - (void)reloadRows;
+/// The row at that place when it carries a TGRowSwipe action, else nil.
+- (NSDictionary *)swipeRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)applyTheme;
 - (void)toast:(NSString *)text;
 

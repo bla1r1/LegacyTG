@@ -256,6 +256,24 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 
 #pragma mark - the group picker
 
+/// InviteUsersToBotError and OpenResolvedUrl's sentence for each refusal.
+NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger count) {
+	NSString *rpc = [message isKindOfClass:NSString.class] ? message : @"";
+	if ([rpc isEqualToString:@"BOT_INVITE_ALREADY_STARTED"])
+		return count == 1 ? TGLocalized(@"This user already has a chat with the bot.")
+				: TGLocalized(@"These users already have a chat with the bot.");
+	if ([rpc isEqualToString:@"USER_PRIVACY_RESTRICTED"])
+		return TGLocalized(@"Privacy settings of this user don't allow inviting them to bots.");
+	if ([rpc isEqualToString:@"BOT_INVITE_TOO_MANY"])
+		return TGLocalized(@"You can invite up to 10 users at a time.");
+	if ([@[@"BOT_INVALID", @"BOT_OWNER_REQUIRED", @"BOT_INVITE_NOT_OWNER", @"USER_BOT_INVALID"] containsObject:rpc])
+		return TGLocalized(@"Only the owner of the bot can invite users.");
+	if (code == 429 || [rpc isEqualToString:@"PEER_FLOOD"] || [rpc hasPrefix:@"FLOOD_WAIT_"] ||
+			[rpc hasPrefix:@"FLOOD_PREMIUM_WAIT_"])
+		return TGLocalized(@"Too many attempts. Please try again later.");
+	return TGLocalized(@"Unable to invite users. Please try again later.");
+}
+
 - (void)inviteUsers:(NSArray *)userIds
 			  toBot:(int64_t)botUserId
 		 completion:(void (^)(NSString *))completion {
@@ -269,9 +287,8 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 		if ([result[@"@type"] isEqualToString:@"ok"])
 			completion(nil);
 		else
-			completion([result[@"code"] integerValue] == 429
-					? TGLocalized(@"Too many attempts. Please try again later.")
-					: TGLocalized(@"Unable to invite users. Please try again later."));
+			completion(TGBotInviteErrorText([result[@"code"] integerValue], result[@"message"],
+					(NSInteger)userIds.count));
 	}];
 }
 

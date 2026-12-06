@@ -189,6 +189,10 @@
 					   completion:(void (^)(NSDictionary *features,
 											NSString *error))completion;
 
+/// getPremiumState as TDLib sends it: the state text and the plans
+/// (TGPremiumPlans reads them).
+- (void)premiumStateWithCompletion:(void (^)(NSDictionary *state, NSString *error))completion;
+
 /// Tells Telegram a Premium feature card was opened.
 - (void)viewPremiumFeature:(NSString *)featureType
 				completion:(void (^)(BOOL ok, NSString *error))completion;

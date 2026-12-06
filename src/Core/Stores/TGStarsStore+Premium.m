@@ -50,6 +50,17 @@
 	}];
 }
 
+- (void)premiumStateWithCompletion:(void (^)(NSDictionary *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getPremiumState"} completion:^(NSDictionary *result){
+		if (!completion)
+			return;
+		if (TGAuditFailed(result))
+			completion(nil, TGAuditError(result));
+		else
+			completion(result, nil);
+	}];
+}
+
 - (void)viewPremiumFeature:(NSString *)featureType
 				completion:(void (^)(BOOL, NSString *))completion {
 	featureType = [featureType stringByTrimmingCharactersInSet:

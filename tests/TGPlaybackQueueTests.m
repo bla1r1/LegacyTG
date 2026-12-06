@@ -30,10 +30,17 @@
 
 - (void)testProfileTabs_MembersAndPreviewsComeFirstPollsAfterMedia {
 	NSSet *extra = [NSSet setWithObjects:@"members", @"polls", nil];
-	NSArray *kinds = TGProfileTabKinds(NO, YES, NO, YES, NO, @"gifts", extra);
+	NSArray *kinds = TGProfileTabKinds(NO, YES, NO, YES, NO, nil, extra);
 	XCTAssertEqualObjects(kinds, (@[@"members", @"gifts", @"media", @"files", @"music", @"voice", @"links", @"gifs", @"polls"]));
 	XCTAssertEqualObjects(TGProfileTabKinds(NO, NO, NO, NO, NO, nil, [NSSet setWithObject:@"previews"])[0], @"previews");
 	XCTAssertEqual(TGProfileMediaTabs(kinds, nil).count, kinds.count);
+	// Official puts a group's stories before its members and lets the main
+	// tab go in front of both; members used to be forced first.
+	NSArray *group = TGProfileTabKinds(YES, YES, NO, NO, NO, @"gifts", extra);
+	XCTAssertEqualObjects([group subarrayWithRange:NSMakeRange(0, 3)], (@[@"gifts", @"stories", @"members"]));
+	NSSet *bot = [NSSet setWithObject:@"previews"];
+	XCTAssertEqualObjects([TGProfileTabKinds(YES, NO, NO, NO, NO, nil, bot) subarrayWithRange:NSMakeRange(0, 2)],
+			(@[@"previews", @"stories"]));
 	XCTAssertEqualObjects(TGProfileTabFilter(@"polls"), @"searchMessagesFilterPoll");
 	XCTAssertNil(TGProfileTabFilter(@"members"));
 }

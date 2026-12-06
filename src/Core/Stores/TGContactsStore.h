@@ -20,6 +20,10 @@ FOUNDATION_EXPORT NSString *TGFormatPhoneNumber(NSString *raw);
 /// Strips formatting characters from a phone number while keeping a leading +.
 FOUNDATION_EXPORT NSString *TGStripPhoneFormatting(NSString *formatted);
 
+/// Official's sentence for an inviteUsersToBot refusal: TDLib's error code and
+/// message (BOT_INVITE_ALREADY_STARTED, USER_PRIVACY_RESTRICTED, ...).
+FOUNDATION_EXPORT NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger count);
+
 @interface TGContactsStore : NSObject
 
 + (instancetype)shared;

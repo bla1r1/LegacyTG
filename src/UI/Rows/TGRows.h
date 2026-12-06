@@ -249,6 +249,8 @@ extern NSString *const TGRowBusy;             // NSNumber BOOL, a photo row whos
 extern NSString *const TGRowView;             // UIView a TGKindHost row holds
 extern NSString *const TGRowCanMove;          // NSNumber BOOL, table reordering
 extern NSString *const TGRowMove;             // void(^)(NSInteger from, NSInteger to)
+extern NSString *const TGRowSwipe;            // void(^)(void), the swipe's red button
+extern NSString *const TGRowSwipeTitle;       // NSString, that button's word (Delete)
 
 extern NSString *const TGKindField;
 extern NSString *const TGKindMultilineField;

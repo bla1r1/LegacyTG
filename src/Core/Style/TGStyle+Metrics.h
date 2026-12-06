@@ -70,7 +70,7 @@ static const CGFloat TGMetricPersonRow  = 56.0f;
 /// (official ItemListRecentSessionItem has three lines too).
 static const CGFloat TGMetricSessionRow = 72.0f;
 /// Settings profile row height.
-static const CGFloat TGMetricSettingsProfileRow = 168.0f;
+static const CGFloat TGMetricSettingsProfileRow = 196.0f;
 /// A Telegram Business feature row: a 29 pt icon tile, the feature name and
 /// its one-line description, as the official business presentation draws it.
 static const CGFloat TGMetricBusinessRow = 60.0f;
@@ -220,7 +220,14 @@ static const CGFloat TGMetricFolderTabRow       = 40.0f;
 /// The row a search field takes above the pane it filters (Files, Music, Links).
 static const CGFloat TGMetricSearchBarHeight    = TGMetricRow;
 static const CGFloat TGMetricActionTile         = 52.0f;
+/// A profile header button: equal widths across the row, 8 pt apart
+/// (PeerInfoHeaderNode's buttonSize and buttonSpacing).
+static const CGFloat TGMetricProfileButton      = 58.0f;
+static const CGFloat TGMetricProfileButtonGap   = 8.0f;
 static const CGFloat TGMetricProfileAvatar      = 80.0f;
+/// The picture at the top of a profile and of Settings (PeerInfoHeaderNode's
+/// avatarSize); edit screens keep the smaller one above their fields.
+static const CGFloat TGMetricProfileHeaderAvatar = 100.0f;
 
 #pragma mark - viewer and panel metrics
 

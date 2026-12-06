@@ -166,7 +166,6 @@
 - (void)openQRCode;
 - (void)openFAQ;
 - (void)openTelegramTips;
-- (void)showAccountChoices;
 - (void)toast:(NSString *)text;
 - (void)pushPlaceholder:(NSString *)featureName;
 - (void)openURL:(NSString *)url;

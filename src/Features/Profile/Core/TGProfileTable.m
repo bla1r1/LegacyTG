@@ -19,6 +19,7 @@
 #import "TGIcons.h"
 #import "TGPresent.h"
 #import "TGURLSafety.h"
+#import "TGStarsStore.h"
 #import <AVFoundation/AVFoundation.h>
 
 static CGFloat TGProfileDetailTextHeight(NSString *text, UIFont *font, CGFloat width) {
@@ -51,10 +52,11 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 	if (TGProfileKindIsFooter(kind))
 		return TGDoubled(TGMetricPadMedium) + ceilf(TGProfileDetailTextHeight(measured,
 				TGFontMeta(), TGProfileDetailTextWidth(row, width)));
-	CGFloat textHeight = TGProfileDetailTextHeight(measured, TGFontBody(),
-			TGProfileDetailTextWidth(row, width));
 	BOOL labelled = [row[TGRowLabelAbove] boolValue];
-	CGFloat labelHeight = labelled ? TGMetricLineCaption + TGMetricPadTiny : 0;
+	// TGRowCell draws a labelled value larger than a plain one.
+	CGFloat textHeight = TGProfileDetailTextHeight(measured, labelled ? TGFontInput() : TGFontBody(),
+			TGProfileDetailTextWidth(row, width));
+	CGFloat labelHeight = labelled ? TGMetricLineSubhead + TGMetricPadTiny : 0;
 	return MAX(TGMetricPersonRow, TGMetricPadSmall + labelHeight +
 			ceilf(textHeight) + TGMetricPadMedium);
 }
@@ -412,11 +414,48 @@ heightForHeaderInSection:(NSInteger)section {
 		[self runMoreAction:@"Send a Gift"];
 	} else if ([kind isEqualToString:@"about"]){
 		[self copyDetailValue:row[@"value"]];
+	} else if (([kind isEqualToString:@"username"] || [kind isEqualToString:@"invite"]) &&
+			[self.collectibleUsernames containsObject:TGProfileBareUsername(row[@"value"])]){
+		[self showCollectibleUsername:TGProfileBareUsername(row[@"value"])];
 	} else if ([kind isEqualToString:@"username"] ||
 			[kind isEqualToString:@"invite"] ||
 			[kind isEqualToString:@"birthday"]){
 		[self copyDetailValue:row[@"value"]];
 	}
+}
+
+/// CollectibleItemInfoScreen as a sheet: who owns the name, what it was
+/// bought for, Learn More (its Fragment page) and Copy Link.
+- (void)showCollectibleUsername:(NSString *)value {
+	NSString *bare = TGProfileBareUsername(value);
+	__weak typeof(self) weakSelf = self;
+	[[TGStarsStore shared] collectibleItemInfoForKind:@"username" value:bare
+			completion:^(NSDictionary *info, NSString *error){
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGProfileViewController *me = weakSelf;
+			if (!me)
+				return;
+			if (!info){
+				[me copyDetailValue:value];
+				return;
+			}
+			NSString *title = [NSString stringWithFormat:@"%@ %@",
+					TGLocalizedFormat(@"%@ is a collectible username that belongs to",
+							[@"@" stringByAppendingString:bare]), me.name ?: @""];
+			NSArray *choices = @[TGLocalized(@"Learn More"), TGLocalized(@"Copy Link")];
+			[TGAlertSheet showChoices:choices title:title
+					message:TGProfileCollectibleUsernameText(bare, info)
+					destructiveIndex:-1 inView:me.view onChoice:^(NSInteger index){
+				if (index == 0){
+					NSString *url = [info[@"url"] length] ? info[@"url"]
+							: [@"https://fragment.com/username/" stringByAppendingString:bare];
+					TGOpenSafeExternalURL([NSURL URLWithString:url]);
+				} else {
+					[weakSelf copyDetailValue:[@"https://t.me/" stringByAppendingString:bare]];
+				}
+			}];
+		});
+	}];
 }
 
 - (void)openDirectMessages {

@@ -39,6 +39,11 @@ static inline CGFloat TGScaledPointSize(CGFloat base) {
 
 UIFont *TGFontHero(void)          { return [UIFont systemFontOfSize:TGSizeHero]; }
 UIFont *TGFontTitle(void)         { return [UIFont boldSystemFontOfSize:TGSizeTitle]; }
+UIFont *TGFontProfileName(void) {
+	// iOS 6 has Helvetica Neue Medium; bold stands in where it is missing.
+	return [UIFont fontWithName:@"HelveticaNeue-Medium" size:TGSizeHero] ?: [UIFont boldSystemFontOfSize:TGSizeHero];
+}
+UIFont *TGFontProfileStatus(void) { return [UIFont systemFontOfSize:TGSizeHeader]; }
 UIFont *TGFontHeader(void)        { return [UIFont boldSystemFontOfSize:TGScaledPointSize(TGSizeHeader)]; }
 UIFont *TGFontInput(void)         { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeHeader)]; }
 UIFont *TGFontRow(void)           { return [UIFont systemFontOfSize:TGScaledPointSize(TGSizeRow)]; }

@@ -7,6 +7,7 @@
 #import "TGStarsStore.h"
 #import "TGStoryStore.h"
 #import "TGProfileTabs.h"
+#import "TGProfileAudioViewController.h"
 #import "TGProfileStore.h"
 #import "TGMessageStore.h"
 #import "TGSendStore.h"
@@ -50,10 +51,16 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 
 @implementation TGProfileViewController (Media)
 
+/// The Music tab marks the playing track; the player says when that changes.
+- (void)musicPlayerChanged {
+	if ([[self selectedMediaKind] isEqualToString:@"music"])
+		[self rebuildSections];
+}
+
 - (void)loadMedia {
 	[self waitForTabs:[TGProfileFilteredTabKinds() arrayByAddingObjectsFromArray:
-			self.userId ? @[@"stories", @"gifts", @"details"]
-					: @[@"stories", @"gifts", @"details", @"members"]]];
+			self.userId ? @[@"stories", @"gifts", @"details", @"similar"]
+					: @[@"stories", @"gifts", @"details", @"members", @"similar"]]];
 	[self fetchMediaForKind:@"stories"];
 	[self fetchMediaForKind:@"gifts"];
 	[self fetchAllMediaCounts];
@@ -725,8 +732,10 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			if (duration.length)
 				row[TGRowAccessory] = duration;
 			TGMusicPlayer *player = [TGMusicPlayer shared];
-			if (player.currentMessageId == [m[@"id"] longLongValue])
+			if (player.currentMessageId == [m[@"id"] longLongValue]){
 				row[TGRowTitleColour] = [[TGTheme shared] accentColour];
+				row[TGRowPictureImage] = TGProfileAudioArtwork(cover, player.playing);
+			}
 		} else if ([kind isEqualToString:@"links"]){
 			NSString *domain = [self linkDomainForMessage:m];
 			NSString *date = TGProfileShortDate(m[@"date"]);

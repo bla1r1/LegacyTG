@@ -3,11 +3,18 @@
 //
 #import "TGProfileTabs.h"
 
+/// PeerInfoData's order: bot previews, stories, members, gifts, the shared
+/// media kinds, common groups, the own archive; the main tab is moved first
+/// after all of them, members and previews included.
 NSArray *TGProfileTabKinds(BOOL hasStories, BOOL hasGifts, BOOL hasCommonGroups,
 		BOOL hasGifs, BOOL ownPublicProfile, NSString *mainKind, NSSet *extra) {
 	NSMutableArray *out = [NSMutableArray array];
+	if ([extra containsObject:@"previews"])
+		[out addObject:@"previews"];
 	if (hasStories || ownPublicProfile)
 		[out addObject:@"stories"];
+	if ([extra containsObject:@"members"])
+		[out addObject:@"members"];
 	if (hasGifts)
 		[out addObject:@"gifts"];
 	if (!ownPublicProfile)
@@ -27,9 +34,6 @@ NSArray *TGProfileTabKinds(BOOL hasStories, BOOL hasGifts, BOOL hasCommonGroups,
 		[out removeObject:chosen];
 		[out insertObject:chosen atIndex:0];
 	}
-	for (NSString *first in @[@"previews", @"members"])
-		if ([extra containsObject:first])
-			[out insertObject:first atIndex:0];
 	return out;
 }
 

@@ -180,11 +180,8 @@ NSString *TGAccountDefaultsKey(NSString *base) {
 	return out;
 }
 
-NSInteger TGAccountSlotLimit(NSArray *slots) {
-	for (NSDictionary *entry in slots)
-		if ([entry[@"premium"] boolValue])
-			return 4;
-	return 3;
+NSInteger TGAccountSlotLimit(void) {
+	return 4;
 }
 
 - (void)recordActiveAccountUnreadCount:(NSInteger)count {

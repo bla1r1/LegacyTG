@@ -7,6 +7,10 @@
 #import <UIKit/UIKit.h>
 #import "TGRowsViewController.h"
 
+/// A track's cover (or the note tile) with the play/pause disc over it;
+/// the profile's Music tab marks its current row with the same picture.
+UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing);
+
 @interface TGProfileAudioViewController : TGRowsViewController
 
 @property (nonatomic, assign) int64_t userId;

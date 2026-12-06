@@ -223,13 +223,13 @@
 	if (!peerId || self.isForum)
 		return;
 	UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:peerId
-														   side:TGMetricProfileAvatar];
+														   side:TGMetricProfileHeaderAvatar];
 	if (cached){
 		self.avatarImage = cached;
 		header.avatarImage = cached;
 		return;
 	}
-	[[TGPeerStore shared] loadAvatarForPeer:peerId side:TGMetricProfileAvatar
+	[[TGPeerStore shared] loadAvatarForPeer:peerId side:TGMetricProfileHeaderAvatar
 								 completion:^(UIImage *image){
 		if (!image || weakSelf.isForum)
 			return;

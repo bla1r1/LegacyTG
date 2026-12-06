@@ -17,6 +17,10 @@ static const CGFloat TGFontSizeMicro           = 11.0f;
 UIFont *TGFontHero(void);
 /// 22, bold. The name at the top of a profile, a total in storage.
 UIFont *TGFontTitle(void);
+/// 28, medium. The name over a profile and over Settings (PeerInfoHeaderNode).
+UIFont *TGFontProfileName(void);
+/// 17, regular. The status line under that name.
+UIFont *TGFontProfileStatus(void);
 /// 17, bold. A navigation header's name, a prominent button's label.
 UIFont *TGFontHeader(void);
 /// 17, regular. Something being typed into: a login field.

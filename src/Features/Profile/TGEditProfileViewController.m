@@ -287,7 +287,7 @@ typedef void (^TGEditRequest)(void (^completion)(BOOL ok, NSString *error));
 	[sections addObject:TGSection(nil, @"Add a bot to reply to messages on your behalf.", @[bot])];
 
 	[sections addObject:TGSection(nil,
-			@"You can add up to three accounts with different phone numbers.",
+			@"You can add up to four accounts with different phone numbers.",
 			@[TGTapRow(@"Add Another Account", nil, ^{
 		NSInteger slot = [TGAccountStore addAccount];
 		if (slot >= 0)

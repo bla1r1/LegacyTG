@@ -7,6 +7,7 @@
 #import "TGUsernameSettingsViewController.h"
 #import "TGQRCode.h"
 #import "TGAccountStore.h"
+#import "TGPremiumViewController.h"
 #import "TGChatListStore.h"
 #import "TGMessageStore.h"
 #import "TGProfileStore.h"
@@ -24,7 +25,6 @@
 /// whatever size the navigation bar asks for.
 
 #import "TGAccountQRViewController.h"
-#import "TGAccountsViewController.h"
 
 // TGSettingsAccountQRViewController alias for backwards compatibility
 @interface TGSettingsAccountQRViewController : TGAccountQRViewController
@@ -155,12 +155,6 @@
 }
 
 /// The account switcher: each account with its avatar and unread badge.
-- (void)showAccountChoices {
-	TGAccountsViewController *accounts = [[TGAccountsViewController alloc] init];
-	accounts.hidesBottomBarWhenPushed = YES;
-	[TGPresent openController:accounts from:self];
-}
-
 - (void)pickProfilePhoto {
 	__weak typeof(self) weakSelf = self;
 	[TGAvatarPicker pickFrom:self sourceView:nil onRemove:nil onPick:^(NSString *path, UIImage *still){
@@ -221,12 +215,9 @@
 }
 
 - (void)showPremiumState {
-	__weak typeof(self) weakSelf = self;
-	[[TGAccountStore shared] premiumStateWithCompletion:^(NSString *summary){
-		[TGAlertSheet showMessage:(summary.length ? summary
-						: @"Telegram Premium")
-							title:@"Telegram Premium" inView:weakSelf.view];
-	}];
+	TGPremiumViewController *premium = [[TGPremiumViewController alloc] initWithStyle:UITableViewStyleGrouped];
+	premium.hidesBottomBarWhenPushed = YES;
+	[self.navigationController pushViewController:premium animated:YES];
 }
 
 /// Their Two-Step Verification page, as a sheet: what the state is, and the

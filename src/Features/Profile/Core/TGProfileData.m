@@ -172,6 +172,8 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 				BOOL gained = !again.groupUsername.length && name.length > 0;
 				again.groupUsername = name;
 				again.groupActiveUsernames = active;
+				again.collectibleUsernames = [settings[@"collectible"] isKindOfClass:NSArray.class]
+						? settings[@"collectible"] : @[];
 				// The card was already built with the invite link; rebuild it
 				// once the public name makes the official t.me link possible.
 				if (gained && again.details.count)
@@ -262,9 +264,12 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			}
 
 			// Similar channels are the last media pane, not an info row.
-			if (me.isChannel){
+			if (!me.isChannel)
+				[me tabAnswered:@"similar"];
+			else {
 				[[TGProfileStore shared] similarChatsForChat:me.chatId completion:^(NSArray *chats, NSInteger total){
 					TGProfileViewController *again = weakSelf;
+					[again tabAnswered:@"similar"];
 					if (!again || !chats.count)
 						return;
 					again.similarChatIds = chats;
@@ -302,12 +307,15 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 			weakSelf.hasMainWebApp = [user[@"type"][@"has_main_web_app"] boolValue];
 			if (!weakSelf.similarChatIds)
 				[[TGProfileStore shared] similarBotsForBot:weakSelf.userId completion:^(NSArray *users){
+					[weakSelf tabAnswered:@"similar"];
 					if (!users.count)
 						return;
 					weakSelf.similarChatIds = users;
 					[weakSelf reloadTableDebounced];
 				}];
 		}
+		if (!weakSelf.isBot || weakSelf.similarChatIds)
+			[weakSelf tabAnswered:@"similar"];
 		weakSelf.isSupport = [user[@"is_support"] boolValue];
 		weakSelf.isDeletedUser = [user[@"type"][@"@type"] isEqualToString:@"userTypeDeleted"];
 		if (weakSelf.isDeletedUser)
@@ -327,6 +335,8 @@ static void TGApplyPeerEmojiStatusAndCover(TGProfileViewController *vc, NSDictio
 		} else {
 			weakSelf.activeUsernames = @[];
 		}
+		NSArray *collectible = user[@"usernames"][@"collectible_usernames"];
+		weakSelf.collectibleUsernames = [collectible isKindOfClass:NSArray.class] ? collectible : @[];
 		weakSelf.username = TGFirstUsername(user) ?: @"";
 		weakSelf.details = [weakSelf basicDetailsRows];
 		[weakSelf buildHeader];

@@ -82,29 +82,4 @@
 	}];
 }
 
-- (void)premiumStateWithCompletion:(void (^)(NSString *))completion {
-	[[TGClient shared] request:@{@"@type" : @"getPremiumState"} completion:^(NSDictionary *state){
-		NSDictionary *me = [TGClient shared].me;
-		if (![me[@"is_premium"] boolValue]){
-			if (completion) completion(nil);
-			return;
-		}
-		// The state carries what is active; a date is the useful part of it.
-		NSNumber *until = state[@"state"][@"expiration_date"] ?: state[@"expiration_date"];
-		if (!until.doubleValue){
-			if (completion) completion(@"Active");
-			return;
-		}
-		static NSDateFormatter *fmt = nil;
-		if (!fmt){
-			fmt = [[NSDateFormatter alloc] init];
-			[fmt setDateFormat:@"d MMM yyyy"];
-		}
-		if (completion)
-			completion([NSString stringWithFormat:@"Until %@", [fmt stringFromDate:
-					[NSDate dateWithTimeIntervalSince1970:until.doubleValue]]]);
-	}];
-}
-
-
 @end

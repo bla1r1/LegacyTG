@@ -505,9 +505,33 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
 	tap();
 }
 
+- (NSDictionary *)swipeRowAtIndexPath:(NSIndexPath *)indexPath {
+	if (indexPath.section >= (NSInteger)self.sections.count)
+		return nil;
+	NSArray *rows = self.sections[(NSUInteger)indexPath.section][@"rows"];
+	NSDictionary *row = indexPath.row < (NSInteger)rows.count ? rows[(NSUInteger)indexPath.row] : nil;
+	return row[TGRowSwipe] ? row : nil;
+}
+
 - (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath {
 	// UIKit draws no drag handle on a row it may not edit.
-	return [self tableView:tableView canMoveRowAtIndexPath:indexPath];
+	return [self swipeRowAtIndexPath:indexPath] != nil ||
+			[self tableView:tableView canMoveRowAtIndexPath:indexPath];
+}
+
+- (NSString *)tableView:(UITableView *)tableView
+		titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)indexPath {
+	NSString *title = [self swipeRowAtIndexPath:indexPath][TGRowSwipeTitle];
+	return title.length ? TGLocalized(title) : TGLocalized(@"Delete");
+}
+
+- (void)tableView:(UITableView *)tableView
+		commitEditingStyle:(UITableViewCellEditingStyle)editingStyle
+		 forRowAtIndexPath:(NSIndexPath *)indexPath {
+	void (^swipe)(void) = [self swipeRowAtIndexPath:indexPath][TGRowSwipe];
+	[tableView setEditing:NO animated:YES];
+	if (editingStyle == UITableViewCellEditingStyleDelete && swipe)
+		swipe();
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView

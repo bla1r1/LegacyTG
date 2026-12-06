@@ -18,7 +18,7 @@ static NSString *const TGAccountSlotsKey = @"TGAccountSlots";
 /// The defaults key the active slot is stored under. Absent reads as 0, which
 /// is the pre-accounts session an existing install already has.
 static NSString *const TGActiveAccountSlotKey = @"TGActiveAccountSlot";
-/// The highest slot count: four, with Premium. TGAccountSlotLimit is the
+/// The highest slot count: four. TGAccountSlotLimit is the
 /// ceiling for the accounts actually signed in.
 static const NSInteger TGAccountSlotMax = 4;
 /// The slot the switcher asked to log out of. Only the active slot runs
@@ -65,7 +65,7 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 }
 
 + (NSInteger)accountSlotLimit {
-	return TGAccountSlotLimit([TGClient accountSlots]);
+	return TGAccountSlotLimit();
 }
 
 + (NSInteger)addAccount {
@@ -76,7 +76,7 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 	// has named it yet: an install that signed out of slot 0 keeps an empty
 	// list, and the next free slot must never be the one TDLib already uses.
 	BOOL used[TGAccountSlotMax] = { NO };
-	NSInteger limit = TGAccountSlotLimit(existing);
+	NSInteger limit = TGAccountSlotLimit();
 	if (active >= 0 && active < TGAccountSlotMax)
 		used[active] = YES;
 	BOOL activeListed = NO;

@@ -21,6 +21,7 @@
 #import "TGDevEnvironmentViewController.h"
 #import "TGDevBotConsoleViewController.h"
 #import "TGStarsGiftsViewController.h"
+#import "TGStarsViewController.h"
 #import "TGDevTestHarnessViewController.h"
 #import "TGAffiliateProgramsViewController.h"
 #import "TGSupportInfoViewController.h"
@@ -32,6 +33,7 @@
 #import "TGBackgroundsViewController.h"
 #import "TGProfileAppearanceViewController.h"
 #import "TGAccountStore.h"
+#import "TGAccountsViewController.h"
 #import "TGProfileStore.h"
 #import "TGSessionsStore.h"
 #import "TGSettingsPageModels.h"
@@ -145,11 +147,11 @@ static BOOL TGNotificationsWarning(void) {
 		})];
 		[sections addObject:TGSection(nil, nil, accountRows)];
 	} else {
-		// One row opens the account sheet, as before the parity pass: the
-		// inline list of accounts read worse on the device.
-		[accountRows addObject:TGIconRow(@"Switch Account", @"switchAccount", TGIconTileAzure(), ^{
-			[weakSelf showAccountChoices];
-		})];
+		// Official lists the other accounts here, then Add Account; with one
+		// account there is no section and Edit Profile offers another.
+		if ([TGAccountStore accountSlots].count > 1)
+			[sections addObject:TGSection(nil, nil, [TGAccountsViewController
+					accountRowsWithActive:NO host:self done:^{ [weakSelf rebuild]; }])];
 		[accountRows addObject:TGIconOpenRow(@"My Profile", @"contacts", TGIconTileSky(), ^{
 			[weakSelf openMyProfile];
 		})];
@@ -226,14 +228,12 @@ static BOOL TGNotificationsWarning(void) {
 		TGIconRow(TGLocalized(@"Telegram Premium"), @"star", TGIconTilePurple(), ^{
 			[weakSelf showPremiumState];
 		}),
-#if TG_DEV
 		TGIconTapOpenRow(TGLocalized(@"Telegram Stars"), [NSString stringWithFormat:@"%lld",
 				(long long)[TGAccountStore shared].ownedStarCount], @"star", TGIconTileGold(), ^{
-			TGStarsGiftsViewController *stars = [[TGStarsGiftsViewController alloc] init];
+			TGStarsViewController *stars = [[TGStarsViewController alloc] initWithStyle:UITableViewStyleGrouped];
 			stars.hidesBottomBarWhenPushed = YES;
 			[weakSelf.navigationController pushViewController:stars animated:YES];
 		}),
-#endif
 		[weakSelf tier2BusinessRow],
 	])];
 	[sections addObject:TGSection(nil, nil, @[

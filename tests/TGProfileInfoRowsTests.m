@@ -6,6 +6,7 @@
 // are the rules the table reads, so a reload cannot reorder them.
 #import "TGTestRunner.h"
 #import "TGProfileLogic.h"
+#import "TGPremiumOptions.h"
 #import "TGRows.h"
 
 @interface TGProfileInfoRowsTests : XCTestCase @end
@@ -243,6 +244,40 @@ static NSDictionary *RowOfKind(NSArray *rows, NSString *kind) {
 	XCTAssertEqualObjects(row[@"label"], @"anonymous number");
 	XCTAssertTrue([row[@"value"] hasPrefix:@"+888 "], @"%@", row[@"value"]);
 	XCTAssertFalse(TGProfilePhoneIsAnonymous(@"+79991234567"));
+}
+
+// Settings > Telegram Premium was one alert with a date; the page lists the
+// plans and buys one through its bot link.
+- (void)testPremiumPlans_ReadThePriceAndTheBotLink {
+	NSDictionary *state = @{@"payment_options" : @[
+		@{@"is_current" : @NO, @"payment_option" : @{@"currency" : @"USD", @"amount" : @3999,
+			@"discount_percentage" : @40, @"month_count" : @12,
+			@"payment_link" : @{@"@type" : @"internalLinkTypeBotStart",
+					@"bot_username" : @"PremiumBot", @"start_parameter" : @"year"}}},
+		@{@"payment_option" : @{@"currency" : @"USD", @"amount" : @0, @"month_count" : @1}},
+	]};
+	NSArray *plans = TGPremiumPlans(state);
+	XCTAssertEqual(plans.count, 1u, @"a free plan is no plan");
+	XCTAssertEqualObjects(plans[0][@"title"], @"Annual");
+	XCTAssertEqualObjects(plans[0][@"price"], @"USD 39.99");
+	XCTAssertEqualObjects(plans[0][@"perMonth"], @"USD 3.33/month");
+	XCTAssertEqualObjects(plans[0][@"botUsername"], @"PremiumBot");
+	XCTAssertEqualObjects(plans[0][@"startParameter"], @"year");
+	XCTAssertEqualObjects(TGPremiumFeatureTitle(@"voiceRecognition"), @"Voice-to-Text Conversion");
+	XCTAssertNil(TGPremiumFeatureTitle(@"chatBoost"));
+	XCTAssertEqual(TGPremiumPlans(nil).count, 0u);
+}
+
+// A collectible name's tap only copied it; official tells where and for how
+// much it was bought.
+- (void)testCollectibleUsername_SaysWhereAndForHowMuch {
+	NSString *text = TGProfileCollectibleUsernameText(@"durov", @{@"purchaseDate" : @1700000000,
+			@"currency" : @"USD", @"amount" : @1250050, @"cryptocurrency" : @"TON",
+			@"cryptocurrencyAmount" : @(5000LL * 1000000000LL)});
+	XCTAssertTrue([text hasPrefix:@"The username @durov was acquired on Fragment on "], @"%@", text);
+	XCTAssertTrue([text hasSuffix:@" for ~5000 TON (12500.5 USD)."], @"%@", text);
+	XCTAssertEqualObjects(TGProfileBareUsername(@"https://t.me/durov"), @"durov");
+	XCTAssertEqualObjects(TGProfileBareUsername(@"@durov"), @"durov");
 }
 
 // Every supergroup's update re-read whatever channel was open, about once a

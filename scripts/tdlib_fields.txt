@@ -105,12 +105,9 @@ skip  -         oauthLinkInfo.ton_proof_payload  TON Connect and app OAuth are n
 skip  -         oauthLinkInfo.verified_app_name  TON Connect and app OAuth are not offered
 skip  -         photoSize.progressive_sizes  progressive JPEG sizes; the whole file is decoded
 skip  -         pollMediaVideo.storyboards  scrubbing storyboards are not drawn
-skip  -         premiumPaymentOption.discount_percentage  Premium is bought outside this client
 skip  -         premiumState.business_animations  Premium is bought outside this client
-skip  -         premiumState.payment_options  Premium is bought outside this client
 skip  -         premiumStatePaymentOption.is_upgrade  Premium is bought outside this client
 skip  -         premiumStatePaymentOption.last_transaction_id  Premium is bought outside this client
-skip  -         premiumStatePaymentOption.payment_option  Premium is bought outside this client
 skip  -         pushMessageContentChatAddMembers.is_returned  push payloads; notifications are built from messages
 skip  -         pushMessageContentChatAddMembers.member_name  push payloads; notifications are built from messages
 skip  -         pushMessageContentChatDeleteMember.is_left  push payloads; notifications are built from messages

@@ -552,6 +552,16 @@ static NSDictionary *plainT3(NSDictionary *dictionary) {
 	[[TGContactsStore shared] inviteUsers:@[@7] toBot:123 completion:^(NSString *error){ said = error; }];
 	answerT3(c, plainT3(@{@"@type" : @"error", @"code" : @429, @"message" : @"Too Many Requests"}));
 	XCTAssertEqualObjects(said, @"Too many attempts. Please try again later.");
+	// Every refusal read "Unable to invite users"; official names the reason.
+	[[TGContactsStore shared] inviteUsers:@[@7] toBot:123 completion:^(NSString *error){ said = error; }];
+	answerT3(c, plainT3(@{@"@type" : @"error", @"code" : @400, @"message" : @"BOT_INVITE_ALREADY_STARTED"}));
+	XCTAssertEqualObjects(said, @"This user already has a chat with the bot.");
+	XCTAssertEqualObjects(TGBotInviteErrorText(400, @"USER_PRIVACY_RESTRICTED", 2),
+			@"Privacy settings of this user don't allow inviting them to bots.");
+	XCTAssertEqualObjects(TGBotInviteErrorText(403, @"BOT_INVITE_NOT_OWNER", 1),
+			@"Only the owner of the bot can invite users.");
+	XCTAssertEqualObjects(TGBotInviteErrorText(400, @"BOT_INVITE_ALREADY_STARTED", 3),
+			@"These users already have a chat with the bot.");
 }
 
 - (void)testBotMessaging_CanAndAllow {

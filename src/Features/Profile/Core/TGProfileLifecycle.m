@@ -69,6 +69,8 @@
 			name:TGChatMembersChangedNotification object:nil];
 	[nc addObserver:self selector:@selector(profilePhotosChanged)
 			name:TGProfilePhotosChangedNotification object:nil];
+	[nc addObserver:self selector:@selector(musicPlayerChanged)
+			name:TGMusicPlayerChangedNotification object:nil];
 
 	[self buildHeader];
 	[self rebuildSections];
@@ -196,7 +198,7 @@
 - (void)applyAvatarImageAtPath:(NSString *)path {
 	if (!path.length)
 		return;
-	CGFloat side = TGMetricProfileAvatar;
+	CGFloat side = TGMetricProfileHeaderAvatar;
 	CGFloat scale = [UIScreen mainScreen].scale;
 	CGFloat radius = [TGProfileHeaderView avatarRadiusForSide:side forum:self.isForum];
 	__weak typeof(self) weakSelf = self;

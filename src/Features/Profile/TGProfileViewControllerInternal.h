@@ -281,6 +281,8 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 /// rebuild the card without a second getUser.
 @property (nonatomic, copy) NSString *username;
 @property (nonatomic, copy) NSArray *activeUsernames;
+/// The names among them bought on Fragment; a tap on one tells its sale.
+@property (nonatomic, copy) NSArray *collectibleUsernames;
 @property (nonatomic, copy) NSString *businessLocation;
 @property (nonatomic, strong) NSDictionary *businessInfo;
 /// The voice/round note playing from the Voice tab, and which message id.
@@ -309,6 +311,7 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 - (void)avatarTapped;
 - (void)openAvatarPhotos;
 - (void)profilePhotosChanged;
+- (void)musicPlayerChanged;
 
 /// The description the group profile's details section reads.
 @property (nonatomic, copy) NSString *chatDescription;

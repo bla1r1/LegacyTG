@@ -20,7 +20,7 @@ static const NSInteger kProfileAudioPage = 100;
 /// The shared peer row draws a circular picture; the track still needs its
 /// cover and its play/pause disc, so the two are composed before the row gets
 /// them. No cover keeps the old music-note tile.
-static UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
+UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 	CGFloat side = TGMetricTrackArt;
 	UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, 0);
 	CGRect rect = CGRectMake(0, 0, side, side);

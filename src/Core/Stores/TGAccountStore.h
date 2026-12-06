@@ -146,7 +146,6 @@ FOUNDATION_EXPORT NSString *TGAccountStoreDefaultsKey(NSString *base);
 	- (void)isUserBlocked:(int64_t)userId completion:(void (^)(BOOL blocked))completion;
 	- (void)giftsForUser:(int64_t)userId completion:(void (^)(NSArray *gifts))completion;
 	- (void)giftsForOwner:(NSDictionary *)ownerId offset:(NSString *)offset completion:(void (^)(NSArray *gifts, NSString *nextOffset, NSInteger totalCount))completion;
-	- (void)premiumStateWithCompletion:(void (^)(NSString *summary))completion;
 @end
 
 

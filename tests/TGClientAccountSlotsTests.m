@@ -207,10 +207,10 @@ static TGClient *SlotsClient(void) {
 	XCTAssertTrue(has1);
 }
 
-- (void)testAddAccount_ReturnsMinusOneWhenAllThreeAreTaken {
+- (void)testAddAccount_ReturnsMinusOneWhenAllFourAreTaken {
 	[[NSUserDefaults standardUserDefaults] setInteger:0 forKey:@"TGActiveAccountSlot"];
 	[[NSUserDefaults standardUserDefaults] setObject:@[
-		@{@"slot" : @0}, @{@"slot" : @1}, @{@"slot" : @2},
+		@{@"slot" : @0}, @{@"slot" : @1}, @{@"slot" : @2}, @{@"slot" : @3},
 	] forKey:@"TGAccountSlots"];
 	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)-1);
 }
@@ -342,21 +342,15 @@ static TGClient *SlotsClient(void) {
 
 // ─── switcher: avatar, Premium, unread, limit, log out ──────────────────────
 
-/// Official allows a fourth account once one of them has Premium; we stopped
-/// at three for everyone.
-- (void)testSlotLimit_FourWithPremium {
+/// Official allows a fourth account only with Premium, a check Telegram's
+/// server does not make; the fourth slot is everyone's.
+- (void)testSlotLimit_FourWithoutPremium {
 	[[NSUserDefaults standardUserDefaults] setInteger:0 forKey:@"TGActiveAccountSlot"];
 	[[NSUserDefaults standardUserDefaults] setObject:@[
 		@{@"slot" : @0}, @{@"slot" : @1}, @{@"slot" : @2},
 	] forKey:@"TGAccountSlots"];
-	XCTAssertEqual([TGAccountStore accountSlotLimit], (NSInteger)3);
-	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)-1);
 	XCTAssertEqualObjects(TGAccountRowTitles([TGAccountStore accountSlots], 3),
 			(@[@"Account", @"Account", @"Account"]));
-
-	[[NSUserDefaults standardUserDefaults] setObject:@[
-		@{@"slot" : @0, @"premium" : @YES}, @{@"slot" : @1}, @{@"slot" : @2},
-	] forKey:@"TGAccountSlots"];
 	XCTAssertEqual([TGAccountStore accountSlotLimit], (NSInteger)4);
 	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)3);
 	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)-1);

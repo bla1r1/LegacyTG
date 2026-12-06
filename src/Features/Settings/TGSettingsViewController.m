@@ -320,6 +320,8 @@
 /// Folders drag, so they keep none; the folder's own sheet deletes.
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView
 		   editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath {
+	if ([self swipeRowAtIndexPath:indexPath])
+		return UITableViewCellEditingStyleDelete;
 	if (self.page == TGSettingsPageBlocked || self.page == TGSettingsPageProxy)
 		return UITableViewCellEditingStyleDelete;
 	return UITableViewCellEditingStyleNone;
@@ -329,6 +331,8 @@
 /// base class owns them and sends each page to its category's helper.
 - (BOOL)tableView:(UITableView *)tableView
 		canEditRowAtIndexPath:(NSIndexPath *)indexPath {
+	if ([self swipeRowAtIndexPath:indexPath])
+		return YES;
 	if (self.page == TGSettingsPageBlocked)
 		return [self canEditBlockedRowAtIndexPath:indexPath];
 	if (self.page == TGSettingsPageProxy)
@@ -342,7 +346,9 @@
 - (void)tableView:(UITableView *)tableView
 		commitEditingStyle:(UITableViewCellEditingStyle)editingStyle
 		 forRowAtIndexPath:(NSIndexPath *)indexPath {
-	if (self.page == TGSettingsPageBlocked)
+	if ([self swipeRowAtIndexPath:indexPath])
+		[super tableView:tableView commitEditingStyle:editingStyle forRowAtIndexPath:indexPath];
+	else if (self.page == TGSettingsPageBlocked)
 		[self commitBlockedEditingStyle:editingStyle
 					  forRowAtIndexPath:indexPath
 							inTableView:tableView];
@@ -382,12 +388,12 @@
 	// once and keeps the rounded picture; this header used its own copy and
 	// came up as the initials plate after the move to the shared row.
 	UIImage *avatar = uid ? [[TGPeerStore shared] cachedAvatarForPeer:uid
-			side:TGMetricProfileAvatar] : nil;
+			side:TGMetricProfileHeaderAvatar] : nil;
 	void (^loader)(UIImageView *) = nil;
 	if (uid && !avatar){
 		loader = ^(UIImageView *view){
 			__weak UIImageView *weakView = view;
-			[[TGPeerStore shared] loadAvatarForPeer:uid side:TGMetricProfileAvatar
+			[[TGPeerStore shared] loadAvatarForPeer:uid side:TGMetricProfileHeaderAvatar
 					completion:^(UIImage *image){
 				if (image && weakView)
 					weakView.image = image;

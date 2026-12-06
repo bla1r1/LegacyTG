@@ -17,7 +17,7 @@ static inline NSString *TGAccountSlotTitle(NSDictionary *slot) {
 }
 
 /// Every row title in list order, Add Account last while `limit` allows one
-/// more (three accounts, four with Premium).
+/// more (four accounts).
 static inline NSArray *TGAccountRowTitles(NSArray *slots, NSInteger limit) {
 	NSMutableArray *titles = [NSMutableArray array];
 	for (NSDictionary *slot in slots)
@@ -31,6 +31,15 @@ static inline NSArray *TGAccountRowTitles(NSArray *slots, NSInteger limit) {
 #import "TGRowsViewController.h"
 
 @interface TGAccountsViewController : TGRowsViewController
+
+/// The account rows as official's Settings lists them (PeerInfoSettingsItems):
+/// avatar, name, Premium star, unread badge; a tap switches, a swipe logs out
+/// after the Log out? question asked in `host`, Add Account last while there
+/// is room. `withActive` adds the running account, ticked. `done` runs after
+/// a switch, an added slot or a log out.
++ (NSArray *)accountRowsWithActive:(BOOL)withActive host:(UIViewController *)host
+							  done:(void (^)(void))done;
+
 @end
 #endif
 

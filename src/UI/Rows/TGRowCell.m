@@ -441,9 +441,10 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 
 	if ([row[TGRowLabelAbove] boolValue]){
 		TGTheme *theme = [TGTheme shared];
-		self.textLabel.font = TGFontMeta();
+		// PeerInfoScreenLabeledValueItem: a 14 pt label over a 17 pt value.
+		self.textLabel.font = TGFontSubhead();
 		self.textLabel.textColor = [theme secondaryTextColour];
-		self.detailTextLabel.font = TGFontBody();
+		self.detailTextLabel.font = TGFontInput();
 		self.detailTextLabel.textColor = [row[TGRowDetailAccent] boolValue]
 				? [theme accentColour] : [theme primaryTextColour];
 	}

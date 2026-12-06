@@ -39,9 +39,11 @@ FOUNDATION_EXPORT NSString *TGAccountResolvedDatabaseDirectory(NSInteger slot);
 /// power saving, language) do not go through here.
 FOUNDATION_EXPORT NSString *TGAccountDefaultsKey(NSString *base);
 
-/// How many accounts the list may hold: three, four once any of them has
-/// Premium (official maximumNumberOfAccounts / maximumPremiumNumberOfAccounts).
-FOUNDATION_EXPORT NSInteger TGAccountSlotLimit(NSArray *slots);
+/// How many accounts the list may hold: four for everyone. Official stops a
+/// free account at three (maximumNumberOfAccounts), but only in the client;
+/// Telegram does not check it, and a limit only a client keeps is not kept
+/// here (CLAUDE.md, Premium).
+FOUNDATION_EXPORT NSInteger TGAccountSlotLimit(void);
 
 @interface TGClient (Accounts)
 

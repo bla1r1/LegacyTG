@@ -50,9 +50,8 @@ static const CGFloat kHeaderStoryRingOut = TGMetricPadSmall + TGMetricBorderThic
 static const CGFloat kHeaderNameTop = TGMetricPad;
 static const CGFloat kHeaderTextInset = TGMetricPadMedium;
 static const CGFloat kHeaderNameBadge = TGMetricLineCaption;
-static const CGFloat kHeaderTileGap = 6.0f;
+static const CGFloat kHeaderTileGap = TGMetricProfileButtonGap;
 static const CGFloat kHeaderTileMargin = TGMetricPadMedium;
-static const CGFloat kHeaderTileMaxWidth = 96.0f;
 static const CGFloat kHeaderMusicInset = TGMetricPadMedium;
 static const CGFloat kHeaderMusicTitleTop = TGMetricPadSmall;
 static const CGFloat kHeaderMusicArtistTop = TGMetricPadSmall +
@@ -103,24 +102,24 @@ static CGFloat TGHeaderNameRoom(CGFloat width, NSDictionary *model) {
 }
 
 static NSArray *TGHeaderNameLines(CGFloat width, NSDictionary *model) {
-	UIFont *font = TGFontTitle();
+	UIFont *font = TGFontProfileName();
 	return TGWrappedLines(model[TGProfileHeaderName] ?: @"", TGHeaderNameRoom(width, model),
 			^CGFloat(NSString *text){ return [text sizeWithFont:font].width; });
 }
 
 static TGHeaderPlaces TGHeaderPlacesFor(CGFloat width, NSDictionary *model) {
 	TGHeaderPlaces places;
-	places.nameHeight = TGMetricLineTitle * TGHeaderNameLines(width, model).count;
+	places.nameHeight = TGMetricLineHero * TGHeaderNameLines(width, model).count;
 	if (model[TGProfileHeaderPhotoPager]){
 		// The photo takes the top; the name and status lie on its lower edge.
 		CGFloat bottom = [TGProfilePhotoPager heightForWidth:width];
-		places.statusY = bottom - TGMetricPad - TGMetricLineBody;
+		places.statusY = bottom - TGMetricPad - TGMetricLineHeader;
 		places.nameY = places.statusY - places.nameHeight;
 		places.actionsY = bottom + TGMetricPadMedium;
 	} else {
-		places.nameY = kHeaderAvatarTop + TGMetricProfileAvatar + kHeaderNameTop;
+		places.nameY = kHeaderAvatarTop + TGMetricProfileHeaderAvatar + kHeaderNameTop;
 		places.statusY = places.nameY + places.nameHeight;
-		places.actionsY = places.statusY + TGMetricLineBody + TGMetricPadMedium;
+		places.actionsY = places.statusY + TGMetricLineHeader + TGMetricPadMedium;
 	}
 	return places;
 }
@@ -272,7 +271,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 + (CGFloat)heightForWidth:(CGFloat)width model:(NSDictionary *)model {
 	NSArray *actions = model[TGProfileHeaderActions];
 	CGFloat height = TGHeaderPlacesFor(width, model).actionsY +
-			(actions.count ? TGMetricActionTile : 0) + TGMetricPadMedium;
+			(actions.count ? TGMetricProfileButton : 0) + TGMetricPadMedium;
 	NSDictionary *music = model[TGProfileHeaderMusic];
 	if ([music isKindOfClass:NSDictionary.class])
 		height += kHeaderMusicHeight + TGMetricPad;
@@ -292,7 +291,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 		[view removeFromSuperview];
 
 	CGFloat width = self.bounds.size.width;
-	CGFloat side = TGMetricProfileAvatar;
+	CGFloat side = TGMetricProfileHeaderAvatar;
 	TGTheme *theme = [TGTheme shared];
 	TGHeaderPlaces places = TGHeaderPlacesFor(width, model);
 	UIView *pager = model[TGProfileHeaderPhotoPager];
@@ -417,7 +416,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 					width - TGDoubled(kHeaderTextInset), places.nameHeight)];
 	_nameLabel.numberOfLines = 0;
 	_nameLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-	_nameLabel.font = TGFontTitle();
+	_nameLabel.font = TGFontProfileName();
 	_nameLabel.textAlignment = NSTextAlignmentCenter;
 	_nameLabel.backgroundColor = [UIColor clearColor];
 	_nameLabel.textColor = nameColour;
@@ -426,12 +425,12 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 		_nameLabel.text = name;
 	} else {
 		_nameLabel.attributedText = TGNameWithStatus(name,
-				[model[TGProfileHeaderEmojiStatusId] longLongValue], TGFontTitle(),
+				[model[TGProfileHeaderEmojiStatusId] longLongValue], TGFontProfileName(),
 				nameColour);
 	}
 	[self addSubview:_nameLabel];
 
-	CGFloat measuredNameW = [lines.lastObject sizeWithFont:TGFontTitle()].width;
+	CGFloat measuredNameW = [lines.lastObject sizeWithFont:TGFontProfileName()].width;
 	NSUInteger lastStart = name.length - [lines.lastObject length];
 	if (_nameLabel.attributedText.length > lastStart &&
 			[_nameLabel.attributedText respondsToSelector:
@@ -439,7 +438,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 		NSAttributedString *last = [_nameLabel.attributedText attributedSubstringFromRange:
 				NSMakeRange(lastStart, _nameLabel.attributedText.length - lastStart)];
 		CGRect r = [last boundingRectWithSize:
-				CGSizeMake(CGFLOAT_MAX, TGMetricLineTitle)
+				CGSizeMake(CGFLOAT_MAX, TGMetricLineHero)
 				options:NSStringDrawingUsesLineFragmentOrigin |
 						NSStringDrawingUsesFontLeading
 				context:nil];
@@ -447,8 +446,8 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 	}
 	CGFloat markX = TGHalf(width) + TGHalf(MIN(measuredNameW,
 			_nameLabel.bounds.size.width)) + TGMetricPadSmall;
-	CGFloat markY = places.nameY + places.nameHeight - TGMetricLineTitle +
-			TGCenteredOrigin(TGMetricLineTitle, kHeaderNameBadge);
+	CGFloat markY = places.nameY + places.nameHeight - TGMetricLineHero +
+			TGCenteredOrigin(TGMetricLineHero, kHeaderNameBadge);
 	// A third-party verifier's mark sits before the name, mirroring the
 	// Telegram mark after it (PeerInfoHeaderNode verifiedIcon).
 	UIImage *verifier = [model[TGProfileHeaderBotVerification] isKindOfClass:UIImage.class]
@@ -515,9 +514,9 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 
 	_statusLabel = [[UILabel alloc] initWithFrame:
 			CGRectMake(kHeaderTextInset, places.statusY,
-					width - TGDoubled(kHeaderTextInset), TGMetricLineBody)];
+					width - TGDoubled(kHeaderTextInset), TGMetricLineHeader)];
 	_statusLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-	_statusLabel.font = TGFontSubhead();
+	_statusLabel.font = TGFontProfileStatus();
 	_statusLabel.textAlignment = NSTextAlignmentCenter;
 	_statusLabel.backgroundColor = [UIColor clearColor];
 	[self etchOnCover:_statusLabel];
@@ -543,7 +542,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 
 	if (self.music){
 		CGFloat musicY = places.actionsY +
-				(self.actions.count ? TGMetricActionTile : 0) + TGMetricPad;
+				(self.actions.count ? TGMetricProfileButton : 0) + TGMetricPad;
 		[self buildMusicStripAtY:musicY width:width];
 	}
 }
@@ -571,8 +570,6 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 	CGFloat tileW = (width - TGDoubled(kHeaderTileMargin) -
 			kHeaderTileGap * (self.actions.count - 1)) /
 			(CGFloat)MAX(self.actions.count, 1);
-	if (tileW > kHeaderTileMaxWidth)
-		tileW = kHeaderTileMaxWidth;
 	CGFloat totalW = self.actions.count * tileW +
 			(self.actions.count - 1) * kHeaderTileGap;
 	CGFloat startX = TGCenteredOrigin(width, totalW);
@@ -582,15 +579,15 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 		NSDictionary *action = self.actions[i];
 		UIButton *tile = [UIButton buttonWithType:UIButtonTypeCustom];
 		tile.frame = CGRectMake(startX + i * (tileW + kHeaderTileGap), y,
-				tileW, TGMetricActionTile);
+				tileW, TGMetricProfileButton);
 		if ([TGTheme drawsSkeuomorphicChrome]){
 			[tile setBackgroundImage:[TGTheme buttonImageForStyle:
 					TGButtonStyleSecondary highlighted:NO
-					height:TGMetricActionTile]
+					height:TGMetricProfileButton]
 					forState:UIControlStateNormal];
 			[tile setBackgroundImage:[TGTheme buttonImageForStyle:
 					TGButtonStyleSecondary highlighted:YES
-					height:TGMetricActionTile]
+					height:TGMetricProfileButton]
 					forState:UIControlStateHighlighted];
 			tile.backgroundColor = [UIColor clearColor];
 		} else {
@@ -615,9 +612,10 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 		[tile addSubview:glyph];
 
 		UILabel *label = [[UILabel alloc] initWithFrame:
-				CGRectMake(0, TGMetricActionTile - TGMetricQuoteForwardLine,
+				CGRectMake(0, TGMetricProfileButton - TGMetricPad - TGMetricLineMicro,
 						tileW, TGMetricLineMicro)];
-		label.text = TGLocalized(action[TGProfileHeaderActionTitle] ?: @"");
+		// Official prints the words in lower case (PeerInfoHeaderButtonNode).
+		label.text = [TGLocalized(action[TGProfileHeaderActionTitle] ?: @"") lowercaseString];
 		label.font = TGFontMicro();
 		label.textAlignment = NSTextAlignmentCenter;
 		label.textColor = [theme accentColour];

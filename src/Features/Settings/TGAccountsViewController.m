@@ -19,15 +19,28 @@
 
 - (void)rebuildSections {
 	__weak typeof(self) weakSelf = self;
+	self.sections = @[TGSection(nil, nil, [TGAccountsViewController accountRowsWithActive:YES
+			host:self done:^{ [weakSelf.navigationController popViewControllerAnimated:YES]; }])];
+	[self reloadRows];
+}
+
++ (NSArray *)accountRowsWithActive:(BOOL)withActive host:(UIViewController *)host
+							  done:(void (^)(void))done {
+	__weak UIViewController *weakHost = host;
 	NSArray *slots = [TGAccountStore accountSlots];
 	NSInteger active = [TGAccountStore activeAccountSlot];
 	NSMutableArray *rows = [NSMutableArray array];
 	for (NSDictionary *slot in slots){
 		NSInteger index = [slot[@"slot"] integerValue];
 		BOOL isActive = index == active;
+		if (isActive && !withActive)
+			continue;
 		NSMutableDictionary *row = TGPeerRow(slot[@"userId"], TGAccountSlotTitle(slot),
 				[slot[@"phone"] length] ? slot[@"phone"] : nil, ^{
-			[weakSelf openSlot:index];
+			if (index != [TGAccountStore activeAccountSlot])
+				[[TGAccountStore shared] switchToAccountSlot:index];
+			if (done)
+				done();
 		});
 		row[TGRowRawTitle] = @YES;
 		// Another account's picture lives in its own TDLib directory, which
@@ -44,64 +57,33 @@
 		row[TGRowPremium] = slot[@"premium"];
 		if ([slot[@"unread"] integerValue] > 0)
 			row[TGRowBadge] = slot[@"unread"];
+		row[TGRowSwipeTitle] = @"Log Out";
+		row[TGRowSwipe] = ^{
+			UIViewController *screen = weakHost;
+			// The same question Settings' own Log out asks.
+			[TGAlertSheet showConfirm:@"Are you sure you want to log out from this device?"
+								title:@"Log out?"
+							   action:TGLocalized(@"Log Out")
+						  destructive:YES
+							   inView:screen.view
+							onConfirm:^{
+				[[TGAccountStore shared] logOutAccountSlot:index];
+				if (done)
+					done();
+			}];
+		};
 		[rows addObject:row];
 	}
 	if ((NSInteger)slots.count < [TGAccountStore accountSlotLimit])
-		[rows addObject:TGAddRow(@"Add Account", ^{ [weakSelf addAccount]; })];
-	self.sections = @[TGSection(nil, nil, rows)];
-	[self reloadRows];
-}
-
-- (void)openSlot:(NSInteger)slot {
-	if (slot != [TGAccountStore activeAccountSlot])
-		[[TGAccountStore shared] switchToAccountSlot:slot];
-	[self.navigationController popViewControllerAnimated:YES];
-}
-
-/// A new slot is switched to at once, so it lands on the login screen.
-- (void)addAccount {
-	NSInteger slot = [TGAccountStore addAccount];
-	if (slot >= 0)
-		[[TGAccountStore shared] switchToAccountSlot:slot];
-	[self.navigationController popViewControllerAnimated:YES];
-}
-
-#pragma mark - swipe to log out
-
-- (NSInteger)slotAtIndexPath:(NSIndexPath *)indexPath {
-	NSArray *slots = [TGAccountStore accountSlots];
-	if (indexPath.section != 0 || indexPath.row >= (NSInteger)slots.count)
-		return -1;
-	return [slots[(NSUInteger)indexPath.row][@"slot"] integerValue];
-}
-
-- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath {
-	return [self slotAtIndexPath:indexPath] >= 0;
-}
-
-- (NSString *)tableView:(UITableView *)tableView
-		titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)indexPath {
-	return TGLocalized(@"Log Out");
-}
-
-- (void)tableView:(UITableView *)tableView
-		commitEditingStyle:(UITableViewCellEditingStyle)editingStyle
-		 forRowAtIndexPath:(NSIndexPath *)indexPath {
-	NSInteger slot = [self slotAtIndexPath:indexPath];
-	if (editingStyle != UITableViewCellEditingStyleDelete || slot < 0)
-		return;
-	__weak typeof(self) weakSelf = self;
-	// The same question Settings' own Log out asks.
-	[TGAlertSheet showConfirm:@"Are you sure you want to log out from this device?"
-						title:@"Log out?"
-					   action:TGLocalized(@"Log Out")
-				  destructive:YES
-					   inView:self.view
-					onConfirm:^{
-		[[TGAccountStore shared] logOutAccountSlot:slot];
-		[weakSelf.navigationController popViewControllerAnimated:YES];
-	}];
-	[tableView setEditing:NO animated:YES];
+		[rows addObject:TGAddRow(@"Add Account", ^{
+			// A new slot is switched to at once, so it lands on the login screen.
+			NSInteger slot = [TGAccountStore addAccount];
+			if (slot >= 0)
+				[[TGAccountStore shared] switchToAccountSlot:slot];
+			if (done)
+				done();
+		})];
+	return rows;
 }
 
 @end

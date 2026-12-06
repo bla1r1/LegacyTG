@@ -12,7 +12,7 @@
 /// Same offsets as the header Settings grew privately, now in one place.
 static const CGFloat kMeAvatarTop  = TGMetricPadLarge + TGMetricPadTiny;
 static const CGFloat kMeNameTop    = TGMetricPadMedium;
-static const CGFloat kMeNameLine   = TGMetricLineTitle + TGMetricPadTiny;
+static const CGFloat kMeNameLine   = TGMetricLineHero + TGMetricPadTiny;
 static const CGFloat kMeTextInset  = TGMetricPadMedium;
 
 @interface TGProfileHeaderRowCell ()
@@ -58,14 +58,14 @@ static const CGFloat kMeTextInset  = TGMetricPadMedium;
 	[self.contentView addSubview:_avatarView];
 
 	_nameLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-	_nameLabel.font = TGFontTitle();
+	_nameLabel.font = TGFontProfileName();
 	_nameLabel.textAlignment = NSTextAlignmentCenter;
 	_nameLabel.backgroundColor = [UIColor clearColor];
 	_nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
 	[self.contentView addSubview:_nameLabel];
 
 	_phoneLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-	_phoneLabel.font = TGFontBody();
+	_phoneLabel.font = TGFontProfileStatus();
 	_phoneLabel.textAlignment = NSTextAlignmentCenter;
 	_phoneLabel.adjustsFontSizeToFitWidth = YES;
 	_phoneLabel.backgroundColor = [UIColor clearColor];
@@ -112,7 +112,7 @@ static const CGFloat kMeTextInset  = TGMetricPadMedium;
 	} else {
 		self.avatarView.image = [TGIcons avatarWithInitials:
 				[TGIcons initialsForTitle:name]
-				size:TGMetricProfileAvatar
+				size:TGMetricProfileHeaderAvatar
 				colourId:[self.row[TGRowPeerId] longLongValue]];
 	}
 }
@@ -121,7 +121,7 @@ static const CGFloat kMeTextInset  = TGMetricPadMedium;
 	[super layoutSubviews];
 
 	CGFloat width = self.contentView.bounds.size.width;
-	CGFloat side = TGMetricProfileAvatar;
+	CGFloat side = TGMetricProfileHeaderAvatar;
 	self.avatarView.frame = CGRectMake(TGCenteredOrigin(width, side),
 			kMeAvatarTop, side, side);
 	self.nameLabel.frame = CGRectMake(kMeTextInset,
@@ -129,7 +129,7 @@ static const CGFloat kMeTextInset  = TGMetricPadMedium;
 			width - TGDoubled(kMeTextInset), kMeNameLine);
 	self.phoneLabel.frame = CGRectMake(kMeTextInset,
 			kMeAvatarTop + side + kMeNameTop + kMeNameLine,
-			width - TGDoubled(kMeTextInset), TGMetricLineRow);
+			width - TGDoubled(kMeTextInset), TGMetricLineHeader);
 
 	if (!self.avatarLoaderStarted && self.avatarLoader &&
 			self.avatarView.bounds.size.width > 0){
