@@ -59,7 +59,7 @@ static __weak TGMediaViewer *sOpenViewer;
 			continue;
 		if ((NSInteger)i <= index)
 			adjusted = media.count;      // where the tapped one landed
-		[media addObject:m];
+		[media addObject:TGMediaViewerItem(m)];
 	}
 	if (!media.count)
 		return;

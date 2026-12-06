@@ -2,6 +2,7 @@
 // TGProfileStore.m - explicit Profile boundary.
 //
 #import "TGProfileStore.h"
+#import "TGProfileTabs.h"
 #import "TGErrorText.h"
 #import "TGVideoAvatar.h"
 #import "TGUserRating.h"
@@ -360,13 +361,40 @@ return [[TGMessageStore shared] isChatMuted:chatId];
 }
 
 - (void)mediaInChat:(int64_t)chatId filter:(NSString *)filter fromMessageId:(int64_t)fromMessageId limit:(NSInteger)limit completion:(void (^)(NSArray *messages))completion {
+	[self mediaInChat:chatId filter:filter fromMessageId:fromMessageId offset:0
+				limit:limit completion:completion];
+}
+
+- (void)mediaInChat:(int64_t)chatId filter:(NSString *)filter
+    aroundMessageId:(int64_t)messageId completion:(void (^)(NSArray *messages))completion {
+	// offset -1 takes the day's own message too; from_message_id alone
+	// starts below it.
+	[self mediaInChat:chatId filter:filter fromMessageId:messageId offset:-1
+				limit:60 completion:completion];
+}
+
+- (void)mediaCalendarInChat:(int64_t)chatId filter:(NSString *)filter
+              fromMessageId:(int64_t)fromMessageId
+                 completion:(void (^)(NSArray *days))completion {
+	[[TGClient shared] request:@{@"@type" : @"getChatMessageCalendar",
+			@"chat_id" : @(chatId),
+			@"filter" : @{@"@type" : filter ?: @"searchMessagesFilterPhotoAndVideo"},
+			@"from_message_id" : @(fromMessageId)}
+	   completion:^(NSDictionary *result){
+		if (completion)
+			completion(TGProfileCalendarDays(result));
+	}];
+}
+
+- (void)mediaInChat:(int64_t)chatId filter:(NSString *)filter fromMessageId:(int64_t)fromMessageId
+			 offset:(NSInteger)offset limit:(NSInteger)limit completion:(void (^)(NSArray *messages))completion {
 	NSInteger batchLimit = limit > 0 ? MIN(limit, 100) : 60;
 	[[TGClient shared] request:@{
 		@"@type"           : @"searchChatMessages",
 		@"chat_id"         : @(chatId),
 		@"query"           : @"",
 		@"from_message_id" : @(fromMessageId),
-		@"offset"          : @(0),
+		@"offset"          : @(offset),
 		@"limit"           : @(batchLimit),
 		@"filter"          : @{@"@type" : filter ?: @"searchMessagesFilterPhotoAndVideo"},
 	} completion:^(NSDictionary *result){

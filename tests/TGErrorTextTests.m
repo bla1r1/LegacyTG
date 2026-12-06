@@ -8,11 +8,28 @@
 
 - (void)testKnownCodesMapToSentences {
 	XCTAssertEqualObjects(TGErrorTextFromMessage(@"PHONE_CODE_INVALID"),
-			@"The code you entered is invalid.");
+			@"Invalid code, please try again.");
 	XCTAssertEqualObjects(TGErrorTextFromMessage(@"Bad Request: CHAT_ADMIN_REQUIRED"),
 			@"You need administrator rights to do this.");
 	XCTAssertEqualObjects(TGErrorTextFromMessage(@"PASSWORD_HASH_INVALID"),
-			@"The password is incorrect.");
+			@"Invalid password");
+}
+
+/// The sign-in alert used to carry TDLib's own text ("PHONE_NUMBER_INVALID",
+/// "Bad Request: ..."). Official wording only, Login.UnknownError otherwise.
+- (void)testLoginErrorsUseOfficialPhrases {
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(@"PHONE_NUMBER_INVALID"),
+			@"Invalid phone number, please try again.");
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(@"Bad Request: PHONE_CODE_EXPIRED"),
+			@"Code expired, please start over.");
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(@"FLOOD_WAIT_300"),
+			@"Too many attempts, please try again later.");
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(@"Too Many Requests: retry after 15"),
+			@"Too many attempts, please try again later.");
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(@"Some English sentence from TDLib"),
+			@"An error occurred, please try again later.");
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(nil),
+			@"An error occurred, please try again later.");
 }
 
 - (void)testFloodWaitFormatsSeconds {

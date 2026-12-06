@@ -398,7 +398,7 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 	TPSAnswer(c, @{@"@type" : @"error", @"code" : @(400),
 				   @"message" : @"PASSWORD_HASH_INVALID"});
 	XCTAssertNil(email);
-	XCTAssertEqualObjects(error, @"PASSWORD_HASH_INVALID");
+	XCTAssertEqualObjects(error, @"Invalid password");
 }
 
 - (void)testPrivacyRule_CountsEveryAllowExceptionKind {

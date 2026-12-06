@@ -1,6 +1,26 @@
 //
 // TGMediaViewer - fullscreen media viewer for photos and video.
 //
+#ifndef TGMEDIAVIEWER_ITEM
+#define TGMEDIAVIEWER_ITEM
+#import <Foundation/Foundation.h>
+
+/// The item the viewer pages through for one flattened message. A live photo
+/// opens as its motion, played once over the still (the full photo as
+/// poster), the way the Photos app shows one; anything else as it is.
+static inline NSDictionary *TGMediaViewerItem(NSDictionary *m) {
+	if (![m[@"kind"] isEqualToString:@"messagePhoto"] || ![m[@"livePhoto"] boolValue] ||
+			![m[@"docId"] isKindOfClass:NSNumber.class])
+		return m;
+	NSMutableDictionary *live = [m mutableCopy];
+	live[@"kind"] = @"messageAnimation";
+	if ([m[@"bigPhotoId"] isKindOfClass:NSNumber.class])
+		live[@"photoId"] = m[@"bigPhotoId"];
+	return live;
+}
+#endif
+
+#ifndef TGROW_MODELS_ONLY
 #import <UIKit/UIKit.h>
 
 @interface TGMediaViewer : NSObject
@@ -35,3 +55,4 @@
 + (void)dismissOpen;
 
 @end
+#endif

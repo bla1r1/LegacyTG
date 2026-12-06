@@ -8,6 +8,8 @@
 #import "TGSessionsStore.h"
 #import "TGStyle.h"
 #import "TGSettingsPageModels.h"
+#import "TGUIFormat.h"
+#import "TGOptions.h"
 
 
 @interface TGSessionsViewController ()
@@ -22,6 +24,9 @@
 static NSDictionary *TGSessionRow(NSDictionary *row, NSDictionary *session) {
 	NSMutableDictionary *withTile = [row mutableCopy];
 	withTile[TGRowIcon] = @"devices";
+	// Device, place and time do not fit one line on a 320 pt screen.
+	withTile[TGRowDetailLines] = @2;
+	withTile[TGRowHeight] = @(TGMetricSessionRow);
 	NSString *tint = TGSessionDeviceTint(session);
 	withTile[TGRowColour] = [tint isEqualToString:@"green"] ? TGIconTileGreen()
 			: [tint isEqualToString:@"amber"] ? TGIconTileAmber()
@@ -55,7 +60,15 @@ static NSDictionary *TGSessionRow(NSDictionary *row, NSDictionary *session) {
 - (void)refresh {
 	__weak typeof(self) weakSelf = self;
 	[[TGSessionsStore shared] sessionsWithInactiveTtlCompletion:^(NSArray *sessions, NSInteger ttlDays){
-		weakSelf.sessions = sessions;
+		NSMutableArray *dated = [NSMutableArray arrayWithCapacity:sessions.count];
+		for (NSDictionary *session in sessions){
+			NSMutableDictionary *row = [session mutableCopy];
+			NSTimeInterval active = [session[@"lastActive"] doubleValue];
+			if (active > 0)
+				row[@"lastActiveText"] = TGUIFormatChatDate(active, TGOptionNow());
+			[dated addObject:row];
+		}
+		weakSelf.sessions = dated;
 		weakSelf.inactiveTtl = ttlDays;
 		weakSelf.ttlLoaded = YES;
 		weakSelf.navigationItem.rightBarButtonItem = [weakSelf otherSessions].count

@@ -219,4 +219,16 @@ static NSDictionary *InfoRow(NSString *kind, NSString *label, NSString *value) {
 			@{@"media" : @3, @"files" : @0, @"stories" : @0}), (@[@"stories", @"media", @"links"]));
 }
 
+/// Show Calendar was missing: the calendar answer is read as days with the
+/// message each one jumps to; a non-calendar answer is no days.
+- (void)testCalendarDays_ReadTheDayAndItsMessage {
+	NSArray *days = TGProfileCalendarDays(@{@"@type" : @"messageCalendar", @"total_count" : @7,
+		@"days" : @[@{@"total_count" : @3, @"message" : @{@"id" : @(9 << 20), @"date" : @1764979200}},
+			@{@"total_count" : @4, @"message" : @{@"id" : @0}}]});
+	XCTAssertEqual(days.count, (NSUInteger)1);
+	XCTAssertEqualObjects(days[0][@"messageId"], @(9 << 20));
+	XCTAssertEqualObjects(days[0][@"count"], @3);
+	XCTAssertEqual(TGProfileCalendarDays(@{@"@type" : @"error"}).count, (NSUInteger)0);
+}
+
 @end

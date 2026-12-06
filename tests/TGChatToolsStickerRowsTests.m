@@ -218,4 +218,16 @@ static NSArray *SBSectionTitles(NSArray *model) {
 	XCTAssertEqualObjects(TGStickerPacksShelfDetail(@[]), @"No Results");
 }
 
+/// The search took only a t.me short name; words go to searchStickerSets
+/// now, and a link still finds its pack, listed first and once.
+- (void)testStickerPackSearch_WordsAndLinks {
+	XCTAssertEqualObjects(TGStickerPackQuery(@" cute cats "), @"cute cats");
+	XCTAssertEqualObjects(TGStickerPackQuery(@"https://t.me/addstickers/Cats"), @"Cats");
+	XCTAssertEqualObjects(TGStickerPackQuery(@"tg://addstickers?set=Cats"), @"Cats");
+	NSArray *sets = TGStickerPackSearchResults(@{@"id" : @2, @"title" : @"Cats"},
+			@[@{@"id" : @1, @"title" : @"Kittens"}, @{@"id" : @2, @"title" : @"Cats"}]);
+	XCTAssertEqualObjects([sets valueForKey:@"title"], (@[@"Cats", @"Kittens"]));
+	XCTAssertEqual(TGStickerPackSearchResults(nil, @[]).count, (NSUInteger)0);
+}
+
 @end

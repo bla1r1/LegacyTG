@@ -18,8 +18,13 @@ static NSString *const TGAccountSlotsKey = @"TGAccountSlots";
 /// The defaults key the active slot is stored under. Absent reads as 0, which
 /// is the pre-accounts session an existing install already has.
 static NSString *const TGActiveAccountSlotKey = @"TGActiveAccountSlot";
-/// Telegram's own ceiling: three accounts, slots 0, 1 and 2.
-static const NSInteger TGAccountSlotMax = 3;
+/// The highest slot count: four, with Premium. TGAccountSlotLimit is the
+/// ceiling for the accounts actually signed in.
+static const NSInteger TGAccountSlotMax = 4;
+/// The slot the switcher asked to log out of. Only the active slot runs
+/// TDLib, so logging out of another one switches to it first and sends
+/// logOut once it is signed in there.
+static NSString *const TGPendingLogOutSlotKey = @"TGPendingLogOutSlot";
 
 /// The client methods this file forwards to. Resetting an account clears the
 /// push identity the old account registered and the verification request the
@@ -52,32 +57,15 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 @implementation TGAccountStore (Accounts)
 
 + (NSInteger)activeAccountSlot {
-	NSInteger slot = [[NSUserDefaults standardUserDefaults]
-			integerForKey:TGActiveAccountSlotKey];
-	if (slot < 0 || slot >= TGAccountSlotMax)
-		return 0;
-	return slot;
+	return [TGClient activeAccountSlot];
 }
 
 + (NSArray *)accountSlots {
-	NSArray *raw = [[NSUserDefaults standardUserDefaults]
-			arrayForKey:TGAccountSlotsKey];
-	if (![raw isKindOfClass:NSArray.class])
-		return @[];
-	NSMutableArray *out = [NSMutableArray arrayWithCapacity:raw.count];
-	for (id entry in raw){
-		if (![entry isKindOfClass:NSDictionary.class])
-			continue;
-		NSNumber *slot = entry[@"slot"];
-		if (![slot isKindOfClass:NSNumber.class])
-			continue;
-		NSString *title = [entry[@"title"] isKindOfClass:NSString.class]
-				? entry[@"title"] : @"";
-		NSString *phone = [entry[@"phone"] isKindOfClass:NSString.class]
-				? entry[@"phone"] : @"";
-		[out addObject:@{@"slot" : slot, @"title" : title, @"phone" : phone}];
-	}
-	return out;
+	return [TGClient accountSlots];
+}
+
++ (NSInteger)accountSlotLimit {
+	return TGAccountSlotLimit([TGClient accountSlots]);
 }
 
 + (NSInteger)addAccount {
@@ -87,7 +75,8 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 	// The active slot is the running account, whether or not the stored list
 	// has named it yet: an install that signed out of slot 0 keeps an empty
 	// list, and the next free slot must never be the one TDLib already uses.
-	BOOL used[3] = { NO, NO, NO };
+	BOOL used[TGAccountSlotMax] = { NO };
+	NSInteger limit = TGAccountSlotLimit(existing);
 	if (active >= 0 && active < TGAccountSlotMax)
 		used[active] = YES;
 	BOOL activeListed = NO;
@@ -99,6 +88,12 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 				activeListed = YES;
 		}
 	}
+	NSInteger taken = 0;
+	for (NSInteger i = 0; i < TGAccountSlotMax; i++)
+		if (used[i])
+			taken++;
+	if (taken >= limit)
+		return -1;
 	NSInteger next = 0;
 	while (next < TGAccountSlotMax && used[next])
 		next++;
@@ -117,36 +112,49 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 }
 
 - (void)recordActiveAccountFromMe:(NSDictionary *)me {
-	if (![me isKindOfClass:NSDictionary.class])
-		return;
-	NSInteger slot = [TGClient activeAccountSlot];
-	NSString *firstName = [me[@"first_name"] isKindOfClass:NSString.class]
-			? me[@"first_name"] : @"";
-	NSString *username = [me[@"username"] isKindOfClass:NSString.class]
-			? me[@"username"] : @"";
-	NSString *phone = [me[@"phone"] isKindOfClass:NSString.class]
-			? me[@"phone"] : @"";
-	// The name the switcher shows, falling back to what the record carries
-	// while Telegram has not sent a name yet.
-	NSString *title = firstName.length ? firstName
-			: (username.length ? username : phone);
+	[[TGClient shared] recordActiveAccountFromMe:me];
+}
 
-	NSArray *existing = [TGClient accountSlots];
-	NSMutableArray *slots = [NSMutableArray arrayWithCapacity:existing.count + 1];
-	BOOL found = NO;
-	for (NSDictionary *entry in existing){
-		NSMutableDictionary *row = [entry mutableCopy];
-		if ([row[@"slot"] integerValue] == slot){
-			row[@"title"] = title ?: @"";
-			row[@"phone"] = phone ?: @"";
-			found = YES;
-		}
-		[slots addObject:row];
+- (void)logOutAccountSlot:(NSInteger)slot {
+	if (slot == [TGClient activeAccountSlot]){
+		[self logOut];
+		return;
 	}
-	if (!found)
-		[slots addObject:@{@"slot" : @(slot), @"title" : title ?: @"",
-						   @"phone" : phone ?: @""}];
-	TGStoreAccountSlots(slots);
+	[[NSUserDefaults standardUserDefaults] setInteger:slot + 1 forKey:TGPendingLogOutSlotKey];
+	[self switchToAccountSlot:slot];
+}
+
+- (BOOL)settlePendingLogOutSignedIn:(BOOL)signedIn {
+	NSInteger pending = [[NSUserDefaults standardUserDefaults]
+			integerForKey:TGPendingLogOutSlotKey] - 1;
+	if (pending < 0 || pending != [TGClient activeAccountSlot])
+		return NO;
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:TGPendingLogOutSlotKey];
+	if (signedIn){
+		[self logOut];
+		return YES;
+	}
+	// Signed out on the server already: nothing to send, and this client is
+	// running, so leave through a normal switch.
+	[[TGClient shared] forgetActiveAccountSlot];
+	NSArray *left = [TGClient accountSlots];
+	if (left.count)
+		[self switchToAccountSlot:[left[0][@"slot"] integerValue]];
+	return YES;
+}
+
+- (void)accountDidSignOut {
+	[[TGClient shared] forgetActiveAccountSlot];
+	// Official moves to the next account instead of the login screen while
+	// another one is signed in. The client is already closed and restarts
+	// next, so the slot moves without a pause.
+	NSArray *left = [TGClient accountSlots];
+	if (!left.count)
+		return;
+	[[NSUserDefaults standardUserDefaults] setInteger:[left[0][@"slot"] integerValue]
+											  forKey:TGActiveAccountSlotKey];
+	[[NSUserDefaults standardUserDefaults] synchronize];
+	[[TGClient shared] restoreCachedMe];
 }
 
 - (void)switchToAccountSlot:(NSInteger)slot {

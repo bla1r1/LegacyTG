@@ -48,6 +48,33 @@ static inline NSString *TGStickerPackTrendingDetail(NSDictionary *set) {
 			TGStickerPackCountText(count), installed];
 }
 
+/// What the search field sends: words as typed, a pack link cut to its
+/// short name.
+static inline NSString *TGStickerPackQuery(NSString *text) {
+	NSString *query = [text ?: @"" stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	for (NSString *prefix in @[@"addstickers/", @"addstickers?set="]){
+		NSRange at = [query rangeOfString:prefix];
+		if (at.location != NSNotFound)
+			return [query substringFromIndex:NSMaxRange(at)];
+	}
+	return query;
+}
+
+/// The pack whose short name is the query first, then the word matches,
+/// each pack once.
+static inline NSArray *TGStickerPackSearchResults(NSDictionary *named, NSArray *found) {
+	NSMutableArray *sets = [NSMutableArray array];
+	NSMutableSet *seen = [NSMutableSet set];
+	for (NSDictionary *set in [(named ? @[named] : @[]) arrayByAddingObjectsFromArray:found ?: @[]]){
+		if (!set[@"id"] || [seen containsObject:set[@"id"]])
+			continue;
+		[seen addObject:set[@"id"]];
+		[sets addObject:set];
+	}
+	return sets;
+}
+
 static inline NSString *TGStickerPackArchivedDetail(NSDictionary *set) {
 	NSUInteger count = (NSUInteger)[set[@"count"] unsignedIntegerValue];
 	return [NSString stringWithFormat:@"%@  ·  %@", set[@"shortName"] ?: @"-",

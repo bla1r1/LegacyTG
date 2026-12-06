@@ -66,6 +66,9 @@ static const CGFloat TGMetricTabBarHeight        = 49.0f;
 static const CGFloat TGMetricRow        = 44.0f;
 /// A row showing somebody: their picture, their name, and a line under it.
 static const CGFloat TGMetricPersonRow  = 56.0f;
+/// A device under Devices: its app, then two lines of model, place and time
+/// (official ItemListRecentSessionItem has three lines too).
+static const CGFloat TGMetricSessionRow = 72.0f;
 /// Settings profile row height.
 static const CGFloat TGMetricSettingsProfileRow = 168.0f;
 /// A Telegram Business feature row: a 29 pt icon tile, the feature name and

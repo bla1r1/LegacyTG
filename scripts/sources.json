@@ -552,6 +552,8 @@
       "src/Features/Settings/TGStorageViewController.m",
       "src/Features/Media/TGFileInfoViewController.m",
       "src/Features/Dev/TGDevFileToolsViewController.m",
+      "src/Features/Settings/TGAccountsViewController.m",
+      "src/Features/Profile/TGMediaCalendarViewController.m",
       "src/Features/Settings/TGSessionsViewController.m",
       "src/Features/Settings/TGWebsitesViewController.m",
       "src/Features/Auth/TGTermsViewController.m",

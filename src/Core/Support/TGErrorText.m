@@ -6,23 +6,24 @@ static NSDictionary<NSString *, NSString *> *TGErrorTable(void) {
 	static NSDictionary<NSString *, NSString *> *table = nil;
 	if (!table) {
 		table = @{
-			@"PHONE_NUMBER_INVALID" : @"Please enter a valid phone number.",
+			@"PHONE_NUMBER_INVALID" : @"Invalid phone number, please try again.",
 			@"PHONE_NUMBER_BANNED" : @"This phone number is banned.",
-			@"PHONE_NUMBER_FLOOD" : @"Too many attempts. Please try again later.",
+			@"PHONE_NUMBER_FLOOD" : @"Sorry, you have deleted and re-created your account too many times recently. Please wait for a few days before signing up again.",
 			@"PHONE_NUMBER_UNOCCUPIED" : @"This phone number is not registered on Telegram.",
-			@"PHONE_CODE_INVALID" : @"The code you entered is invalid.",
-			@"PHONE_CODE_EXPIRED" : @"The confirmation code has expired.",
+			@"PHONE_CODE_INVALID" : @"Invalid code, please try again.",
+			@"PHONE_CODE_EXPIRED" : @"Code expired, please start over.",
 			@"PHONE_CODE_EMPTY" : @"Please enter the confirmation code.",
 			@"PHONE_CODE_HASH_EMPTY" : @"The confirmation session expired. Please try again.",
-			@"CODE_INVALID" : @"The code you entered is invalid.",
-			@"PASSWORD_HASH_INVALID" : @"The password is incorrect.",
+			@"CODE_INVALID" : @"Invalid code, please try again.",
+			@"EMAIL_CODE_INVALID" : @"Invalid code, please try again.",
+			@"PASSWORD_HASH_INVALID" : @"Invalid password",
 			@"PASSWORD_EMPTY" : @"Please enter a valid password.",
 			@"NEW_PASSWORD_INVALID" : @"Please enter a valid password.",
 			@"SRP_ID_INVALID" : @"Password check expired. Please try again.",
 			@"SESSION_PASSWORD_NEEDED" : @"Two-step verification password is required.",
 			@"EMAIL_INVALID" : @"Please enter a valid email address.",
 			@"EMAIL_NOT_ALLOWED" : @"This email address is not allowed.",
-			@"EMAIL_VERIFY_EXPIRED" : @"The email verification code has expired.",
+			@"EMAIL_VERIFY_EXPIRED" : @"Code expired, please start over.",
 			@"TOKEN_INVALID" : @"This login link is invalid or expired.",
 			@"AUTH_TOKEN_EXPIRED" : @"This login link has expired.",
 			@"AUTH_TOKEN_ALREADY_ACCEPTED" : @"This login link has already been used.",
@@ -72,8 +73,8 @@ static NSDictionary<NSString *, NSString *> *TGErrorTable(void) {
 			@"FRESH_CHANGE_ADMINS_FORBIDDEN" : @"For security, you must wait before changing admins on a new device.",
 			@"FRESH_RESET_AUTHORISATION_FORBIDDEN" : @"For security, you must wait before terminating sessions on a new device.",
 			@"ABOUT_TOO_LONG" : @"The bio is too long.",
-			@"FIRSTNAME_INVALID" : @"Please enter a valid first name.",
-			@"LASTNAME_INVALID" : @"Please enter a valid last name.",
+			@"FIRSTNAME_INVALID" : @"This first name is not allowed, please try another.",
+			@"LASTNAME_INVALID" : @"Sorry, this last name can't be used.",
 			@"BIRTHDATE_INVALID" : @"Please enter a valid birthdate.",
 			@"GROUPCALL_FORBIDDEN" : @"You cannot join this call.",
 			@"PAYMENT_PROVIDER_INVALID" : @"Payment provider is unavailable.",
@@ -172,6 +173,25 @@ NSString *TGErrorTextFromCodeAndMessage(NSInteger code, NSString *message) {
 	if (code == 429 && (![message isKindOfClass:NSString.class] || !message.length))
 		return @"Too many requests. Please try again later.";
 	return TGErrorTextFromMessage(message);
+}
+
+/// Official iOS answers every sign-in failure it has no phrase for with
+/// Login.UnknownError, and every flood wait with Login.CodeFloodError: the
+/// seconds count is not shown at sign-in.
+NSString *TGLoginErrorTextFromMessage(NSString *message) {
+	NSString *trimmed = [message isKindOfClass:NSString.class]
+			? TGStripHTTPPrefix([message stringByTrimmingCharactersInSet:
+					[NSCharacterSet whitespaceAndNewlineCharacterSet]])
+			: nil;
+	// The dictionary path has already mapped the message: a sentence from
+	// the table stands, the mapped flood wait becomes the sign-in one.
+	if ([trimmed hasPrefix:@"FLOOD_WAIT_"] || [trimmed hasPrefix:@"Too Many Requests"] ||
+			[trimmed hasPrefix:@"Too many requests"])
+		return @"Too many attempts, please try again later.";
+	if (trimmed.length && [TGErrorTable().allValues containsObject:trimmed])
+		return trimmed;
+	NSString *mapped = trimmed.length ? TGErrorTable()[trimmed] : nil;
+	return mapped.length ? mapped : @"An error occurred, please try again later.";
 }
 
 NSString *TGErrorTextFromTDError(NSDictionary *error) {

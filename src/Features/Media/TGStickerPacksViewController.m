@@ -8,6 +8,7 @@
 #import "TGStickerStore.h"
 #import "TGStickerEditorViewController.h"
 #import "TGStickerGalleryViewController.h"
+#import "TGPresent.h"
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGRows.h"
@@ -281,63 +282,43 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 	[self.navigationController pushViewController:editor animated:YES];
 }
 
-/// The name is searched, then read back by id: searchStickerSet is what
-/// finds it, and getStickerSetName is what proves the row's short name is
-/// the server's and not a local echo.
+/// Words search every public pack (searchStickerSets), as official's
+/// search field does; a t.me/addstickers link or a short name still finds
+/// its one pack. One hit opens its preview, several are listed first.
 - (void)askForShortName {
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showInput:@"Search Stickers"
 					message:nil
 				placeholder:@"animals" text:@"" action:@"Search"
 					 inView:self.view onSubmit:^(NSString *text){
-		TGStickerPacksViewController *me = weakSelf;
-		[[TGStickerStore shared] searchStickerSetNamed:text ignoreCache:YES
-				completion:^(NSDictionary *set){
-			if (!set){
-				[TGAlertSheet showMessage:@"An error occurred."
-									  title:@"Search Stickers" inView:me.view];
-				return;
-			}
-			int64_t setId = [set[@"id"] longLongValue];
-			[[TGStickerStore shared] stickerSetNameForId:setId completion:^(NSString *name){
-				TGStickerPacksViewController *panel = weakSelf;
-				if (!panel)
-					return;
-				NSUInteger packCount = (NSUInteger)[set[@"count"] unsignedIntegerValue];
-				NSString *packCountText = TGLocalizedPluralValue(@"%@ sticker", @"%@ stickers",
-						[NSString stringWithFormat:@"%lu", (unsigned long)packCount],
-						(NSInteger)packCount);
-				NSString *message = [NSString stringWithFormat:
-						@"%@\n%@\n%@%@",
-						set[@"title"] ?: @"Stickers",
-						name.length ? name : (set[@"name"] ?: text),
-						packCountText,
-						[set[@"installed"] boolValue] ? @"\nAlready installed." : @""];
-				NSArray *choices = [set[@"installed"] boolValue]
-						? @[@"Open", @"Cancel"] : @[@"Install", @"Cancel"];
-				[TGAlertSheet showChoices:choices title:@"View Sticker Set"
-						message:message destructiveIndex:-1 inView:panel.view
-						onChoice:^(NSInteger index){
-					if (index != 0)
-						return;
-					if ([set[@"installed"] boolValue]){
-						TGStickerEditorViewController *editor =
-								[[TGStickerEditorViewController alloc] init];
-						editor.setId = setId;
-						editor.setName = name.length ? name : set[@"name"];
-						editor.setTitle = set[@"title"];
-						editor.stickerType = set[@"stickerType"];
-						editor.hidesBottomBarWhenPushed = YES;
-						[panel.navigationController pushViewController:editor
-															 animated:YES];
-						return;
-					}
-					[[TGStickerStore shared] setStickerSet:set[@"id"] installed:YES archived:NO];
-					[TGAlertSheet showMessage:@"Stickers Added"
-										  title:@"Stickers Added" inView:panel.view];
-				}];
+		NSString *query = TGStickerPackQuery(text);
+		[[TGStickerStore shared] searchStickerSetsNamed:query completion:^(NSArray *found){
+			[[TGStickerStore shared] searchStickerSetNamed:query ignoreCache:NO
+					completion:^(NSDictionary *named){
+				[weakSelf showSearchResults:TGStickerPackSearchResults(named, found)];
 			}];
 		}];
+	}];
+}
+
+- (void)showSearchResults:(NSArray *)sets {
+	if (!sets.count){
+		[TGAlertSheet showMessage:@"No Results"
+							title:@"Search Stickers" inView:self.view];
+		return;
+	}
+	if (sets.count == 1){
+		[self offerPack:sets[0]];
+		return;
+	}
+	NSMutableArray *titles = [NSMutableArray arrayWithCapacity:sets.count];
+	for (NSDictionary *set in sets)
+		[titles addObject:TGStripUndrawableScalars(set[@"title"] ?: @"")];
+	__weak typeof(self) weakSelf = self;
+	[TGPresent showList:titles title:TGLocalized(@"Stickers") destructiveIndex:-1
+				   from:self onPick:^(NSInteger index){
+		if (index >= 0 && index < (NSInteger)sets.count)
+			[weakSelf offerPack:sets[(NSUInteger)index]];
 	}];
 }
 
@@ -379,26 +360,28 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 						 inView:self.view];
 }
 
+/// Official's pack preview: the stickers themselves, with Add on the bar
+/// while the pack is not installed. It was a count and an Install button.
 - (void)offerPack:(NSDictionary *)set {
-	NSUInteger offeredCount = (NSUInteger)[set[@"count"] unsignedIntegerValue];
-	NSString *message = TGLocalizedPluralValue(@"%@ sticker", @"%@ stickers",
-			[NSString stringWithFormat:@"%lu", (unsigned long)offeredCount],
-			(NSInteger)offeredCount);
-	if ([set[@"installed"] boolValue]){
-		[TGAlertSheet showMessage:message title:set[@"title"] inView:self.view];
-		return;
-	}
 	__weak typeof(self) weakSelf = self;
-	int64_t setId = [set[@"id"] longLongValue];
-	[TGAlertSheet showChoices:@[@"Install", @"Not Now"] title:set[@"title"]
-					message:message destructiveIndex:-1 inView:self.view
-					 onChoice:^(NSInteger index){
-		if (index != 0)
-			return;
+	NSNumber *setId = set[@"id"];
+	[[TGStickerStore shared] stickersInSet:setId completion:^(NSArray *stickers){
 		TGStickerPacksViewController *me = weakSelf;
-		[[TGStickerStore shared] setStickerSet:@(setId) installed:YES archived:NO];
-		[TGAlertSheet showMessage:@"Stickers Added"
-							  title:@"Stickers Added" inView:me.view];
+		if (!me)
+			return;
+		TGStickerGalleryViewController *preview = [[TGStickerGalleryViewController alloc] init];
+		preview.stickers = stickers;
+		preview.title = TGStripUndrawableScalars(set[@"title"] ?: @"");
+		preview.emptyText = TGLocalized(@"No Results");
+		if (![set[@"installed"] boolValue]){
+			preview.actionTitle = @"Add";
+			preview.onAction = ^{
+				[[TGStickerStore shared] setStickerSet:setId installed:YES archived:NO];
+				[weakSelf reloadOwnedPacks];
+			};
+		}
+		preview.hidesBottomBarWhenPushed = YES;
+		[me.navigationController pushViewController:preview animated:YES];
 	}];
 }
 

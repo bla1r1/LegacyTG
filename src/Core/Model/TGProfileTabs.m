@@ -151,3 +151,20 @@ NSArray *TGProfileGroupItemsByMonth(NSArray *items) {
 	}
 	return groups;
 }
+
+NSArray *TGProfileCalendarDays(NSDictionary *calendar) {
+	if (![calendar isKindOfClass:NSDictionary.class] ||
+			![calendar[@"@type"] isEqualToString:@"messageCalendar"] ||
+			![calendar[@"days"] isKindOfClass:NSArray.class])
+		return @[];
+	NSMutableArray *days = [NSMutableArray array];
+	for (NSDictionary *day in calendar[@"days"]){
+		NSDictionary *message = [day isKindOfClass:NSDictionary.class] ? day[@"message"] : nil;
+		if (![message isKindOfClass:NSDictionary.class] || ![message[@"id"] longLongValue])
+			continue;
+		[days addObject:@{@"date" : message[@"date"] ?: @0,
+				@"count" : day[@"total_count"] ?: @0,
+				@"messageId" : message[@"id"]}];
+	}
+	return days;
+}

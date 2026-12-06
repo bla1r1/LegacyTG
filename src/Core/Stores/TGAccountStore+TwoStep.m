@@ -1,3 +1,4 @@
+#import "TGErrorText.h"
 #import "TGAccountStore.h"
 #import "TGClientInternal.h"
 #import "TGStatusText.h"
@@ -59,9 +60,7 @@
 				completion(result[@"recovery_email_address"] ?: @"", nil);
 			return;
 		}
-		NSString *error = result[@"message"];
-		if (!error.length)
-			error = @"An error occurred.";
+		NSString *error = TGErrorTextFromTDError(result);
 		if (completion)
 			completion(nil, error);
 	}];

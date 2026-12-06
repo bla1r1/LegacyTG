@@ -11,6 +11,8 @@
 // from, and content nobody wrote a branch for says what it is instead of
 // drawing an empty bubble.
 #import "TGTestRunner.h"
+#define TGROW_MODELS_ONLY
+#import "TGMediaViewer.h"
 #import "TGLinkPreviewAction.h"
 #import "TGMessageFlatten.h"
 #import "TGClient.h"
@@ -1202,6 +1204,47 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 	NSDictionary *file = row(@{@"documents" : @[@{@"file_name" : @"t.tgios-theme",
 		@"thumbnail" : @{@"width" : @90, @"height" : @90, @"file" : @{@"id" : @55}}}]});
 	XCTAssertEqualObjects(file[@"linkPreviewPhotoId"], @55);
+}
+
+/// A live photo kept only its still: content.video reached the row as docId
+/// and nothing played it. The viewer now opens it as its clip, once.
+- (void)testLivePhoto_ViewerPlaysTheClipOverTheStill {
+	NSDictionary *row = TGFlattenMessage(fxMsg(@{@"@type" : @"messagePhoto",
+		@"photo" : @{@"sizes" : @[@{@"width" : @320, @"height" : @240, @"photo" : @{@"id" : @61}},
+			@{@"width" : @1280, @"height" : @960, @"photo" : @{@"id" : @62}}]},
+		@"video" : @{@"video" : @{@"id" : @63}},
+		@"caption" : @{@"@type" : @"formattedText", @"text" : @""}}, nil));
+	XCTAssertEqualObjects(row[@"livePhoto"], @YES);
+	NSDictionary *item = TGMediaViewerItem(row);
+	XCTAssertEqualObjects(item[@"kind"], @"messageAnimation");
+	XCTAssertEqualObjects(item[@"docId"], @63);
+	XCTAssertEqualObjects(item[@"photoId"], @62);
+	NSMutableDictionary *still = [row mutableCopy];
+	[still removeObjectForKey:@"livePhoto"];
+	XCTAssertEqualObjects(TGMediaViewerItem(still)[@"kind"], @"messagePhoto");
+}
+
+/// Video, GIF, embedded player and document links had no picture: only the
+/// `photo` key was read.
+- (void)testLinkPreview_PictureFromThumbnailsAndCovers {
+	NSDictionary *(^row)(NSDictionary *) = ^(NSDictionary *type){
+		return TGFlattenMessage(fxMsg(@{@"@type" : @"messageText",
+			@"text" : @{@"@type" : @"formattedText", @"text" : @"https://v.org"},
+			@"link_preview" : @{@"url" : @"https://v.org", @"title" : @"V", @"type" : type}}, nil));
+	};
+	NSDictionary *sizes = @{@"sizes" : @[@{@"width" : @320, @"height" : @180, @"photo" : @{@"id" : @21}}]};
+	XCTAssertEqualObjects(row(@{@"@type" : @"linkPreviewTypeEmbeddedVideoPlayer",
+			@"thumbnail" : sizes})[@"linkPreviewPhotoId"], @21);
+	XCTAssertEqualObjects(row(@{@"@type" : @"linkPreviewTypeVideo", @"cover" : sizes,
+			@"video" : @{}})[@"linkPreviewPhotoId"], @21);
+	NSDictionary *thumb = @{@"width" : @90, @"height" : @50, @"file" : @{@"id" : @31}};
+	XCTAssertEqualObjects(row(@{@"@type" : @"linkPreviewTypeVideo",
+			@"video" : @{@"thumbnail" : thumb}})[@"linkPreviewPhotoId"], @31);
+	XCTAssertEqualObjects(row(@{@"@type" : @"linkPreviewTypeAnimation",
+			@"animation" : @{@"thumbnail" : thumb}})[@"linkPreviewPhotoId"], @31);
+	XCTAssertEqualObjects(row(@{@"@type" : @"linkPreviewTypeDocument",
+			@"document" : @{@"thumbnail" : thumb}})[@"linkPreviewPhotoId"], @31);
+	XCTAssertNil(row(@{@"@type" : @"linkPreviewTypeMessage"})[@"linkPreviewPhotoId"]);
 }
 
 - (void)testLinkPreview_PictureSizeAndPlace {

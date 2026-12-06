@@ -25,6 +25,7 @@
 - (void)applyUnreadMessageCount:(NSInteger)count isMainList:(BOOL)mainList {
 	if (!mainList)
 		return;
+	[self.client recordActiveAccountUnreadCount:count];
 	[[NSNotificationCenter defaultCenter]
 			postNotificationName:TGUnreadTotalChangedNotification object:self
 						userInfo:@{@"count" : @(count)}];

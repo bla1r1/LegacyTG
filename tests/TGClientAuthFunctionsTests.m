@@ -341,7 +341,7 @@ static const char *FakeExec(void *client, const char *request) {
 	}];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"PHONE_NUMBER_INVALID"});
-	XCTAssertEqualObjects(error, @"Please enter a valid phone number.");
+	XCTAssertEqualObjects(error, @"Invalid phone number, please try again.");
 }
 
 - (void)testCheckPhoneNumberCode_SendsOnlyTheCode {
@@ -549,7 +549,7 @@ static const char *FakeExec(void *client, const char *request) {
 					completion:^(BOOL has, NSInteger left, NSString *why){ error = why; }];
 	answerF(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"PASSWORD_HASH_INVALID"});
-	XCTAssertEqualObjects(error, @"The password is incorrect.");
+	XCTAssertEqualObjects(error, @"Invalid password");
 }
 
 - (void)testDeleteSavedCredentials_SendsTheRequest {

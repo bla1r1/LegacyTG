@@ -1,6 +1,6 @@
 # LegacyTG Feature Status Matrix
 Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
-States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`).
+States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
 - **Done:** 630
@@ -110,7 +110,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Reply block and swipe-to-reply | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | Quote strip draws author and text; pan on a bubble starts a reply. |
 | Reply with a chosen quote | `done` | ``Core/Client/Messages/TGClient+Messages.m`` | Quote action in hold menu pre-fills compose banner and passes `inputTextQuote`. |
 | Forward attribution line | `done` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | "Forwarded from …" is drawn above the body. |
-| Link preview card | `partial` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | Title, site and description only; `linkPreview.type` picture is never fetched. |
+| Link preview card | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | The picture comes from `type.photo` (articles, apps, chats), an embedded player's `thumbnail`, a video's `cover`, else the video, GIF, document or round-video thumbnail; ≤ 640 px side. Video, GIF and player links had none before. Test: `TGMessageParserTests.testLinkPreview_PictureFromThumbnailsAndCovers`. Not checked on a device. |
 | Spoiler text reveal | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | Per-message reveal set drives `TGAttributedMessageTextRevealing`. |
 | Reaction chips under a bubble | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | One reactor shows their face; more show emoji and count. Under an own message they sit at the bubble's right edge (`TGReactionChipsShift`). |
 | Reaction picker and send | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Bar sends `addMessageReaction`; holding a reaction makes it default. |
@@ -299,7 +299,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messagePassportDataReceived | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
 | messageProximityAlertTriggered | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming both people and the distance. |
 | messageUnsupported | `done` | ``Core/Model/TGServiceMessageText.m`` | "This message is not supported by this app" service line. |
-| Live and motion photos | `partial` | ``Core/Model/TGMessageFlatten.m`` | The `messagePhoto` branch reads only the still sizes and ignores `content.video`. |
+| Live and motion photos | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Media/TGMediaViewer.h`` | `content.video` reaches the row as `docId` with `livePhoto`; the viewer opens a live photo as its clip, played once over the full photo (`TGMediaViewerItem`). The bubble has no LIVE mark. Test: `TGMessageParserTests.testLivePhoto_ViewerPlaysTheClipOverTheStill`. Not checked on a device. |
 | GIF caption | `done` | ``Core/Stores/TGSendStore.mm`` | Incoming captions draw and outgoing animations carry the composer caption. |
 | Inline documents in rich text | `missing` | ``Core/Model/TGMessageFlatten.m`` | No page-block renderer, so `pageBlockDocument` never draws. |
 | Buttons inside rich messages | `missing` | ``Core/Model/TGMessageFlatten.m`` | `pageBlockButtonRow` is not handled anywhere. |
@@ -335,23 +335,23 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Photo attachments | `done` | ``Features/Chat/Actions/TGChatViewController+Attachments.m`` | Picker accepts images and movies; multi-select sends an album. |
 | Document and audio attachments | `done` | ``Features/Chat/Views/TGAttachSheet.h`` | File and music are in the attach sheet and send as documents/audio through `TGSendStore`. |
 | File information | `done` | ``Features/Media/TGFileInfoViewController.m`` | `getFile`, `getRemoteFile`, downloaded-prefix size and name helpers. |
-| Link preview picture | `partial` | ``Features/Chat/Rendering/TGChatViewController+Layout.m`` | Site, title and description only; the preview picture is never fetched. |
+| Link preview picture | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | The picture comes from `type.photo` (articles, apps, chats), an embedded player's `thumbnail`, a video's `cover`, else the video, GIF, document or round-video thumbnail; ≤ 640 px side. Video, GIF and player links had none before. Test: `TGMessageParserTests.testLinkPreview_PictureFromThumbnailsAndCovers`. Not checked on a device. |
 | Forward options and hide author/caption | `done` | ``Features/Chat/TGForwardPicker.m`` | Options sheet in forward picker: toggle hide sender name (`send_copy`) and remove media captions (`remove_caption`). |
 | Share into a forum topic | `done` | ``Features/Chat/TGForwardPicker.m`` | Picker prompts for forum topic (`topic_id`) when forwarding to a forum supergroup. |
-| Sticker pack preview | `partial` | ``Features/Media/TGStickerPacksViewController.m`` | The trending sheet shows a count and Install only. |
-| Sticker pack search by keyword | `partial` | ``Features/Media/TGStickerPacksViewController.m`` | Store search accepts a t.me short name only. |
+| Sticker pack preview | `done` | ``Features/Media/TGStickerPacksViewController.m`` | A trending or found pack opens as its stickers in the gallery grid, Add on the bar while it is not installed. The gallery crashed on any list of four or more stickers: the fourth tile's tag was the emoji label's (`-[UIButton setTextColor:]`). Checked on the iPod touch 4 (Duck, 40 stickers); not host-testable (UIKit grid). |
+| Sticker pack search by keyword | `done` | ``Features/Media/TGStickerPacksViewController.m`` | Words go to `searchStickerSets`; a t.me/addstickers link or short name still finds its pack, listed first. One hit opens its preview, several a list. Test: `TGChatToolsStickerRowsTests.testStickerPackSearch_WordsAndLinks`. |
 | Sticker install and archive | `done` | ``Features/Media/TGStickerPacksViewController.m`` | Owned, trending, custom emoji, recent, archived; create/edit/search/clear. |
 | Sticker authoring | `done` | ``Features/Media/TGStickerEditorViewController.m`` | Rename, short name, type, add/remove/reorder stickers, delete pack. |
 | Animated stickers | `done` | ``Features/Chat/Rendering/TGChatViewController+Cells.m`, `src/Media/TGTLottie.m`, `src/Media/TGLottieRender.mm`` | `TGLottieView` for TGS and the WebM decoder for VP9 alpha. TGS goes to tlottie first, the official client's renderer (`third_party/tlottie`, no_std static libraries from `scripts/build_tlottie.sh`; armv7 is Thumb-2 Cortex-A8 for iOS 6 with Apple's softfp calls): it draws every feature official stickers use. On the iPhone 4 emulator it drew the same 18 frames 2-6x faster than `TGLottieRender` (slot reels 113-129 ms against 589-690 ms at 256 px). A file tlottie refuses goes to `TGLottieRender`, which lays the layer tree out once in C++ and draws shape and precomp layers, skips merge paths as both official renderers do, and keeps the still for trim paths, mattes and solid/image/text layers; past that the still. Frames are flipped to Lottie's y-down, without which every TGS was upside down. A tlottie crash is an app crash (panic = abort, as official; unwinding needs std, which iOS 6 armv7 does not have): `TGCrashGuard` writes the file being drawn to `Caches/tlottie/tlottie.crashed` from the signal handler, and from the next launch that file goes to `TGLottieRender` (`tlottie.refused`); host test `TGCrashGuardTests` aborts a forked child and faults in one. The handler puts the system's handler back and returns instead of raising again: with the raise every crash report of the app was a SIGSEGV on an idle dispatch thread without the faulting stack (three such on the iPod touch 4 on 18 November 2026, none in four runs after). Slot machine verified on the emulator; not checked on a device. |
 | Custom emoji images | `done` | ``Features/Chat/Views/TGMessageLayout.mm`, `Core/Stores/TGCustomEmojiStore.m`` | Static on iOS 6 fallback / iOS 7+ picture; tgs and webm animate through the sticker pipeline under its budget. |
-| Live and motion photos | `partial` | ``Core/Model/TGMessageFlatten.m`` | The photo branch reads the still sizes and ignores `content.video`. |
+| Live and motion photos | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Media/TGMediaViewer.h`` | `content.video` reaches the row as `docId` with `livePhoto`; the viewer opens a live photo as its clip, played once over the full photo (`TGMediaViewerItem`). The bubble has no LIVE mark. Test: `TGMessageParserTests.testLivePhoto_ViewerPlaysTheClipOverTheStill`. Not checked on a device. |
 | GIF caption | `done` | ``Core/Stores/TGSendStore.mm`` | Outgoing animations carry the composer caption. |
 | Sticker/emoji custom tab | `done` | ``src/Features/Chat/Views/EmojiPanel/TGEmojiPanelTabs.m`` | Tabs are Emoji, Stickers, GIFs, and Custom. |
 | Album collage | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Albums collapse to one row with a 2×2 collage and `+N` for the rest. |
 | Photo strip on a profile | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Wrapping grid, tap opens the viewer. |
 | Video tile marks | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Video tiles carry formatted duration badges (`TGGridItemCaption`). |
-| Calendar for media | `missing` | ``Features/Profile/TGProfileViewController+Media.m`` | One flat grid; no calendar. |
-| Media multi-select | `missing` | ``src/Features/Profile/Core/TGProfileData.m`` | No selection in the profile media panes. |
+| Calendar for media | `done` | ``Features/Profile/TGMediaCalendarViewController.m`` | Show Calendar in the media pane's menu: days with media from `getChatMessageCalendar`, by month, with their count; a day restarts the grid at that day (`searchChatMessages` offset -1) and it pages older from there. A list of days, not official's month grid with thumbnails. Test: `TGProfileRowsTests.testCalendarDays_ReadTheDayAndItsMessage`. Not checked on a device. |
+| Media multi-select | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Select on every message tab (media, files, music, voice, links, GIFs): grid tiles take the check mark, list rows a tick; Forward (forward picker) and Delete for the picked messages. Not host-testable (UIKit rows); not checked on a device. |
 
 ## Stories
 
@@ -462,9 +462,9 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Polls pane | `done` | ``src/Features/Profile/TGProfileViewController+Media.m`` | Polls and quizzes by question and date; a tap opens the message. |
 | Photo grid | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Wrapping grid, tap opens the viewer. |
 | Photo / video split | `done` | ``Features/Profile/TGProfileViewController+Media.m``, ``Core/Model/TGProfileTabs.m`` | Filter toggle in Media tab splits All / Photos Only / Videos Only. |
-| Month sections and calendar | `done` | ``Features/Profile/TGProfileViewController+Media.m``, ``Core/Model/TGProfileTabs.m`` | Grid items grouped into month sections (`TGProfileGroupItemsByMonth`). |
+| Month sections and calendar | `done` | ``Features/Profile/TGMediaCalendarViewController.m`` | Show Calendar in the media pane's menu: days with media from `getChatMessageCalendar`, by month, with their count; a day restarts the grid at that day (`searchChatMessages` offset -1) and it pages older from there. A list of days, not official's month grid with thumbnails. Test: `TGProfileRowsTests.testCalendarDays_ReadTheDayAndItsMessage`. Not checked on a device. |
 | Video tile marks | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Video tiles carry formatted duration badges (`TGGridItemCaption`). |
-| Multi-select in media | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Selection mode toggles grid items and deletes selected messages. |
+| Multi-select in media | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Select on every message tab (media, files, music, voice, links, GIFs): grid tiles take the check mark, list rows a tick; Forward (forward picker) and Delete for the picked messages. Not host-testable (UIKit rows); not checked on a device. |
 | Pane search | `done` | ``src/Features/Profile/TGProfileViewController+Media.m`` | Search bar in media panes (`ec1284a`). |
 | Files rows | `done` | ``src/Features/Profile/Core/TGProfileTable.m`` | Tap opens document interaction controller / preview. |
 | Voice rows | `done` | ``src/Features/Profile/Core/TGProfileTable.m`` | Tap plays/pauses voice message inline. |
@@ -487,7 +487,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Settings account header | `partial` | ``Features/Settings/TGSettingsViewController.m`` | 80 pt avatar in a 168 pt grouped cell, 22 pt name, phone only. |
 | Settings QR and Edit bar | `missing` | ``Features/Settings/TGSettingsViewController.m`` | No root bar items. |
 | Account rows inline | `partial` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Action sheet of names with a check; no avatars, badges or per-account logout. |
-| Four account slots | `partial` | ``Core/Client/TGClient+Accounts.m`` | Three slots for every account. |
+| Four account slots | `done` | ``Core/Client/TGClient+Accounts.m`` | Three accounts, four once any of them has Premium (official maximumNumberOfAccounts / maximumPremiumNumberOfAccounts); each slot has its own TDLib directory. Premium is read from getMe into the slot list. Test: `TGClientAccountSlotsTests.testSlotLimit_FourWithPremium`. |
 | Profile header name wraps | `done` | ``src/UI/Controls/TGProfileHeaderView.m`` | As many lines as the name needs, with the marks after the last one. Once it scrolls off, the bar shows the name. |
 | Scam and Fake plates | `done` | ``src/UI/Controls/TGProfileHeaderView.m`` | Red plate after the name in place of the status and the star. |
 | Hidden last seen | `done` | ``src/Features/Profile/Core/TGProfileHeader.m`` | "when?" after the status offers to show our own last seen; the Premium way around it is not offered. The privacy change itself was not sent from a device. |
@@ -793,8 +793,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Root list | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Profile card, account rows, app settings, help, This Device, Log out. |
 | Settings tab icon is the account photo | `missing` | ``App/RootViewController.m`` | Always the sliders glyph; no badge or avatar. |
 | Settings search | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Search bar in root settings header filters pages and actions by title and keywords. |
-| Accounts switcher | `partial` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Action sheet of names with a check; no avatars, badges or per-account logout. |
-| Four account slots | `partial` | ``Core/Client/TGClient+Accounts.m`` | Three slots for every account. |
+| Accounts switcher | `done` | ``Features/Settings/TGAccountsViewController.m`` | Switch Account pushes the list: avatar (the file stays in that slot's TDLib directory), name, phone, Premium star, the last unread total each account reported, the active one ticked; a tap switches, a swipe offers Log Out, Add Account while under the limit. Log Out on an account that is not running switches to it and sends `logOut` once it is ready; after any sign-out the slot leaves the list and the next account becomes active instead of the login screen. Inactive accounts show their last known count: only the active slot runs TDLib. Tests: `TGClientAccountSlotsTests`. The list checked on the iPod touch 4 with one account; switching and Log Out not run on a device. |
+| Four account slots | `done` | ``Core/Client/TGClient+Accounts.m`` | Three accounts, four once any of them has Premium (official maximumNumberOfAccounts / maximumPremiumNumberOfAccounts); each slot has its own TDLib directory. Premium is read from getMe into the slot list. Test: `TGClientAccountSlotsTests.testSlotLimit_FourWithPremium`. |
 | My Profile row | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens the account's own profile. |
 | Account header | `partial` | ``Features/Settings/TGSettingsViewController.m`` | 80 pt avatar in a 168 pt cell, 22 pt name, phone only. |
 | QR and Edit bar items | `missing` | ``Features/Settings/TGSettingsViewController.m`` | No root bar items. |
@@ -895,7 +895,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Change phone number | `done` | ``src/Features/Settings/TGChangePhoneFlow.m`` | Change Number in Edit Profile; until 5 December 2026 the flow had no row that opened it. |
 | Temporary password | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Create a one-time password for another device. |
 | Application verification | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Shows required/none and submits the code. |
-| Current session | `partial` | ``Features/Settings/TGSessionsViewController.m`` | Title is `application_name`, subtitle platform + IP; model, location and last active are dropped. |
+| Current session | `done` | ``Features/Settings/TGSessionsViewController.m`` | Row detail: device model and platform, TDLib's location (the IP only when it has none), then online for this device or the last-active date for the others, on two lines (`TGMetricSessionRow`). Checked on the iPod touch 4. Test: `TGAccountPrivacyRowsTests.testSessions_DetailAndTtlUseTheirOfficialShape`. |
 | Other sessions | `done` | ``Features/Settings/TGSessionsViewController.m`` | Each row opens sign-out and its call/secret-chat switches. |
 | Session row detail | `partial` | ``src/Core/Client/Account/TGClient+AccountPeople.m`` | `device_model`, `location` and `last_active_date` are never shown. |
 | Terminate one session | `done` | ``Features/Settings/TGSessionsViewController.m`` | Confirms then `terminateSession`. |
@@ -1000,6 +1000,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
 | Sign in by phone and code | `done` | ``Features/Auth/TGLoginViewController+Steps.m`` | Phone, code and password steps are driven by `authorizationStateWait*`. The keyboard closes on a drag or a tap on empty space (`TGKeyboardDismissal`, shared with every TGTableViewController screen); on iOS 6 the phone pad had no way to close. Not host-testable (UIKit gestures). |
+| Sign-in error alerts | `done` | ``Core/Support/TGErrorText.m``, ``App/AppDelegate.m`` | Official Login.* wording (Invalid phone number, please try again. / Invalid code, please try again. / Code expired, please start over. / Too many attempts, please try again later. / Invalid password), Login.UnknownError for the rest; TDLib's own text never reaches the alert. Test: `TGErrorTextTests.testLoginErrorsUseOfficialPhrases`. |
 | Launch screen | `done` | ``App/TGAuthRoute.m`` | A slot that never reached `authorizationStateReady` starts on a spinner, not the chat list, until TDLib names the step (~1 s); Log Out waits on the same spinner for the next client's phone step. Dev builds keep the showcase chats. B36 covers the signed-out route. |
 | Country and phone prefix | `done` | ``Features/Auth/TGCountryPickerViewController.m`` | The Country row pushes official's list: search bar, every country A-Z under letter headers with the index, flag, name and code; it replaced a search alert that listed at most 20 matches. `getCountryCode` preselects; signed out, the guessed country is named from `getCountries`: `getCountry` is 401 before authorization (B38). |
 | Sign-up name | `done` | ``Features/Auth/TGLoginViewController+Steps.m`` | `registerUser` with first and last name and the terms text. |
@@ -1009,7 +1010,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Email address step | `done` | ``Features/Auth/TGLoginViewController+Steps.m`` | `authorizationStateWaitEmailAddress` / `WaitEmailCode` have steps. |
 | QR login | `done` | ``Features/Auth/TGLoginViewController+Steps.m`` | "Log in by QR Code" under the phone step again (official iOS keeps it behind DEBUG; removed in the 8 November parity wave, restored on request); `requestQrCodeAuthentication`, the QR step draws a locally generated code. The QR step no longer offers "QR Code" to paste a link: that is `confirmQrCodeAuthentication`, which TDLib refuses with 401 before sign-in. |
 | Scan a QR link | `done` | ``Features/Auth/TGQRViewController.m`` | Camera scanner confirms through `confirmQrCodeAuthentication`. |
-| Web login token | `missing` | ``Core/Stores/TGAccountStore+Auth.m`` | `checkAuthenticationWebToken` is in the store, but no login row ever opened it; the unreachable handler was removed. |
+| Web login token | `n/a` | ``Core/Stores/TGAccountStore+Auth.m`` | `checkAuthenticationWebToken` is "for official Telegram apps only" (td_api.tl): the server refuses it from a third-party `api_id`, and the official native clients have no screen that opens it. The store call stays; no login row is added. |
 | Firebase-delivered SMS code | `done` | ``Core/Client/TGClient+Auth.m`` | `sendAuthenticationFirebaseSms`. |
 | Login with Telegram (OAuth) | `dev-only` | ``Core/Client/Audit/TGClient+OAuth.m`` | Only in the `TG_DEV` bot console; `updateNewOauthRequest` has no release screen. |
 | Passkeys | `dev-only` | ``Core/Client/TGClient+BotSession.m`` | The calls are in the `TG_DEV` bot console; iOS 6 cannot produce an attestation. |
@@ -1017,14 +1018,14 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Temporary password | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | `getTemporaryPasswordState` and `createTemporaryPassword`. |
 | Application verification | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Required/none state and `setApplicationVerificationToken`. |
 | Login email | `done` | ``Core/Client/TGClient+Auth.m`` | `setLoginEmailAddress` and `checkLoginEmailAddressCode`. |
-| Accounts switcher | `partial` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Action sheet of names with a check; no avatars, badges or per-account logout. |
-| Account slots | `partial` | ``Core/Client/TGClient+Accounts.m`` | Three slots for every account; each slot has its own TDLib directory. |
+| Accounts switcher | `done` | ``Features/Settings/TGAccountsViewController.m`` | Switch Account pushes the list: avatar (the file stays in that slot's TDLib directory), name, phone, Premium star, the last unread total each account reported, the active one ticked; a tap switches, a swipe offers Log Out, Add Account while under the limit. Log Out on an account that is not running switches to it and sends `logOut` once it is ready; after any sign-out the slot leaves the list and the next account becomes active instead of the login screen. Inactive accounts show their last known count: only the active slot runs TDLib. Tests: `TGClientAccountSlotsTests`. The list checked on the iPod touch 4 with one account; switching and Log Out not run on a device. |
+| Account slots | `done` | ``Core/Client/TGClient+Accounts.m`` | Three accounts, four once any of them has Premium (official maximumNumberOfAccounts / maximumPremiumNumberOfAccounts); each slot has its own TDLib directory. Premium is read from getMe into the slot list. Test: `TGClientAccountSlotsTests.testSlotLimit_FourWithPremium`. |
 | Add Account | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | `Add Account` creates a slot and switches to it; a slot that never signed in opens login, in the dev build too. |
 | Switch account | `done` | ``Core/Client/TGClient+Accounts.m`` | `switchToAccountSlot:` restarts the client on that slot's database. Uploads in flight are left to TDLib, not failed; send states are reset; "Request aborted" from the closing client raises no alert. |
 | Notifications for inactive accounts | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | The sheet says so explicitly; only the active slot runs TDLib. |
 | Log out | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Confirmation, then `logOut`. |
 | Delete account | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Delete Account row with reason and password. |
-| Current session | `partial` | ``Features/Settings/TGSessionsViewController.m`` | Row shows app name and platform; model, location and last active are dropped. |
+| Current session | `done` | ``Features/Settings/TGSessionsViewController.m`` | Row detail: device model and platform, TDLib's location (the IP only when it has none), then online for this device or the last-active date for the others, on two lines (`TGMetricSessionRow`). Checked on the iPod touch 4. Test: `TGAccountPrivacyRowsTests.testSessions_DetailAndTtlUseTheirOfficialShape`. |
 | Other sessions | `done` | ``Features/Settings/TGSessionsViewController.m`` | Current and other sessions, terminate one or all. |
 | Unconfirmed session | `done` | ``Features/Settings/TGSessionsViewController.m`` | Offers Confirm beside Sign Out and sends `confirmSession`. |
 | Inactive session timeout | `done` | ``Features/Settings/TGSessionsViewController.m`` | 1 week to 1 year through `setInactiveSessionTtl`. |

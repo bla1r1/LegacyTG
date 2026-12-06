@@ -13,14 +13,18 @@ static NSString *const TGAccountSlotsKey = @"TGAccountSlots";
 /// The defaults key the active slot is stored under. Absent reads as 0, which
 /// is the pre-accounts session an existing install already has.
 static NSString *const TGActiveAccountSlotKey = @"TGActiveAccountSlot";
-/// Telegram's own ceiling: three accounts, slots 0, 1 and 2.
-static const NSInteger TGAccountSlotMax = 3;
+/// The highest slot count any account list can reach: four, with Premium.
+static const NSInteger TGAccountSlotMax = 4;
 
 /// The private setter TGClient+Auth owns; resetting an account clears the
 /// push identity the old account registered.
 @interface TGClient (AuthPrivate)
 - (void)setPushReceiverId:(int64_t)receiverId;
 @end
+
+/// The per-slot defaults key of the last unread total the account reported.
+/// Only the active slot runs TDLib, so the others show what they had.
+static NSString *const TGAccountUnreadKey = @"TGAccountUnread";
 
 static void TGStoreAccountSlots(NSArray *slots) {
 	[[NSUserDefaults standardUserDefaults] setObject:slots forKey:TGAccountSlotsKey];
@@ -162,9 +166,44 @@ NSString *TGAccountDefaultsKey(NSString *base) {
 				? entry[@"title"] : @"";
 		NSString *phone = [entry[@"phone"] isKindOfClass:NSString.class]
 				? entry[@"phone"] : @"";
-		[out addObject:@{@"slot" : slot, @"title" : title, @"phone" : phone}];
+		NSString *photo = [entry[@"photo"] isKindOfClass:NSString.class]
+				? entry[@"photo"] : @"";
+		NSNumber *userId = [entry[@"userId"] isKindOfClass:NSNumber.class]
+				? entry[@"userId"] : @0;
+		NSString *unreadKey = slot.integerValue <= 0 ? TGAccountUnreadKey
+				: [NSString stringWithFormat:@"%@-%ld", TGAccountUnreadKey, (long)slot.integerValue];
+		[out addObject:@{@"slot" : slot, @"title" : title, @"phone" : phone,
+				@"photo" : photo, @"userId" : userId,
+				@"premium" : @([entry[@"premium"] boolValue]),
+				@"unread" : @([[NSUserDefaults standardUserDefaults] integerForKey:unreadKey])}];
 	}
 	return out;
+}
+
+NSInteger TGAccountSlotLimit(NSArray *slots) {
+	for (NSDictionary *entry in slots)
+		if ([entry[@"premium"] boolValue])
+			return 4;
+	return 3;
+}
+
+- (void)recordActiveAccountUnreadCount:(NSInteger)count {
+	// Once per change: the update repeats the same total often.
+	NSString *key = TGAccountDefaultsKey(TGAccountUnreadKey);
+	if ([[NSUserDefaults standardUserDefaults] integerForKey:key] != count)
+		[[NSUserDefaults standardUserDefaults] setInteger:count forKey:key];
+}
+
+- (void)forgetActiveAccountSlot {
+	NSInteger slot = [TGClient activeAccountSlot];
+	NSMutableArray *slots = [NSMutableArray array];
+	for (NSDictionary *entry in [TGClient accountSlots])
+		if ([entry[@"slot"] integerValue] != slot)
+			[slots addObject:@{@"slot" : entry[@"slot"], @"title" : entry[@"title"],
+					@"phone" : entry[@"phone"], @"photo" : entry[@"photo"],
+					@"userId" : entry[@"userId"], @"premium" : entry[@"premium"]}];
+	TGStoreAccountSlots(slots);
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:TGAccountDefaultsKey(TGAccountUnreadKey)];
 }
 
 - (void)recordActiveAccountFromMe:(NSDictionary *)me {
@@ -182,21 +221,35 @@ NSString *TGAccountDefaultsKey(NSString *base) {
 	NSString *title = firstName.length ? firstName
 			: (username.length ? username : phone);
 
+	// The avatar is a file in this slot's own TDLib directory, which stays on
+	// disk while the account is switched away; a path not yet downloaded
+	// keeps the one stored before.
+	NSString *photo = [me[@"photo_path"] isKindOfClass:NSString.class]
+			? me[@"photo_path"] : @"";
+	BOOL premium = [me[@"is_premium"] boolValue];
+	NSNumber *userIdValue = @([me[@"id"] longLongValue]);
+
 	NSArray *existing = [TGClient accountSlots];
 	NSMutableArray *slots = [NSMutableArray arrayWithCapacity:existing.count + 1];
 	BOOL found = NO;
 	for (NSDictionary *entry in existing){
 		NSMutableDictionary *row = [entry mutableCopy];
+		[row removeObjectForKey:@"unread"];
 		if ([row[@"slot"] integerValue] == slot){
 			row[@"title"] = title ?: @"";
 			row[@"phone"] = phone ?: @"";
+			row[@"premium"] = @(premium);
+			row[@"userId"] = userIdValue;
+			if (photo.length)
+				row[@"photo"] = photo;
 			found = YES;
 		}
 		[slots addObject:row];
 	}
 	if (!found)
 		[slots addObject:@{@"slot" : @(slot), @"title" : title ?: @"",
-						   @"phone" : phone ?: @""}];
+						   @"phone" : phone ?: @"", @"photo" : photo,
+						   @"userId" : userIdValue, @"premium" : @(premium)}];
 	TGStoreAccountSlots(slots);
 
 	int64_t userId = [me[@"id"] longLongValue];

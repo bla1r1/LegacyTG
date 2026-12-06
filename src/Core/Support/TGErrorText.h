@@ -14,4 +14,8 @@ FOUNDATION_EXPORT NSString *TGErrorTextFromMessage(NSString * _Nullable message)
 /// Maps a TDLib error code and message pair to a user-facing English sentence.
 FOUNDATION_EXPORT NSString *TGErrorTextFromCodeAndMessage(NSInteger code, NSString * _Nullable message);
 
+/// The sign-in screens' wording for a TDLib error message: the official
+/// Login.* phrase, or Login.UnknownError when there is none. Never TDLib's text.
+FOUNDATION_EXPORT NSString *TGLoginErrorTextFromMessage(NSString * _Nullable message);
+
 NS_ASSUME_NONNULL_END

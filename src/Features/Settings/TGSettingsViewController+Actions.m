@@ -24,6 +24,7 @@
 /// whatever size the navigation bar asks for.
 
 #import "TGAccountQRViewController.h"
+#import "TGAccountsViewController.h"
 
 // TGSettingsAccountQRViewController alias for backwards compatibility
 @interface TGSettingsAccountQRViewController : TGAccountQRViewController
@@ -153,48 +154,11 @@
 	[self.navigationController pushViewController:qr animated:YES];
 }
 
-/// The account switcher: each account's title with the active one marked,
-/// then Add Account while fewer than three are in use. Picking an account
-/// switches to it; Add Account makes a new slot and switches straight over,
-/// so an empty slot lands on the login screen.
+/// The account switcher: each account with its avatar and unread badge.
 - (void)showAccountChoices {
-	__weak typeof(self) weakSelf = self;
-	NSArray *slots = [TGAccountStore accountSlots];
-	NSInteger active = [TGAccountStore activeAccountSlot];
-
-	NSMutableArray *choices = [NSMutableArray arrayWithCapacity:slots.count + 1];
-	NSMutableArray *choiceSlots = [NSMutableArray arrayWithCapacity:slots.count];
-	for (NSDictionary *entry in slots){
-		NSInteger slot = [entry[@"slot"] integerValue];
-		NSString *title = [entry[@"title"] length] ? entry[@"title"]
-				: ([entry[@"phone"] length] ? entry[@"phone"] : @"Account");
-		[choiceSlots addObject:@(slot)];
-		[choices addObject:slot == active
-				? [NSString stringWithFormat:@"%@ ✓", title] : title];
-	}
-	if (slots.count < 3)
-		[choices addObject:@"Add Account"];
-
-	[TGAlertSheet showChoices:choices
-						title:@"Switch Account"
-					  message:nil
-			 destructiveIndex:-1
-					   inView:self.view
-					 onChoice:^(NSInteger index){
-		TGSettingsViewController *me = weakSelf;
-		if (!me)
-			return;
-		if (index < (NSInteger)choiceSlots.count){
-			NSInteger slot = [choiceSlots[index] integerValue];
-			if (slot != active)
-				[[TGAccountStore shared] switchToAccountSlot:slot];
-			return;
-		}
-		// The one row after the accounts is Add Account.
-		NSInteger newSlot = [TGAccountStore addAccount];
-		if (newSlot >= 0)
-			[[TGAccountStore shared] switchToAccountSlot:newSlot];
-	}];
+	TGAccountsViewController *accounts = [[TGAccountsViewController alloc] init];
+	accounts.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:accounts from:self];
 }
 
 - (void)pickProfilePhoto {

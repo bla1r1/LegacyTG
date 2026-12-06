@@ -39,6 +39,10 @@ FOUNDATION_EXPORT NSString *TGAccountResolvedDatabaseDirectory(NSInteger slot);
 /// power saving, language) do not go through here.
 FOUNDATION_EXPORT NSString *TGAccountDefaultsKey(NSString *base);
 
+/// How many accounts the list may hold: three, four once any of them has
+/// Premium (official maximumNumberOfAccounts / maximumPremiumNumberOfAccounts).
+FOUNDATION_EXPORT NSInteger TGAccountSlotLimit(NSArray *slots);
+
 @interface TGClient (Accounts)
 
 /// The slot whose TDLib database is in use. Defaults to 0, the pre-accounts
@@ -46,8 +50,16 @@ FOUNDATION_EXPORT NSString *TGAccountDefaultsKey(NSString *base);
 + (NSInteger)activeAccountSlot;
 
 /// The known accounts in slot order. Each entry is @{@"slot", @"title",
-/// @"phone"}; title and phone stay empty until that account's getMe answers.
+/// @"phone", @"photo" (avatar file path or empty), @"userId", @"premium",
+/// @"unread" (the last total the account reported)}; title and phone stay
+/// empty until that account's getMe answers.
 + (NSArray *)accountSlots;
+
+/// Keeps the active account's unread total for the switcher's badge.
+- (void)recordActiveAccountUnreadCount:(NSInteger)count;
+
+/// Drops the active slot from the list, after it logged out.
+- (void)forgetActiveAccountSlot;
 
 /// Adds a new account in the next free slot (0, 1 or 2) and returns that
 /// slot, or -1 when all three are taken. The new slot is not made active.

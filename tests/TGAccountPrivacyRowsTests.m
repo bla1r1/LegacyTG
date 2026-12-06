@@ -60,6 +60,16 @@
 	XCTAssertEqualObjects(TGSessionRowDetail(current, YES),
 			@"iOS · 1.2.3.4 · online");
 	XCTAssertEqualObjects(TGSessionRowDetail(pending, NO), @"Android · Confirm");
+	// Model, place and last activity were dropped before.
+	NSDictionary *other = @{@"name" : @"Telegram Desktop", @"model" : @"MacBook",
+			@"platform" : @"macOS 14 ", @"ip" : @"5.6.7.8",
+			@"location" : @"Kyiv, Ukraine", @"lastActiveText" : @"12:30"};
+	XCTAssertEqualObjects(TGSessionRowDetail(other, NO),
+			@"MacBook, macOS 14 · Kyiv, Ukraine · 12:30");
+	NSDictionary *mine = @{@"model" : @"iPhone 4S", @"platform" : @"iOS 6.1.3",
+			@"location" : @"Kyiv, Ukraine", @"isCurrent" : @YES};
+	XCTAssertEqualObjects(TGSessionRowDetail(mine, YES),
+			@"iPhone 4S, iOS 6.1.3 · Kyiv, Ukraine · online");
 	XCTAssertEqualObjects(TGSessionUnconfirmedTitles(@[current, pending]),
 			(@[@"New login"]));
 	XCTAssertEqualObjects(TGSessionOtherTitles(@[current, pending]),

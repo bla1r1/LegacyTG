@@ -14,6 +14,8 @@
 #import "TGState.h"
 #import "TGSendStore.h"
 #import <objc/runtime.h>
+#define TGROW_MODELS_ONLY
+#import "TGAccountsViewController.h"
 
 @interface TGClientAccountSlotsTests : XCTestCase @end
 
@@ -336,6 +338,88 @@ static TGClient *SlotsClient(void) {
 	[[NSNotificationCenter defaultCenter] removeObserver:token];
 	XCTAssertTrue(notified);
 	XCTAssertEqual([c.me[@"id"] longLongValue], 777LL);
+}
+
+// ─── switcher: avatar, Premium, unread, limit, log out ──────────────────────
+
+/// Official allows a fourth account once one of them has Premium; we stopped
+/// at three for everyone.
+- (void)testSlotLimit_FourWithPremium {
+	[[NSUserDefaults standardUserDefaults] setInteger:0 forKey:@"TGActiveAccountSlot"];
+	[[NSUserDefaults standardUserDefaults] setObject:@[
+		@{@"slot" : @0}, @{@"slot" : @1}, @{@"slot" : @2},
+	] forKey:@"TGAccountSlots"];
+	XCTAssertEqual([TGAccountStore accountSlotLimit], (NSInteger)3);
+	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)-1);
+	XCTAssertEqualObjects(TGAccountRowTitles([TGAccountStore accountSlots], 3),
+			(@[@"Account", @"Account", @"Account"]));
+
+	[[NSUserDefaults standardUserDefaults] setObject:@[
+		@{@"slot" : @0, @"premium" : @YES}, @{@"slot" : @1}, @{@"slot" : @2},
+	] forKey:@"TGAccountSlots"];
+	XCTAssertEqual([TGAccountStore accountSlotLimit], (NSInteger)4);
+	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)3);
+	XCTAssertEqual([TGAccountStore addAccount], (NSInteger)-1);
+}
+
+/// The switcher was names only: getMe now leaves the avatar path, Premium and
+/// the user id in the slot, and the unread total is kept per slot.
+- (void)testGetMe_RecordsAvatarPremiumAndUnread {
+	TGClient *c = SlotsClient();
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"TGActiveAccountSlot"];
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:@"TGAccountUnread-1"];
+	[c handleUpdate:@{
+		@"@type" : @"user", @"id" : @555, @"first_name" : @"Ann",
+		@"phone_number" : @"15550005", @"is_premium" : @YES,
+		@"profile_photo" : @{@"small" : @{@"local" : @{
+			@"path" : @"/tmp/ann.jpg", @"is_downloading_completed" : @YES}}},
+	}];
+	[c recordActiveAccountUnreadCount:7];
+
+	NSDictionary *slot = [TGAccountStore accountSlots].firstObject;
+	XCTAssertEqual([slot[@"slot"] integerValue], (NSInteger)1);
+	XCTAssertEqualObjects(slot[@"photo"], @"/tmp/ann.jpg");
+	XCTAssertEqualObjects(slot[@"premium"], @YES);
+	XCTAssertEqual([slot[@"userId"] longLongValue], 555LL);
+	XCTAssertEqual([slot[@"unread"] integerValue], (NSInteger)7);
+	// me keeps its old shape.
+	XCTAssertNil(c.me[@"photo_path"]);
+
+	// A later getMe before the picture is downloaded keeps the stored path.
+	[c handleUpdate:@{@"@type" : @"user", @"id" : @555, @"first_name" : @"Ann",
+			@"phone_number" : @"15550005"}];
+	XCTAssertEqualObjects([TGAccountStore accountSlots].firstObject[@"photo"], @"/tmp/ann.jpg");
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:@"TGAccountUnread-1"];
+}
+
+/// After logOut closes the client, the slot leaves the list and the next
+/// account becomes the active one instead of the login screen.
+- (void)testSignOut_DropsSlotAndMovesToNextAccount {
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"TGActiveAccountSlot"];
+	[[NSUserDefaults standardUserDefaults] setObject:@[
+		@{@"slot" : @0, @"title" : @"Zero"}, @{@"slot" : @1, @"title" : @"One"},
+	] forKey:@"TGAccountSlots"];
+	[[TGAccountStore shared] accountDidSignOut];
+	XCTAssertEqualObjects(TGAccountRowTitles([TGAccountStore accountSlots], 3),
+			(@[@"Zero", @"Add Account"]));
+	XCTAssertEqual([TGAccountStore activeAccountSlot], (NSInteger)0);
+
+	// The last account stays where it is: there is nowhere to move.
+	[[TGAccountStore shared] accountDidSignOut];
+	XCTAssertEqual([TGAccountStore accountSlots].count, (NSUInteger)0);
+	XCTAssertEqual([TGAccountStore activeAccountSlot], (NSInteger)0);
+}
+
+/// Log Out on an account that is not running waits for it to be signed in.
+- (void)testPendingLogOut_OnlySettlesOnItsOwnSlot {
+	[[NSUserDefaults standardUserDefaults] setInteger:0 forKey:@"TGActiveAccountSlot"];
+	[[NSUserDefaults standardUserDefaults] setInteger:2 forKey:@"TGPendingLogOutSlot"];
+	XCTAssertFalse([[TGAccountStore shared] settlePendingLogOutSignedIn:YES]);
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"TGActiveAccountSlot"];
+	SlotsClient();
+	XCTAssertTrue([[TGAccountStore shared] settlePendingLogOutSignedIn:YES]);
+	XCTAssertFalse([[TGAccountStore shared] settlePendingLogOutSignedIn:YES]);
+	[[NSUserDefaults standardUserDefaults] removeObjectForKey:@"TGPendingLogOutSlot"];
 }
 
 @end

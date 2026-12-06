@@ -16,5 +16,9 @@
 @property (nonatomic, copy) NSArray *stickers;
 /// What to say when the list is empty.
 @property (nonatomic, copy) NSString *emptyText;
+/// A pack preview's bar button ("Add"); nil for none. The block runs on tap
+/// and the screen pops itself.
+@property (nonatomic, copy) NSString *actionTitle;
+@property (nonatomic, copy) void (^onAction)(void);
 
 @end

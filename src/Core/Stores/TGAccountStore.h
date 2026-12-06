@@ -120,7 +120,18 @@ FOUNDATION_EXPORT NSString *TGAccountStoreDefaultsKey(NSString *base);
 
 	+ (NSInteger)activeAccountSlot;
 	+ (NSArray *)accountSlots;
+	/// 3, or 4 once any listed account has Premium.
+	+ (NSInteger)accountSlotLimit;
 	+ (NSInteger)addAccount;
+	/// Log Out on one row of the switcher. Another slot is switched to first:
+	/// its TDLib is not running.
+	- (void)logOutAccountSlot:(NSInteger)slot;
+	/// Called when the active slot's auth state settles. YES when a Log Out
+	/// asked from the switcher was carried out here.
+	- (BOOL)settlePendingLogOutSignedIn:(BOOL)signedIn;
+	/// After logOut closed the client, before it restarts: drop the slot and
+	/// make the next listed account the active one.
+	- (void)accountDidSignOut;
 	- (void)switchToAccountSlot:(NSInteger)slot;
 	- (void)resetStateForAccountSwitch;
 	- (void)recordActiveAccountFromMe:(NSDictionary *)me;

@@ -8,6 +8,7 @@
 // caption edited as text, which is a different request and leaves the
 // caption alone).
 #import "TGTestRunner.h"
+#import "TGErrorText.h"
 #import "TGTransport.h"
 #import "TGMessageStore.h"
 #import "TGSendStore.h"
@@ -598,7 +599,9 @@ static void answerTyped(TGClient *c, NSString *type, NSDictionary *answer) {
 	c.onError = ^(NSString *msg){ seen = msg; };
 	[c handleUpdate:@{@"@type" : @"error", @"code" : @400, @"message" : @"PHONE_NUMBER_INVALID"}];
 	c.onError = saved;
-	XCTAssertEqualObjects(seen, @"Please enter a valid phone number.");
+	XCTAssertEqualObjects(seen, @"Invalid phone number, please try again.");
+	// The alert maps it again; an already mapped sentence stands.
+	XCTAssertEqualObjects(TGLoginErrorTextFromMessage(seen), @"Invalid phone number, please try again.");
 }
 
 /// The binary carries the keys masked; what setTdlibParameters gets has to

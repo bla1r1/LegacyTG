@@ -2,6 +2,7 @@
 // TGStickerGalleryViewController.m - a preview grid of a sticker list.
 //
 #import "TGStickerGalleryViewController.h"
+#import "TGBarItem.h"
 #import "TGAlertSheet.h"
 #import "TGStickerStore.h"
 #import "TGStyle.h"
@@ -28,6 +29,9 @@
 
 	if (!self.title.length)
 		self.title = @"Stickers";
+	if (self.actionTitle.length && self.onAction)
+		self.navigationItem.rightBarButtonItem = [TGBarItem itemWithTitle:self.actionTitle
+				primary:YES target:self action:@selector(actionTapped)];
 	self.images = [NSMutableDictionary dictionary];
 	self.requested = [NSMutableSet set];
 	self.visibleTiles = [NSMutableDictionary dictionary];
@@ -100,6 +104,11 @@
 	[self layoutGrid];
 }
 
+/// The emoji label inside a tile. Negative: the tile's own tag is its
+/// index, and viewWithTag: checks the view itself first, so tag 3 handed the
+/// fourth tile back as its own label and -setTextColor: hit a UIButton.
+static const NSInteger TGStickerEmojiTag = -3;
+
 - (UIButton *)dequeueTileForIndex:(NSInteger)i {
 	NSDictionary *sticker = self.stickers[(NSUInteger)i];
 	UIButton *tile = [self.tilePool lastObject];
@@ -116,7 +125,7 @@
 			  forControlEvents:UIControlEventTouchUpInside];
 
 		UILabel *emoji = [[UILabel alloc] initWithFrame:CGRectZero];
-		emoji.tag = 3;
+		emoji.tag = TGStickerEmojiTag;
 		emoji.font = TGFontEmojiMeta();
 		emoji.textAlignment = NSTextAlignmentCenter;
 		[tile addSubview:emoji];
@@ -126,7 +135,7 @@
 	tile.layer.borderColor = [[TGTheme shared] separatorColour].CGColor;
 	[tile setImage:nil forState:UIControlStateNormal];
 
-	UILabel *emoji = (UILabel *)[tile viewWithTag:3];
+	UILabel *emoji = (UILabel *)[tile viewWithTag:TGStickerEmojiTag];
 	emoji.backgroundColor = [[TGTheme shared] mediaOverlayColour];
 	emoji.textColor = [[TGTheme shared] onMediaColour];
 	emoji.text = sticker[@"emoji"] ?: @"";
@@ -186,7 +195,7 @@
 			[self loadImageForSticker:self.stickers[(NSUInteger)i] into:tile];
 		}
 		tile.frame = frame;
-		UIView *emoji = [tile viewWithTag:3];
+		UIView *emoji = [tile viewWithTag:TGStickerEmojiTag];
 		emoji.frame = CGRectMake(0, TGMetricStickerPreviewCell - TGMetricLineCaption,
 				TGMetricStickerPreviewCell, TGMetricLineCaption);
 	}
@@ -272,6 +281,13 @@
 								  title:@"Sticker" inView:me.view];
 		}
 	}];
+}
+
+- (void)actionTapped {
+	void (^action)(void) = self.onAction;
+	[self.navigationController popViewControllerAnimated:YES];
+	if (action)
+		action();
 }
 
 @end

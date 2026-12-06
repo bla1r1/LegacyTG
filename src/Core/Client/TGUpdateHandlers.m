@@ -75,10 +75,17 @@
 			@"username"   : TGUFirstActiveUsername(obj) ?: (obj[@"username"] ?: @""),
 			@"phone"      : obj[@"phone_number"] ?: @"",
 		};
+		// The switcher draws every account with its avatar and caps the list
+		// by Premium; me itself keeps its old shape.
+		NSDictionary *small = obj[@"profile_photo"][@"small"][@"local"];
+		NSMutableDictionary *record = [self.client.me mutableCopy];
+		record[@"is_premium"] = obj[@"is_premium"] ?: @NO;
+		if ([small[@"is_downloading_completed"] boolValue] && [small[@"path"] length])
+			record[@"photo_path"] = small[@"path"];
 		// getMe is the first moment the active account's title and phone are
 		// both known; the slot list has to carry them so the switcher can
 		// name each account.
-		[self.client recordActiveAccountFromMe:self.client.me];
+		[self.client recordActiveAccountFromMe:record];
 		// loadChats runs before getMe, so the chat with yourself can arrive
 		// before its id is known; re-mark it now that me is here.
 		[self.client markSavedMessagesRow];

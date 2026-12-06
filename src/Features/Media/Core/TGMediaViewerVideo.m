@@ -108,7 +108,8 @@ static const int kSoftVideoMaxLongSide = 720;
 	self.triedSoftMovie = NO;
 
 	NSDictionary *item = self.items[self.index];
-	self.movieLoops = [item[@"kind"] isEqualToString:@"messageAnimation"];
+	self.movieLoops = [item[@"kind"] isEqualToString:@"messageAnimation"] &&
+			![item[@"livePhoto"] boolValue];
 
 	// A GIF has no sound and should not duck what is already playing; a video
 	// takes the session over, as any player does.
@@ -257,7 +258,8 @@ static const int kSoftVideoMaxLongSide = 720;
 	self.currentMoviePath = path;
 
 	NSDictionary *item = self.items[self.index];
-	self.movieLoops = [item[@"kind"] isEqualToString:@"messageAnimation"];
+	self.movieLoops = [item[@"kind"] isEqualToString:@"messageAnimation"] &&
+			![item[@"livePhoto"] boolValue];
 	if (!self.movieLoops){
 		[[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
 											   error:nil];

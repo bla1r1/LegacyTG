@@ -55,6 +55,8 @@ NSString *TGSessionAppName(NSDictionary *session) {
 				@"platform"   : [NSString stringWithFormat:@"%@ %@",
 						session[@"platform"] ?: @"", session[@"system_version"] ?: @""],
 				@"ip"         : session[@"ip_address"] ?: session[@"ip"] ?: @"",
+				@"model"      : session[@"device_model"] ?: @"",
+				@"location"   : session[@"location"] ?: @"",
 				@"isCurrent"  : session[@"is_current"] ?: @NO,
 				// Official lists a sign-in stopped at the password with the
 				// incomplete attempts, beside the unconfirmed ones.

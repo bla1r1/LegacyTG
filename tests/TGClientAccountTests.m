@@ -1054,7 +1054,7 @@ static NSDictionary *chatPhotoA(NSString *photoId, NSInteger file) {
 	answerA(c, @{@"@type" : @"error", @"code" : @(400),
 				  @"message" : @"FIRSTNAME_INVALID"});
 	XCTAssertFalse(ok);
-	XCTAssertEqualObjects(said, @"Please enter a valid first name.");
+	XCTAssertEqualObjects(said, @"This first name is not allowed, please try another.");
 }
 
 - (void)testSetBio_AnswersTheRefusalSoTheFormCanStay {

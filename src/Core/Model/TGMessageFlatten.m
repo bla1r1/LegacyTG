@@ -720,9 +720,13 @@ static NSDictionary *TGFlattenLinkPreviewMedia(NSDictionary *lp) {
 	if ([type[@"@type"] isEqualToString:@"linkPreviewTypeGiftAuction"]) {
 		(void)[type[@"auction_end_date"] longLongValue];
 	}
-	NSDictionary *photo = [type[@"photo"] isKindOfClass:NSDictionary.class] ? type[@"photo"] : nil;
+	// A photo for articles, apps and chats, `thumbnail` for an embedded
+	// player, `cover` for a video; else the video, GIF or document thumbnail.
+	NSDictionary *photo = nil, *chosen = nil;
+	for (NSString *key in @[@"photo", @"thumbnail", @"cover"])
+		if (!photo && [type[key] isKindOfClass:NSDictionary.class] && [type[key][@"sizes"] count])
+			photo = type[key];
 	NSArray *sizes = [photo[@"sizes"] isKindOfClass:NSArray.class] ? photo[@"sizes"] : nil;
-	NSDictionary *chosen = nil;
 	for (NSDictionary *s in sizes){
 		int side = MAX([s[@"width"] intValue], [s[@"height"] intValue]);
 		if (side > 0 && side <= 640)
@@ -730,6 +734,12 @@ static NSDictionary *TGFlattenLinkPreviewMedia(NSDictionary *lp) {
 	}
 	chosen = chosen ?: sizes.firstObject;
 	NSNumber *fileId = chosen[@"photo"][@"id"];
+	for (NSString *key in @[@"video", @"animation", @"document", @"video_note"])
+		if (!photo && [type[key] isKindOfClass:NSDictionary.class] && [type[key][@"thumbnail"] isKindOfClass:NSDictionary.class]){
+			chosen = type[key][@"thumbnail"];
+			fileId = chosen[@"file"][@"id"];
+			break;
+		}
 	if (![fileId isKindOfClass:NSNumber.class])
 		return nil;
 	// show_large_media only means something where the sender could pick

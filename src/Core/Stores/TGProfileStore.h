@@ -162,6 +162,17 @@ extern NSString *const TGProfilePhotosChangedNotification;
       fromMessageId:(int64_t)fromMessageId limit:(NSInteger)limit
          completion:(void (^)(NSArray *messages))completion;
 
+/// Media from one message down: the day the calendar picked and older.
+- (void)mediaInChat:(int64_t)chatId filter:(NSString *)filter
+    aroundMessageId:(int64_t)messageId
+         completion:(void (^)(NSArray *messages))completion;
+
+/// The days that have media, newest first (TGProfileCalendarDays); the next
+/// page starts from the last day's messageId.
+- (void)mediaCalendarInChat:(int64_t)chatId filter:(NSString *)filter
+              fromMessageId:(int64_t)fromMessageId
+                 completion:(void (^)(NSArray *days))completion;
+
 - (void)memberCountForChat:(int64_t)chatId completion:(void (^)(NSInteger count))completion;
 
 - (void)membersOfChat:(int64_t)chatId completion:(void (^)(NSArray *members))completion;

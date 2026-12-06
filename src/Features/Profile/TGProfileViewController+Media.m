@@ -23,6 +23,9 @@
 #import "TGMusicPlayer.h"
 #import "TGUIFormat.h"
 #import "TGPresent.h"
+#import "TGForwardPicker.h"
+#import "TGMediaCalendarViewController.h"
+#import "TGTheme.h"
 #import "TGGiftCollectionPages.h"
 #import "TGTLottie.h"
 #import "TGLottieSupport.h"
@@ -578,17 +581,18 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				TGProfileViewController *me = weakSelf;
 				if (!me) return;
 				[TGAlertSheet showChoices:@[@"All Media", @"Photos Only", @"Videos Only",
-											me.mediaSelecting ? @"Cancel Selection" : @"Select Items"]
+											me.mediaSelecting ? @"Cancel Selection" : @"Select Items",
+											@"Show Calendar"]
 									title:nil destructiveIndex:-1 inView:me.view
 								 onChoice:^(NSInteger choice){
 					if (choice >= 0 && choice <= 2) {
 						me.mediaFilterIndex = choice;
 					} else if (choice == 3) {
-						me.mediaSelecting = !me.mediaSelecting;
-						if (!me.mediaSelecting)
-							[me.selectedMediaIds removeAllObjects];
-						else if (!me.selectedMediaIds)
-							me.selectedMediaIds = [NSMutableSet set];
+						[me toggleMediaSelection];
+						return;
+					} else if (choice == 4) {
+						[me openMediaCalendarForKind:kind];
+						return;
 					}
 					[me rebuildSections];
 				}];
@@ -612,24 +616,14 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				NSMutableDictionary *tile = [[me photoTileForItem:item] mutableCopy];
 				if (me.mediaSelecting) {
 					NSNumber *mid = item[@"id"];
-					if (mid && [me.selectedMediaIds containsObject:mid])
-						tile[TGGridItemCaption] = @"✓";
+					tile[TGGridItemChecked] = @(mid && [me.selectedMediaIds containsObject:mid]);
 				}
 				return tile;
 			}, ^(NSInteger index){
 				TGProfileViewController *me = weakSelf;
 				if (!me) return;
 				if (me.mediaSelecting) {
-					NSDictionary *item = groupItems[(NSUInteger)index];
-					NSNumber *mid = item[@"id"];
-					if (!mid) return;
-					if (!me.selectedMediaIds)
-						me.selectedMediaIds = [NSMutableSet set];
-					if ([me.selectedMediaIds containsObject:mid])
-						[me.selectedMediaIds removeObject:mid];
-					else
-						[me.selectedMediaIds addObject:mid];
-					[me rebuildSections];
+					[me toggleSelectedMediaId:groupItems[(NSUInteger)index][@"id"]];
 					return;
 				}
 				NSInteger globalIdx = (NSInteger)[items indexOfObjectIdenticalTo:groupItems[(NSUInteger)index]];
@@ -645,19 +639,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				[allRows addObject:TGActionRow(@"Add to Collection",
 						^{ [weakSelf addGiftsToCollection:collectionId]; })];
 		}
-		if (self.mediaSelecting && self.selectedMediaIds.count) {
-			[allRows addObject:TGActionRow([NSString stringWithFormat:@"%@ (%lu)",
-					TGLocalized(@"Delete Selected"), (unsigned long)self.selectedMediaIds.count], ^{
-				TGProfileViewController *me = weakSelf;
-				if (!me) return;
-				[[TGSendStore shared] deleteMessages:[me.selectedMediaIds allObjects]
-											  inChat:me.chatId revoke:NO];
-				me.mediaSelecting = NO;
-				[me.selectedMediaIds removeAllObjects];
-				[me.loadedMediaKinds removeObject:kind];
-				[me fetchMediaForKind:kind];
-			})];
-		}
+		[allRows addObjectsFromArray:[self mediaSelectionActionRowsForKind:kind]];
 		if (allRows.count)
 			return allRows;
 		// An answered empty pane says so rather than looking frozen.
@@ -685,6 +667,10 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			if (index.unsignedIntegerValue < me.members.count)
 				[TGGroupMemberActions openProfileForMember:me.members[index.unsignedIntegerValue] from:me];
 		});
+	BOOL selectable = TGProfileTabFilter(kind) != nil && items.count;
+	if (selectable)
+		[rows addObject:TGActionRow(self.mediaSelecting ? TGLocalized(@"Done")
+				: TGLocalized(@"Select"), ^{ [weakSelf toggleMediaSelection]; })];
 	for (NSUInteger index = 0; index < items.count; index++){
 		NSDictionary *m = items[index];
 		NSMutableDictionary *row = nil;
@@ -787,9 +773,20 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 					detail, ^{ [weakSelf openMediaRow:(NSInteger)index]; });
 			row[TGRowAccessory] = TGRowAccessoryDisclosure;
 		}
+		if (row && selectable && self.mediaSelecting){
+			// While selecting, a tap picks the row instead of opening it.
+			NSNumber *mid = m[@"id"];
+			if ([self.selectedMediaIds containsObject:mid]){
+				row[TGRowAccessory] = @"✓";
+				row[TGRowAccessoryColour] = [[TGTheme shared] accentColour];
+			}
+			row[TGRowTap] = [^{ [weakSelf toggleSelectedMediaId:mid]; } copy];
+		}
 		if (row)
 			[rows addObject:row];
 	}
+	if (selectable)
+		[rows addObjectsFromArray:[self mediaSelectionActionRowsForKind:kind]];
 	if (!rows.count && TGProfileTabIsStories(kind) &&
 			[self.loadedMediaKinds containsObject:kind]){
 		[rows addObject:TGEmptyPaneRow([kind isEqualToString:@"archive"]
@@ -962,6 +959,84 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			[me reloadTableDebounced];
 		});
 	}];
+}
+
+#pragma mark - selection and calendar
+
+- (void)toggleMediaSelection {
+	self.mediaSelecting = !self.mediaSelecting;
+	if (!self.selectedMediaIds)
+		self.selectedMediaIds = [NSMutableSet set];
+	if (!self.mediaSelecting)
+		[self.selectedMediaIds removeAllObjects];
+	[self rebuildSections];
+}
+
+- (void)toggleSelectedMediaId:(NSNumber *)messageId {
+	if (!messageId)
+		return;
+	if (!self.selectedMediaIds)
+		self.selectedMediaIds = [NSMutableSet set];
+	if ([self.selectedMediaIds containsObject:messageId])
+		[self.selectedMediaIds removeObject:messageId];
+	else
+		[self.selectedMediaIds addObject:messageId];
+	[self rebuildSections];
+}
+
+/// Official's selection bar in shared media: Forward and Delete for what is
+/// picked, on every message tab, not only the grid.
+- (NSArray *)mediaSelectionActionRowsForKind:(NSString *)kind {
+	if (!self.mediaSelecting || !self.selectedMediaIds.count)
+		return @[];
+	__weak typeof(self) weakSelf = self;
+	NSArray *ids = [[self.selectedMediaIds allObjects] sortedArrayUsingSelector:@selector(compare:)];
+	NSString *count = [NSString stringWithFormat:@" (%lu)", (unsigned long)ids.count];
+	return @[
+		TGActionRow([TGLocalized(@"Forward") stringByAppendingString:count], ^{
+			TGProfileViewController *me = weakSelf;
+			if (!me) return;
+			TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+			picker.sourceChatId = me.chatId;
+			int64_t fromChat = me.chatId;
+			picker.onPicked = ^(int64_t toChat){
+				[[TGMessageStore shared] forwardMessages:ids fromChat:fromChat toChat:toChat];
+			};
+			[TGPresent presentModal:picker kind:TGModalForm from:me];
+			[me toggleMediaSelection];
+		}),
+		TGRedRow([TGLocalized(@"Delete") stringByAppendingString:count], ^{
+			TGProfileViewController *me = weakSelf;
+			if (!me) return;
+			[[TGSendStore shared] deleteMessages:ids inChat:me.chatId revoke:NO];
+			[me toggleMediaSelection];
+			[me.loadedMediaKinds removeObject:kind];
+			[me fetchMediaForKind:kind];
+		}),
+	];
+}
+
+/// Show Calendar: the grid restarts at the picked day and pages older from
+/// there, as official's calendar scrolls the pane to it.
+- (void)openMediaCalendarForKind:(NSString *)kind {
+	NSString *filter = TGProfileTabFilter(kind);
+	if (!filter)
+		return;
+	TGMediaCalendarViewController *calendar =
+			[[TGMediaCalendarViewController alloc] initWithChatId:self.chatId filter:filter];
+	__weak typeof(self) weakSelf = self;
+	calendar.onPickMessage = ^(int64_t messageId){
+		[[TGProfileStore shared] mediaInChat:weakSelf.chatId filter:filter
+				aroundMessageId:messageId completion:^(NSArray *messages){
+			TGProfileViewController *me = weakSelf;
+			if (!me || !messages.count)
+				return;
+			[me setValue:messages forKey:[me.class listKeyForKind:kind]];
+			[me reloadTableDebounced];
+		}];
+	};
+	calendar.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:calendar from:self];
 }
 
 - (void)loadMoreMembers {

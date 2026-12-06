@@ -41,3 +41,8 @@ FOUNDATION_EXPORT NSArray *TGProfileMediaSplitFilter(NSArray *items, NSInteger f
 
 /// Group dated items into @{@"title" : @"December 2026", @"items" : @[...]} sections.
 FOUNDATION_EXPORT NSArray *TGProfileGroupItemsByMonth(NSArray *items);
+
+/// getChatMessageCalendar's answer as days, newest first: @{@"date",
+/// @"count", @"messageId"} (the day's message the grid jumps to). Empty for
+/// anything but a messageCalendar.
+FOUNDATION_EXPORT NSArray *TGProfileCalendarDays(NSDictionary *calendar);

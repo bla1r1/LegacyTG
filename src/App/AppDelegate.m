@@ -51,6 +51,7 @@
 #import "TGIcons.h"
 #import "TGChatListViewController.h"
 #import "TGDevice.h"
+#import "TGErrorText.h"
 #include <dlfcn.h>
 #if defined(__APPLE__)
 #import <malloc/malloc.h>
@@ -651,6 +652,8 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 
 			switch (state){
 				case TGAuthStateWaitPhoneNumber:
+					if ([[TGAccountStore shared] settlePendingLogOutSignedIn:NO])
+						break;
 					TGSetAuthorizedSession(NO);
 					[me routeForAuthState:state];
 					[me.loginVC setBusy:NO];
@@ -697,6 +700,10 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 					[me.loginVC showQRCodeStepWithLink:[TGClient shared].qrCodeLink];
 					break;
 				case TGAuthStateReady:
+					// Log Out from the switcher on an account that was not
+					// running: it is now, and logOut closes it again.
+					if ([[TGAccountStore shared] settlePendingLogOutSignedIn:YES])
+						break;
 					// Telegram only takes a token for a signed-in account, so
 					// the ask waits until there is one.
 					[[TGSettingsStore shared] loadAppLanguagePack:TGAppLanguage() completion:nil];
@@ -724,6 +731,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	[TGAccountSession shared].onSignedOut = ^{
 		[[TGClient shared] clearCachedMe];
 		[[TGAccountStore shared] resetStateForAccountSwitch];
+		[[TGAccountStore shared] accountDidSignOut];
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccountDidSwitchNotification object:[TGClient shared]];
 	};
@@ -746,7 +754,9 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 			if ([TGClient shared].authState == TGAuthStateReady)
 				return;
 #endif
-			[me showMessage:msg];
+			// Dev builds keep TDLib's text for errors after sign-in.
+			[me showMessage:([TGClient shared].authState == TGAuthStateReady
+					? msg : TGLoginErrorTextFromMessage(msg))];
 		});
 	};
 

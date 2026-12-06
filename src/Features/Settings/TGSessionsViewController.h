@@ -29,14 +29,27 @@ static inline NSString *TGSessionDeviceTint(NSDictionary *session) {
 	return @"azure";
 }
 
+/// Official's three lines folded into one: device, where, when. The place
+/// is TDLib's guess from the IP; the IP itself only when there is no guess.
+/// `lastActiveText` is the formatted last_active_date the screen puts in.
 static inline NSString *TGSessionRowDetail(NSDictionary *session, BOOL isCurrent) {
 	NSMutableArray *parts = [NSMutableArray array];
-	if ([session[@"platform"] length])
-		[parts addObject:session[@"platform"]];
-	if ([session[@"ip"] length])
+	NSString *model = [session[@"model"] isKindOfClass:NSString.class] ? session[@"model"] : @"";
+	NSString *platform = [session[@"platform"] isKindOfClass:NSString.class]
+			? [session[@"platform"] stringByTrimmingCharactersInSet:
+					[NSCharacterSet whitespaceCharacterSet]] : @"";
+	if (model.length && platform.length)
+		[parts addObject:[NSString stringWithFormat:@"%@, %@", model, platform]];
+	else if (model.length || platform.length)
+		[parts addObject:model.length ? model : platform];
+	if ([session[@"location"] length])
+		[parts addObject:session[@"location"]];
+	else if ([session[@"ip"] length])
 		[parts addObject:session[@"ip"]];
 	if (isCurrent)
 		[parts addObject:@"online"];
+	else if ([session[@"lastActiveText"] length])
+		[parts addObject:session[@"lastActiveText"]];
 	if ([session[@"isUnconfirmed"] boolValue])
 		[parts addObject:@"Confirm"];
 	return [parts componentsJoinedByString:@" · "];
