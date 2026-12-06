@@ -80,7 +80,21 @@
 	- (void)notificationSoundIdForScope:(NSString *)scope completion:(void (^)(int64_t soundId))completion;
 	- (void)setScope:(NSString *)scope soundId:(int64_t)soundId;
 	- (void)resetAllNotificationSettings;
+	/// One exception's page: `changes` are laid over the chat's own record.
+	- (void)updateChat:(int64_t)chatId notificationSettings:(NSDictionary *)changes;
+	- (void)removeChatFromNotificationExceptions:(int64_t)chatId;
+	/// `sourceType` is reactionNotificationSourceAll, Contacts or None.
+	- (void)setReactionSource:(NSString *)sourceType forStories:(BOOL)stories completion:(void (^)(BOOL ok))completion;
+	- (void)setReactionShowPreview:(BOOL)show completion:(void (^)(BOOL ok))completion;
+	- (void)setReactionSoundId:(int64_t)soundId completion:(void (^)(BOOL ok))completion;
+	/// Official's New Contacts switch: TDLib's disable_contact_registered_notifications, inverted.
+	- (void)contactJoinedNotificationsWithCompletion:(void (^)(BOOL on))completion;
+	- (void)setContactJoinedNotifications:(BOOL)on;
 @end
+
+/// The whole chatNotificationSettings record: `current` where it has a value,
+/// TDLib's defaults where not, `changes` on top.
+FOUNDATION_EXPORT NSDictionary *TGChatNotificationSettingsMerged(NSDictionary *current, NSDictionary *changes);
 
 
 #pragma mark - Privacy
@@ -450,6 +464,8 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 
 /// The recent-reactions switch. The same value the privacy page draws.
 @property (nonatomic, readonly) BOOL reactionNotificationsEnabled;
+/// The last reactionNotificationSettings record Telegram sent, nil before it answers.
+@property (nonatomic, readonly) NSDictionary *reactionNotificationSettings;
 
 /// The other two rows the reactions page edits.
 - (void)clearRecentReactionsWithCompletion:(void (^)(BOOL ok))completion;

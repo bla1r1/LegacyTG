@@ -26,6 +26,7 @@
 #import "TGAuthRoute.h"
 #import "TGChatViewController.h"
 #import "TGInAppNotificationBanner.h"
+#import "TGInAppAlert.h"
 #import "TGClientInternal.h"
 #import "TGTermsViewController.h"
 #import "TGPasscode.h"
@@ -377,6 +378,11 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 											  messageId:[m[@"id"] longLongValue]];
 			return;
 		}
+
+		TGInAppAlert alert = TGInAppAlertFromDefaults([NSUserDefaults standardUserDefaults]);
+		[TGInAppNotificationBanner playSound:alert.sound vibrate:alert.vibrate];
+		if (!alert.banner)
+			return;
 
 		// The chat's photo, as the list row shows it: cached at once, or put
 		// in when the download lands. It was always nil here, so every banner

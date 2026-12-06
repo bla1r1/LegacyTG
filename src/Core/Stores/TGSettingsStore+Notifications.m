@@ -121,4 +121,122 @@ static NSString *const TGBackgroundKeepAliveKey = @"TGBackgroundKeepAliveEnabled
 }
 
 
+#pragma mark - chat exceptions
+
+NSDictionary *TGChatNotificationSettingsMerged(NSDictionary *current, NSDictionary *changes) {
+	if (![current isKindOfClass:NSDictionary.class])
+		current = @{};
+	NSDictionary *defaults = @{
+		@"use_default_mute_for" : @YES, @"mute_for" : @0,
+		@"use_default_sound" : @YES, @"sound_id" : @(-1),
+		@"use_default_show_preview" : @YES, @"show_preview" : @YES,
+		@"use_default_mute_stories" : @YES, @"mute_stories" : @NO,
+		@"use_default_story_sound" : @YES, @"story_sound_id" : @(-1),
+		@"use_default_show_story_poster" : @YES, @"show_story_poster" : @YES,
+		@"use_default_disable_pinned_message_notifications" : @YES,
+		@"disable_pinned_message_notifications" : @NO,
+		@"use_default_disable_mention_notifications" : @YES,
+		@"disable_mention_notifications" : @NO,
+	};
+	NSMutableDictionary *next = [NSMutableDictionary dictionary];
+	for (NSString *key in defaults)
+		next[key] = current[key] ?: defaults[key];
+	[next addEntriesFromDictionary:changes ?: @{}];
+	next[@"@type"] = @"chatNotificationSettings";
+	return next;
+}
+
+/// setChatNotificationSettings replaces the whole record, so a change made on
+/// the exception page is laid over what the chat already has.
+- (void)updateChat:(int64_t)chatId notificationSettings:(NSDictionary *)changes {
+	NSDictionary *current = [TGClient shared].chatsById[@(chatId)][@"notificationSettings"];
+	[[TGClient shared] send:@{
+		@"@type" : @"setChatNotificationSettings",
+		@"chat_id" : @(chatId),
+		@"notification_settings" : TGChatNotificationSettingsMerged(current, changes),
+	}];
+}
+
+/// Official's Remove from Exceptions: every pair goes back to its default.
+- (void)removeChatFromNotificationExceptions:(int64_t)chatId {
+	[self updateChat:chatId notificationSettings:@{
+		@"use_default_mute_for" : @YES, @"use_default_sound" : @YES,
+		@"use_default_show_preview" : @YES, @"use_default_mute_stories" : @YES,
+		@"use_default_story_sound" : @YES, @"use_default_show_story_poster" : @YES,
+		@"use_default_disable_pinned_message_notifications" : @YES,
+		@"use_default_disable_mention_notifications" : @YES,
+	}];
+}
+
+#pragma mark - reaction sources
+
+- (void)setReactionSource:(NSString *)sourceType forStories:(BOOL)stories
+			   completion:(void (^)(BOOL ok))completion {
+	NSDictionary *current = [TGClient shared].reactionNotificationSettingsValue ?: @{};
+	NSDictionary *all = @{@"@type" : @"reactionNotificationSourceAll"};
+	NSMutableDictionary *next = [@{
+		@"@type" : @"reactionNotificationSettings",
+		@"message_reaction_source" : current[@"message_reaction_source"] ?: all,
+		@"story_reaction_source" : current[@"story_reaction_source"] ?: all,
+		@"poll_vote_source" : current[@"poll_vote_source"] ?: all,
+		@"sound_id" : current[@"sound_id"] ?: @(-1),
+		@"show_preview" : current[@"show_preview"] ?: @YES,
+	} mutableCopy];
+	next[stories ? @"story_reaction_source" : @"message_reaction_source"] = @{@"@type" : sourceType};
+	[self writeReactionSettings:next completion:completion];
+}
+
+- (void)setReactionShowPreview:(BOOL)show completion:(void (^)(BOOL ok))completion {
+	NSMutableDictionary *next = [([TGClient shared].reactionNotificationSettingsValue ?: @{}) mutableCopy];
+	next[@"@type"] = @"reactionNotificationSettings";
+	next[@"show_preview"] = @(show);
+	[self writeReactionSettings:next completion:completion];
+}
+
+- (void)setReactionSoundId:(int64_t)soundId completion:(void (^)(BOOL ok))completion {
+	NSMutableDictionary *next = [([TGClient shared].reactionNotificationSettingsValue ?: @{}) mutableCopy];
+	next[@"@type"] = @"reactionNotificationSettings";
+	next[@"sound_id"] = @(soundId);
+	[self writeReactionSettings:next completion:completion];
+}
+
+- (void)writeReactionSettings:(NSDictionary *)next completion:(void (^)(BOOL ok))completion {
+	NSDictionary *all = @{@"@type" : @"reactionNotificationSourceAll"};
+	NSMutableDictionary *full = [next mutableCopy];
+	for (NSString *key in @[@"message_reaction_source", @"story_reaction_source", @"poll_vote_source"])
+		if (!full[key]) full[key] = all;
+	if (!full[@"sound_id"]) full[@"sound_id"] = @(-1);
+	if (!full[@"show_preview"]) full[@"show_preview"] = @YES;
+	[[TGClient shared] request:@{@"@type" : @"setReactionNotificationSettings",
+					@"notification_settings" : full}
+	   completion:^(NSDictionary *result){
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		if (ok){
+			[TGClient shared].reactionNotificationSettingsValue = full;
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGNotificationSettingsChangedNotification object:[TGClient shared]];
+		}
+		if (completion) completion(ok);
+	}];
+}
+
+#pragma mark - new contacts
+
+- (void)contactJoinedNotificationsWithCompletion:(void (^)(BOOL on))completion {
+	[[TGClient shared] request:@{@"@type" : @"getOption",
+			@"name" : @"disable_contact_registered_notifications"}
+	   completion:^(NSDictionary *option){
+		if (completion) completion(![option[@"value"] boolValue]);
+	}];
+}
+
+- (void)setContactJoinedNotifications:(BOOL)on {
+	[[TGClient shared] send:@{
+		@"@type" : @"setOption",
+		@"name" : @"disable_contact_registered_notifications",
+		@"value" : @{@"@type" : @"optionValueBoolean", @"value" : @(!on)},
+	}];
+}
+
+
 @end

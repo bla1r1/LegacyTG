@@ -13,6 +13,9 @@
 
 + (void)dismissCurrentAnimated:(BOOL)animated;
 
+/// The in-app alert without a banner, or beside one.
++ (void)playSound:(BOOL)sound vibrate:(BOOL)vibrate;
+
 /// The chat's photo once it has loaded; the banner showed initials until then.
 /// Ignored unless the banner up is still that chat's.
 + (void)setAvatar:(UIImage *)avatar forChatId:(int64_t)chatId;

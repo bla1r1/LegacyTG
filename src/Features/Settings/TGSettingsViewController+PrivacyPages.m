@@ -24,6 +24,8 @@
 #import "TGUIFormat.h"
 #import "TGSettingsPageModels.h"
 #import "TGPresent.h"
+#import "TGInAppAlert.h"
+#import "TGReactionNotificationsViewController.h"
 
 
 /// Subscription flags are not exclusive: a canceled subscription can also
@@ -57,27 +59,34 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 		})];
 	}
 
-	// In-App Preview is the one in-app switch TDLib has a field for: it maps
-	// to show_preview on the three scopes. The other rows of the official
-	// block have no store in this client, so they are not shown as controls
-	// that would write keys nothing reads.
-	BOOL preview = YES;
-	for (NSString *scope in scopes)
-		preview = preview && [weakSelf.previews[scope] boolValue];
-	BOOL showNames = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGNotificationShowNames"]
-			? [[NSUserDefaults standardUserDefaults] boolForKey:@"TGNotificationShowNames"] : YES;
+	// Official's category list ends with Reactions: which sources ring, on
+	// its own page.
+	NSDictionary *reactionSettings = [TGSettingsStore shared].reactionNotificationSettings ?: @{};
+	NSString *reactionSources = TGReactionSourcesSummary(reactionSettings);
+	[show addObject:TGSubtitleOpenRow(@"Reactions",
+			reactionSources.length ? reactionSources : TGLocalized(@"Off"), ^{
+		TGReactionNotificationsViewController *page = [[TGReactionNotificationsViewController alloc] init];
+		page.hidesBottomBarWhenPushed = YES;
+		[weakSelf.navigationController pushViewController:page animated:YES];
+	})];
+
+	// The in-app switches live on the device, as official keeps them.
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	TGInAppAlert inApp = TGInAppAlertFromDefaults(defaults);
+	void (^setFlag)(NSString *, BOOL) = ^(NSString *key, BOOL on){
+		[defaults setBool:on forKey:key];
+		[defaults synchronize];
+		[weakSelf rebuild];
+	};
+	BOOL showNames = TGInAppAlertFlag(defaults, @"TGNotificationShowNames", YES);
 	NSArray *inAppRows = @[
-		TGSwitchRow(@"In-App Preview", preview, ^(BOOL on){
-			for (NSString *scope in scopes){
-				weakSelf.previews[scope] = @(on);
-				[[TGSettingsStore shared] setScope:scope showPreview:on];
-			}
-			[weakSelf rebuild];
-		}),
-		TGSwitchRow(@"Names on Lock Screen", showNames, ^(BOOL on){
-			[[NSUserDefaults standardUserDefaults] setBool:on forKey:@"TGNotificationShowNames"];
-			[[NSUserDefaults standardUserDefaults] synchronize];
-			[weakSelf rebuild];
+		TGSwitchRow(@"In-App Sounds", inApp.sound, ^(BOOL on){ setFlag(TGInAppSoundsKey, on); }),
+		TGSwitchRow(@"In-App Vibrate", inApp.vibrate, ^(BOOL on){ setFlag(TGInAppVibrateKey, on); }),
+		TGSwitchRow(@"In-App Preview", inApp.banner, ^(BOOL on){ setFlag(TGInAppPreviewKey, on); }),
+	];
+	NSArray *lockRows = @[
+		TGSwitchRow(@"Names on lock-screen", showNames, ^(BOOL on){
+			setFlag(@"TGNotificationShowNames", on);
 		}),
 	];
 
@@ -86,16 +95,6 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 	// two things the reaction bar reads before it draws.
 	NSString *defaultEmoji = [TGMessageStore shared].defaultReactionEmoji ?: @"\U0001F44D";
 	NSArray *reactionRows = @[
-		TGSwitchRow(@"Reactions", [TGSettingsStore shared].reactionNotificationsEnabled,
-				^(BOOL on){
-			[[TGSettingsStore shared] setReactionNotificationsEnabled:on completion:^(BOOL ok){
-				if (!ok)
-					[TGAlertSheet showMessage:@"An error occurred."
-										 title:@"Reactions"
-										inView:weakSelf.view];
-				[weakSelf loadForPage];
-			}];
-		}),
 		TGTapRow(@"Quick Reaction", defaultEmoji, ^{
 			NSArray *choices = [TGReactionPicker defaultReactions];
 			[TGAlertSheet showChoices:choices
@@ -166,6 +165,8 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 	}
 	[sections addObject:TGSection(@"MESSAGE NOTIFICATIONS", nil, show)];
 	[sections addObject:TGSection(@"IN-APP NOTIFICATIONS", nil, inAppRows)];
+	[sections addObject:TGSection(nil,
+			@"Display names in notifications when the device is locked.", lockRows)];
 
 	BOOL includeMuted = [[NSUserDefaults standardUserDefaults] boolForKey:@"TGNotificationBadgeIncludeMuted"];
 	BOOL countMessages = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGNotificationBadgeCountMessages"]
@@ -186,6 +187,14 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 	[sections addObject:TGSection(@"BADGE ICON",
 			@"Turn this off to count unread chats instead of messages.",
 			badgeRows)];
+	[sections addObject:TGSection(nil,
+			@"Receive push notifications when one of your contacts becomes available on Telegram.",
+			@[TGSwitchRow(@"New Contacts", weakSelf.contactJoined ? weakSelf.contactJoined.boolValue : YES,
+					^(BOOL on){
+		weakSelf.contactJoined = @(on);
+		[[TGSettingsStore shared] setContactJoinedNotifications:on];
+		[weakSelf rebuild];
+	})])];
 	[sections addObject:TGSection(@"REACTIONS", nil, reactionRows)];
 	[sections addObject:TGSection(@"BACKGROUND NOTIFICATIONS",
 			@"Keeps a minimal connection in background for notifications without APNs certificate.",

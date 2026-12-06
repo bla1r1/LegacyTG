@@ -215,13 +215,119 @@ static inline NSArray *TGNotificationExceptionsForScope(NSArray *chats,
 	return out;
 }
 
-/// The state line under an exception's name. A custom sound or preview is an
-/// extra detail on the same line in official; the two mute states are what the
-/// row has to say before that.
-static inline NSString *TGNotificationExceptionDetail(NSDictionary *chat) {
+/// Official counts a mute this long as for ever (NotificationsPeerCategory-
+/// Controller: until >= Int32.max - 1); the client mutes for 365 days.
+#define TGNotificationMuteForeverSeconds (365 * 24 * 3600)
+
+/// The state line under an exception's name, as official builds it: the mute
+/// state, then a custom sound and a fixed preview while the chat still rings.
+static inline NSString *TGNotificationExceptionDetailAt(NSDictionary *chat,
+														NSTimeInterval now) {
 	NSDictionary *settings = chat[@"notificationSettings"];
-	BOOL muted = [settings[@"mute_for"] integerValue] > 0;
-	return muted ? @"Always Off" : @"Always On";
+	if (![settings isKindOfClass:NSDictionary.class])
+		settings = @{};
+	NSMutableArray *parts = [NSMutableArray array];
+	NSInteger muteFor = [settings[@"mute_for"] integerValue];
+	BOOL muted = NO;
+	if (![settings[@"use_default_mute_for"] boolValue]){
+		if (muteFor >= TGNotificationMuteForeverSeconds){
+			muted = YES;
+			[parts addObject:TGLocalized(@"Always Off")];
+		} else if (muteFor > 0){
+			NSDate *until = [NSDate dateWithTimeIntervalSince1970:now + muteFor];
+			NSCalendar *calendar = [NSCalendar currentCalendar];
+			NSUInteger day = NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay;
+			BOOL today = [[calendar dateFromComponents:[calendar components:day fromDate:until]]
+					isEqualToDate:[calendar dateFromComponents:[calendar components:day
+							fromDate:[NSDate dateWithTimeIntervalSince1970:now]]]];
+			NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+			formatter.dateFormat = today ? @"HH:mm" : @"E, d MMM HH:mm";
+			[parts addObject:TGLocalizedFormat(@"Muted until %@",
+					[formatter stringFromDate:until])];
+		} else {
+			[parts addObject:TGLocalized(@"Always On")];
+		}
+	}
+	if (!muted){
+		if ([settings[@"use_default_sound"] isKindOfClass:NSNumber.class]
+				&& ![settings[@"use_default_sound"] boolValue])
+			[parts addObject:TGLocalized(@"Sound: Custom")];
+		if ([settings[@"use_default_show_preview"] isKindOfClass:NSNumber.class]
+				&& ![settings[@"use_default_show_preview"] boolValue])
+			[parts addObject:[settings[@"show_preview"] boolValue]
+					? TGLocalized(@"Show Preview") : TGLocalized(@"Hide Preview")];
+	}
+	return [parts componentsJoinedByString:@", "];
+}
+
+/// What an exception page's Done writes, laid over the chat's record by the
+/// store. `mode`, `preview` and `stories` are 1 on, 2 off, 0 left at default;
+/// `soundId` nil puts the chat back on its category's sound.
+static inline NSDictionary *TGNotificationExceptionChanges(NSInteger mode, NSInteger preview,
+		NSInteger stories, NSNumber *soundId) {
+	NSMutableDictionary *changes = [NSMutableDictionary dictionary];
+	if (mode){
+		changes[@"use_default_mute_for"] = @NO;
+		changes[@"mute_for"] = @(mode == 2 ? TGNotificationMuteForeverSeconds : 0);
+	}
+	if (preview){
+		changes[@"use_default_show_preview"] = @NO;
+		changes[@"show_preview"] = @(preview == 1);
+	}
+	if (stories){
+		changes[@"use_default_mute_stories"] = @NO;
+		changes[@"mute_stories"] = @(stories == 2);
+	}
+	if (soundId){
+		changes[@"use_default_sound"] = @NO;
+		changes[@"sound_id"] = soundId;
+	} else {
+		changes[@"use_default_sound"] = @YES;
+	}
+	return changes;
+}
+
+static inline NSString *TGNotificationExceptionDetail(NSDictionary *chat) {
+	return TGNotificationExceptionDetailAt(chat, [[NSDate date] timeIntervalSince1970]);
+}
+
+/// The value of a sound row. TDLib's sound_id is -1 for the app's default and
+/// 0 for no sound; anything else is one of the saved sounds.
+static inline NSString *TGNotificationSoundTitle(int64_t soundId, NSArray *savedSounds) {
+	if (soundId == 0)
+		return TGLocalized(@"None");
+	if (soundId == -1)
+		return TGLocalized(@"Default");
+	for (NSDictionary *sound in savedSounds){
+		if ([sound isKindOfClass:NSDictionary.class] && [sound[@"id"] longLongValue] == soundId){
+			NSString *title = sound[@"title"];
+			return [title isKindOfClass:NSString.class] && title.length
+					? title : TGLocalized(@"Custom Sound");
+		}
+	}
+	return TGLocalized(@"Custom Sound");
+}
+
+/// The reactions row on Notifications: which of the two sources are on, the
+/// way official lists them under the title.
+static inline NSString *TGReactionSourcesSummary(NSDictionary *settings) {
+	NSMutableArray *parts = [NSMutableArray array];
+	NSString *messages = settings[@"message_reaction_source"][@"@type"];
+	NSString *stories = settings[@"story_reaction_source"][@"@type"];
+	if (![messages isEqualToString:@"reactionNotificationSourceNone"])
+		[parts addObject:TGLocalized(@"Messages")];
+	if (![stories isEqualToString:@"reactionNotificationSourceNone"])
+		[parts addObject:TGLocalized(@"Stories")];
+	return [parts componentsJoinedByString:@", "];
+}
+
+/// "From My Contacts" or "From Everyone" under a reaction source switch.
+static inline NSString *TGReactionSourceText(NSDictionary *source) {
+	NSString *type = [source isKindOfClass:NSDictionary.class] ? source[@"@type"] : nil;
+	if ([type isEqualToString:@"reactionNotificationSourceNone"])
+		return nil;
+	return [type isEqualToString:@"reactionNotificationSourceContacts"]
+			? TGLocalized(@"From My Contacts") : TGLocalized(@"From Everyone");
 }
 
 #pragma mark - proxy status

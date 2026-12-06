@@ -38,6 +38,7 @@
 @property (nonatomic, strong) NSMutableDictionary *privacy;    // setting -> value
 @property (nonatomic, strong) NSMutableDictionary *muted;      // scope -> NSNumber
 @property (nonatomic, strong) NSMutableDictionary *previews;   // scope -> NSNumber
+@property (nonatomic, strong) NSNumber *contactJoined;         // New Contacts, nil until read
 /// Keep the slot the profile-photo action clears after an upload; the header
 /// itself is now a shared row cell and no longer held here.
 @property (nonatomic, strong) UITableViewCell *profileCell;

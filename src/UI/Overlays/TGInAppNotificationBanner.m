@@ -98,11 +98,16 @@ static const NSTimeInterval kBannerDisplayDuration = 3.5;
 		banner.transform = CGAffineTransformIdentity;
 	}];
 
-	// Play standard iOS message sound (1007)
-	AudioServicesPlaySystemSound(1007);
-
 	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(dismissCurrentAnimated:) object:nil];
 	[self performSelector:@selector(dismissCurrentAfterDelay) withObject:nil afterDelay:kBannerDisplayDuration];
+}
+
++ (void)playSound:(BOOL)sound vibrate:(BOOL)vibrate {
+	// 1007 is the system's message tone; In-App Sounds and Vibrate decide.
+	if (sound)
+		AudioServicesPlaySystemSound(1007);
+	if (vibrate)
+		AudioServicesPlaySystemSound(kSystemSoundID_Vibrate);
 }
 
 + (void)setAvatar:(UIImage *)avatar forChatId:(int64_t)chatId {

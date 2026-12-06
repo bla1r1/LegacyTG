@@ -288,10 +288,52 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 }
 
 - (void)testNotificationExceptionDetail_NamesTheMuteState {
-	XCTAssertEqualObjects(TGNotificationExceptionDetail(
-			@{@"notificationSettings" : @{@"mute_for" : @0}}), @"Always On");
-	XCTAssertEqualObjects(TGNotificationExceptionDetail(
-			@{@"notificationSettings" : @{@"mute_for" : @(3600)}}), @"Always Off");
+	NSDictionary *(^chat)(NSDictionary *) = ^(NSDictionary *s){
+		return @{@"notificationSettings" : s};
+	};
+	XCTAssertEqualObjects(TGNotificationExceptionDetailAt(chat(@{@"mute_for" : @0}), 0), @"Always On");
+	XCTAssertEqualObjects(TGNotificationExceptionDetailAt(chat(@{@"mute_for" : @(TGNotificationMuteForeverSeconds)}), 0),
+						  @"Always Off");
+	// A timed mute says until when, as official does; it used to say Always Off.
+	XCTAssertTrue([TGNotificationExceptionDetailAt(chat(@{@"mute_for" : @(3600)}), 0)
+			hasPrefix:@"Muted until "]);
+	XCTAssertEqualObjects(TGNotificationExceptionDetailAt(chat(@{@"mute_for" : @0,
+			@"use_default_sound" : @NO, @"use_default_show_preview" : @NO, @"show_preview" : @NO}), 0),
+			@"Always On, Sound: Custom, Hide Preview");
+	// A muted chat does not list what it would ring with.
+	XCTAssertEqualObjects(TGNotificationExceptionDetailAt(chat(@{@"mute_for" : @(TGNotificationMuteForeverSeconds),
+			@"use_default_sound" : @NO}), 0), @"Always Off");
+}
+
+- (void)testNotificationSoundTitle_MinusOneIsDefaultZeroIsNone {
+	XCTAssertEqualObjects(TGNotificationSoundTitle(-1, @[]), @"Default");
+	XCTAssertEqualObjects(TGNotificationSoundTitle(0, @[]), @"None");
+	XCTAssertEqualObjects(TGNotificationSoundTitle(7, @[@{@"id" : @7, @"title" : @"Bell"}]), @"Bell");
+}
+
+- (void)testNotificationExceptionChanges_WritesEachPair {
+	NSDictionary *off = TGNotificationExceptionChanges(2, 0, 0, nil);
+	XCTAssertEqualObjects(off[@"use_default_mute_for"], @NO);
+	XCTAssertEqualObjects(off[@"mute_for"], @(TGNotificationMuteForeverSeconds));
+	XCTAssertNil(off[@"show_preview"]);
+	XCTAssertEqualObjects(off[@"use_default_sound"], @YES);
+	NSDictionary *on = TGNotificationExceptionChanges(1, 2, 1, @0);
+	XCTAssertEqualObjects(on[@"mute_for"], @0);
+	XCTAssertEqualObjects(on[@"use_default_show_preview"], @NO);
+	XCTAssertEqualObjects(on[@"show_preview"], @NO);
+	XCTAssertEqualObjects(on[@"mute_stories"], @NO);
+	XCTAssertEqualObjects(on[@"use_default_sound"], @NO);
+	XCTAssertEqualObjects(on[@"sound_id"], @0);
+}
+
+- (void)testReactionSources_SummaryAndText {
+	NSDictionary *none = @{@"@type" : @"reactionNotificationSourceNone"};
+	NSDictionary *contacts = @{@"@type" : @"reactionNotificationSourceContacts"};
+	XCTAssertEqualObjects(TGReactionSourcesSummary(@{@"message_reaction_source" : contacts,
+			@"story_reaction_source" : none}), @"Messages");
+	XCTAssertEqualObjects(TGReactionSourcesSummary(@{}), @"Messages, Stories");
+	XCTAssertEqualObjects(TGReactionSourceText(contacts), @"From My Contacts");
+	XCTAssertNil(TGReactionSourceText(none));
 }
 
 - (void)testProxyStatus_ShowsConnectingThenPing {

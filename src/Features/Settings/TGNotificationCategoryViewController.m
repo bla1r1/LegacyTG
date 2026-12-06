@@ -3,9 +3,8 @@
 //
 // The official per-category notifications page (NotificationsPeerCategory-
 // Controller.swift): one switch for the scope, the display options that TDLib
-// keeps on the scope record, and the exceptions list. Add/delete exception
-// actions have no client call in this build; the list still shows what the
-// account overrides today.
+// keeps on the scope record, and the exceptions list with Add an Exception,
+// a page per exception, swipe to delete and Delete All Exceptions.
 //
 #import "TGNotificationCategoryViewController.h"
 #import "TGLocalization.h"
@@ -13,6 +12,9 @@
 #import "TGSettingsFormatting.h"
 #import "TGSettingsStore.h"
 #import "TGPresent.h"
+#import "TGAlertSheet.h"
+#import "TGChatListStore.h"
+#import "TGNotificationExceptionViewController.h"
 
 
 @interface TGNotificationCategoryViewController ()
@@ -125,45 +127,41 @@
 				[[TGSettingsStore shared] setScope:weakSelf.scope showPreview:on];
 				[weakSelf rebuildSections];
 			}),
-			// The scope record's sound id is not exposed by the client's
-			// scope setters, so this row names Telegram's default and keeps
-			// the position official gives it.
-			TGTapRow(TGLocalized(@"Sound"), [self soundTitleForId:self.soundId], ^{
+			TGTapRow(TGLocalized(@"Sound"), TGNotificationSoundTitle(self.soundId, self.savedSounds), ^{
 				[weakSelf pickSound];
 			}),
 		])];
 	}
 
-	NSMutableArray *exceptionRows = [NSMutableArray array];
+	NSMutableArray *exceptionRows = [NSMutableArray arrayWithObject:
+			TGAddRow(@"Add an Exception", ^{ [weakSelf addException]; })];
 	for (NSDictionary *chat in self.exceptions){
-		[exceptionRows addObject:TGSubtitleRow(chat[@"title"] ?: TGLocalized(@"Chat"),
-				TGNotificationExceptionDetail(chat), nil)];
+		NSMutableDictionary *row = TGPeerRow(chat[@"id"], chat[@"title"] ?: TGLocalized(@"Chat"),
+				TGNotificationExceptionDetail(chat), ^{
+			[weakSelf openException:chat isNew:NO];
+		});
+		row[TGRowRawTitle] = @YES;
+		row[TGRowAvatarUser] = @YES;
+		[exceptionRows addObject:row];
 	}
 	[sections addObject:TGSection(TGLocalized(@"EXCEPTIONS"), nil, exceptionRows)];
+	if (self.exceptions.count)
+		[sections addObject:TGSection(nil, nil, @[
+			TGRedRow(@"Delete All Exceptions", ^{ [weakSelf deleteAllExceptions]; }),
+		])];
 	self.sections = sections;
 	[self reloadRows];
 }
 
-- (NSString *)soundTitleForId:(int64_t)soundId {
-	if (soundId == -1) return TGLocalized(@"None");
-	if (soundId == 0) return TGLocalized(@"Default");
-	for (NSDictionary *s in self.savedSounds ?: @[]) {
-		if ([s[@"id"] longLongValue] == soundId) {
-			NSString *title = s[@"title"];
-			return [title length] ? title : TGLocalized(@"Custom Sound");
-		}
-	}
-	return TGLocalized(@"Custom Sound");
-}
-
 - (void)pickSound {
-	NSMutableArray *titles = [NSMutableArray arrayWithObjects:TGLocalized(@"Default"), TGLocalized(@"None"), nil];
-	NSMutableArray *ids = [NSMutableArray arrayWithObjects:@(0), @(-1), nil];
-	for (NSDictionary *s in self.savedSounds ?: @[]) {
-		NSString *title = [s[@"title"] length] ? s[@"title"] : TGLocalized(@"Custom Sound");
-		[titles addObject:title];
-		[ids addObject:(s[@"id"] ?: @0)];
-	}
+	// TDLib: -1 is the app's default sound, 0 is none.
+	NSMutableArray *ids = [NSMutableArray arrayWithObjects:@(-1), @0, nil];
+	for (NSDictionary *s in self.savedSounds ?: @[])
+		if (s[@"id"])
+			[ids addObject:s[@"id"]];
+	NSMutableArray *titles = [NSMutableArray array];
+	for (NSNumber *soundId in ids)
+		[titles addObject:TGNotificationSoundTitle(soundId.longLongValue, self.savedSounds)];
 	__weak typeof(self) weakSelf = self;
 	[TGPresent showList:titles title:TGLocalized(@"Sound") destructiveIndex:-1
 			   from:self onPick:^(NSInteger idx){
@@ -173,6 +171,92 @@
 		[[TGSettingsStore shared] setScope:weakSelf.scope soundId:picked];
 		[weakSelf rebuildSections];
 	}];
+}
+
+#pragma mark - exceptions
+
+- (void)openException:(NSDictionary *)chat isNew:(BOOL)isNew {
+	TGNotificationExceptionViewController *page = [[TGNotificationExceptionViewController alloc]
+			initWithChat:chat isNew:isNew savedSounds:self.savedSounds];
+	__weak typeof(self) weakSelf = self;
+	page.onChanged = ^{ [weakSelf notificationSettingsChanged]; };
+	[TGPresent presentModal:page kind:TGModalForm from:self];
+}
+
+/// Official opens a chat picker limited to the category; a chat already on the
+/// list is left out, it has its own page.
+- (void)addException {
+	NSMutableSet *listed = [NSMutableSet set];
+	for (NSDictionary *chat in self.exceptions)
+		if (chat[@"id"]) [listed addObject:chat[@"id"]];
+	TGRowsViewController *picker = [[TGRowsViewController alloc] initWithPageKind:TGPageKindPicker];
+	__weak TGRowsViewController *weakPicker = picker;
+	__weak typeof(self) weakSelf = self;
+	NSMutableArray *rows = [NSMutableArray array];
+	for (NSDictionary *chat in TGNotificationExceptionsForScope([TGChatListStore shared].chats, self.scope)){
+		if ([listed containsObject:chat[@"id"] ?: @0])
+			continue;
+		NSMutableDictionary *row = TGPeerRow(chat[@"id"], chat[@"title"] ?: TGLocalized(@"Chat"), nil, ^{
+			[weakPicker.navigationController popViewControllerAnimated:YES];
+			[weakSelf openException:chat isNew:YES];
+		});
+		row[TGRowRawTitle] = @YES;
+		row[TGRowAvatarUser] = @YES;
+		[rows addObject:row];
+	}
+	picker.title = TGLocalized(@"Add Exception");
+	picker.hidesBottomBarWhenPushed = YES;
+	picker.sections = @[TGSection(nil, nil, rows)];
+	[self.navigationController pushViewController:picker animated:YES];
+}
+
+- (void)deleteAllExceptions {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showConfirm:@"Are you sure you want to delete all exceptions?"
+						title:nil
+					   action:@"Delete All"
+				  destructive:YES
+					   inView:self.view
+					onConfirm:^{
+		for (NSDictionary *chat in weakSelf.exceptions)
+			[[TGSettingsStore shared] removeChatFromNotificationExceptions:[chat[@"id"] longLongValue]];
+		weakSelf.exceptions = @[];
+		[weakSelf rebuildSections];
+	}];
+}
+
+/// The exception rows follow Add an Exception in the EXCEPTIONS section.
+- (NSDictionary *)exceptionAtIndexPath:(NSIndexPath *)indexPath {
+	if ((NSUInteger)indexPath.section >= self.sections.count)
+		return nil;
+	NSDictionary *section = self.sections[(NSUInteger)indexPath.section];
+	if (![section[@"header"] isEqual:TGLocalized(@"EXCEPTIONS")] || indexPath.row < 1)
+		return nil;
+	NSUInteger index = (NSUInteger)indexPath.row - 1;
+	return index < self.exceptions.count ? self.exceptions[index] : nil;
+}
+
+- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath {
+	return [self exceptionAtIndexPath:indexPath] != nil;
+}
+
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tableView
+		   editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath {
+	return [self exceptionAtIndexPath:indexPath]
+			? UITableViewCellEditingStyleDelete : UITableViewCellEditingStyleNone;
+}
+
+- (void)tableView:(UITableView *)tableView
+		commitEditingStyle:(UITableViewCellEditingStyle)editingStyle
+		 forRowAtIndexPath:(NSIndexPath *)indexPath {
+	NSDictionary *chat = [self exceptionAtIndexPath:indexPath];
+	if (editingStyle != UITableViewCellEditingStyleDelete || !chat)
+		return;
+	[[TGSettingsStore shared] removeChatFromNotificationExceptions:[chat[@"id"] longLongValue]];
+	NSMutableArray *left = [self.exceptions mutableCopy];
+	[left removeObject:chat];
+	self.exceptions = left;
+	[self rebuildSections];
 }
 
 @end

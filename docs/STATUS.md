@@ -809,8 +809,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | My Stories | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens the profile's Stories tab. |
 | Proxy | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Add, enable, edit and remove proxies. |
 | Proxy row value | `partial` | ``Features/Settings/TGSettingsViewController.m`` | Shows the server hostname or "On"/"Off"; the row is always present. |
-| Notifications and Sounds | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Three mute and three preview switches, exceptions, sounds, reset; no category pages or badge section. |
-| Notification warning badge | `missing` | ``Features/Settings/TGSettingsViewController.m`` | No badge or warning. |
+| Notifications and Sounds | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Official order: category pages with exceptions, Reactions, in-app switches, names on lock-screen, badge counter, New Contacts, reset. |
+| Notification warning badge | `done` | ``Features/Settings/Pages/TGSettingsPagesCore.m`` | Red ! on Notifications and Sounds while iOS notifications are off. |
 | Privacy and Security | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Security, six rules, messages, close friends, contacts, account status, payments, link. |
 | Data and Storage | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | All pages exist; File Tools and the network state page are still on the user's path. |
 | Appearance | `partial` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Themes (light and dark official files), text size, wallpaper, defaults, emoji themes and Your Color; no Auto-Night, bubbles or icons. |
@@ -843,7 +843,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Folder editor | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Eight-item action sheet plus add/remove chats; no excluded-read/muted/archived or tag colour. |
 | Sticker and emoji settings | `missing` | ``Features/Media/TGStickerPacksViewController.m`` | Sticker page is packs, archive and custom emoji only. |
 | Quick reaction setup | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | "Default Reaction" opens the fixed seven-emoji picker; no demo or current-reaction row. |
-| Reaction notifications | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | One "Message Reactions" switch; story and poll sources are not exposed. |
+| Reaction notifications | `done` | ``Features/Settings/TGReactionNotificationsViewController.m`` | Messages and stories sources, sender name and sound on their own page. |
 | Quick reply list | `partial` | ``Features/Chat/TGQuickRepliesViewController.m`` | Plain rows with a count and preview; no slash name or inline creation. |
 | Text size | `partial` | ``Features/Settings/TGSettingsViewController+Actions.m`` | 13/15/17/19 pt; only chat text changes. |
 | Sticker pack rows | `partial` | ``Features/Media/TGStickerPacksViewController.m`` | Subtitle row with short name, count and type; no sticker artwork. |
@@ -873,7 +873,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Language translation controls | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Translate Messages section (`Show Translate Button`, `Translate Entire Chats`, `Do Not Translate`). |
 | Show next media on tap | `missing` | `—` | No media setting. |
 | App icon picker | `missing` | `—` | No picker; iOS 6 has no alternate-icon API. |
-| Settings row badges | `partial` | ``Features/Settings/TGSettingsViewController.m`` | No "New", red "!" or device-count badge model; the notification warning is missing too. |
+| Settings row badges | `partial` | ``Features/Settings/TGSettingsViewController.m`` | No "New", red "!" or device-count badge model; |
 
 ## Privacy & Security
 
@@ -959,8 +959,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Saved music privacy | `missing` | `—` | `userPrivacySettingShowProfileAudio` is not used. |
 | Passkeys | `missing` | `—` | No passkey screen; the calls exist only in the `TG_DEV` bot console. |
 | Badge section | `missing` | `—` | No badge settings. |
-| In-app notifications | `missing` | `—` | Previews per scope only; no in-app sound, vibration or lock-screen name. |
-| Notification permission banner | `missing` | `—` | The page never says notifications are denied. |
+| In-app notifications | `done` | ``Core/Support/TGInAppAlert.h`` | In-App Sounds, Vibrate and Preview, and Names on lock-screen. |
+| Notification permission banner | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | The page says so when iOS notifications are off. |
 | Automatic power saving | `missing` | `—` | Only manual switches; no battery threshold. |
 | Contact joined Telegram | `missing` | `—` | Not present. |
 
@@ -970,30 +970,30 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 |---|---|---|---|
 | Notification scopes | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Three mute switches under "Show notifications for". |
 | Message previews per scope | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Three preview switches in a second card. |
-| Category sub-pages | `missing` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Switches only; no pushed category page. |
-| Notification exceptions list | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | List exists, but every row opens the chat rather than showing mute/sound/preview state. |
-| Per-chat notification settings | `partial` | ``Core/Client/Chats/TGClient+ChatFolders.mm`` | Muting a chat sends only `mute_for`; the other fields fall back to defaults. |
-| Scope settings preserve fields | `partial` | ``src/Core/Client/Account/TGClient+AccountCore.m`` | `updateScope:` sends only `mute_for`, `sound_id` and `show_preview`; story and mention flags are dropped. |
+| Category sub-pages | `done` | ``Features/Settings/TGNotificationCategoryViewController.m`` | Private Chats, Groups and Channels push a page with the scope switch, Message Preview, Sound and the exceptions. |
+| Notification exceptions list | `done` | ``Features/Settings/TGNotificationCategoryViewController.m`` | Peer rows with the state line; a tap opens the exception page, swipe deletes, Delete All Exceptions asks first. |
+| Per-chat notification settings | `done` | ``Core/Client/Chats/TGClient+ChatFolders.mm`` | Muting rewrites all 16 fields from the chat's stored record; both the JSON and the native `updateChatNotificationSettings` paths keep that record whole. |
+| Scope settings preserve fields | `done` | ``Core/Stores/TGSettingsStore+Notifications.m`` | `updateScope:` reads the scope back and resends every field, story and mention flags included. |
 | Custom sounds list | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Add from bundle or MP3, play, inspect, remove. |
-| Assign a custom sound | `missing` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | A sound can be added and removed, but no row assigns one. |
+| Assign a custom sound | `done` | ``Features/Settings/TGNotificationExceptionViewController.m`` | The category Sound row and the exception page pick Default, None or a saved sound (TDLib -1 / 0 / id; the picker had -1 and 0 swapped). |
 | Message reactions | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Switch, default reaction and clear recent. |
-| Reaction source detail | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | One "Message Reactions" switch; story and poll sources are not exposed. |
+| Reaction source detail | `done` | ``Features/Settings/TGReactionNotificationsViewController.m`` | Notifications > Reactions: messages and stories, each Everyone or My Contacts, Show Sender's Name and Sound. Poll votes have no row in official either. |
 | Story notifications | `done` | ``Features/Stories/TGStorySettingsViewController.m`` | Per-chat story notification exceptions. |
 | Reset all notifications | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Confirmed `resetAllNotificationSettings`. |
 | Active Notifications | `dev-only` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | The screen is reachable only from the `TG_DEV` debug section. |
-| In-app notification banner | `partial` | ``UI/Overlays/TGInAppNotificationBanner.m`` | Banner with the chat's photo (initials until it loads) and title; no per-scope settings. |
-| Notification warning badge | `missing` | ``Features/Settings/TGSettingsViewController.m`` | No badge or warning. |
+| In-app notification banner | `done` | ``UI/Overlays/TGInAppNotificationBanner.m`` | Banner with the chat's photo; In-App Sounds, In-App Vibrate and In-App Preview decide sound, vibration and the banner. |
+| Notification warning badge | `done` | ``Features/Settings/Pages/TGSettingsPagesCore.m`` | Red ! on Notifications and Sounds while iOS notifications are off. |
 | Push registration | `done` | ``Core/Client/TGClient+Auth.m`` | `registerDevice` on sign-in; needs the APNs certificate to deliver. |
 | Push opens the chat | `done` | ``Core/Client/TGClient+Auth.m`` | `processPushNotification` and `getPushReceiverId` route to the chat and message. |
-| Push payload privacy | `partial` | ``Core/Client/TGClient+Auth.m`` | The token is registered; the payload privacy is TDLib's and is not tested here. |
-| Pinned and mention flags | `partial` | ``Core/Client/Chats/TGClient+ChatFolders.mm`` | Muting replaces the record with two fields, so mention and pinned flags reset. |
-| Add an exception | `missing` | `—` | No Add Exception action. |
+| Push payload privacy | `n/a` | ``Core/Client/TGClient+Auth.m`` | Payload encryption is TDLib's and the server's; the client only registers the token. |
+| Pinned and mention flags | `done` | ``Core/Client/Chats/TGClient+ChatFolders.mm`` | Muting carries both flags and their `use_default_` pairs over from the stored record. |
+| Add an exception | `done` | ``Features/Settings/TGNotificationCategoryViewController.m`` | Add an Exception lists the category's chats and opens the exception page with Add. |
 | Notification permission banner | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Permission denial warning shown when notifications disabled in iOS Settings. |
 | Badge settings | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Include Muted Chats and Count Unread Messages switches. |
-| In-app sounds and vibration | `missing` | `—` | Previews are server-synced; no in-app sound or vibration setting. |
-| Display names on the lock screen | `missing` | `—` | No lock-screen presentation setting. |
-| Contact joined Telegram | `missing` | `—` | No switch; TDLib has no server-side field for it. |
-| Muted-until wording | `missing` | `—` | The exception list has no state words; rows say "Open". |
+| In-app sounds and vibration | `done` | ``Core/Support/TGInAppAlert.h`` | In-App Sounds, In-App Vibrate and In-App Preview, kept on the device as official keeps them. |
+| Display names on the lock screen | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Names on lock-screen; local notifications drop the chat name when it is off. |
+| Contact joined Telegram | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | New Contacts writes TDLib's `disable_contact_registered_notifications`. |
+| Muted-until wording | `done` | ``Features/Settings/TGSettingsFormatting.h`` | Always On, Always Off, Muted until <time>, then Sound: Custom and Show/Hide Preview, as official. |
 
 ## Authentication & Multi-Account
 
@@ -1031,7 +1031,6 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Inactive session timeout | `done` | ``Features/Settings/TGSessionsViewController.m`` | 1 week to 1 year through `setInactiveSessionTtl`. |
 | Connected websites | `done` | ``Features/Settings/TGWebsitesViewController.m`` | Per-site sign-out and sign out all. |
 | Proxy at sign-in | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Proxy can be added and enabled; TDLib uses it for auth too. |
-| Auth errors as sentences | `partial` | ``Core/Client/TGClient.m`` | Core passes `result[@"message"]` up, so alerts contain TDLib's own text. |
 
 ## Bots, Stars & Payments
 

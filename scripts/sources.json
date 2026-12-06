@@ -553,6 +553,8 @@
       "src/Features/Media/TGFileInfoViewController.m",
       "src/Features/Dev/TGDevFileToolsViewController.m",
       "src/Features/Settings/TGAccountsViewController.m",
+      "src/Features/Settings/TGNotificationExceptionViewController.m",
+      "src/Features/Settings/TGReactionNotificationsViewController.m",
       "src/Features/Profile/TGMediaCalendarViewController.m",
       "src/Features/Settings/TGSessionsViewController.m",
       "src/Features/Settings/TGWebsitesViewController.m",

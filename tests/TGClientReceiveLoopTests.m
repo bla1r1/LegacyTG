@@ -445,8 +445,18 @@ static int slowRecv(double timeout, TGNativeEvent *out_event) {
 	TGNative_updateChatNotificationSettings cns = {};
 	cns.chat_id = uid;
 	cns.notification_settings.mute_for = 86400;
+	cns.notification_settings.sound_id = 42;
+	cns.notification_settings.mute_stories = 1;
+	cns.notification_settings.disable_pinned_message_notifications = 1;
+	cns.notification_settings.disable_mention_notifications = 1;
 	[client handleNativeEvent:TG_TYPE_updateChatNotificationSettings requestId:0 data:&cns];
 	XCTAssertEqualObjects(client.chatsById[@(uid)][@"isMuted"], @YES, "native updateChatNotificationSettings");
+	// The next mute rebuilds the record from this copy, so it must be the whole one.
+	NSDictionary *stored = client.chatsById[@(uid)][@"notificationSettings"];
+	XCTAssertEqualObjects(stored[@"sound_id"], @(42), "native record keeps sound");
+	XCTAssertEqualObjects(stored[@"mute_stories"], @YES, "native record keeps story mute");
+	XCTAssertEqualObjects(stored[@"disable_pinned_message_notifications"], @YES, "native record keeps pinned flag");
+	XCTAssertEqualObjects(stored[@"disable_mention_notifications"], @YES, "native record keeps mention flag");
 }
 
 - (void)testNativeBridge_Batch3AccentAutosaveStoryChatDetails {

@@ -127,6 +127,63 @@ static void TGSTAnswer(TGClient *c, NSDictionary *answer) {
 				   365LL * 24 * 3600);
 }
 
+/// Muting a scope must carry its story and mention switches over, not reset them.
+- (void)testMutedScopeKeepsStoryAndMentionFlags {
+	TGClient *c = TGSTClient();
+	[[TGSettingsStore shared] setScope:@"private" muted:YES];
+	TGSTAnswer(c, @{
+		@"@type" : @"scopeNotificationSettings",
+		@"mute_for" : @0,
+		@"use_default_mute_stories" : @NO,
+		@"mute_stories" : @YES,
+		@"story_sound_id" : @7,
+		@"show_story_poster" : @NO,
+		@"disable_pinned_message_notifications" : @YES,
+		@"disable_mention_notifications" : @YES,
+	});
+	NSDictionary *s = TGSTRequest(c, @"setScopeNotificationSettings")[@"notification_settings"];
+	XCTAssertEqualObjects(s[@"use_default_mute_stories"], @NO);
+	XCTAssertEqualObjects(s[@"mute_stories"], @YES);
+	XCTAssertEqualObjects(s[@"story_sound_id"], @7);
+	XCTAssertEqualObjects(s[@"show_story_poster"], @NO);
+	XCTAssertEqualObjects(s[@"disable_pinned_message_notifications"], @YES);
+	XCTAssertEqualObjects(s[@"disable_mention_notifications"], @YES);
+}
+
+/// An exception page lays its change over the chat's record; the rest stays.
+- (void)testChatExceptionKeepsTheRestOfTheRecord {
+	TGClient *c = TGSTClient();
+	c.chatsById[@(55)] = [@{@"id" : @(55), @"notificationSettings" : @{
+		@"use_default_sound" : @NO, @"sound_id" : @(9),
+		@"use_default_disable_mention_notifications" : @NO,
+		@"disable_mention_notifications" : @YES}} mutableCopy];
+	[[TGSettingsStore shared] updateChat:55 notificationSettings:@{
+		@"use_default_mute_for" : @NO, @"mute_for" : @0}];
+	NSDictionary *s = TGSTRequest(c, @"setChatNotificationSettings")[@"notification_settings"];
+	XCTAssertEqualObjects(s[@"sound_id"], @(9));
+	XCTAssertEqualObjects(s[@"disable_mention_notifications"], @YES);
+	XCTAssertEqualObjects(s[@"use_default_mute_for"], @NO);
+	XCTAssertEqualObjects(s[@"use_default_show_preview"], @YES);
+	[c.chatsById removeObjectForKey:@(55)];
+}
+
+- (void)testRemovingAnExceptionResetsEveryPair {
+	TGClient *c = TGSTClient();
+	[[TGSettingsStore shared] removeChatFromNotificationExceptions:56];
+	NSDictionary *s = TGSTRequest(c, @"setChatNotificationSettings")[@"notification_settings"];
+	for (NSString *key in s)
+		if ([key hasPrefix:@"use_default_"])
+			XCTAssertEqualObjects(s[key], @YES, @"%@", key);
+}
+
+- (void)testNewContactsSwitchWritesTheInvertedOption {
+	TGClient *c = TGSTClient();
+	[[TGSettingsStore shared] setContactJoinedNotifications:NO];
+	NSDictionary *r = TGSTRequest(c, @"setOption");
+	XCTAssertEqualObjects(r[@"name"], @"disable_contact_registered_notifications");
+	XCTAssertEqualObjects(r[@"value"][@"value"], @YES);
+}
+
 - (void)testNotificationPreviewSwitch {
 	TGClient *c = TGSTClient();
 	[[TGSettingsStore shared] setScope:@"channels" showPreview:NO];

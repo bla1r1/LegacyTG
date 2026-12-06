@@ -465,8 +465,15 @@
 		const TGNative_updateChatNotificationSettings *u =
 				(const TGNative_updateChatNotificationSettings *)data;
 		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
-		if (info)
+		if (info) {
 			info[@"isMuted"] = @(u->notification_settings.mute_for > 0);
+			// setChat:muted: rebuilds the whole record from this copy; a stale
+			// one put back the sound, story and mention fields the user changed.
+			NSDictionary *settings =
+					TGNativeDictFrom_chatNotificationSettings(&u->notification_settings);
+			if (settings)
+				info[@"notificationSettings"] = settings;
+		}
 		[self finishChatRowUpdate:u->chat_id];
 		return YES;
 	}

@@ -641,6 +641,10 @@
 				[weakSelf rebuild];
 			}];
 		}
+		[[TGSettingsStore shared] contactJoinedNotificationsWithCompletion:^(BOOL on){
+			weakSelf.contactJoined = @(on);
+			[weakSelf rebuild];
+		}];
 		// The Notifications page used to read savedSounds before the Sound page
 		// had ever loaded them. Load them here so the summary is not blank.
 		[[TGSettingsStore shared] savedNotificationSoundsWithCompletion:^(NSArray *sounds){
