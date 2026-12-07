@@ -9,6 +9,8 @@
 #import "TGNameWithStatus.h"
 #import <QuartzCore/QuartzCore.h>
 #import "TGAlertSheet.h"
+#import "TGChatActionMenuModel.h"
+#import "TGProfileStore.h"
 #import "TGStatusText.h"
 #import "TGStyle.h"
 #import "TGContactsViewController.h"
@@ -174,6 +176,8 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 	NSDictionary *bot = [self actionBarRow][@"businessBot"];
 	if (!kind.length && [bot isKindOfClass:NSDictionary.class])
 		kind = @"businessBot";
+	if (!kind.length && [self chatTranslationOffered])
+		kind = @"translate";
 	// Only a bar coming up from hidden fades; an update to one already on
 	// screen must not flash.
 	BOOL reveal = !self.actionBarView || self.actionBarView.hidden;
@@ -279,6 +283,9 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 		if ([bot[@"manageUrl"] length])
 			secondary = TGLocalized(@"Manage Bot");
 	}
+	else if ([kind isEqualToString:@"translate"]){
+		primary = [self chatTranslationBarTitle];
+	}
 	else if ([kind isEqualToString:@"chatActionBarJoinRequest"]){
 		// Official's panel names the admin and the chat; a tap on it says
 		// when the request was sent, and "I understand" takes it away.
@@ -363,6 +370,11 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 						onConfirm:^{ [[TGMessageStore shared] removeBusinessBotFromChat:weakSelf.chatId]; }];
 		return;
 	}
+	NSInteger waiting = [[self actionBarRow][@"joinRequestCount"] integerValue];
+	if (!kind.length && !(waiting > 0 && waiting != self.joinRequestsDismissedAt) && [self chatTranslationOffered]){
+		[self hideChatTranslationBar];
+		return;
+	}
 	if (kind.length)
 		[[TGMessageStore shared] removeActionBarInChat:self.chatId];
 	else
@@ -388,6 +400,11 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 	NSDictionary *bot = [self actionBarRow][@"businessBot"];
 	if (!kind.length && [bot isKindOfClass:NSDictionary.class]){
 		[[TGMessageStore shared] setBusinessBotPaused:![bot[@"paused"] boolValue] inChat:self.chatId];
+		return;
+	}
+	if (!kind.length && [self chatTranslationOffered] &&
+		![[self actionBarRow][@"joinRequestCount"] integerValue]){
+		[self toggleChatTranslation];
 		return;
 	}
 	if (!kind.length && [[self actionBarRow][@"joinRequestCount"] integerValue] > 0){
@@ -1109,6 +1126,7 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 			me.inputBar.hidden = YES;
 		} else if ([state isEqualToString:@"ready"]){
 			me.inputBar.hidden = NO;
+			[me showSecretTimerToggle];
 		} else if ([state isEqualToString:@"closed"]){
 			me.inputBar.hidden = YES;
 		}
@@ -1117,6 +1135,32 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 		(void)resting;
 		[me titleSubtitleOwnerChanged:nil];
 		[me showSecretPlaceholderOutgoing:outgoing];
+	}];
+}
+
+/// Official's self-destruct timer sits in a secret chat's input field. A
+/// bot's toggle never shares it: a bot has no secret chats.
+- (void)showSecretTimerToggle {
+	if (self.input.rightView)
+		return;
+	UIButton *toggle = [UIButton buttonWithType:UIButtonTypeCustom];
+	toggle.frame = CGRectMake(0, 0, TGMetricRow - TGMetricPadMedium, self.input.bounds.size.height);
+	[toggle setImage:[TGIcons glyphNamed:@"timer" colour:[[TGTheme shared] secondaryTextColour]
+									side:TGMetricMenuGlyph] forState:UIControlStateNormal];
+	[toggle addTarget:self action:@selector(secretTimerTapped) forControlEvents:UIControlEventTouchUpInside];
+	self.input.rightView = toggle;
+	self.input.rightViewMode = UITextFieldViewModeAlways;
+}
+
+- (void)secretTimerTapped {
+	NSArray *seconds = TGSecretTimerValues();
+	NSMutableArray *titles = [NSMutableArray arrayWithCapacity:seconds.count];
+	for (NSNumber *value in seconds)
+		[titles addObject:TGSecretTimerTitle(value.integerValue)];
+	int64_t chatId = self.chatId;
+	[TGAlertSheet showChoices:titles title:nil destructiveIndex:-1
+					   inView:self.navigationController.view ?: self.view onChoice:^(NSInteger index){
+		[[TGProfileStore shared] setChat:chatId autoDeleteSeconds:[seconds[index] integerValue]];
 	}];
 }
 

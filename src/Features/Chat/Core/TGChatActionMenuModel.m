@@ -676,6 +676,31 @@ NSString *TGAutoDeleteText(NSTimeInterval seconds) {
 	return TGLocalizedFormat(@"auto-deletes in %@", clock);
 }
 
+NSArray *TGSecretTimerValues(void) {
+	NSMutableArray *values = [NSMutableArray arrayWithObject:@0];
+	for (NSInteger i = 1; i <= 15; i++)
+		[values addObject:@(i)];
+	[values addObjectsFromArray:@[@30, @60, @3600, @86400, @604800]];
+	return values;
+}
+
+NSString *TGSecretTimerTitle(NSInteger seconds) {
+	if (seconds <= 0)
+		return TGLocalized(@"Off");
+	struct { NSInteger unit; NSString *one, *many; } units[] = {
+		{604800, @"%@ week", @"%@ weeks"}, {86400, @"%@ day", @"%@ days"},
+		{3600, @"%@ hour", @"%@ hours"}, {60, @"%@ minute", @"%@ minutes"},
+		{1, @"%@ second", @"%@ seconds"},
+	};
+	for (size_t i = 0; i < sizeof(units) / sizeof(units[0]); i++){
+		if (seconds % units[i].unit)
+			continue;
+		NSInteger n = seconds / units[i].unit;
+		return TGLocalizedPluralValue(units[i].one, units[i].many, [NSString stringWithFormat:@"%ld", (long)n], n);
+	}
+	return nil;
+}
+
 NSString *TGFreeTranscriptionsText(NSInteger left) {
 	if (left < 0)
 		return nil;

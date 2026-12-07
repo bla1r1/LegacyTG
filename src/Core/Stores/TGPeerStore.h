@@ -39,6 +39,8 @@ extern NSString *const TGPeerStoreChangedNotification;
 @property (nonatomic, assign, readonly) BOOL online;
 @property (nonatomic, copy, readonly) NSString *lastSeenText;
 @property (nonatomic, assign, readonly) NSInteger memberCount;
+/// The user is in your contacts (TDLib user.is_contact).
+@property (nonatomic, assign, readonly) BOOL isContact;
 
 /// Builders for the two plain TDLib shapes, and for tests.
 + (instancetype)peerFromUser:(NSDictionary *)user;

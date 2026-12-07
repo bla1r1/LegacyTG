@@ -1,7 +1,8 @@
 //
-// TGWebAppDevice.h - the parts of the phone a Mini App may ask for: where it is
-// and the owner's finger. Each is asked about once and can be taken back on the
-// bot's profile ("Allow Access To").
+// TGWebAppDevice.h - the parts of the phone a Mini App may ask for: where it is,
+// the owner's finger, the phone number, permission to write, and its device
+// and secure storage. Location and biometry are asked about once and can be
+// taken back on the bot's profile ("Allow Access To").
 //
 #import <UIKit/UIKit.h>
 

@@ -1000,6 +1000,27 @@ static NSDictionary *plainT3(NSDictionary *dictionary) {
 	XCTAssertEqualObjects(r[@"message_id"], @(9));
 }
 
+/// paymentReceiptTypeRegular nests the invoice and the order; the store read
+/// "invoice" from the receipt's top and never found the prices.
+- (void)testPaymentReceipt_ReadsPricesAndOrderFromTheRegularType {
+	TGClient *c = T3();
+	__block NSDictionary *receipt = nil;
+	[[TGStarsStore shared] paymentReceiptForChat:77 message:9 completion:^(NSDictionary *r, NSString *e){ receipt = r; }];
+	answerT3(c, plainT3(@{@"@type" : @"paymentReceipt", @"date" : @(100), @"seller_bot_user_id" : @(5),
+		@"product_info" : @{@"title" : @"Mug", @"description" : @"White"},
+		@"type" : @{@"@type" : @"paymentReceiptTypeRegular", @"credentials_title" : @"Visa *1234", @"tip_amount" : @(50),
+			@"invoice" : @{@"currency" : @"USD", @"price_parts" : @[@{@"label" : @"Mug", @"amount" : @(499)}]},
+			@"order_info" : @{@"name" : @"Ann", @"phone_number" : @"+1", @"email_address" : @"a@b.c"},
+			@"shipping_option" : @{@"id" : @"s", @"title" : @"Post", @"price_parts" : @[@{@"label" : @"Post", @"amount" : @(100)}]}}}));
+	XCTAssertEqualObjects(receipt[@"currency"], @"USD");
+	XCTAssertEqual([receipt[@"priceParts"] count], (NSUInteger)2);
+	XCTAssertEqualObjects(receipt[@"priceParts"][1][@"amount"], @(100));
+	XCTAssertEqualObjects(receipt[@"shippingTitle"], @"Post");
+	XCTAssertEqualObjects(receipt[@"orderName"], @"Ann");
+	XCTAssertEqualObjects(receipt[@"credentialsTitle"], @"Visa *1234");
+	XCTAssertEqualObjects(receipt[@"tipAmount"], @(50));
+}
+
 - (void)testStarAdAccountURL_SendsTheOwner {
 	TGClient *c = T3();
 	[[TGStarsStore shared] starAdAccountURLForOwner:@"chat" ownerId:77 completion:nil];

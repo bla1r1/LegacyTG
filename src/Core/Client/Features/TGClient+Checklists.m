@@ -187,16 +187,49 @@
 
 @end
 
+/// The poll's or an option's media from the New Poll screen: {kind, path,
+/// width, height, duration} for photo, video and document, {kind, latitude,
+/// longitude} for location. NSNull when there is none.
+id TGInputPollMedia(NSDictionary *media) {
+	if (![media isKindOfClass:NSDictionary.class])
+		return [NSNull null];
+	NSString *kind = TGFeatureString(media[@"kind"]);
+	if ([kind isEqualToString:@"location"])
+		return @{@"@type" : @"inputPollMediaLocation",
+				 @"location" : @{@"@type" : @"location", @"latitude" : media[@"latitude"] ?: @0,
+								 @"longitude" : media[@"longitude"] ?: @0, @"horizontal_accuracy" : @0}};
+	NSString *path = TGFeatureString(media[@"path"]);
+	if (!path.length)
+		return [NSNull null];
+	NSDictionary *file = @{@"@type" : @"inputFileLocal", @"path" : path};
+	NSNumber *width = @([media[@"width"] intValue]), *height = @([media[@"height"] intValue]);
+	if ([kind isEqualToString:@"video"])
+		return @{@"@type" : @"inputPollMediaVideo",
+				 @"video" : @{@"@type" : @"inputVideo", @"video" : file, @"thumbnail" : [NSNull null],
+							  @"cover" : [NSNull null], @"start_timestamp" : @0, @"added_sticker_file_ids" : @[],
+							  @"duration" : @([media[@"duration"] intValue]), @"width" : width, @"height" : height,
+							  @"supports_streaming" : @YES}};
+	if ([kind isEqualToString:@"document"])
+		return @{@"@type" : @"inputPollMediaDocument",
+				 @"document" : @{@"@type" : @"inputDocument", @"document" : file, @"thumbnail" : [NSNull null],
+								 @"disable_content_type_detection" : @NO}};
+	return @{@"@type" : @"inputPollMediaPhoto",
+			 @"photo" : @{@"@type" : @"inputPhoto", @"photo" : file, @"thumbnail" : [NSNull null],
+						  @"video" : [NSNull null], @"added_sticker_file_ids" : @[],
+						  @"width" : width, @"height" : height}};
+}
+
 NSDictionary *TGInputMessagePoll(NSDictionary *draft) {
 	NSString *question = [TGFeatureString(draft[@"question"])
 			stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 	NSMutableArray *options = [NSMutableArray array];
 	for (id text in draft[@"options"]){
-		NSString *option = [TGFeatureString(text)
+		// An option is its text, or {text, media} when it carries a picture.
+		NSString *option = [TGFeatureString([text isKindOfClass:NSDictionary.class] ? text[@"text"] : text)
 				stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 		if (option.length)
-			[options addObject:@{@"@type" : @"inputPollOption",
-								 @"text" : TGFormattedText(option), @"media" : [NSNull null]}];
+			[options addObject:@{@"@type" : @"inputPollOption", @"text" : TGFormattedText(option),
+								 @"media" : TGInputPollMedia([text isKindOfClass:NSDictionary.class] ? text[@"media"] : nil)}];
 	}
 	if (!question.length || !options.count)
 		return nil;
@@ -212,17 +245,17 @@ NSDictionary *TGInputMessagePoll(NSDictionary *draft) {
 		@"question"                  : TGFormattedText(question),
 		@"options"                   : options,
 		@"description"               : TGFormattedText(TGFeatureString(draft[@"description"]) ?: @""),
-		@"media"                     : [NSNull null],
+		@"media"                     : TGInputPollMedia(draft[@"media"]),
 		@"is_anonymous"              : @([draft[@"anonymous"] boolValue]),
 		@"allows_multiple_answers"   : @([draft[@"multiple"] boolValue]),
 		@"allows_revoting"           : @([draft[@"revoting"] boolValue]),
-		@"members_only"              : @NO,
-		@"country_codes"             : @[],
+		@"members_only"              : @([draft[@"membersOnly"] boolValue]),
+		@"country_codes"             : [draft[@"countryCodes"] isKindOfClass:NSArray.class] ? draft[@"countryCodes"] : @[],
 		@"shuffle_options"           : @([draft[@"shuffle"] boolValue]),
-		@"hide_results_until_closes" : @NO,
+		@"hide_results_until_closes" : @([draft[@"hideResults"] boolValue]),
 		@"type"                      : type,
-		@"open_period"               : @0,
-		@"close_date"                : @0,
+		@"open_period"               : @([draft[@"openPeriod"] intValue]),
+		@"close_date"                : @([draft[@"closeDate"] intValue]),
 		@"is_closed"                 : @NO,
 	};
 }

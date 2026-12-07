@@ -125,6 +125,24 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 
 /// A poll still being typed into TDLib has no type object, no options and no
 /// voters. Every key must still answer with the right empty value.
+- (void)testPoll_OptionMediaCarriesItsKindAndPicture {
+	NSDictionary *flat = TGFlattenInteractiveContent(@{@"@type" : @"messagePoll", @"poll" : @{
+		@"question" : @{@"text" : @"Q"}, @"type" : @{@"@type" : @"pollTypeRegular"}, @"options" : @[
+			@{@"text" : @{@"text" : @"photo"}, @"media" : @{@"@type" : @"pollMediaPhoto",
+				@"photo" : @{@"sizes" : @[@{@"photo" : @{@"id" : @(11)}}, @{@"photo" : @{@"id" : @(12)}}]}}},
+			@{@"text" : @{@"text" : @"video"}, @"media" : @{@"@type" : @"pollMediaVideo",
+				@"video" : @{@"thumbnail" : @{@"file" : @{@"id" : @(21)}}}}},
+			@{@"text" : @{@"text" : @"place"}, @"media" : @{@"@type" : @"pollMediaLocation", @"location" : @{}}},
+			@{@"text" : @{@"text" : @"none"}}]}});
+	NSArray *options = flat[@"poll"][@"options"];
+	XCTAssertEqualObjects(options[0][@"media"][@"kind"], @"photo");
+	XCTAssertEqualObjects(options[0][@"media"][@"thumbFileId"], @(11));
+	XCTAssertEqualObjects(options[1][@"media"][@"thumbFileId"], @(21));
+	XCTAssertEqualObjects(options[2][@"media"][@"kind"], @"location");
+	XCTAssertEqualObjects(options[2][@"media"][@"thumbFileId"], @(0));
+	XCTAssertEqualObjects(options[3][@"media"], @{});
+}
+
 - (void)testPoll_RegularMinimalFillsDefaults {
 	NSDictionary *out = TGFlattenInteractiveContent(@{
 		@"@type" : @"messagePoll",
@@ -846,8 +864,23 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 }
 
 - (void)testServiceTarget_ZeroIsNoTarget {
-	XCTAssertTrue(TGFlattenInteractiveContent(@{
-		@"@type" : @"messageChatSetBackground", @"old_background_message_id" : @0}) == nil);
+	NSDictionary *out = TGFlattenInteractiveContent(@{
+		@"@type" : @"messageChatSetBackground", @"old_background_message_id" : @0});
+	XCTAssertNil(out[@"serviceTargetId"]);
+}
+
+// A new wallpaper is official's centred card with a preview, so the row
+// carries the file to draw and apply.
+- (void)testSetBackground_NewWallpaperCarriesItsFile {
+	NSDictionary *out = TGFlattenInteractiveContent(@{
+		@"@type" : @"messageChatSetBackground", @"old_background_message_id" : @0, @"only_for_self" : @YES,
+		@"background" : @{@"background" : @{
+			@"document" : @{@"document" : @{@"id" : @41}, @"thumbnail" : @{@"file" : @{@"id" : @42}}},
+			@"type" : @{@"fill" : @{@"color" : @255}}}}});
+	XCTAssertEqualObjects(out[@"wallpaper"][@"fileId"], @41);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"thumbFileId"], @42);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"colour"], @255);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"onlyForSelf"], @YES);
 }
 
 #pragma mark - everything else

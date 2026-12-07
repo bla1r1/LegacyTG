@@ -4,6 +4,9 @@
 //
 #import <UIKit/UIKit.h>
 
+/// iOS 9 brought the AES-GCM ciphers Mini App hosts require.
+FOUNDATION_EXPORT BOOL TGWebAppTLSAvailable(void);
+
 @interface TGWebAppLauncher : NSObject
 
 /// The bot's main app ("Open App").
@@ -19,5 +22,9 @@
 /// without `button`, the button over inline results.
 + (void)openSimpleURL:(NSString *)url ofBot:(int64_t)botId name:(NSString *)name
 			   button:(NSString *)button from:(UIViewController *)host;
+/// A game's page (the callback answer of a game key), on the same screen
+/// with no terms question, as official opens games.
++ (void)openGameURL:(NSString *)url title:(NSString *)title ofBot:(int64_t)botId
+			   from:(UIViewController *)host;
 
 @end

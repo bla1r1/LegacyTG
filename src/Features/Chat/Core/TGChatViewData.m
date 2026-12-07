@@ -370,7 +370,7 @@ static inline NSString *TGAlbumIdString(id raw) {
 		}
 	}
 
-	return [self messagesWithSeparators:grouped];
+	return [self messagesWithSeparators:[self decoratedMessages:[self translatedMessages:grouped]]];
 }
 
 - (void)reload {
@@ -1619,23 +1619,24 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		nav.navigationBar.translucent = YES;
 		break;
 	}
-	case TGMessageCardActionPlayGame: {
-		// A game is a web page the bot hands out for this message.
-		NSDictionary *game = [m[@"game"] isKindOfClass:NSDictionary.class] ? m[@"game"] : @{};
-		[[TGMessageStore shared] pressCallbackButton:@{@"gameShortName" : game[@"shortName"] ?: @""}
-										inChat:self.chatId messageId:messageId
-									completion:^(NSString *text, BOOL alert, NSString *url, NSString *error){
-			dispatch_async(dispatch_get_main_queue(), ^{
-				TGChatViewController *me = weakSelf;
-				if (url.length)
-					TGOpenSafeExternalURL([NSURL URLWithString:url]);
-				else if (me)
-					[TGSnackbar showInView:me.view text:(text.length ? text : @"An error occurred.")
-								   seconds:2 onCommit:nil];
-			});
-		}];
+	case TGMessageCardActionPay:
+		[self payInvoiceOfMessage:m];
 		break;
-	}
+	case TGMessageCardActionJoinCall:
+		[self openVideoChat:(int32_t)card.actionTargetId];
+		break;
+	case TGMessageCardActionPlayGame:
+		[self playGameOfMessage:m];
+		break;
+	case TGMessageCardActionOpenWidget:
+		[self openWidgetOfMessage:m];
+		break;
+	case TGMessageCardActionAcceptSuggestion:
+		[self acceptSuggestionOfMessage:m];
+		break;
+	case TGMessageCardActionViewWallpaper:
+		[self applyWallpaperOfMessage:m];
+		break;
 	case TGMessageCardActionOpenGiveaway: {
 		int64_t giveawayId = card.actionTargetId ?: messageId;
 		[[TGMessageStore shared] giveawayInfoForChat:self.chatId message:giveawayId

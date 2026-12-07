@@ -455,6 +455,7 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 }
 
 - (TGBubbleCell *)finalizeCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout isMine:(BOOL)mine {
+	[self playMessageEffectIn:cell message:m];
 	if (!self.isEditingMessages || layout.isService) {
 		cell.checkbox.hidden = YES;
 		cell.bubble.userInteractionEnabled = YES;

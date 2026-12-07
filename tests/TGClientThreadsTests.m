@@ -226,6 +226,16 @@ static NSDictionary *inlineMarkup(void) {
 	XCTAssertEqualObjects(url, @"https://t.me/game");
 }
 
+- (void)testBots_PasswordCallbackSendsPasswordWithTheData {
+	TGClient *c = H();
+	[c pressCallbackButton:@{@"data" : @"eA==", @"password" : @"hunter2"} inChat:-5 messageId:12
+				completion:nil];
+	NSDictionary *sent = lastH(c, @"getCallbackQueryAnswer");
+	XCTAssertEqualObjects(sent[@"payload"][@"@type"], @"callbackQueryPayloadDataWithPassword");
+	XCTAssertEqualObjects(sent[@"payload"][@"password"], @"hunter2");
+	XCTAssertEqualObjects(sent[@"payload"][@"data"], @"eA==");
+}
+
 - (void)testBots_LoginAsksBeforeSigningIn {
 	TGClient *c = H();
 	__block NSString *domain = nil, *url = @"unset";

@@ -947,7 +947,17 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 		@"dapp_name" : @"Example",
 		@"topic" : @"topic",
 		@"trace_id" : @"trace",
-	}), @"Alice received a request from Example via TON Connect");
+	}), @"Wallet request from Example accepted");
+	XCTAssertEqualObjects(svcSentence(@{
+		@"@type" : @"messageTonConnectRequest",
+		@"state" : @{@"@type" : @"tonConnectRequestStateRejected"},
+		@"dapp_name" : @"",
+	}), @"Wallet request declined");
+	XCTAssertEqualObjects(svcSentence(@{
+		@"@type" : @"messageTonConnectRequest",
+		@"state" : @{@"@type" : @"tonConnectRequestStatePending", @"expiration_date" : @1},
+		@"dapp_name" : @"Example",
+	}), @"Wallet request from Example");
 }
 
 - (void)testTonWalletTransfer {

@@ -11,6 +11,48 @@ static const CGFloat kCardGap = TGMetricPad;           // picture to text, text 
 static const CGFloat kCardLineGap = TGMetricPadTiny;   // between text rows
 static const CGFloat kWideAspectThreshold = 1.01f;
 
+/// Official's service card: everything centred under a round picture
+/// (ChatMessageProfilePhotoSuggestionContentNode and its siblings).
+static TGMessageCardFrames TGMessagePlateLayout(TGMessageCard *card, CGFloat width) {
+	TGMessageCardFrames frames;
+	memset(&frames, 0, sizeof(frames));
+	CGFloat y = 0.0f;
+	if (card.imageFileId > 0 || card.stickerFileId > 0 || card.imageIsRound) {
+		frames.image = CGRectMake(TGCenteredOrigin(width, TGMetricServiceCardPicture), y,
+				TGMetricServiceCardPicture, TGMetricServiceCardPicture);
+		y = CGRectGetMaxY(frames.image) + kCardGap;
+	}
+	if (card.title.length) {
+		CGFloat h = ceil(MIN(TGTextSize(card.title, TGFontBodyStrong(), width).height, 2.0f * TGMetricLineBody));
+		frames.title = CGRectMake(0, y, width, h);
+		y = CGRectGetMaxY(frames.title) + kCardLineGap;
+	}
+	NSUInteger maxLines = sizeof(frames.lines) / sizeof(frames.lines[0]);
+	NSUInteger count = MIN([card.lines isKindOfClass:NSArray.class] ? card.lines.count : 0, maxLines);
+	for (NSUInteger i = 0; i < count; i++) {
+		NSString *line = [card.lines[i] isKindOfClass:NSString.class] ? card.lines[i] : @"";
+		if (!line.length)
+			continue;
+		// A plate's sentence is whole: official wraps it without a cut.
+		CGFloat h = ceil(MAX(TGMetricLineSubhead, TGTextSize(line, TGFontSubhead(), width).height));
+		frames.lines[i] = CGRectMake(0, y, width, h);
+		y = CGRectGetMaxY(frames.lines[i]) + kCardLineGap;
+	}
+	if (card.buttonTitle.length) {
+		CGFloat w = MIN(width, ceil(TGTextSize(card.buttonTitle, TGFontBodyStrong(), 0).width) +
+				TGDoubled(TGMetricServiceCardButtonPad));
+		y += kCardGap - kCardLineGap;
+		// A centred card in a bubble keeps the bubble's full-width button.
+		if (!card.plate)
+			w = width;
+		frames.button = CGRectMake(TGCenteredOrigin(width, w), y, w,
+				card.plate ? TGMetricServiceCardButton : TGMetricButtonHeightSmall);
+		y = CGRectGetMaxY(frames.button) + kCardLineGap;
+	}
+	frames.size = CGSizeMake(width, y - kCardLineGap);
+	return frames;
+}
+
 TGMessageCardFrames TGMessageCardLayout(TGMessageCard *card, CGFloat width) {
 	TGMessageCardFrames frames;
 	memset(&frames, 0, sizeof(frames));
@@ -20,13 +62,17 @@ TGMessageCardFrames TGMessageCardLayout(TGMessageCard *card, CGFloat width) {
 	}
 
 	width = ceil(width);
+	if (card.plate || card.centred)
+		return TGMessagePlateLayout(card, width);
 
 	// 1. Picture
 	CGFloat columnX = 0.0f;
 	CGFloat columnWidth = width;
 	CGFloat textStartY = 0.0f;
 
-	if (card.imageFileId > 0) {
+	if (card.imageWide) {
+		// Header first, the picture under it (laid out below the text).
+	} else if (card.imageFileId > 0) {
 		if (card.imageAspect > kWideAspectThreshold && !card.imageIsRound) {
 			CGFloat imageHeight = ceil(width / card.imageAspect);
 			frames.image = CGRectMake(0, 0, width, imageHeight);
@@ -107,7 +153,11 @@ TGMessageCardFrames TGMessageCardLayout(TGMessageCard *card, CGFloat width) {
 	}
 
 	CGFloat contentBottom = textBottom;
-	if (card.imageFileId > 0) {
+	if (card.imageWide && card.imageAspect > 0.0f) {
+		CGFloat top = textBottom > 0.0f ? textBottom + kCardGap : 0.0f;
+		frames.image = CGRectMake(0, top, width, ceil(width / card.imageAspect));
+		contentBottom = CGRectGetMaxY(frames.image);
+	} else if (card.imageFileId > 0) {
 		if (card.imageAspect > kWideAspectThreshold && !card.imageIsRound) {
 			contentBottom = MAX(textBottom, CGRectGetMaxY(frames.image));
 		} else {

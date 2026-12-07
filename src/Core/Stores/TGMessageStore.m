@@ -899,10 +899,18 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 			completion(nil);
 			return;
 		}
+		// The animation official plays over the bubble: a reaction's
+		// effect_animation, a premium sticker's premium_animation.
+		NSDictionary *type = [result[@"type"] isKindOfClass:NSDictionary.class] ? result[@"type"] : @{};
+		id fileId = [type[@"effect_animation"] isKindOfClass:NSDictionary.class]
+				? type[@"effect_animation"][@"sticker"][@"id"]
+				: ([type[@"sticker"] isKindOfClass:NSDictionary.class]
+				   ? type[@"sticker"][@"full_type"][@"premium_animation"][@"id"] : nil);
 		completion(@{
 			@"emoji"   : result[@"emoji"] ?: @"",
 			@"premium" : result[@"is_premium"] ?: @NO,
-			@"kind"    : result[@"type"][@"@type"] ?: @"",
+			@"kind"    : type[@"@type"] ?: @"",
+			@"animationFileId" : [fileId respondsToSelector:@selector(longLongValue)] ? @([fileId longLongValue]) : @0,
 		});
 	}];
 }

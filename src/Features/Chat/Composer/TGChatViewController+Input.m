@@ -1,5 +1,6 @@
 #import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
+#import "TGArticleComposeViewController.h"
 #import "TGProfileStore.h"
 #import "TGLocalization.h"
 #import "TGChatParityModel.h"
@@ -761,6 +762,9 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 			NSMutableDictionary *opts = [NSMutableDictionary dictionary];
 			if (self.silentPosting)
 				opts[@"disable_notification"] = @YES;
+			if (self.pendingEffectId)
+				opts[@"effectId"] = @(self.pendingEffectId);
+			self.pendingEffectId = 0;
 			if (self.replyQuoteText.length) {
 				opts[@"quote"] = self.replyQuoteText;
 				opts[@"quotePosition"] = @(self.replyQuotePosition);
@@ -796,7 +800,8 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 
 - (void)showFormattingSheet {
 	__weak typeof(self) weakSelf = self;
-	NSArray *styles = @[@"Bold", @"Italic", @"Code", @"Spoiler", @"Strikethrough"];
+	NSArray *styles = @[@"Bold", @"Italic", @"Monospace", @"Strikethrough", @"Underline",
+						@"Spoiler", @"Quote", @"Code"];
 	[TGAlertSheet showChoices:styles title:@"Format" destructiveIndex:-1
 					   inView:self.navigationController.view ?: self.view
 					 onChoice:^(NSInteger index){
@@ -804,33 +809,42 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 	}];
 }
 
+/// Markup TDLib's parseMarkdown reads (`__` italic, `~~` strikethrough; a
+/// single `*` or `~` stays literal). Underline and Quote have no markup, so
+/// they ride along as entities in composerText and parseMarkdown keeps them.
 - (void)applyFormattingStyle:(NSInteger)style {
-	NSRange r = TGTextFieldSelectedRange(self.input);
 	NSString *text = self.input.text ?: @"";
-	NSString *prefix = @"";
-	NSString *suffix = @"";
+	if (!self.composerText || ![self.composerText.text isEqualToString:text]) {
+		if (!self.composerText)
+			self.composerText = [[TGComposerText alloc] initWithText:text entities:@[]];
+		else
+			[self.composerText resetText:text];
+	}
+	NSRange r = TGTextFieldSelectedRange(self.input);
+	if (r.location == NSNotFound || r.length == 0 || r.location + r.length > text.length)
+		r = text.length ? NSMakeRange(0, text.length) : NSMakeRange(0, 0);
+	NSString *prefix = nil, *suffix = nil;
+	NSString *entity = nil;
 	switch (style){
-		case 0: prefix = @"**"; suffix = @"**"; break;
-		case 1: prefix = @"*";  suffix = @"*"; break;
-		case 2: prefix = @"`";  suffix = @"`"; break;
-		case 3: prefix = @"||"; suffix = @"||"; break;
-		case 4: prefix = @"~";  suffix = @"~"; break;
-		default: break;
+		case 0: prefix = suffix = @"**"; break;
+		case 1: prefix = suffix = @"__"; break;
+		case 2: prefix = suffix = @"`"; break;
+		case 3: prefix = suffix = @"~~"; break;
+		case 4: entity = @"textEntityTypeUnderline"; break;
+		case 5: prefix = suffix = @"||"; break;
+		case 6: entity = @"textEntityTypeBlockQuote"; break;
+		case 7: prefix = @"```\n"; suffix = @"\n```"; break;
+		default: return;
 	}
-	if (r.location != NSNotFound && r.length > 0 && r.location + r.length <= text.length){
-		NSString *selected = [text substringWithRange:r];
-		NSString *formatted = [NSString stringWithFormat:@"%@%@%@", prefix, selected, suffix];
-		self.input.text = [text stringByReplacingCharactersInRange:r withString:formatted];
-		TGTextFieldSetSelectedRange(self.input, NSMakeRange(r.location + prefix.length, selected.length));
-	} else {
-		if (text.length > 0){
-			self.input.text = [NSString stringWithFormat:@"%@%@%@", prefix, text, suffix];
-		} else {
-			self.input.text = [NSString stringWithFormat:@"%@%@", prefix, suffix];
-			TGTextFieldSetSelectedRange(self.input, NSMakeRange(prefix.length, 0));
-		}
+	if (entity) {
+		[self.composerText addStyle:@{@"@type" : entity} inRange:r];
+		return;
 	}
-	[self.composerText resetText:self.input.text ?: @""];
+	// Suffix first so the prefix does not move where it goes.
+	[self.composerText replaceCharactersInRange:NSMakeRange(r.location + r.length, 0) withString:suffix];
+	[self.composerText replaceCharactersInRange:NSMakeRange(r.location, 0) withString:prefix];
+	self.input.text = self.composerText.text;
+	TGTextFieldSetSelectedRange(self.input, NSMakeRange(r.location + prefix.length, r.length));
 	[self inputChanged];
 	[self refreshComposerEmojiOverlay];
 }
@@ -858,14 +872,19 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 		return;
 
 	__weak typeof(self) weakSelf = self;
-	NSArray *choices = @[
+	NSMutableArray *choices = [@[
 		@"Format",
 		@"Create with AI",
 		@"Send Without Sound",
 		@"Schedule Message",
 		@"Send When Online",
 		@"Preview"
-	];
+	] mutableCopy];
+	// Official offers effects in private chats only.
+	BOOL effects = !self.isGroup && !self.isChannel && !self.secretChatId && self.chatId > 0 &&
+			self.chatId != [[TGMessageStore shared].me[@"id"] longLongValue];
+	if (effects)
+		[choices addObject:@"Add an animated effect"];
 	[TGAlertSheet showChoices:choices
 						title:nil
 			 destructiveIndex:-1
@@ -889,9 +908,48 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 			[weakSelf holdScheduledSheet];
 		else if (index == 4)
 			[weakSelf sendHeldText:[TGMessageStore scheduledWhenOnline]];
-		else
+		else if (index == 5)
 			[weakSelf previewFormattingOfText:text];
+		else
+			[weakSelf pickMessageEffect];
 	}];
+}
+
+/// Official's effect row above the send menu, as a list: the free reaction
+/// effects, then the sticker ones (Premium; the server refuses those for a
+/// free account and its error is the answer). Each is named by its emoji.
+- (void)pickMessageEffect {
+	NSMutableArray *ids = [NSMutableArray array];
+	[ids addObjectsFromArray:[TGMessageStore shared].availableMessageEffectIds ?: @[]];
+	[ids addObjectsFromArray:[TGMessageStore shared].availableStickerEffectIds ?: @[]];
+	if (!ids.count)
+		return;
+	NSMutableArray *emoji = [NSMutableArray arrayWithCapacity:ids.count];
+	for (NSUInteger i = 0; i < ids.count; i++)
+		[emoji addObject:@""];
+	__block NSUInteger left = ids.count;
+	__weak typeof(self) weakSelf = self;
+	for (NSUInteger i = 0; i < ids.count; i++){
+		[[TGMessageStore shared] messageEffectWithId:[ids[i] longLongValue] completion:^(NSDictionary *effect){
+			emoji[i] = effect[@"emoji"] ?: @"";
+			if (--left)
+				return;
+			NSMutableArray *titles = [NSMutableArray array], *picked = [NSMutableArray array];
+			for (NSUInteger j = 0; j < ids.count; j++)
+				if ([emoji[j] length]){
+					[titles addObject:emoji[j]];
+					[picked addObject:ids[j]];
+				}
+			TGChatViewController *me = weakSelf;
+			if (!me || !titles.count)
+				return;
+			[TGAlertSheet showChoices:titles title:@"Add an animated effect" destructiveIndex:-1
+							   inView:me.navigationController.view ?: me.view onChoice:^(NSInteger index){
+				weakSelf.pendingEffectId = [picked[index] longLongValue];
+				[weakSelf sendTapped];
+			}];
+		}];
+	}
 }
 
 - (void)openScheduledMessages {
@@ -1347,6 +1405,10 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 				[weakSelf.navigationController pushViewController:checklist animated:YES];
 				break;
 			}
+			case TGAttachChoiceArticle:
+				[TGPresent presentModal:[[TGArticleComposeViewController alloc] initWithChatId:weakSelf.chatId]
+								   kind:TGModalForm from:weakSelf];
+				break;
 			case TGAttachChoiceQuickReply: {
 				TGQuickRepliesViewController *replies =
 						[[TGQuickRepliesViewController alloc] init];

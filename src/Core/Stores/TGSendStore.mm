@@ -236,6 +236,19 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] sendPoll:draft toChat:chatId completion:completion];
 }
 
+- (void)sendRichMessage:(NSDictionary *)message toChat:(int64_t)chatId
+			 completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{@"@type" : @"sendMessage", @"chat_id" : @(chatId),
+		@"input_message_content" : @{@"@type" : @"inputMessageRichMessage",
+									 @"message" : message ?: @{}, @"clear_draft" : @YES}}
+	   completion:^(NSDictionary *result){
+		BOOL ok = [result[@"@type"] isEqualToString:@"message"];
+		NSString *error = [result[@"message"] isKindOfClass:NSString.class] ? result[@"message"] : nil;
+		if (completion)
+			dispatch_async(dispatch_get_main_queue(), ^{ completion(ok, ok ? nil : (error ?: @"An error occurred.")); });
+	}];
+}
+
 - (void)sendContactNamed:(NSString *)name phone:(NSString *)phone toChat:(int64_t)chatId {
 	if (!phone.length)
 		return;

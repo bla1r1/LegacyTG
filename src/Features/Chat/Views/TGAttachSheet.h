@@ -20,7 +20,9 @@ typedef NS_ENUM(NSInteger, TGAttachChoice) {
 	/// The first tile of the grid. Last in the enum so the values the strip
 	/// maps to its tiles keep their numbers.
 	TGAttachChoiceCamera,
-	TGAttachChoicePoll
+	TGAttachChoicePoll,
+	/// official's Article: the rich text editor
+	TGAttachChoiceArticle
 };
 
 @interface TGAttachSheet : TGSheet

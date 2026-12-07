@@ -354,12 +354,20 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 
 
 #pragma mark - Payments
+FOUNDATION_EXPORT NSDictionary *TGMessageInvoice(int64_t messageId, int64_t chatId);
+FOUNDATION_EXPORT NSDictionary *TGNamedInvoice(NSString *slug);
 @interface TGSettingsStore (Payments)
 
 	- (void)savedOrderInfoWithCompletion:(void (^)(NSDictionary *order, NSString *error))completion;
 	- (void)deleteSavedOrderInfoWithCompletion:(void (^)(BOOL ok, NSString *error))completion;
 	- (void)bankCardInfoForNumber:(NSString *)number completion:(void (^)(NSDictionary *info, NSString *error))completion;
 	- (void)addOfferToMessage:(int64_t)messageId inChat:(int64_t)chatId starCount:(int64_t)starCount sendDate:(int32_t)sendDate completion:(void (^)(NSDictionary *message, NSString *error))completion;
+	/// getPaymentForm for an invoice: TGMessageInvoice (invoice card, paid
+	/// media, a bot's Buy button) or TGNamedInvoice (a Mini App's slug).
+	/// `form`: formId, starCount (0 for a card payment), sellerBotUserId, title.
+	- (void)paymentFormForInvoice:(NSDictionary *)invoice completion:(void (^)(NSDictionary *form, NSString *error))completion;
+	/// sendPaymentForm for a Stars form: no credentials, no order info.
+	- (void)payStarsForm:(id)formId invoice:(NSDictionary *)invoice completion:(void (^)(BOOL ok, NSString *error))completion;
 	- (void)validateOrderInfoForInvoice:(NSString *)invoiceName order:(NSDictionary *)order allowSave:(BOOL)allowSave completion:(void (^)(NSDictionary *validated, NSString *error))completion;
 @end
 

@@ -43,6 +43,7 @@
 #import "TGMessageLayout.h"
 #import "TGBubbleCell.h"
 #import "TGChatViewControllerInternal.h"
+#import "TGPaymentReceiptViewController.h"
 #import "TGMessageStreamStore.h"
 #import "TGLocalization.h"
 #import "TGStyle.h"
@@ -80,22 +81,21 @@
 	}
 }
 
+/// MESSAGE: the contact's own chat, as official opens it.
 - (void)contactCallButtonTapped:(UIButton *)btn {
 	NSInteger row = btn.tag;
-	if (row >= 0 && row < (NSInteger)self.messages.count) {
-		NSDictionary *m = self.messages[row];
-		NSDictionary *contact = [m[@"contact"] isKindOfClass:NSDictionary.class] ? m[@"contact"] : nil;
-		NSString *phone = contact[@"phoneNumber"];
-		if (!phone.length) {
-			NSArray *parts = [m[@"text"] componentsSeparatedByString:@"\n"];
-			if (parts.count > 1) phone = parts[1];
-		}
-		if (phone.length) {
-			NSString *clean = [[phone componentsSeparatedByCharactersInSet:[[NSCharacterSet characterSetWithCharactersInString:@"+0123456789"] invertedSet]] componentsJoinedByString:@""];
-			if (clean.length)
-				[[UIApplication sharedApplication] openURL:[NSURL URLWithString:[NSString stringWithFormat:@"tel:%@", clean]]];
-		}
-	}
+	if (row < 0 || row >= (NSInteger)self.messages.count)
+		return;
+	NSDictionary *m = self.messages[row];
+	NSDictionary *contact = [m[@"contact"] isKindOfClass:NSDictionary.class] ? m[@"contact"] : nil;
+	int64_t userId = [contact[@"userId"] longLongValue];
+	if (!userId)
+		return;
+	TGChatViewController *chat = [[TGChatViewController alloc] init];
+	chat.chatId = userId;
+	chat.chatTitle = contact[@"name"] ?: @"";
+	chat.hidesBottomBarWhenPushed = YES;
+	[self.navigationController pushViewController:chat animated:YES];
 }
 
 - (void)contactAddButtonTapped:(UIButton *)btn {
@@ -218,6 +218,103 @@
 	[[TGSendStore shared] retryMessageId:messageId inChat:self.chatId];
 }
 
+/// Official's answers to a suggested profile photo or birthdate: set it on
+/// your own profile after one question. NO for any other message.
+/// View Wallpaper: official opens its Background Preview with Apply for
+/// Me; here the same question as an alert, then the wallpaper in this chat.
+- (void)applyWallpaperOfMessage:(NSDictionary *)m {
+	NSDictionary *wallpaper = [m[@"wallpaper"] isKindOfClass:NSDictionary.class] ? m[@"wallpaper"] : nil;
+	int32_t fileId = [wallpaper[@"fileId"] intValue];
+	NSInteger colour = [wallpaper[@"colour"] integerValue];
+	if (fileId <= 0 && colour < 0)
+		return;
+	int64_t chatId = self.chatId;
+	__weak typeof(self) weakSelf = self;
+	void (^apply)(NSString *) = ^(NSString *path){
+		[[TGMessageStore shared] setChatBackground:chatId imagePath:path colour:colour onlyForSelf:YES
+										completion:^(BOOL ok){
+			if (!ok)
+				[TGSnackbar showInView:weakSelf.view text:@"Telegram refused that." seconds:2 onCommit:nil];
+		}];
+	};
+	[TGAlertSheet showConfirm:TGLocalized(@"Apply the wallpaper in this chat.")
+						title:TGLocalized(@"Background Preview")
+					   action:TGLocalized(@"Apply for Me")
+				  destructive:NO
+					   inView:self.view
+					onConfirm:^{
+		if (fileId <= 0){
+			apply(nil);
+			return;
+		}
+		[[TGMediaStore shared] downloadFile:fileId priority:16 completion:^(NSString *path){
+			if (path.length)
+				apply(path);
+		}];
+	}];
+}
+
+- (BOOL)acceptSuggestionOfMessage:(NSDictionary *)m {
+	NSString *kind = m[@"kind"];
+	if ([kind isEqualToString:@"messageSuggestProfilePhoto"]) {
+		int32_t fileId = [m[@"suggestedPhotoFileId"] intValue];
+		if (fileId > 0) {
+			__weak typeof(self) weakSelf = self;
+			[TGAlertSheet showConfirm:@"Do you want to set this suggested photo as your profile photo?"
+								title:@"Suggested Profile Photo"
+							   action:@"Set Photo"
+						  destructive:NO
+							   inView:self.view
+							onConfirm:^{
+				[[TGMediaStore shared] downloadFile:fileId priority:16 completion:^(NSString *path){
+					if (!path.length) {
+						[TGAlertSheet showMessage:@"Could not download the photo."
+											title:@"Suggested Profile Photo"
+										   inView:weakSelf.view];
+						return;
+					}
+					[[TGProfileStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
+						[TGSnackbar showInView:weakSelf.view
+										  text:(ok ? @"Profile photo updated." : @"Telegram refused that.")
+									   seconds:2 onCommit:nil];
+					}];
+				}];
+			}];
+			return YES;
+		}
+	}
+
+	if ([kind isEqualToString:@"messageSuggestBirthdate"]) {
+		NSDictionary *bd = [m[@"suggestedBirthdate"] isKindOfClass:NSDictionary.class]
+				? m[@"suggestedBirthdate"] : nil;
+		NSInteger day = [bd[@"day"] integerValue];
+		NSInteger month = [bd[@"month"] integerValue];
+		NSInteger year = [bd[@"year"] integerValue];
+		if (day > 0 && month > 0) {
+			NSString *dateStr = year > 0
+					? [NSString stringWithFormat:@"%02ld.%02ld.%ld", (long)day, (long)month, (long)year]
+					: [NSString stringWithFormat:@"%02ld.%02ld", (long)day, (long)month];
+			__weak typeof(self) weakSelf = self;
+			[TGAlertSheet showConfirm:[NSString stringWithFormat:@"Set your birthdate to %@?", dateStr]
+								title:TGLocalized(@"Date of Birth")
+							   action:TGLocalized(@"Add to My Profile")
+						  destructive:NO
+							   inView:self.view
+							onConfirm:^{
+				[[TGProfileStore shared] setBirthdayDay:day month:month year:year
+											 completion:^(BOOL ok, NSString *error){
+					[TGSnackbar showInView:weakSelf.view
+									  text:(ok ? @"Birthdate updated." : (error ?: @"Telegram refused that."))
+								   seconds:2 onCommit:nil];
+				}];
+			}];
+			return YES;
+		}
+	}
+
+	return NO;
+}
+
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
 	[tableView deselectRowAtIndexPath:indexPath animated:NO];
 	if (indexPath.row < 0 || indexPath.row >= (NSInteger)self.messages.count)
@@ -264,6 +361,16 @@
 		return;
 	}
 
+	// Official: "Tap to see original text" under an AI Summary.
+	if ([m[@"isSummary"] boolValue] && [self showOriginalOfSummary:m])
+		return;
+
+	// Official: "Show more" under a part of a rich message loads the rest
+	// into the same bubble.
+	if ([kind isEqualToString:@"messageRichMessage"] && part != TGMessageTapQuote &&
+			[self showMoreOfRichMessage:m])
+		return;
+
 	// "Alice pinned a message" leads to that message, as official does.
 	if ([kind isEqualToString:@"messagePinMessage"] && [m[@"pinnedMessageId"] longLongValue]){
 		[self jumpToReplyById:[m[@"pinnedMessageId"] longLongValue]];
@@ -277,61 +384,15 @@
 		return;
 	}
 
-	if ([kind isEqualToString:@"messageSuggestProfilePhoto"]) {
-		int32_t fileId = [m[@"suggestedPhotoFileId"] intValue];
-		if (fileId > 0) {
-			__weak typeof(self) weakSelf = self;
-			[TGAlertSheet showConfirm:@"Do you want to set this suggested photo as your profile photo?"
-								title:@"Suggested Profile Photo"
-							   action:@"Set Photo"
-						  destructive:NO
-							   inView:self.view
-							onConfirm:^{
-				[[TGMediaStore shared] downloadFile:fileId priority:16 completion:^(NSString *path){
-					if (!path.length) {
-						[TGAlertSheet showMessage:@"Could not download the photo."
-											title:@"Suggested Profile Photo"
-										   inView:weakSelf.view];
-						return;
-					}
-					[[TGProfileStore shared] setProfilePhotoAtPath:path completion:^(BOOL ok){
-						[TGSnackbar showInView:weakSelf.view
-										  text:(ok ? @"Profile photo updated." : @"Telegram refused that.")
-									   seconds:2 onCommit:nil];
-					}];
-				}];
-			}];
-			return;
-		}
+	// Official opens the receipt from "You paid ..." and from the bot's own line.
+	if ([kind isEqualToString:@"messagePaymentSuccessful"] || [kind isEqualToString:@"messagePaymentSuccessfulBot"]){
+		[TGPresent openController:[[TGPaymentReceiptViewController alloc] initWithChatId:self.chatId
+				messageId:[m[@"id"] longLongValue]] from:self];
+		return;
 	}
 
-	if ([kind isEqualToString:@"messageSuggestBirthdate"]) {
-		NSDictionary *bd = [m[@"suggestedBirthdate"] isKindOfClass:NSDictionary.class]
-				? m[@"suggestedBirthdate"] : nil;
-		NSInteger day = [bd[@"day"] integerValue];
-		NSInteger month = [bd[@"month"] integerValue];
-		NSInteger year = [bd[@"year"] integerValue];
-		if (day > 0 && month > 0) {
-			NSString *dateStr = year > 0
-					? [NSString stringWithFormat:@"%02ld.%02ld.%ld", (long)day, (long)month, (long)year]
-					: [NSString stringWithFormat:@"%02ld.%02ld", (long)day, (long)month];
-			__weak typeof(self) weakSelf = self;
-			[TGAlertSheet showConfirm:[NSString stringWithFormat:@"Set your birthdate to %@?", dateStr]
-								title:@"Suggested Birthdate"
-							   action:@"Accept"
-						  destructive:NO
-							   inView:self.view
-							onConfirm:^{
-				[[TGProfileStore shared] setBirthdayDay:day month:month year:year
-											 completion:^(BOOL ok, NSString *error){
-					[TGSnackbar showInView:weakSelf.view
-									  text:(ok ? @"Birthdate updated." : (error ?: @"Telegram refused that."))
-								   seconds:2 onCommit:nil];
-				}];
-			}];
-			return;
-		}
-	}
+	if ([self acceptSuggestionOfMessage:m])
+		return;
 
 	// Contact card tap
 	if ([kind isEqualToString:@"messageContact"]){
@@ -405,10 +466,17 @@
 		return;
 	}
 
-	// Paid media cannot be unlocked with Stars in this app yet.
+	// Official: a tap on locked paid media opens its Stars checkout, as the
+	// Unlock button on it does.
 	if ([kind isEqualToString:@"messagePaidMedia"] || [m[@"paidPreview"] boolValue]){
-		[TGSnackbar showInView:self.view
-						  text:@"Paying with Stars is not available in this app yet."
+		[self payInvoiceOfMessage:m];
+		return;
+	}
+
+	// Official (ChatController openMessage): with no wallet in the app a TON
+	// Connect request says so.
+	if ([kind isEqualToString:@"messageTonConnectRequest"]){
+		[TGSnackbar showInView:self.view text:TGLocalized(@"Wallet is currently unavailable.")
 					   seconds:2 onCommit:nil];
 		return;
 	}

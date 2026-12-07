@@ -6,6 +6,8 @@
 // summarised, waveform decoded. Shared by the client, its categories
 // and the message stream store; declared in TGClientInternal.h.
 //
+#import "TGMessageFlatten.h"
+#import "TGLocalization.h"
 #import "TGServiceMessageText.h"
 #import "TGMessageModel.h"
 #import "TGLinkPreviewAction.h"
@@ -244,14 +246,14 @@ static NSArray *TGFlattenReactionGroups(NSDictionary *m) {
 }
 
 /// One button as the chat needs it: "text", a "kind" (callback, url, login,
-/// switch, copy, user, webApp, or unsupported for what this client cannot do -
-/// payments, games, password callbacks) and what that kind needs.
-static NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
+/// switch, copy, user, webApp, game, callbackPassword, buy, or unsupported
+/// for a type TDLib adds later) and what that kind needs.
+NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 	NSDictionary *type = button[@"type"];
 	NSString *t = type[@"@type"] ?: @"";
 	NSMutableDictionary *out = [@{@"text" : button[@"text"] ?: @"", @"kind" : @"unsupported"} mutableCopy];
-	if ([t isEqualToString:@"inlineKeyboardButtonTypeCallback"]) {
-		out[@"kind"] = @"callback";
+	if ([t isEqualToString:@"inlineKeyboardButtonTypeCallback"] || [t isEqualToString:@"inlineKeyboardButtonTypeCallbackWithPassword"]) {
+		out[@"kind"] = [t hasSuffix:@"Password"] ? @"callbackPassword" : @"callback";
 		out[@"data"] = type[@"data"] ?: @"";      // base64, as TDLib's JSON spells bytes
 	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeUrl"]) {
 		out[@"kind"] = @"url";
@@ -273,6 +275,8 @@ static NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeUser"]) {
 		out[@"kind"] = @"user";
 		out[@"userId"] = type[@"user_id"] ?: @0;
+	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeCallbackGame"] || [t isEqualToString:@"inlineKeyboardButtonTypeBuy"]) {
+		out[@"kind"] = [t hasSuffix:@"Buy"] ? @"buy" : @"game";   // a game's short name is the message's
 	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeWebApp"]) {
 		out[@"kind"] = @"webApp";
 		out[@"url"] = type[@"url"] ?: @"";
@@ -402,237 +406,6 @@ NSString *TGPhraseFromTypeName(NSString *ctype) {
 	return out;
 }
 
-static void TGRichTextAppend(id text, NSMutableString *out, NSMutableArray *entities) {
-	if (![text isKindOfClass:NSDictionary.class]) {
-		if ([text isKindOfClass:NSString.class])
-			[out appendString:text];
-		return;
-	}
-	NSString *type = text[@"@type"] ?: @"";
-	if ([type isEqualToString:@"richTextPlain"]) {
-		NSString *s = text[@"text"];
-		if ([s isKindOfClass:NSString.class])
-			[out appendString:s];
-		return;
-	}
-	if ([type isEqualToString:@"richTexts"]) {
-		for (id item in text[@"texts"])
-			TGRichTextAppend(item, out, entities);
-		return;
-	}
-	NSUInteger start = out.length;
-	if (text[@"text"])
-		TGRichTextAppend(text[@"text"], out, entities);
-	NSUInteger len = out.length - start;
-	if (len == 0)
-		return;
-	NSString *entityType = nil;
-	NSMutableDictionary *extra = nil;
-	if ([type isEqualToString:@"richTextBold"]) entityType = @"textEntityTypeBold";
-	else if ([type isEqualToString:@"richTextItalic"]) entityType = @"textEntityTypeItalic";
-	else if ([type isEqualToString:@"richTextUnderline"]) entityType = @"textEntityTypeUnderline";
-	else if ([type isEqualToString:@"richTextStrikethrough"]) entityType = @"textEntityTypeStrikethrough";
-	else if ([type isEqualToString:@"richTextFixed"]) entityType = @"textEntityTypeCode";
-	else if ([type isEqualToString:@"richTextSpoiler"]) entityType = @"textEntityTypeSpoiler";
-	else if ([type isEqualToString:@"richTextUrl"]) {
-		entityType = @"textEntityTypeTextUrl";
-		if ([text[@"url"] isKindOfClass:NSString.class])
-			extra = [@{@"url": text[@"url"]} mutableCopy];
-	} else if ([type isEqualToString:@"richTextEmailAddress"]) {
-		entityType = @"textEntityTypeEmailAddress";
-	} else if ([type isEqualToString:@"richTextPhoneNumber"]) {
-		entityType = @"textEntityTypePhoneNumber";
-	} else if ([type isEqualToString:@"richTextMention"]) {
-		entityType = @"textEntityTypeMentionName";
-		if ([text[@"user_id"] respondsToSelector:@selector(longLongValue)])
-			extra = [@{@"user_id": text[@"user_id"]} mutableCopy];
-	}
-	if (entityType) {
-		NSMutableDictionary *ent = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-				@(start), @"offset",
-				@(len), @"length",
-				@{@"@type": entityType}, @"type",
-				nil];
-		if (extra) {
-			NSMutableDictionary *t = [ent[@"type"] mutableCopy];
-			[t addEntriesFromDictionary:extra];
-			ent[@"type"] = t;
-		}
-		[entities addObject:ent];
-	}
-}
-
-static NSString *TGRichTextPlain(id text) {
-	NSMutableString *s = [NSMutableString string];
-	NSMutableArray *entities = [NSMutableArray array];
-	TGRichTextAppend(text, s, entities);
-	return s;
-}
-
-static void TGAppendRichLine(NSMutableString *out, NSMutableArray *entities, id richText, NSString *prefix, NSString *wrapEntityType) {
-	if (out.length > 0)
-		[out appendString:@"\n"];
-	if (prefix.length)
-		[out appendString:prefix];
-	NSUInteger start = out.length;
-	TGRichTextAppend(richText, out, entities);
-	NSUInteger len = out.length - start;
-	if (len > 0 && wrapEntityType.length) {
-		[entities addObject:@{
-			@"offset": @(start),
-			@"length": @(len),
-			@"type": @{@"@type": wrapEntityType},
-		}];
-	}
-}
-
-static void TGFlattenRichBlocksDetailed(NSArray *blocks, NSMutableString *out, NSMutableArray *entities, NSMutableDictionary *mediaOut, NSMutableArray *buttonsOut) {
-	if (![blocks isKindOfClass:NSArray.class])
-		return;
-	for (NSDictionary *block in blocks){
-		if (![block isKindOfClass:NSDictionary.class])
-			continue;
-		NSString *type = block[@"@type"] ?: @"";
-		if ([type isEqualToString:@"pageBlockHeader"] ||
-			[type isEqualToString:@"pageBlockSubheader"] ||
-			[type isEqualToString:@"pageBlockSectionHeading"]) {
-			if (block[@"text"])
-				TGAppendRichLine(out, entities, block[@"text"], nil, @"textEntityTypeBold");
-		} else if ([type isEqualToString:@"pageBlockPreformatted"]) {
-			if (block[@"text"])
-				TGAppendRichLine(out, entities, block[@"text"], nil, @"textEntityTypePre");
-		} else if ([type isEqualToString:@"pageBlockParagraph"] ||
-			[type isEqualToString:@"pageBlockFooter"] ||
-			[type isEqualToString:@"pageBlockThinking"] ||
-			(!type.length && block[@"text"])){
-			if (block[@"text"])
-				TGAppendRichLine(out, entities, block[@"text"], nil, nil);
-		} else if ([type isEqualToString:@"pageBlockList"]){
-			for (NSDictionary *item in block[@"items"]){
-				if (![item isKindOfClass:NSDictionary.class]) continue;
-				BOOL checked = [item[@"is_checked"] boolValue];
-				NSString *marker = [item[@"has_checkbox"] boolValue] ? (checked ? @"☑ " : @"☐ ") : @"• ";
-				NSMutableString *sub = [NSMutableString string];
-				NSMutableArray *subEnts = [NSMutableArray array];
-				TGFlattenRichBlocksDetailed(item[@"blocks"], sub, subEnts, mediaOut, buttonsOut);
-				if (sub.length) {
-					if (out.length > 0) [out appendString:@"\n"];
-					[out appendString:marker];
-					NSUInteger base = out.length;
-					[out appendString:sub];
-					for (NSDictionary *e in subEnts) {
-						NSMutableDictionary *copy = [e mutableCopy];
-						copy[@"offset"] = @([e[@"offset"] unsignedIntegerValue] + base);
-						[entities addObject:copy];
-					}
-				}
-			}
-		} else if ([type isEqualToString:@"pageBlockTable"]) {
-			NSArray *rows = [block[@"rows"] isKindOfClass:NSArray.class] ? block[@"rows"] : @[];
-			for (NSUInteger r = 0; r < rows.count; r++) {
-				NSArray *cells = [rows[r] isKindOfClass:NSArray.class] ? rows[r] : @[];
-				NSMutableArray *cellTexts = [NSMutableArray array];
-				BOOL isHeaderRow = NO;
-				for (NSDictionary *cell in cells) {
-					if (![cell isKindOfClass:NSDictionary.class]) continue;
-					if ([cell[@"is_header"] boolValue]) isHeaderRow = YES;
-					NSString *ct = TGRichTextPlain(cell[@"text"]);
-					[cellTexts addObject:ct.length ? ct : @" "];
-				}
-				if (cellTexts.count) {
-					if (out.length > 0) [out appendString:@"\n"];
-					NSUInteger rowStart = out.length;
-					[out appendString:[cellTexts componentsJoinedByString:@" | "]];
-					if (isHeaderRow && out.length > rowStart) {
-						[entities addObject:@{
-							@"offset": @(rowStart),
-							@"length": @(out.length - rowStart),
-							@"type": @{@"@type": @"textEntityTypeBold"},
-						}];
-						[out appendString:@"\n———"];
-					}
-				}
-			}
-		} else if ([type isEqualToString:@"pageBlockPhoto"] ||
-				   [type isEqualToString:@"pageBlockAnimation"] ||
-				   [type isEqualToString:@"pageBlockVideo"]) {
-			if (!mediaOut[@"photoFileId"]) {
-				NSDictionary *photo = [block[@"photo"] isKindOfClass:NSDictionary.class] ? block[@"photo"] : nil;
-				NSArray *sizes = [photo[@"sizes"] isKindOfClass:NSArray.class] ? photo[@"sizes"] : nil;
-				NSDictionary *chosen = sizes.lastObject;
-				NSNumber *fid = chosen[@"photo"][@"id"];
-				if (!fid && [block[@"video"] isKindOfClass:NSDictionary.class])
-					fid = block[@"video"][@"thumbnail"][@"file"][@"id"];
-				if (!fid && [block[@"animation"] isKindOfClass:NSDictionary.class])
-					fid = block[@"animation"][@"thumbnail"][@"file"][@"id"];
-				if ([fid isKindOfClass:NSNumber.class]) {
-					mediaOut[@"photoFileId"] = fid;
-					mediaOut[@"mediaWidth"] = @([chosen[@"width"] intValue] ?: 320);
-					mediaOut[@"mediaHeight"] = @([chosen[@"height"] intValue] ?: 200);
-				}
-			}
-			NSDictionary *cap = [block[@"caption"] isKindOfClass:NSDictionary.class] ? block[@"caption"] : nil;
-			if (cap[@"text"])
-				TGAppendRichLine(out, entities, cap[@"text"], nil, nil);
-		} else if ([type isEqualToString:@"pageBlockRelatedArticles"]) {
-			if (block[@"header"])
-				TGAppendRichLine(out, entities, block[@"header"], nil, @"textEntityTypeBold");
-			for (NSDictionary *art in block[@"articles"]) {
-				if (![art isKindOfClass:NSDictionary.class]) continue;
-				NSString *title = [art[@"title"] isKindOfClass:NSString.class] ? art[@"title"] : @"Open";
-				NSString *url = [art[@"url"] isKindOfClass:NSString.class] ? art[@"url"] : @"";
-				if (url.length)
-					[buttonsOut addObject:@[@{@"text": title, @"kind": @"url", @"url": url}]];
-			}
-		} else if ([type isEqualToString:@"pageBlockDetails"]) {
-			if (block[@"header"])
-				TGAppendRichLine(out, entities, block[@"header"], nil, @"textEntityTypeBold");
-			TGFlattenRichBlocksDetailed(block[@"blocks"], out, entities, mediaOut, buttonsOut);
-		} else if ([type isEqualToString:@"pageBlockBlockQuote"] ||
-				   [type isEqualToString:@"pageBlockPullQuote"] ||
-				   [type isEqualToString:@"pageBlockExpandableBlockQuote"]){
-			if (block[@"text"])
-				TGAppendRichLine(out, entities, block[@"text"], @"> ", nil);
-		} else if ([type isEqualToString:@"pageBlockDivider"]){
-			if (out.length > 0) [out appendString:@"\n"];
-			[out appendString:@"—"];
-		} else if (block[@"blocks"]){
-			TGFlattenRichBlocksDetailed(block[@"blocks"], out, entities, mediaOut, buttonsOut);
-		}
-	}
-}
-
-NSDictionary *TGRichMessageFlatten(NSDictionary *content) {
-	if (![content isKindOfClass:NSDictionary.class])
-		return @{@"text": @"", @"entities": @[]};
-	NSMutableString *out = [NSMutableString string];
-	NSMutableArray *entities = [NSMutableArray array];
-	NSMutableDictionary *mediaOut = [NSMutableDictionary dictionary];
-	NSMutableArray *buttonsOut = [NSMutableArray array];
-	NSArray *blocks = content[@"blocks"] ?: content[@"rich_message"][@"blocks"];
-	if (blocks.count) {
-		TGFlattenRichBlocksDetailed(blocks, out, entities, mediaOut, buttonsOut);
-	} else if (content[@"text"]) {
-		TGRichTextAppend(content[@"text"], out, entities);
-	}
-	NSMutableDictionary *res = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-			out, @"text",
-			entities, @"entities",
-			nil];
-	if (mediaOut[@"photoFileId"]) {
-		res[@"photoFileId"] = mediaOut[@"photoFileId"];
-		res[@"mediaWidth"] = mediaOut[@"mediaWidth"];
-		res[@"mediaHeight"] = mediaOut[@"mediaHeight"];
-	}
-	if (buttonsOut.count)
-		res[@"inlineRows"] = buttonsOut;
-	return res;
-}
-
-NSString *TGRichMessageText(NSDictionary *content) {
-	return TGRichMessageFlatten(content)[@"text"] ?: @"";
-}
-
 /// Flatten a TDLib message into what the UI needs.
 /// Names for the service sentences, from what the client already holds.
 static NSString *(^TGFlattenUserName)(int64_t) = ^NSString *(int64_t userId){
@@ -670,6 +443,46 @@ static NSArray *TGLinkFillColours(NSDictionary *fill) {
 				? @[fill[@"top_color"], fill[@"bottom_color"]] : nil;
 	if ([kind isEqualToString:@"backgroundFillFreeformGradient"])
 		return [fill[@"colors"] isKindOfClass:NSArray.class] ? fill[@"colors"] : nil;
+	return nil;
+}
+
+/// A game or an invoice in the shape of a link preview: official draws both
+/// as attached content, the picture first, then the title and the text
+/// (ChatMessageGameBubbleContentNode, ChatMessageInvoiceBubbleContentNode).
+/// Play and Pay are the bot's keyboard under the bubble. Nil for anything
+/// else, and for an invoice that sells paid media (its own bubble).
+static NSDictionary *TGGameInvoicePreview(NSDictionary *content) {
+	NSString *type = content[@"@type"];
+	if ([type isEqualToString:@"messageGame"]) {
+		NSDictionary *game = [content[@"game"] isKindOfClass:NSDictionary.class] ? content[@"game"] : @{};
+		NSMutableDictionary *media = [@{@"@type" : @"linkPreviewTypePhoto"} mutableCopy];
+		if ([game[@"animation"] isKindOfClass:NSDictionary.class])
+			media[@"animation"] = game[@"animation"];
+		if ([game[@"photo"] isKindOfClass:NSDictionary.class])
+			media[@"photo"] = game[@"photo"];
+		return @{@"title" : game[@"title"] ?: @"", @"description" : game[@"description"] ?: @"",
+				 @"type" : media, @"has_large_media" : @YES, @"show_large_media" : @YES,
+				 @"show_media_above_description" : @YES};
+	}
+	if ([type isEqualToString:@"messageInvoice"] && ![content[@"paid_media"] isKindOfClass:NSDictionary.class]) {
+		NSDictionary *product = [content[@"product_info"] isKindOfClass:NSDictionary.class] ? content[@"product_info"] : @{};
+		NSString *text = [product[@"description"] isKindOfClass:NSDictionary.class]
+				? (product[@"description"][@"text"] ?: @"") : @"";
+		NSDictionary *photo = [product[@"photo"] isKindOfClass:NSDictionary.class] ? product[@"photo"] : nil;
+		// No picture: official says the price, "INVOICE" and "(Test)" instead.
+		if (!photo && ![content[@"currency"] isEqualToString:@"XTR"]) {
+			NSString *price = [NSString stringWithFormat:@"%@ %@",
+					TGServiceMoney(content[@"currency"] ?: @"", [content[@"total_amount"] longLongValue]),
+					TGLocalized(@"INVOICE")];
+			if ([content[@"is_test"] boolValue])
+				price = [price stringByAppendingString:@" (Test)"];
+			text = text.length ? [NSString stringWithFormat:@"%@\n%@", price, text] : price;
+		}
+		return @{@"title" : product[@"title"] ?: @"", @"description" : text,
+				 @"type" : photo ? @{@"@type" : @"linkPreviewTypePhoto", @"photo" : photo} : @{},
+				 @"has_large_media" : @YES, @"show_large_media" : @YES,
+				 @"show_media_above_description" : @YES};
+	}
 	return nil;
 }
 
@@ -879,6 +692,34 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	NSDictionary *restricted = TGRestrictedMessage(m);
 	if (restricted)
 		m = restricted;
+	// A bot's reply private to this user: its ephemeral_content "must be
+	// shown instead of the regular content", keyboard and all.
+	BOOL isEphemeral = NO;
+	if ([m[@"ephemeral_content"] isKindOfClass:NSDictionary.class]){
+		NSDictionary *ephemeral = m[@"ephemeral_content"];
+		if ([ephemeral[@"content"] isKindOfClass:NSDictionary.class]){
+			NSMutableDictionary *shown = [m mutableCopy];
+			shown[@"content"] = ephemeral[@"content"];
+			if ([ephemeral[@"reply_markup"] isKindOfClass:NSDictionary.class])
+				shown[@"reply_markup"] = ephemeral[@"reply_markup"];
+			else
+				[shown removeObjectForKey:@"reply_markup"];
+			m = shown;
+		}
+		isEphemeral = YES;
+	} else if ([m[@"ephemeral_content"] isKindOfClass:NSNumber.class]){
+		isEphemeral = [m[@"ephemeral_content"] boolValue];
+	}
+	// A stake dice is a die thrown for TON: the same rolling and final
+	// stickers, so it draws as a dice and keeps its stake and prize.
+	if ([m[@"content"][@"@type"] isEqualToString:@"messageStakeDice"]){
+		NSMutableDictionary *dice = [m[@"content"] mutableCopy];
+		dice[@"@type"] = @"messageDice";
+		dice[@"emoji"] = @"\U0001F3B2";
+		NSMutableDictionary *shown = [m mutableCopy];
+		shown[@"content"] = dice;
+		m = shown;
+	}
 	NSDictionary *content = m[@"content"];
 	NSString *ctype = content[@"@type"];
 	NSNumber *photoFileId = nil;   // an image to show in the bubble
@@ -914,6 +755,8 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	NSNumber *stickerEffectId = nil;
 	NSArray *richInlineRows = nil;
 	NSArray *richEntities = nil;
+	NSArray *richBlocks = nil;     // the rich message's blocks, for the reader
+	BOOL richFull = NO;
 	int docWidth = 0, docHeight = 0;
 	NSNumber *videoFallbackId = nil;
 	BOOL hasStickers = NO;   // media other stickers were attached to
@@ -1135,28 +978,28 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		// went and whether it was answered, and it can be returned with a tap.
 		NSNumber *dur = content[@"duration"];
 		NSString *reason = content[@"discard_reason"][@"@type"];
+		BOOL connected = dur.integerValue > 0;
 		BOOL missed = [reason isEqualToString:@"callDiscardReasonMissed"] ||
 					  [reason isEqualToString:@"callDiscardReasonDeclined"] ||
-					  [reason isEqualToString:@"callDiscardReasonEmpty"];
-		BOOL disconnected = [reason isEqualToString:@"callDiscardReasonDisconnected"];
+					  ([reason isEqualToString:@"callDiscardReasonEmpty"] && !connected);
+		// Official: a call lost before it connected was cancelled; one lost
+		// after it ran is an ordinary call (ChatMessageCallBubbleContentNode).
+		BOOL cancelled = [reason isEqualToString:@"callDiscardReasonDisconnected"] && !connected;
 		BOOL outgoing = [m[@"is_outgoing"] boolValue];
+		BOOL video = [content[@"is_video"] boolValue];
 
-		// A video call says so, as in their list of calls.
-		NSString *noun = [content[@"is_video"] boolValue] ? @"video call" : @"call";
-		NSString *prefix = nil;
-		if (disconnected)
-			prefix = @"Disconnected";
-		else if ([reason isEqualToString:@"callDiscardReasonDeclined"])
-			prefix = outgoing ? @"Cancelled" : @"Declined";
+		if ((missed && outgoing) || cancelled)
+			extra = video ? TGLocalized(@"Cancelled Video Call") : TGLocalized(@"Cancelled Call");
 		else if (missed)
-			prefix = outgoing ? @"Cancelled" : @"Missed";
+			extra = video ? TGLocalized(@"Missed Video Call") : TGLocalized(@"Missed Call");
+		else if (outgoing)
+			extra = video ? TGLocalized(@"Outgoing Video Call") : TGLocalized(@"Outgoing Call");
 		else
-			prefix = outgoing ? @"Outgoing" : @"Incoming";
-		extra = [NSString stringWithFormat:@"%@ %@", prefix, noun];
-		if (!missed && dur.integerValue > 0)
-			extra = [NSString stringWithFormat:@"%@, %ld:%02ld", extra,
-					(long)(dur.integerValue / 60), (long)(dur.integerValue % 60)];
-		callState = (missed || disconnected) ? @"missed" : @"answered";
+			extra = video ? TGLocalized(@"Incoming Video Call") : TGLocalized(@"Incoming Call");
+		// The length goes after the time, in the line under the title.
+		if (!missed && connected)
+			duration = dur;
+		callState = (missed || cancelled) ? @"missed" : @"answered";
 		isService = NO;
 
 	} else if ([ctype isEqualToString:@"messageDice"]){
@@ -1226,8 +1069,9 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		}
 
 	} else if ([ctype isEqualToString:@"messageGame"]){
-		extra = [NSString stringWithFormat:@"Game: %@",
-				content[@"game"][@"title"] ?: @""];
+		// The preview block carries the game; the bubble's text is its own.
+		extra = [content[@"game"][@"text"] isKindOfClass:NSDictionary.class]
+				? content[@"game"][@"text"][@"text"] : nil;
 
 	} else if ([ctype isEqualToString:@"messagePoll"]){
 		// Rendered by the chat as a question with its options and their share
@@ -1282,12 +1126,8 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		liveEditable = [content[@"expires_in"] integerValue] > 0;
 
 	} else if ([ctype isEqualToString:@"messageInvoice"]){
-		NSInteger amount = [content[@"total_amount"] integerValue];
-		NSString *currency = content[@"currency"] ?: @"";
-		extra = amount > 0
-			? [NSString stringWithFormat:@"%@\n%.2f %@", content[@"product_info"][@"title"]
-					?: content[@"title"] ?: @"Invoice", amount / 100.0, currency]
-			: (content[@"product_info"][@"title"] ?: @"Invoice");
+		// The preview block carries the invoice (TGGameInvoicePreview).
+		extra = nil;
 
 	} else if ([ctype isEqualToString:@"messageRichMessage"]){
 		NSDictionary *rich = TGRichMessageFlatten(content);
@@ -1304,6 +1144,8 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		}
 		if ([rich[@"inlineRows"] count])
 			richInlineRows = rich[@"inlineRows"];
+		richBlocks = rich[@"blocks"];
+		richFull = [rich[@"isFull"] boolValue];
 		isService = NO;
 
 	} else if ([ctype isEqualToString:@"messageStory"]){
@@ -1356,19 +1198,6 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 
 	}
 
-	// Ephemeral bot reply in groups (private to the caller)
-	BOOL isEphemeral = NO;
-	if ([m[@"ephemeral_content"] isKindOfClass:NSDictionary.class]){
-		NSDictionary *econtent = m[@"ephemeral_content"];
-		NSString *etype = econtent[@"@type"];
-		if ([etype isEqualToString:@"messageText"] && [econtent[@"text"][@"text"] length]){
-			extra = [NSString stringWithFormat:@"(Only you) %@", econtent[@"text"][@"text"]];
-		}
-		isEphemeral = YES;
-	} else if ([m[@"ephemeral_content"] boolValue]){
-		isEphemeral = YES;
-	}
-
 	// A caption wins; then whatever the content itself says; and for a plain
 	// picture, nothing at all - the image speaks for itself.
 	NSString *caption = [content[@"caption"] isKindOfClass:NSDictionary.class]
@@ -1379,6 +1208,8 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	else if (paidPreview)    text = @"";
 	else if (extra.length)   text = extra;
 	else if (photoFileId)    text = @"";
+	else if ([ctype isEqualToString:@"messageWidget"]) text = @"";   // the card says it
+	else if (TGGameInvoicePreview(content)) text = @"";   // the preview block says it
 	else {
 		// The preview knows the common types by name. When it does not,
 		// nobody has a branch for this content anywhere - the phrase
@@ -1389,24 +1220,12 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		isService  |= known == nil;
 	}
 
-	if (isEphemeral && text.length && ![text hasPrefix:@"(Only you)"]) {
-		text = [NSString stringWithFormat:@"(Only you) %@", text];
-	}
-
 	// A content type with its own branch can still say nothing - an empty
 	// text message, say. An empty bubble reads as a bug, so it says what it
 	// is as a service line. The unknown types never reach this: the preview
 	// above already gave them their phrase, as a service line.
-	if ([ctype isEqualToString:@"messageWidget"]) {
-		(void)content[@"widget_id"];
-		(void)content[@"html"];
-		(void)content[@"chat_data"];
-		(void)content[@"public_data"];
-		(void)[content[@"can_send_queries"] boolValue];
-		(void)[content[@"can_send_background_queries"] boolValue];
-		(void)[content[@"is_copy"] boolValue];
-	}
-	if (!text.length && !photoFileId && !docFileId && !latitude && !paidPreview){
+	if (!text.length && !photoFileId && !docFileId && !latitude && !paidPreview &&
+			![ctype isEqualToString:@"messageWidget"] && !TGGameInvoicePreview(content)){
 		text = TGPhraseFromTypeName(ctype);
 		isService = YES;
 	}
@@ -1494,7 +1313,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		break;
 	}
 
-	NSDictionary *lp = content[@"link_preview"] ?: content[@"web_page"];
+	NSDictionary *lp = content[@"link_preview"] ?: content[@"web_page"] ?: TGGameInvoicePreview(content);
 	NSString *lpSite = lp[@"site_name"] ?: @"";
 	NSString *lpTitle = lp[@"title"] ?: @"";
 	NSString *lpDesc = [lp[@"description"] isKindOfClass:NSDictionary.class]
@@ -1687,6 +1506,12 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		// name. A regular message has none, and the key stays zero.
 		@"ephemeralMessageId" : m[@"ephemeral_message_id"] ?: @(0),
 		@"isEphemeral"        : @(isEphemeral),
+		@"richBlocks"         : richBlocks ?: @[],
+		@"richFull"           : @(richFull),
+		@"stakeGrams"         : content[@"stake_gram_amount"] ?: @0,
+		@"widgetHtml"         : [ctype isEqualToString:@"messageWidget"] && [content[@"html"] isKindOfClass:NSString.class]
+									? content[@"html"] : @"",
+		@"prizeGrams"         : content[@"prize_gram_amount"] ?: @0,
 		@"summaryLanguageCode": [m[@"summary_language_code"] isKindOfClass:NSString.class]
 									? m[@"summary_language_code"] : @"",
 		@"guestBotCallerId"   : m[@"guest_bot_caller_id"] ?: @0,

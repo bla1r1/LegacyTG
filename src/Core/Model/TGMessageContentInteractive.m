@@ -101,6 +101,27 @@ static NSArray *TGInteractiveUserIds(id senders) {
 	return ids;
 }
 
+/// A poll option's media as the bubble shows it: the kind, and the small
+/// picture a photo, video, GIF, sticker or file carries (0 for a place,
+/// a link or a track, which the option names instead).
+static NSDictionary *TGInteractivePollMedia(id rawMedia) {
+	NSDictionary *media = [rawMedia isKindOfClass:NSDictionary.class] ? rawMedia : nil;
+	NSString *type = [media[@"@type"] isKindOfClass:NSString.class] ? media[@"@type"] : @"";
+	if (!type.length)
+		return nil;
+	NSNumber *thumb = @0;
+	if ([type isEqualToString:@"pollMediaPhoto"])
+		thumb = TGInteractivePhotoFileId(media[@"photo"], NO);
+	for (NSString *key in @[@"video", @"animation", @"sticker", @"document", @"audio"]) {
+		NSDictionary *file = [media[key] isKindOfClass:NSDictionary.class] ? media[key] : nil;
+		id fileId = file[@"thumbnail"][@"file"][@"id"];
+		if (!thumb.longLongValue && fileId)
+			thumb = TGInteractiveInt64(fileId);
+	}
+	NSString *kind = [type hasPrefix:@"pollMedia"] ? [[type substringFromIndex:9] lowercaseString] : type;
+	return @{@"kind" : kind, @"thumbFileId" : thumb};
+}
+
 static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanAddOption) {
 	NSDictionary *poll = [rawPoll isKindOfClass:NSDictionary.class] ? rawPoll : @{};
 
@@ -113,7 +134,9 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 			NSArray *optEntities = TGInteractiveEntities(raw[@"text"]);
 			if (!optEntities.count)
 				optEntities = TGInteractiveEntities(raw);
+			NSDictionary *media = TGInteractivePollMedia(raw[@"media"]);
 			[options addObject:@{
+				@"media"         : media ?: @{},
 				@"text"          : TGInteractiveText(raw[@"text"]),
 				@"entities"      : optEntities,
 				@"voterCount"    : TGInteractiveInt64(raw[@"voter_count"]),
@@ -350,6 +373,28 @@ NSDictionary *TGFlattenInteractiveContent(NSDictionary *content) {
 			@"day" : @([bd[@"day"] integerValue]),
 			@"month" : @([bd[@"month"] integerValue]),
 			@"year" : @([bd[@"year"] integerValue]),
+		}};
+	}
+
+	// A new wallpaper is official's centred card with the picture in a
+	// circle (ChatMessageWallpaperBubbleContentNode); the same one set again
+	// stays a line that leads to the first.
+	if ([type isEqualToString:@"messageChatSetBackground"] &&
+			![TGInteractiveInt64(content[@"old_background_message_id"]) longLongValue]) {
+		NSDictionary *chatBackground = [content[@"background"] isKindOfClass:NSDictionary.class] ? content[@"background"] : @{};
+		NSDictionary *background = [chatBackground[@"background"] isKindOfClass:NSDictionary.class]
+				? chatBackground[@"background"] : @{};
+		NSDictionary *document = [background[@"document"] isKindOfClass:NSDictionary.class] ? background[@"document"] : @{};
+		NSDictionary *thumb = [document[@"thumbnail"] isKindOfClass:NSDictionary.class] ? document[@"thumbnail"] : @{};
+		NSDictionary *bgType = [background[@"type"] isKindOfClass:NSDictionary.class] ? background[@"type"] : @{};
+		NSDictionary *fill = [bgType[@"fill"] isKindOfClass:NSDictionary.class] ? bgType[@"fill"] : @{};
+		id colour = fill[@"color"] ?: fill[@"top_color"] ?: ([fill[@"colors"] isKindOfClass:NSArray.class]
+				? [fill[@"colors"] firstObject] : nil);
+		return @{@"wallpaper" : @{
+			@"fileId" : TGInteractiveInt64(document[@"document"][@"id"]),
+			@"thumbFileId" : TGInteractiveInt64(thumb[@"file"][@"id"]),
+			@"colour" : colour ? TGInteractiveInt64(colour) : @(-1),
+			@"onlyForSelf" : @([content[@"only_for_self"] boolValue]),
 		}};
 	}
 

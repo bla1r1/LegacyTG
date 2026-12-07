@@ -615,7 +615,7 @@ def package_arch(arch, dev=False):
         "CoreGraphics", "QuartzCore", "MediaPlayer", "AVFoundation", "AudioToolbox",
         "CoreMedia", "CoreVideo", "AddressBook", "AddressBookUI", "MobileCoreServices",
         "CoreLocation", "MapKit", "CoreTelephony", "CoreImage", "CoreText",
-        "AssetsLibrary", "ImageIO", "Security", "OpenGLES", "VideoToolbox",
+        "AssetsLibrary", "ImageIO", "Security", "OpenGLES", "VideoToolbox", "CoreMotion",
     ]
     fw_flags = []
     for fw in frameworks:

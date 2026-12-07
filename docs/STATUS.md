@@ -3,9 +3,9 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **Done:** 630
-- **Partial:** 216
-- **Missing:** 124
+- **Done:** 674
+- **Partial:** 185
+- **Missing:** 111
 - **Dev-only:** 14
 - **Total tracked features:** 984
 
@@ -96,7 +96,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Date separators | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | One separator row per calendar day, formatted by `TGDayTitle`. |
 | Unread divider | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | Captured once on open and inserted at the first unread message. |
 | Album grouping | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Albums collapse to one row with a 2×2 collage and `+N` for the rest. |
-| Jump to bottom / unread | `partial` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | One button scrolls to the newest message; no separate mention, reaction or poll-vote button. |
+| Jump to bottom / unread | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | The down arrow with the unread count, and above it one button each for unread mentions, reactions and poll votes with their own badges; each goes to the oldest unread one (`searchMessagesFilterUnread*`). |
 | Jump to date | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Calls `messageAtDate:` and scrolls there. |
 | Scroll to replied / pinned message | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Loads history around the id when outside the window and flashes the row. |
 | Floating date while scrolling | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | Shows the day of the top visible row and fades it. |
@@ -152,50 +152,50 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Send typing action | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | One `sendChatAction` per 4 s. |
 | Show typing in header | `done` | ``src/Features/Chat/Core/TGChatViewLayout.m`` | `onChatAction` drives the subtitle and an animated dot cycle. |
 | Translate a message | `done` | ``Features/Chat/Actions/TGChatViewController+MessageSheets.m`` | `translateText` result is shown in a sheet. |
-| Translate the whole chat | `missing` | ``Features/Chat/Actions/TGChatViewController+MessageSheets.m`` | Per-message only; no chat-wide toggle or bar. |
+| Translate the whole chat | `done` | ``Features/Chat/Rendering/TGChatViewController+Translation.m`` | When TDLib marks the chat `is_translatable`, the bar over the history says "Translate to <language>"; on, every text message is swapped for `translateMessageText` in the reader's language until "Show Original"; the X calls `toggleChatIsTranslatable` off and says the bar is hidden. Translated text loses its entities. |
 | Message Info / statistics | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Info sheet plus per-message interaction graph. |
 | Viewed by / who read | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | "Viewed by N" opens the reader list or Telegram's refusal. |
 | Protected content | `done` | ``Features/Chat/Selection/TGChatViewController+Selection.m`` | Copy/Forward disabled in a protected chat and the viewer checks `can_be_saved`. |
 | View-once and timer media | `done` | ``Features/Chat/Composer/TGChatViewController+MediaCells.m`` | Blurred veil, one open, `openMessageContent`, no save/share. |
-| Paid media preview | `partial` | ``Features/Chat/Composer/TGChatViewController+MediaCells.m`` | Blur and price show; tap says Stars are not available. |
+| Paid media preview | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Tapping the veil asks getPaymentForm, then official's "Confirm Your Purchase" ("Do you want to unlock 2 photos in X for N Stars?", Confirm and Pay) and sendPaymentForm; too few Stars shows "N Stars Needed" with Get Stars to the Stars page. A card (non-Stars) invoice is refused with a sentence: its provider form needs TLS iOS 6-8 lacks. Host-tested; not paid on a device. |
 | Polls | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Vote, multi-answer, quiz, retract, voters, close, statistics. |
-| Poll creation | `partial` | ``Features/Chat/TGPollComposeViewController.m`` | Attach menu → Poll opens official's New Poll as a modal form: question and description, growing options with the count footer, Show Who Voted, Multiple Answers, Adding Options, Revoting, Shuffle, Set Correct Answer with an explanation; "Discard Poll?" on Cancel. Not yet: media on the poll or its options, Limit Duration, subscriber and country limits; the right answer is picked in a row of checks, not a circle inside the option field. Sent a poll and a quiz from the iPod touch 4. |
+| Poll creation | `done` | ``Features/Chat/TGPollComposeViewController.m`` | Attach menu → Poll opens official's New Poll as a modal form: question and description, growing options with the count footer, Show Who Voted, Multiple Answers, Adding Options, Revoting, Shuffle, Set Correct Answer with an explanation, Limit Duration (Duration from 1 h, 3 h, 8 h, 1 day, 3 days or a Custom "Poll Ends" date; Hide Results until it closes); "Discard Poll?" on Cancel. Add Media on the question and on each option offers Gallery (photo or video), File (iOS 8+, otherwise the row says so) or Location (one fix through `TGOneShotLocation`), with Replace / Delete; in a channel, Restrict to Subscribers and Limit by Country with Allowed Countries. The right answer is picked in a row of checks, not a circle inside the option field. Sent a poll and a quiz from the iPod touch 4. |
 | Quiz explanation media | `done` | ``Core/Model/TGMessageContentInteractive.m``, ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | `pollTypeQuiz.explanation_media` is preserved and tappable from the quiz explanation. |
 | Poll option links | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Option entities are preserved and rendered via `TGAttributedMessageText`. |
-| Poll vote timestamps | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | `pollVoter.date` is formatted alongside voter names in the voter sheet. |
+| Poll vote timestamps | `done` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | The voter sheet shows each vote time. |
 | Checklists | `done` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Tasks toggle and `+ Add a Task` appends inline from the bubble via `addChecklistTasks`. |
-| Cards (invoice/gift/game/story/group call) | `partial` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Card draws; Pay and Join buttons are deliberately removed because the follow-up does not exist. |
+| Cards (invoice/gift/game/story/group call) | `done` | ``Features/Chat/Rendering/TGChatViewController+Payments.m`` | Card draws with its button: an invoice's Pay goes to the Stars checkout, a video chat's Join opens the group call screen, Play asks for the game. |
 | Bot reply keyboard | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Keyboard rows/one-time/placeholder are drawn and send text. |
-| Bot inline buttons | `partial` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Web App keys open the Mini App screen; Pay, Game and password callbacks answer "Update Telegram". |
+| Bot inline buttons | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Web App keys open the Mini App screen; Buy goes to the Stars checkout, a game button asks for the game's page (callbackQueryPayloadGame), a password button asks for the 2-Step Verification password and sends callbackQueryPayloadDataWithPassword. |
 | Inline bot mode (`@bot query`) | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Debounced `@bot query` queries inline results via `getInlineQueryResults`, presents floating strip and sends via `sendInlineQueryResult`. |
-| Bot Web Apps | `partial` | ``src/Features/BotsPayments/TGWebAppLauncher.m`` | Mini Apps open on their own screen (`TGWebAppViewController`): Close or Back, More with Settings, Open Bot, Reload Page, Terms and Privacy, the page's two bottom buttons, popups, theme, CloudStorage calls. Opened from a profile, a message key, the bot keyboard, the attachment menu, inline results and t.me links; the terms are asked once per bot. Payments, phone, write access, location, biometry, full screen and device storage are refused. iOS 6-8 cannot load most apps: telegram.org accepts only AES-GCM ciphers, which came with iOS 9. The screen is checked on iOS 6 with a test page; a real bot's app has not been opened. |
-| Ephemeral bot replies | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `ephemeral_content` and `isEphemeral` are parsed and badged with "Only you" on the message stamp. |
-| Rich message | `partial` | ``Core/Model/TGMessageFlatten.m`` | Paragraphs, headings and lists flatten to plain lines; no formatting, tables, media or button rows. |
-| Rich text editor | `missing` | ``Features/Chat/Views/TGAttachSheet.m`` | No composer path; only Message Tools sends a plain-line rich draft. |
-| AI Compose from composer | `partial` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | TDLib `composeTextWithAi` / `composeRichMessageWithAi` is a sheet in the composer menu, not an inline button. |
-| Message effects | `missing` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | The effect id is only read for a metadata alert; no send option or playback. |
-| Time and date entities | `missing` | ``Features/Chat/Views/TGMessageLayout.mm`` | No DateTime branch; it renders as plain text. |
-| Coloured bot buttons | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `style` (`buttonStylePrimary`/`Danger`/`Success`) and `icon_custom_emoji_id` are preserved; buttons tint from `TGTheme+Colours`. |
+| Bot Web Apps | `done` | ``src/Features/BotsPayments/TGWebAppLauncher.m`` | Mini Apps open on their own screen (`TGWebAppViewController`): Close or Back, More with Settings, Open Bot, Reload Page, Terms and Privacy, the page's two bottom buttons, popups, theme, CloudStorage calls, location and biometry. Opened from a profile, a message key, the bot keyboard, the attachment menu, inline results and t.me links; the terms are asked once per bot. openInvoice pays a Stars invoice through the chat's checkout and answers invoice_closed. `TGWebAppDevice` answers the rest: Share Phone Number? sends the user's contact to the bot, Allow Sending Messages?, full screen with floating Close and More pills, device storage (5 MB) and secure storage in the keychain (10 keys), clipboard read, emoji status access and Set Emoji Status, Download Document (https only), send_prepared_message through the forward picker, and accelerometer, gyroscope and orientation through CoreMotion. Add to Home Screen is refused: iOS gives a third-party app no way to place an icon. Gated: before iOS 9 the terms alert adds "Mini Apps need iOS 9 or later and may not load on iOS X" (telegram.org accepts only AES-GCM ciphers). A real bot's app has not been opened. |
+| Ephemeral bot replies | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | `ephemeral_content` replaces the content and markup; the stamp says "Only you". |
+| Rich message | `done` | ``Core/Model/TGMessageFlatten.m`` | Headings, paragraphs, lists and checklists, quotes, code, bold/italic/underline/strike/spoiler/link/mention entities, tables as "A \| B" rows with a bold header, the first photo or video still, related articles as button rows. |
+| Rich text editor | `done` | ``Features/Chat/TGArticleComposeViewController.m`` | Attach menu → Article opens one editing surface (`TGRichEditorView`): Aa over the keyboard sets the paragraph's style from official's menu (Heading, Text, Quote, Pullquote, Code, Formula, Table with `\|` between cells, Bulleted, Numbered, Checklist), Add Media puts a photo or video between paragraphs, Link wraps the selection in a URL; ** __ ~~ \|\| ` and $formula$ work inside a line; Return continues a list and ends it on an empty item. Sent as inputMessageRichMessage (`TGRichComposer`); a Premium refusal offers "Remove Formatting?" / Send Without Formatting. Opens, types and shows the style menu on the iPod; a send needs Premium and is host-tested only. |
+| AI Compose from composer | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | The AI button appears in the composer once the text is long enough (`TGChatComposerShowsAIEntry`) and opens the compose screen; Create with AI also sits in the Send hold menu. |
+| Message effects | `done` | ``Features/Chat/Rendering/TGChatViewController+Effects.m`` | Holding Send in a private chat offers "Add an animated effect" (effect_id). A received or sent message's effect plays once over its bubble per chat visit; gated to the Full tier like premium sticker effects, so the iPod and other tiers show the message without it. |
+| Time and date entities | `done` | ``UI/Format/TGUIFormat.m`` | `TGApplyDateEntities` swaps a `textEntityTypeDateTime` for the date in the reader's time at the sender's precision, or "in 5 minutes" for relative ones, drawn in the link colour. |
+| Coloured bot buttons | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGChatViewController+Cells.m`` | Button style colours and the custom-emoji icon are drawn. |
 | Secret chat | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | `use_secret_chats` is on. Padlock in the title; official's "invited you" panel with the four "Secret chats:" lines while empty; the composer hides while pending or closed. Checked on the iPod touch 4 against Telegram for macOS on 23 November. |
-| Secret chat encryption key | `partial` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | The 12x12 picture, hex and official sentence; reached from the header menu, not from the profile row official uses. |
-| Secret chat self-destruct timer | `partial` | ``Features/Profile/TGProfileViewController+Actions.m`` | `setChatMessageAutoDeleteTime` through the profile's Auto-Delete row; official also has a timer button in the composer. |
-| Secret chat screenshot notice | `partial` | ``Core/Client/TGClient+Secret.m`` | iOS 7+ sends `sendChatScreenshotTakenNotification` from `UIApplicationUserDidTakeScreenshotNotification`; iOS 6 has no screenshot notice to act on. |
+| Secret chat encryption key | `done` | ``Features/Profile/Core/TGProfileFields.m`` | Encryption Key row on the secret chat's profile, as official, with the 12x12 picture, hex and official sentence; the header menu keeps it too. |
+| Secret chat self-destruct timer | `done` | ``Features/Chat/Rendering/TGChatViewController+Chrome.m`` | A timer button inside the secret chat's input field offers official's values (Off, 1-15 s, 30 s, 1 min, 1 h, 1 day, 1 week) through `setChatMessageAutoDeleteTime`; the profile's Auto-Delete row stays. |
+| Secret chat screenshot notice | `done` | ``Core/Client/TGClient+Secret.m`` | iOS 7+ sends `sendChatScreenshotTakenNotification` from `UIApplicationUserDidTakeScreenshotNotification`; gated: iOS 6 has no screenshot event, so nothing is sent there. |
 | Auto-delete timer | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Per-chat TTL from the profile menu. |
 | Read on open and scroll | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Batched `viewMessages` marks what is visible. |
 | Message links open in-app | `done` | ``Features/Chat/Actions/TGChatViewController+Attachments.m`` | `tg://` and `t.me` links route to chat/message/profile. |
 | Delete/forward from the list | `done` | ``Features/Chat/Selection/TGChatViewController+Selection.m`` | Local removal plus `deleteMessages:revoke:`. |
-| Formatting menu | `partial` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Format sheet inserts `**`, `*`, `` ` ``, spoiler markup, `~`; no underline, quote or code block. |
+| Formatting menu | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Format sheet: Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote, Code. Markup is what `parseMarkdown` reads (`**`, `__`, `` ` ``, `~~`, `\|\|`, ```` ``` ````; italic and strikethrough used to insert single `*` and `~`, which stayed literal); Underline and Quote have no markup and ride as entities in `TGComposerText`, so the field does not show them before sending. |
 
 ## Message Types & Cards
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
 | messageText | `done` | ``Core/Model/TGMessageFlatten.m`` | Text with entities, spoiler reveal and custom emoji attachments is drawn by the bubble body. |
-| messageRichMessage | `partial` | ``Core/Model/TGMessageFlatten.m`` | Paragraphs, headings and lists flattened to plain lines; no formatting, tables or media blocks. |
+| messageRichMessage | `done` | ``Core/Model/TGRichMessageFlatten.m`` | Bubble keeps bold/italic/code/links/mentions and the first photo; a part ends in "Show more", which loads `getFullRichMessage` into the same bubble, as official. |
 | messageAnimation | `done` | ``Core/Model/TGMessageFlatten.m`` | GIF bubble with cover, disc, autoplay gate and the media viewer. |
 | messageAudio | `done` | ``Core/Model/TGMessageFlatten.m`` | Track bubble with artwork, waveformless row and the music player queue. |
 | messageDocument | `done` | ``Core/Model/TGMessageFlatten.m`` | As official: a 44 pt disc, or a 74 pt picture when there is a preview, with the name and size. A tap downloads (the disc shows progress and the size reads "x / y"), a second one stops it, and a tap on a file that is here opens it. |
-| messagePaidMedia | `partial` | ``Core/Model/TGMessageFlatten.m`` | Blurred preview and "Unlock for N Stars"; tapping only reports that Stars are unavailable. |
+| messagePaidMedia | `done` | ``Core/Model/TGMessageFlatten.m`` | Blurred preview and "Unlock for N Stars"; a tap on the media or Unlock opens the Stars checkout. |
 | messagePhoto | `done` | ``Core/Model/TGMessageFlatten.m`` | Sized thumbnail, caption above/below, spoiler veil, album collage, viewer. |
 | messageSticker | `done` | ``Core/Model/TGMessageFlatten.m`` | WebP still, TGS/WebM playback, emoji fallback while the file loads. |
 | messageVideo | `done` | ``Core/Model/TGMessageFlatten.m`` | Thumbnail, disc, inline player and viewer; Vintage uses the software decoder. |
@@ -208,20 +208,20 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageLiveLocation | `done` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Map card with time left, rotated heading arrow on pin, and 60 s foreground refresh (background updates gated to `Modern`+). |
 | messageLocation | `done` | ``Core/Model/TGMessageFlatten.m`` | Static map card with coordinates and Open in Maps. |
 | messageVenue | `done` | ``Core/Model/TGMessageFlatten.m`` | Map card with title and address. |
-| messageContact | `done` | ``Core/Model/TGMessageFlatten.m`` | Contact card with name, phone, Add Contact and Call. |
+| messageContact | `done` | ``Core/Model/TGMessageFlatten.m`` | Contact card with name and phone; official MESSAGE / ADD / ADD CONTACT / VIEW CONTACT buttons by whether the user is on Telegram and in contacts. |
 | messageAnimatedEmoji | `done` | ``Core/Model/TGMessageFlatten.m`` | Drawn through the sticker path; TGS/WebM animates, WebP stays still. |
 | messageDice | `done` | ``Core/Model/TGMessageFlatten.m`` | The throw plays as its sticker animation; slot-machine reels and lever are not drawn. |
-| messageGame | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card with title, description and picture; Play asks the bot for a URL and leaves the app. |
+| messageGame | `done` | ``Core/Model/TGMessageFlatten.m`` | Attached content as official: a link-preview block, media first, title and description; Play comes from the bot keyboard. |
 | messagePoll | `done` | ``Core/Model/TGMessageFlatten.m`` | Question, options, share bars, quiz marks, retract, voters, close, statistics. |
-| messageStakeDice | `missing` | ``Core/Model/TGMessageFlatten.m`` | No branch and no service text; falls back to the derived phrase "Stake dice". |
-| messageStory | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card says "Story by …" and Open plays it; the story's own picture is not in the card. |
-| messageWidget | `missing` | ``Core/Model/TGMessageFlatten.m`` | No widget renderer: the caption shows as text, or the derived phrase "Widget" as a service line. |
-| messageChecklist | `partial` | ``Core/Model/TGMessageFlatten.m`` | Title, tasks and completed count; tapping toggles, adding tasks is missing. |
-| messageInvoice | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card with product, description and picture; the Pay button is removed (no payment form). |
-| messageCall | `done` | ``Core/Model/TGMessageFlatten.m`` | Row names direction, video and duration; a call is startable from the call screen. |
-| messageGroupCall | `partial` | ``Core/Model/TGMessageContentInteractive.m`` | Card with state and duration; Join is suppressed because there is no group-call audio. |
+| messageStakeDice | `done` | ``Core/Model/TGMessageFlatten.m`` | The dice with the TON stake in its time plate and official's "X won / lost N TON" line under it. |
+| messageStory | `done` | ``Core/Model/TGMessageFlatten.m`` | Forwarded story: "Forwarded Story / From: …" header over the story picture, a tap plays it. A mention is official's centred card with View Story. |
+| messageWidget | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card "Widget" with caption and Open; Open shows the HTML in a modal web view. Widget queries to the bot are not answered (the bridge is undocumented). |
+| messageChecklist | `done` | ``Core/Model/TGMessageFlatten.m`` | Title, tasks and completed count; tapping toggles, Add Task appends. |
+| messageInvoice | `done` | ``Core/Model/TGMessageFlatten.m`` | Link-preview block as official ("$X INVOICE (Test)" with no photo); Pay from the bot keyboard. Paid media stays a card. |
+| messageCall | `done` | ``Core/Model/TGMessageFlatten.m`` | Official titles (Incoming / Outgoing / Missed / Cancelled, Video), status line "time, N minutes"; a call is startable from the call screen. |
+| messageGroupCall | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Card with state and duration; Join gated by device tier. |
 | messageVideoChatScheduled | `done` | ``Core/Model/TGMessageCard.m`` | Card shows "Scheduled" with formatted `startDate`. |
-| messageVideoChatStarted | `partial` | ``Core/Model/TGMessageContentInteractive.m`` | Card "Ongoing"; Join button is removed. |
+| messageVideoChatStarted | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Card "Ongoing"; Join gated by device tier. |
 | messageVideoChatEnded | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Card with "Ended" and the call duration. |
 | messageInviteVideoChatParticipants | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming who was invited. |
 | messagePollOptionAdded | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the option text. |
@@ -246,7 +246,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageChatUpgradeFrom | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming the old group title. |
 | messagePinMessage | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence; tapping jumps to the pinned message via `showMessageId:gone:`. |
 | messageScreenshotTaken | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
-| messageChatSetBackground | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
+| messageChatSetBackground | `done` | ``Core/Model/TGMessageCard.m`` | Official's centred card with the round preview (the colour itself for a colour wallpaper); View Wallpaper confirms and applies it for me. |
 | messageChatSetTheme | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the theme emoji or name. |
 | messageChatSetMessageAutoDeleteTime | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the new TTL. |
 | messageChatBoost | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the boost count. |
@@ -254,27 +254,27 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageForumTopicEdited | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the rename or icon change. |
 | messageForumTopicIsClosedToggled | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence says closed or reopened. |
 | messageForumTopicIsHiddenToggled | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence says shown or hidden. |
-| messageSuggestProfilePhoto | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence only; no photo thumbnail and no Accept action. |
-| messageSuggestBirthdate | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence only; no Accept action. |
+| messageSuggestProfilePhoto | `done` | ``Core/Model/TGMessageCard.m`` | Official's centred service card with the round photo and View Photo; the "Set Photo" confirmation sets it. |
+| messageSuggestBirthdate | `done` | ``Core/Model/TGMessageCard.m`` | Official's centred card with the date and View; the "Date of Birth" alert adds it. |
 | messageCustomServiceAction | `done` | ``Core/Model/TGServiceMessageText.m`` | Draws the bot-supplied text as a service line. |
 | messageGameScore | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the score and the game. |
 | messageManagedBotCreated | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming the bot. |
-| messagePaymentSuccessful | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence with amount; no receipt button. |
-| messagePaymentSuccessfulBot | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence; no receipt or order view. |
+| messagePaymentSuccessful | `done` | ``Features/BotsPayments/TGPaymentReceiptViewController.m`` | Tap opens the Receipt: price parts, Tip, Total, Payment Method, Shipping Method, order info, Date (Stars: Total Paid, To, Transaction ID). |
+| messagePaymentSuccessfulBot | `done` | ``Features/BotsPayments/TGPaymentReceiptViewController.m`` | Tap opens the same Receipt screen. |
 | messagePaymentRefunded | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the amount. |
 | messageGiftedPremium | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming giver, recipient and period. |
 | messagePremiumGiftCode | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the code and period. |
 | messageGiveawayCreated | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the prize and date. |
-| messageGiveaway | `done` | ``Core/Model/TGMessageCard.m`` | Card with prize, winners count and date; Learn More reads the giveaway. |
+| messageGiveaway | `done` | ``Core/Model/TGMessageCard.m`` | Bubble with centred prize, winners count and date as official; Learn More reads the giveaway. |
 | messageGiveawayCompleted | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with winner count. |
 | messageGiveawayWinners | `done` | ``Core/Model/TGMessageCard.m`` | Card with winner count and the winners' names. |
 | messageGiftedStars | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the star count. |
 | messageGiftedGrams | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the Gram amount. |
 | messageGiveawayPrizeStars | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the prize. |
 | messageTonWalletTransfer | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with amount and sender. |
-| messageTonConnectRequest | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence names the service; no Open/Connect action. |
-| messageGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Card with animated TGS artwork (`stickerFileId`), stars and note; View opens `TGGiftViewer`. |
-| messageUpgradedGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Card with model, number, symbol, backdrop, and animated `modelStickerFileId` artwork. |
+| messageTonConnectRequest | `partial` | ``Core/Model/TGServiceMessageText.m`` | Official text ("Wallet request from X", accepted/declined); a tap says "Wallet is currently unavailable." as official does without a wallet. Connecting needs the TON wallet. |
+| messageGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Official's centred service card: "Gift from / for …", animated artwork, the note or what became of the gift; View opens `TGGiftViewer`. |
+| messageUpgradedGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Centred service card with title and number, model, symbol, backdrop, and animated `modelStickerFileId` artwork. |
 | messageRefundedUpgradedGift | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
 | messageUpgradedGiftPurchaseOffer | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the offer amount. |
 | messageUpgradedGiftPurchaseOfferRejected | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
@@ -285,9 +285,9 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageChecklistTasksDone | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the completed count. |
 | messageChecklistTasksAdded | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the added tasks. |
 | messageSuggestedPostApprovalFailed | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the refusal. |
-| messageSuggestedPostApproved | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence; no Open the post action. |
+| messageSuggestedPostApproved | `done` | ``Core/Model/TGServiceMessageText.m`` | Tap opens the post. |
 | messageSuggestedPostDeclined | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
-| messageSuggestedPostPaid | `partial` | ``Core/Model/TGServiceMessageText.m`` | Sentence with price; no Open the post action. |
+| messageSuggestedPostPaid | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with price; tap opens the post. |
 | messageSuggestedPostRefunded | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
 | messageContactRegistered | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
 | messageUsersShared | `done` | ``Core/Model/TGMessageCard.m`` | Card with one user or a name list; Open goes to the profile. |
@@ -301,15 +301,15 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageUnsupported | `done` | ``Core/Model/TGServiceMessageText.m`` | "This message is not supported by this app" service line. |
 | Live and motion photos | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Media/TGMediaViewer.h`` | `content.video` reaches the row as `docId` with `livePhoto`; the viewer opens a live photo as its clip, played once over the full photo (`TGMediaViewerItem`). The bubble has no LIVE mark. Test: `TGMessageParserTests.testLivePhoto_ViewerPlaysTheClipOverTheStill`. Not checked on a device. |
 | GIF caption | `done` | ``Core/Stores/TGSendStore.mm`` | Incoming captions draw and outgoing animations carry the composer caption. |
-| Inline documents in rich text | `missing` | ``Core/Model/TGMessageFlatten.m`` | No page-block renderer, so `pageBlockDocument` never draws. |
-| Buttons inside rich messages | `missing` | ``Core/Model/TGMessageFlatten.m`` | `pageBlockButtonRow` is not handled anywhere. |
-| Links in poll options | `partial` | ``Core/Model/TGMessageFlatten.m`` | Option text is flattened to a plain string; entities are dropped. |
-| Poll option media | `missing` | ``Core/Model/TGMessageFlatten.m`` | The poll row draws text and bars only. |
+| Inline documents in rich text | `done` | ``Core/Model/TGRichMessageFlatten.m`` | `pageBlockDocument`/`Audio`/`VoiceNote` draw as the file name line in the bubble and reader. |
+| Buttons inside rich messages | `done` | ``Core/Model/TGRichMessageFlatten.m`` | `pageBlockButtonRow` and `richTextButton` become inline button rows. |
+| Links in poll options | `done` | ``Core/Model/TGMessageFlatten.m`` | Option entities are kept; links open on tap. |
+| Poll option media | `done` | ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | Thumbnail for photo/video/animation/sticker, glyph for document, audio, location, link. |
 | Poll vote timestamps | `partial` | ``src/Features/Chat/Actions/TGChatActionsHoldMenu.m`` | `pollVoter.date` is stored but the voter sheet prints names only. |
 | Ephemeral bot replies | `missing` | ``Core/Model/TGMessageFlatten.m`` | `ephemeral_message_id` is carried; `ephemeral_content` is never read. |
-| Signed gift note | `missing` | ``Core/Client/Account/TGClient+AccountSupport.m`` | The flatten reads the wrong text key, so the note is blank. |
-| AI summary block | `missing` | ``Core/Model/TGMessageFlatten.m`` | No summary block in a channel post; only Message Tools can ask for one. |
-| DateTime entity | `missing` | ``Features/Chat/Views/TGMessageLayout.mm`` | No DateTime branch; the text renders as plain characters. |
+| Signed gift note | `done` | ``Core/Client/Account/TGClient+AccountSupport.m`` | The note reads the right text key. |
+| AI summary block | `done` | ``Features/Chat/Rendering/TGChatViewController+RichMessages.m`` | Summarize turns the post into "AI Summary" with "Tap to see original text"; a tap restores it. |
+| DateTime entity | `done` | ``Features/Chat/Views/TGMessageLayout.mm`` | `textEntityTypeDateTime` draws as a link and shows the local date. |
 | Coloured bot buttons | `partial` | ``Core/Model/TGMessageFlatten.m`` | Style and icon are dropped; every button is default-styled. |
 
 ## Media, Stickers & Audio
@@ -1037,16 +1037,16 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
 | Bot reply keyboard | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Keyboard rows/one-time/placeholder are drawn and send text. |
-| Bot inline buttons | `partial` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Web App keys open the Mini App screen; Pay, Game and password callbacks answer "Update Telegram". |
+| Bot inline buttons | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Web App keys open the Mini App screen; Buy goes to the Stars checkout, a game button asks for the game's page (callbackQueryPayloadGame), a password button asks for the 2-Step Verification password and sends callbackQueryPayloadDataWithPassword. |
 | Inline bot mode (`@bot query`) | `done` | ``Features/Chat/Composer/TGChatViewController+Bots.m`` | Debounced `@bot query` queries inline results via `getInlineQueryResults`, presents floating strip and sends via `sendInlineQueryResult`. |
-| Bot Web Apps | `partial` | ``src/Features/BotsPayments/TGWebAppLauncher.m`` | Mini Apps open on their own screen (`TGWebAppViewController`): Close or Back, More with Settings, Open Bot, Reload Page, Terms and Privacy, the page's two bottom buttons, popups, theme, CloudStorage calls. Opened from a profile, a message key, the bot keyboard, the attachment menu, inline results and t.me links; the terms are asked once per bot. Payments, phone, write access, location, biometry, full screen and device storage are refused. iOS 6-8 cannot load most apps: telegram.org accepts only AES-GCM ciphers, which came with iOS 9. The screen is checked on iOS 6 with a test page; a real bot's app has not been opened. |
+| Bot Web Apps | `done` | ``src/Features/BotsPayments/TGWebAppLauncher.m`` | Mini Apps open on their own screen (`TGWebAppViewController`): Close or Back, More with Settings, Open Bot, Reload Page, Terms and Privacy, the page's two bottom buttons, popups, theme, CloudStorage calls, location and biometry. Opened from a profile, a message key, the bot keyboard, the attachment menu, inline results and t.me links; the terms are asked once per bot. openInvoice pays a Stars invoice through the chat's checkout and answers invoice_closed. `TGWebAppDevice` answers the rest: Share Phone Number? sends the user's contact to the bot, Allow Sending Messages?, full screen with floating Close and More pills, device storage (5 MB) and secure storage in the keychain (10 keys), clipboard read, emoji status access and Set Emoji Status, Download Document (https only), send_prepared_message through the forward picker, and accelerometer, gyroscope and orientation through CoreMotion. Add to Home Screen is refused: iOS gives a third-party app no way to place an icon. Gated: before iOS 9 the terms alert adds "Mini Apps need iOS 9 or later and may not load on iOS X" (telegram.org accepts only AES-GCM ciphers). A real bot's app has not been opened. |
 | Bot info card | `done` | ``src/Features/Profile/Core/TGProfileLogic.m`` | See Profiles; commands are only in the chat. |
 | Bot commands and menu button | `dev-only` | ``Features/Dev/TGDevBotConsoleViewController.m`` | `getCommands` / `setCommands` / `getMenuButton` are console rows, not a bot settings screen. |
 | Owned bots | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | A bot profile's Bot Settings opens `TGDevBotConsoleViewController`; name, description, photo and similar bots are rows. |
 | Guest bots | `missing` | ``Core/Model/TGMessageFlatten.m`` | `guest_bot_caller_id` is not parsed. |
 | Bot verification | `dev-only` | ``Features/Dev/TGDevBotConsoleViewController.m`` | Debug "Verify A User Or Chat" row only. |
 | Invoices | `partial` | ``Core/Model/TGMessageContentCommerce.m`` | Card draws; the Pay button is removed because there is no payment form. |
-| Paid media | `partial` | ``Features/Chat/Composer/TGChatViewController+MediaCells.m`` | Blur and price show; tapping says Stars are unavailable. |
+| Paid media | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Tapping the veil asks getPaymentForm, then official's "Confirm Your Purchase" ("Do you want to unlock 2 photos in X for N Stars?", Confirm and Pay) and sendPaymentForm; too few Stars shows "N Stars Needed" with Get Stars to the Stars page. A card (non-Stars) invoice is refused with a sentence: its provider form needs TLS iOS 6-8 lacks. Host-tested; not paid on a device. |
 | Paid messages | `missing` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | No price row or `paid_message_star_count` send option. |
 | Premium state | `partial` | ``src/Core/Client/Account/TGClient+AccountPeople.m`` | Reads `getPremiumState`; the Settings row reports Active or not in an alert. |
 | Gift catalogue | `dev-only` | ``Core/Client/Audit/TGClient+Gifts.m`` | `getAvailableGifts` is a read-only console row. |

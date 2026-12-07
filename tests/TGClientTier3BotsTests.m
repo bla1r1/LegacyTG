@@ -354,6 +354,34 @@ static NSDictionary *TG3BPlain(NSDictionary *dictionary) {
 	XCTAssertNil(TGWebAppRefusal(@"web_app_trigger_haptic_feedback", @{}));
 }
 
+- (void)testWebAppStorage_SaveGetDeleteClearAndSecureLimit {
+	NSMutableDictionary *store = [NSMutableDictionary dictionary];
+	BOOL changed = NO;
+	NSDictionary *r = TGWebAppStorageAnswer(@"web_app_device_storage_save_key",
+			@{@"req_id" : @"1", @"key" : @"k", @"value" : @"v"}, store, &changed);
+	XCTAssertEqualObjects(r[@"name"], @"device_storage_key_saved");
+	XCTAssertTrue(changed);
+	r = TGWebAppStorageAnswer(@"web_app_device_storage_get_key", @{@"req_id" : @"2", @"key" : @"k"}, store, &changed);
+	XCTAssertEqualObjects(r[@"data"], (@{@"req_id" : @"2", @"value" : @"v"}));
+	TGWebAppStorageAnswer(@"web_app_device_storage_save_key", @{@"req_id" : @"3", @"key" : @"k", @"value" : [NSNull null]}, store, &changed);
+	XCTAssertNil(store[@"k"]);
+	r = TGWebAppStorageAnswer(@"web_app_device_storage_get_key", @{@"req_id" : @"4", @"key" : @"k"}, store, &changed);
+	XCTAssertEqualObjects(r[@"data"][@"value"], [NSNull null]);
+	XCTAssertEqualObjects(TGWebAppStorageAnswer(@"web_app_device_storage_clear", @{@"req_id" : @"5"}, store, &changed)[@"name"],
+						  @"device_storage_cleared");
+
+	NSMutableDictionary *secure = [NSMutableDictionary dictionary];
+	for (int i = 0; i < 10; i++)
+		TGWebAppStorageAnswer(@"web_app_secure_storage_save_key",
+				@{@"req_id" : @"s", @"key" : [NSString stringWithFormat:@"k%d", i], @"value" : @"x"}, secure, &changed);
+	r = TGWebAppStorageAnswer(@"web_app_secure_storage_save_key", @{@"req_id" : @"6", @"key" : @"k10", @"value" : @"x"}, secure, &changed);
+	XCTAssertEqualObjects(r[@"name"], @"secure_storage_failed");
+	XCTAssertEqualObjects(r[@"data"][@"error"], @"QUOTA_EXCEEDED");
+	r = TGWebAppStorageAnswer(@"web_app_secure_storage_get_key", @{@"req_id" : @"7", @"key" : @"k3"}, secure, &changed);
+	XCTAssertEqualObjects(r[@"data"][@"can_restore"], @NO);
+	XCTAssertNil(TGWebAppStorageAnswer(@"web_app_close", @{}, secure, &changed));
+}
+
 - (void)testWebAppEvents_PopupButtons {
 	NSArray *b = TGWebAppPopupButtons(@{@"buttons" : @[
 			@{@"type" : @"cancel", @"id" : @"c"}, @{@"type" : @"default", @"text" : @"Go", @"id" : @"g"}]});

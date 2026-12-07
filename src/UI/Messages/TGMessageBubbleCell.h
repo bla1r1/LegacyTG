@@ -20,6 +20,11 @@
 static const NSInteger TGBubbleSlotLayerTag = 0x9320;
 /// A premium sticker's effect laid over the row while it plays.
 static const NSInteger TGBubbleStickerEffectTag = 0x9330;
+/// A live location's heading arrow; a reused cell hides it, or it floats
+/// over whatever the cell draws next.
+static const NSInteger TGBubbleHeadingArrowTag = 0x9340;
+/// A stake dice's outcome plate under the sticker.
+static const NSInteger TGBubbleOutcomeTag = 0x9350;
 
 @interface TGBubbleCell : UITableViewCell
 

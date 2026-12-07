@@ -20,6 +20,14 @@ static NSString *TGPaymentString(NSDictionary *dictionary, NSString *key) {
 	return [value isKindOfClass:NSString.class] ? value : @"";
 }
 
+NSDictionary *TGMessageInvoice(int64_t messageId, int64_t chatId) {
+	return @{@"@type" : @"inputInvoiceMessage", @"chat_id" : @(chatId), @"message_id" : @(messageId)};
+}
+
+NSDictionary *TGNamedInvoice(NSString *slug) {
+	return @{@"@type" : @"inputInvoiceName", @"name" : slug ?: @""};
+}
+
 @implementation TGSettingsStore (Payments)
 
 - (void)savedOrderInfoWithCompletion:(void (^)(NSDictionary *, NSString *))completion {
@@ -157,6 +165,41 @@ static NSString *TGPaymentString(NSDictionary *dictionary, NSString *key) {
 	}];
 }
 
-@end
 
-// vim:ft=objc
+- (void)paymentFormForInvoice:(NSDictionary *)invoice
+				   completion:(void (^)(NSDictionary *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getPaymentForm",
+								 @"input_invoice" : invoice ?: @{}}
+	   completion:^(NSDictionary *result){
+		if (![result[@"@type"] isEqualToString:@"paymentForm"]){
+			if (completion) completion(nil, TGPaymentError(result));
+			return;
+		}
+		NSDictionary *type = [result[@"type"] isKindOfClass:NSDictionary.class] ? result[@"type"] : @{};
+		BOOL stars = [type[@"@type"] isEqualToString:@"paymentFormTypeStars"];
+		NSDictionary *product = [result[@"product_info"] isKindOfClass:NSDictionary.class] ? result[@"product_info"] : @{};
+		if (completion) completion(@{
+			@"formId"          : result[@"id"] ?: @0,
+			@"starCount"       : stars ? (type[@"star_count"] ?: @0) : @0,
+			@"sellerBotUserId" : result[@"seller_bot_user_id"] ?: @0,
+			@"title"           : TGPaymentString(product, @"title"),
+		}, nil);
+	}];
+}
+
+- (void)payStarsForm:(id)formId invoice:(NSDictionary *)invoice
+		  completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"sendPaymentForm",
+								 @"input_invoice" : invoice ?: @{},
+								 @"payment_form_id" : formId ?: @0,
+								 @"order_info_id" : @"",
+								 @"shipping_option_id" : @"",
+								 @"credentials" : [NSNull null],
+								 @"tip_amount" : @0}
+	   completion:^(NSDictionary *result){
+		BOOL ok = [result[@"@type"] isEqualToString:@"paymentResult"];
+		if (completion) completion(ok, ok ? nil : TGPaymentError(result));
+	}];
+}
+
+@end

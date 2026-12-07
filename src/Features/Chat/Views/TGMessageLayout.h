@@ -167,6 +167,9 @@ CGFloat TGInlineStampY(CGRect bodyFrame);
 @property (nonatomic, assign) BOOL isUnreadSeparator;
 /// The final service line, worked out once with the layout and cached with it.
 @property (nonatomic, copy)   NSString *serviceText;
+/// A stake dice's "Alice won 2 TON" plate under the sticker, and its frame.
+@property (nonatomic, copy)   NSString *outcomeText;
+@property (nonatomic, assign) CGRect outcomeFrame;
 /// Which side sent the message, for the shared bubble configure.
 @property (nonatomic, assign) BOOL mine;
 @property (nonatomic, assign) BOOL isSticker;
@@ -176,6 +179,8 @@ CGFloat TGInlineStampY(CGRect bodyFrame);
 @property (nonatomic, assign) BOOL isChecklist;
 /// Invoices, gifts, giveaways, games, shared peers, calls, stories: one card.
 @property (nonatomic, assign) BOOL isCard;
+/// Official's centred service card: the service plate, no bubble skin.
+@property (nonatomic, assign) BOOL isPlateCard;
 @property (nonatomic, assign) BOOL isCall;
 @property (nonatomic, assign) BOOL isDoc;
 /// A track: a file with a title and a performer of its own, drawn as one

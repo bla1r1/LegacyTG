@@ -127,3 +127,58 @@ long TGWebAppColour(id value) {
 	NSScanner *scanner = [NSScanner scannerWithString:[value substringFromIndex:1]];
 	return [scanner scanHexInt:&rgb] && scanner.isAtEnd ? (long)rgb : -1;
 }
+
+NSDictionary *TGWebAppStorageAnswer(NSString *event, NSDictionary *data, NSMutableDictionary *store, BOOL *changed) {
+	BOOL secure = [event hasPrefix:@"web_app_secure_storage_"];
+	if (!secure && ![event hasPrefix:@"web_app_device_storage_"])
+		return nil;
+	if (changed)
+		*changed = NO;
+	NSString *prefix = secure ? @"secure_storage_" : @"device_storage_";
+	NSString *op = [event substringFromIndex:(secure ? @"web_app_secure_storage_" : @"web_app_device_storage_").length];
+	id request = data[@"req_id"] ?: @"";
+	NSString *key = [data[@"key"] isKindOfClass:NSString.class] ? data[@"key"] : nil;
+	NSDictionary *(^answer)(NSString *, NSDictionary *) = ^NSDictionary *(NSString *name, NSDictionary *extra){
+		NSMutableDictionary *body = [NSMutableDictionary dictionaryWithObject:request forKey:@"req_id"];
+		[body addEntriesFromDictionary:extra];
+		return @{@"name" : [prefix stringByAppendingString:name], @"data" : body};
+	};
+	NSDictionary *(^failed)(NSString *) = ^NSDictionary *(NSString *error){
+		return answer(@"failed", @{@"error" : error});
+	};
+	if ([op isEqualToString:@"clear"]){
+		[store removeAllObjects];
+		if (changed) *changed = YES;
+		return answer(@"cleared", @{});
+	}
+	if (!key.length)
+		return failed(@"KEY_INVALID");
+	if ([op isEqualToString:@"get_key"]){
+		id value = store[key] ?: [NSNull null];
+		return secure ? answer(@"key_received", @{@"value" : value, @"can_restore" : @NO})
+					  : answer(@"key_received", @{@"value" : value});
+	}
+	if ([op isEqualToString:@"restore_key"])
+		return failed(@"RESTORE_UNAVAILABLE");   // the keychain outlives a reinstall already
+	if (![op isEqualToString:@"save_key"])
+		return failed(@"UNSUPPORTED");
+	id value = data[@"value"];
+	if (![value isKindOfClass:NSString.class]){
+		[store removeObjectForKey:key];
+		if (changed) *changed = YES;
+		return answer(@"key_saved", @{});
+	}
+	if (secure && !store[key] && store.count >= 10)
+		return failed(@"QUOTA_EXCEEDED");
+	if (!secure){
+		NSUInteger total = key.length + [value length];
+		for (NSString *other in store)
+			if (![other isEqualToString:key])
+				total += other.length + [store[other] length];
+		if (total * sizeof(unichar) > 5 * 1024 * 1024)
+			return failed(@"QUOTA_EXCEEDED");
+	}
+	store[key] = value;
+	if (changed) *changed = YES;
+	return answer(@"key_saved", @{});
+}

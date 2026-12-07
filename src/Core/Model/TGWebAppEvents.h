@@ -22,6 +22,12 @@ FOUNDATION_EXPORT NSDictionary *TGWebAppThemeParams(NSString *url);
 /// @{name, data} refusing a request this client does not serve, so the page
 /// is not left waiting for an answer; nil when it expects none.
 FOUNDATION_EXPORT NSDictionary *TGWebAppRefusal(NSString *event, NSDictionary *data);
+
+/// web_app_device_storage_* and web_app_secure_storage_* answered from
+/// `store`, which the caller keeps (NSUserDefaults, the keychain). Bot API's
+/// limits: 5 MB of device storage, 10 secure keys. Nil for other events;
+/// otherwise {name, data}, and `changed` says whether `store` must be saved.
+FOUNDATION_EXPORT NSDictionary *TGWebAppStorageAnswer(NSString *event, NSDictionary *data, NSMutableDictionary *store, BOOL *changed);
 /// The buttons of web_app_open_popup as @{id, title}: at most three, with
 /// Telegram's own words for ok, close and cancel.
 FOUNDATION_EXPORT NSArray *TGWebAppPopupButtons(NSDictionary *data);

@@ -445,6 +445,57 @@ static NSDictionary *t2Message(NSDictionary *content) {
 	XCTAssertEqualObjects(type[@"explanation"][@"text"], @"Count");
 }
 
+/// Limit Duration: the preset goes as open_period, Custom as close_date,
+/// and Hide Results rides with either.
+- (void)testSendPoll_LimitDurationCarriesPeriodDeadlineAndHiddenResults {
+	TGClient *c = T2();
+	[c sendPoll:@{@"question" : @"Q", @"options" : @[@"A"], @"openPeriod" : @(3 * 3600),
+				  @"hideResults" : @YES} toChat:77 completion:nil];
+	NSDictionary *poll = t2Last(c, @"sendMessage")[@"input_message_content"];
+	XCTAssertEqualObjects(poll[@"open_period"], @(3 * 3600));
+	XCTAssertEqualObjects(poll[@"close_date"], @0);
+	XCTAssertEqualObjects(poll[@"hide_results_until_closes"], @YES);
+	[c sendPoll:@{@"question" : @"Q", @"options" : @[@"A"], @"closeDate" : @(1900000000)}
+		 toChat:77 completion:nil];
+	poll = t2Last(c, @"sendMessage")[@"input_message_content"];
+	XCTAssertEqualObjects(poll[@"close_date"], @(1900000000));
+	XCTAssertEqualObjects(poll[@"hide_results_until_closes"], @NO);
+}
+
+- (void)testSendPoll_ChannelLimitsAndPhotoTravel {
+	TGClient *c = T2();
+	[c sendPoll:@{@"question" : @"Q", @"options" : @[@"A"], @"membersOnly" : @YES,
+				  @"countryCodes" : @[@"UA", @"PL"],
+				  @"media" : @{@"kind" : @"photo", @"path" : @"/tmp/p.jpg", @"width" : @640, @"height" : @480}}
+		 toChat:-100 completion:nil];
+	NSDictionary *poll = t2Last(c, @"sendMessage")[@"input_message_content"];
+	XCTAssertEqualObjects(poll[@"members_only"], @YES);
+	XCTAssertEqualObjects(poll[@"country_codes"], (@[@"UA", @"PL"]));
+	XCTAssertEqualObjects(poll[@"media"][@"@type"], @"inputPollMediaPhoto");
+	XCTAssertEqualObjects(poll[@"media"][@"photo"][@"photo"][@"path"], @"/tmp/p.jpg");
+	XCTAssertEqualObjects(poll[@"media"][@"photo"][@"width"], @640);
+	[c sendPoll:@{@"question" : @"Q", @"options" : @[@"A"]} toChat:77 completion:nil];
+	XCTAssertEqualObjects(t2Last(c, @"sendMessage")[@"input_message_content"][@"media"], [NSNull null]);
+}
+
+- (void)testSendPoll_OptionMediaVideoFileAndLocation {
+	TGClient *c = T2();
+	[c sendPoll:@{@"question" : @"Q", @"options" : @[
+			@{@"text" : @"A", @"media" : @{@"kind" : @"video", @"path" : @"/tmp/v.mp4", @"duration" : @7}},
+			@{@"text" : @"B", @"media" : @{@"kind" : @"location", @"latitude" : @50.45, @"longitude" : @30.52}},
+			@"C"],
+		@"media" : @{@"kind" : @"document", @"path" : @"/tmp/f.pdf"}} toChat:-100 completion:nil];
+	NSDictionary *poll = t2Last(c, @"sendMessage")[@"input_message_content"];
+	XCTAssertEqualObjects(poll[@"media"][@"@type"], @"inputPollMediaDocument");
+	NSArray *options = poll[@"options"];
+	XCTAssertEqual(options.count, (NSUInteger)3);
+	XCTAssertEqualObjects(options[0][@"text"][@"text"], @"A");
+	XCTAssertEqualObjects(options[0][@"media"][@"@type"], @"inputPollMediaVideo");
+	XCTAssertEqualObjects(options[0][@"media"][@"video"][@"duration"], @7);
+	XCTAssertEqualObjects(options[1][@"media"][@"location"][@"latitude"], @50.45);
+	XCTAssertEqualObjects(options[2][@"media"], [NSNull null]);
+}
+
 - (void)testSendPoll_NoQuestionSendsNothing {
 	TGClient *c = T2();
 	__block NSString *error = nil;

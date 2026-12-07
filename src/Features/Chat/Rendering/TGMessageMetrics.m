@@ -1,15 +1,28 @@
 #import "TGMessageMetrics.h"
 #import "TGLocalization.h"
+#import "TGServiceMessageText.h"
 #import "TGPollPresentation.h"
 #import "TGChecklistPresentation.h"
 #import "TGPinnedLine.h"
 #import "TGUIFormat.h"
 #import "TGOptions.h"
 
-CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth) {
+static BOOL TGPollOptionHasMedia(NSDictionary *option) {
+	NSDictionary *media = [option isKindOfClass:NSDictionary.class] && [option[@"media"] isKindOfClass:NSDictionary.class]
+			? option[@"media"] : nil;
+	return [media[@"kind"] length] > 0;
+}
+
+CGFloat TGPollOptionTextWidth(NSDictionary *option, CGFloat rowWidth) {
 	CGFloat textW = rowWidth - kPollTextColumn - kPollShareWidth - TGMetricPadTiny;
-	CGFloat textH = TGTextSize(TGPollOptionText(option), TGFontSubhead(), textW).height;
-	return MAX(kPollRow, textH + TGDoubled(TGMetricPadTiny));
+	return TGPollOptionHasMedia(option) ? textW - kPollMediaSide - TGMetricPadSmall : textW;
+}
+
+CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth) {
+	CGFloat textH = TGTextSize(TGPollOptionText(option), TGFontSubhead(),
+			TGPollOptionTextWidth(option, rowWidth)).height;
+	CGFloat height = MAX(kPollRow, textH + TGDoubled(TGMetricPadTiny));
+	return TGPollOptionHasMedia(option) ? MAX(height, kPollMediaSide + TGDoubled(TGMetricPadTiny)) : height;
 }
 
 static int64_t TGMessageViewCount(NSDictionary *m) {
@@ -31,6 +44,10 @@ NSString *TGMessageStampText(NSDictionary *m) {
 		time = [NSString stringWithFormat:@"%@, %@",
 				[rawBot length] > 16 ? [[rawBot substringToIndex:16] stringByAppendingString:@"..."] : rawBot,
 				time];
+	// Official puts a stake dice's stake in its time plate.
+	int64_t stake = [m[@"stakeGrams"] longLongValue];
+	if (stake > 0)
+		time = [NSString stringWithFormat:@"%@ %@", TGServiceTon(stake), time];
 	double deleteAt = [m[@"deleteAt"] doubleValue];
 	if (deleteAt > 0) {
 		NSInteger left = (NSInteger)ceil(deleteAt - TGOptionNow());
@@ -249,15 +266,51 @@ CGFloat TGMessagePollHeight(NSDictionary *m, NSIndexSet *pendingVotes) {
 	return height + kPollFooterGap + kPollFooterLine + kPollStampRoom;
 }
 
+NSString *TGCallStatusLine(NSString *stamp, NSInteger seconds) {
+	if (seconds <= 1)
+		return stamp;
+	NSString *length = seconds < 60 ? TGLocalizedPlural(@"%d second", @"%d seconds", seconds)
+			: seconds < 3600 ? TGLocalizedPlural(@"%d minute", @"%d minutes", seconds / 60)
+			: seconds < 86400 ? TGLocalizedPlural(@"%d hour", @"%d hours", seconds / 3600)
+			: TGLocalizedPlural(@"%d day", @"%d days", seconds / 86400);
+	return TGLocalizedFormat(@"%1$@, %2$@", stamp ?: @"", length);
+}
+
+NSArray *TGContactButtonTitles(BOOL canMessage, BOOL canAdd) {
+	NSMutableArray *titles = [NSMutableArray array];
+	if (canMessage)
+		[titles addObject:TGLocalized(@"MESSAGE")];
+	if (!canMessage || canAdd)
+		[titles addObject:!canMessage && !canAdd ? TGLocalized(@"VIEW CONTACT")
+				: canMessage ? TGLocalized(@"ADD") : TGLocalized(@"ADD CONTACT")];
+	return titles;
+}
+
+NSString *TGStakeOutcomeLine(NSDictionary *m, NSString *who) {
+	int64_t stake = [m[@"stakeGrams"] longLongValue], prize = [m[@"prizeGrams"] longLongValue];
+	if (stake <= 0 || prize < 0)
+		return nil;
+	BOOL won = prize > 0;
+	NSString *amount = TGServiceTon(won ? prize : stake);
+	if ([m[@"outgoing"] boolValue])
+		return won ? TGLocalizedFormat(@"You won %@", amount) : TGLocalizedFormat(@"You lost %@", amount);
+	return won ? TGLocalizedFormat(@"%1$@ won %2$@", who ?: @"", amount)
+			: TGLocalizedFormat(@"%1$@ lost %2$@", who ?: @"", amount);
+}
+
 NSString *TGMessageServiceLine(NSDictionary *m, NSString *who, NSArray *messages) {
 	id rawText = m[@"text"];
 	NSString *text = [rawText isKindOfClass:NSString.class] ? rawText : @"";
 	NSString *line = text;
+	NSString *kind = [m[@"kind"] isKindOfClass:NSString.class] ? m[@"kind"] : @"";
+	// A sentence that already names who acted keeps its one name; a wallet
+	// request names no one in official.
 	if (who.length && ![text hasPrefix:@"Group "] && ![text hasPrefix:@"Chat "] &&
-			![text hasPrefix:@"Screenshot "] && ![text hasPrefix:@"You "])
+			![text hasPrefix:@"Screenshot "] && ![text hasPrefix:@"You "] &&
+			![kind isEqualToString:@"messageTonConnectRequest"] &&
+			![text hasPrefix:[who stringByAppendingString:@" "]])
 		line = [NSString stringWithFormat:@"%@ %@", who, text];
 
-	NSString *kind = [m[@"kind"] isKindOfClass:NSString.class] ? m[@"kind"] : @"";
 	if (![kind isEqualToString:@"messagePinMessage"])
 		return line;
 	id rawId = m[@"pinnedMessageId"];

@@ -23,7 +23,7 @@ static NSString *TGServiceStars(int64_t stars) {
 	return TGServiceCount(count, @"Star", @"Stars");
 }
 
-static NSString *TGServiceMoney(NSString *currency, int64_t amount) {
+NSString *TGServiceMoney(NSString *currency, int64_t amount) {
 	int64_t cents = amount < 0 ? -amount : amount;
 	int64_t whole = cents / 100;
 	int64_t fraction = cents % 100;
@@ -722,11 +722,15 @@ NSString *TGServiceMessageText(NSDictionary *message,
 				: [NSString stringWithFormat:@"%@ created a bot", actor];
 	}
 	if ([type isEqualToString:@"messageTonConnectRequest"]) {
+		// Official's wording (ServiceMessageStrings walletTonConnectRequest),
+		// which the language pack does not carry yet.
 		NSString *dapp = TGServiceString(content, @"dapp_name");
+		NSString *state = [content[@"state"] isKindOfClass:NSDictionary.class] ? content[@"state"][@"@type"] : nil;
+		NSString *outcome = [state isEqualToString:@"tonConnectRequestStateRejected"] ? @" declined"
+				: [state isEqualToString:@"tonConnectRequestStateAccepted"] ? @" accepted" : @"";
 		return dapp.length
-				? [NSString stringWithFormat:@"%@ received a request from %@ via TON Connect",
-						actor, dapp]
-				: [NSString stringWithFormat:@"%@ received a TON Connect request", actor];
+				? [NSString stringWithFormat:@"Wallet request from %@%@", dapp, outcome]
+				: [NSString stringWithFormat:@"Wallet request%@", outcome];
 	}
 	if ([type isEqualToString:@"messageTonWalletTransfer"])
 		return [NSString stringWithFormat:@"%@ transferred %@", actor,

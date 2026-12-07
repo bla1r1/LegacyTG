@@ -1149,17 +1149,7 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 		[self translateActionMessage];
 
 	} else if ([action isEqualToString:@"Summarize"]){
-		int64_t mid = [m[@"id"] longLongValue];
-		NSString *lang = [m[@"summaryLanguageCode"] isKindOfClass:NSString.class] ? m[@"summaryLanguageCode"] : @"";
-		__weak typeof(self) weakSelf = self;
-		[[TGMessageStore shared] summarizeMessage:mid inChat:self.chatId translateTo:lang tone:@""
-									   completion:^(NSString *summary, NSString *err){
-			TGChatViewController *me = weakSelf;
-			if (!me) return;
-			NSString *body = summary.length ? summary : (err.length ? err : TGLocalized(@"Summary unavailable"));
-			[TGAlertSheet showMessage:body title:TGLocalized(@"Summary") inView:me.view];
-		}];
-
+		[self summarizeMessageRow:m];
 
 	} else if ([action isEqualToString:@"Search by Hashtag"]){
 		NSString *query = m[@"text"] ?: @"";

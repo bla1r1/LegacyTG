@@ -21,6 +21,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 @property (nonatomic, strong) UILabel *title;
 @property (nonatomic, strong) NSArray *lineLabels;
 @property (nonatomic, strong) UIButton *button;
+@property (nonatomic, strong) UITapGestureRecognizer *cardTap;
 @end
 
 @implementation TGMessageCardView
@@ -81,8 +82,17 @@ static const NSUInteger kCardLineViewsCount = 4;
 		_button.backgroundColor = [UIColor clearColor];
 		[_button addTarget:self action:@selector(actionButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
 		[self addSubview:_button];
+
+		// A card with no button acts on a tap anywhere (a forwarded story).
+		_cardTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(cardTapped:)];
+		[self addGestureRecognizer:_cardTap];
 	}
 	return self;
+}
+
+- (void)cardTapped:(UITapGestureRecognizer *)tap {
+	if (!self.card.buttonTitle.length && self.card.action != TGMessageCardActionNone && self.onAction)
+		self.onAction(self.card);
 }
 
 - (void)actionButtonTapped:(id)sender {
@@ -142,6 +152,8 @@ static const NSUInteger kCardLineViewsCount = 4;
 		}
 	}
 
+	self.cardTap.enabled = !card.buttonTitle.length && card.action != TGMessageCardActionNone;
+
 	// Button
 	self.button.frame = frames.button;
 	self.button.hidden = CGRectIsEmpty(frames.button);
@@ -153,8 +165,36 @@ static const NSUInteger kCardLineViewsCount = 4;
 	[self applyCardLayout];
 }
 
-- (void)applyColours {
+- (void)applyColoursForPlate:(BOOL)plate {
 	TGTheme *theme = [TGTheme shared];
+	NSTextAlignment align = plate ? NSTextAlignmentCenter : NSTextAlignmentLeft;
+	self.title.textAlignment = align;
+	self.title.numberOfLines = plate ? 0 : 2;
+	for (UILabel *line in self.lineLabels){
+		line.textAlignment = align;
+		line.numberOfLines = plate ? 0 : 2;
+	}
+	// The plate's round picture is baked into the bitmap; until it comes
+	// the place is a disc of the plate's own colour (a radius on a layer
+	// that does not clip costs no offscreen pass).
+	self.picture.clipsToBounds = !plate;
+	self.picture.layer.cornerRadius = plate ? TGHalf(TGMetricServiceCardPicture) : TGMetricZero;
+	if (plate){
+		UIColor *text = [theme serviceTextColour];
+		self.title.textColor = text;
+		for (UILabel *line in self.lineLabels)
+			line.textColor = text;
+		self.picture.backgroundColor = [theme serviceBubbleColour];
+		[self.button setTitleColor:text forState:UIControlStateNormal];
+		self.button.backgroundColor = [theme serviceBubbleColour];
+		self.button.layer.borderWidth = TGMetricBorderNone;
+		self.button.layer.cornerRadius = TGHalf(TGMetricServiceCardButton);
+		return;
+	}
+	self.picture.backgroundColor = [UIColor clearColor];
+	self.button.backgroundColor = [UIColor clearColor];
+	self.button.layer.borderWidth = TGMetricBorderWidth;
+	self.button.layer.cornerRadius = TGMetricCornerControl;
 	UIColor *accent = [theme bubbleAccentColour:self.mine];
 	self.kicker.textColor = accent;
 	self.title.textColor = self.mine ? [theme bubbleMineTextColour] : [theme bubbleTheirsTextColour];
@@ -165,7 +205,20 @@ static const NSUInteger kCardLineViewsCount = 4;
 }
 
 - (void)showCard:(TGMessageCard *)card {
-	[self applyColours];
+	[self applyColoursForPlate:card.plate];
+	if (card.centred) {
+		self.title.textAlignment = NSTextAlignmentCenter;
+		self.title.numberOfLines = 0;
+		for (UILabel *line in self.lineLabels){
+			line.textAlignment = NSTextAlignmentCenter;
+			line.numberOfLines = 0;
+		}
+	}
+	// A gift's sticker stands on the plate itself, as official's does.
+	if (card.plate && !card.imageIsRound)
+		self.picture.backgroundColor = [UIColor clearColor];
+	if (card.imageColour >= 0)
+		self.picture.backgroundColor = TGColourFromRGB((uint32_t)card.imageColour);
 	// A row rebuilds its card on every reload; the same file already drawn
 	// stays, or each reload would blank and re-decode the picture.
 	BOOL samePicture = card && self.card && card.imageFileId == self.card.imageFileId &&

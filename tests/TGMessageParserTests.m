@@ -129,20 +129,21 @@ static NSDictionary *fxTextContent(NSString *text) {
 	NSDictionary *flat = TGFlattenMessage(fxMsg(@{@"@type" : @"messageCall", @"is_video" : @YES,
 		@"duration" : @65, @"discard_reason" : @{@"@type" : @"callDiscardReasonHungUp"}},
 		@{@"is_outgoing" : @YES}));
-	XCTAssertEqualObjects(flat[@"text"], @"Outgoing video call, 1:05");
+	XCTAssertEqualObjects(flat[@"text"], @"Outgoing Video Call");
+	XCTAssertEqualObjects(flat[@"duration"], @65);
 }
 
 - (void)testFlatten_MissedVideoCall {
 	NSDictionary *flat = TGFlattenMessage(fxMsg(@{@"@type" : @"messageCall", @"is_video" : @YES,
 		@"duration" : @0, @"discard_reason" : @{@"@type" : @"callDiscardReasonMissed"}}, nil));
-	XCTAssertEqualObjects(flat[@"text"], @"Missed video call");
+	XCTAssertEqualObjects(flat[@"text"], @"Missed Video Call");
 }
 
 - (void)testFlatten_VoiceCallKeepsItsWords {
 	NSDictionary *flat = TGFlattenMessage(fxMsg(@{@"@type" : @"messageCall", @"is_video" : @NO,
 		@"duration" : @0, @"discard_reason" : @{@"@type" : @"callDiscardReasonMissed"}},
 		@{@"is_outgoing" : @YES}));
-	XCTAssertEqualObjects(flat[@"text"], @"Cancelled call");
+	XCTAssertEqualObjects(flat[@"text"], @"Cancelled Call");
 }
 
 /// A protected chat's message and a one-time picture arrive with
@@ -596,14 +597,47 @@ static NSDictionary *fxTextContent(NSString *text) {
 	XCTAssertEqualObjects(flat[@"linkPreviewUrl"], @"https://github.com/dmytrom/iTgLegacy");
 }
 
-- (void)testFlatten_EphemeralContentAddsOnlyYouPrefix {
-	NSDictionary *content = @{
-		@"@type" : @"messageText",
-		@"text"  : @{@"@type" : @"formattedText", @"text" : @"Secret note"}
-	};
-	NSDictionary *flat = TGFlattenMessage(fxMsg(content, @{@"ephemeral_content" : @YES}));
-	XCTAssertEqualObjects(flat[@"text"], @"(Only you) Secret note");
+/// ephemeralMessageContent "must be shown instead of the regular content":
+/// the old flatten looked for messageText at its top and never found it.
+- (void)testFlatten_EphemeralContentReplacesTheMessageAndKeyboard {
+	NSDictionary *regular = @{@"@type" : @"messageText",
+							  @"text"  : @{@"@type" : @"formattedText", @"text" : @"for everyone"}};
+	NSDictionary *mine = @{@"@type" : @"messagePhoto", @"caption" : @{@"text" : @"only for you"},
+						   @"photo" : @{@"sizes" : @[]}};
+	NSDictionary *markup = @{@"@type" : @"replyMarkupInlineKeyboard", @"rows" : @[@[
+		@{@"text" : @"Go", @"type" : @{@"@type" : @"inlineKeyboardButtonTypeUrl", @"url" : @"https://t.me"}}]]};
+	NSDictionary *flat = TGFlattenMessage(fxMsg(regular, @{@"ephemeral_content" : @{
+		@"@type" : @"ephemeralMessageContent", @"content" : mine, @"reply_markup" : markup}}));
+	XCTAssertEqualObjects(flat[@"kind"], @"messagePhoto");
+	XCTAssertEqualObjects(flat[@"text"], @"only for you");
 	XCTAssertEqualObjects(flat[@"isEphemeral"], @YES);
+	XCTAssertEqualObjects(flat[@"inlineRows"][0][0][@"text"], @"Go");
+
+	NSDictionary *plain = TGFlattenMessage(fxMsg(regular, @{@"ephemeral_content" : @YES}));
+	XCTAssertEqualObjects(plain[@"text"], @"for everyone");   // the stamp says "Only you"
+	XCTAssertEqualObjects(plain[@"isEphemeral"], @YES);
+}
+
+- (void)testFlatten_StakeDiceDrawsAsDiceAndKeepsTheStake {
+	NSDictionary *content = @{@"@type" : @"messageStakeDice", @"value" : @4,
+							  @"stake_gram_amount" : @(1000), @"prize_gram_amount" : @(2500),
+							  @"final_state" : @{@"@type" : @"diceStickersRegular",
+												 @"sticker" : @{@"sticker" : @{@"id" : @77}}}};
+	NSDictionary *flat = TGFlattenMessage(fxMsg(content, nil));
+	XCTAssertEqualObjects(flat[@"kind"], @"messageDice");
+	XCTAssertEqualObjects(flat[@"dice"][@"value"], @4);
+	XCTAssertEqualObjects(flat[@"stakeGrams"], @1000);
+	XCTAssertEqualObjects(flat[@"prizeGrams"], @2500);
+	XCTAssertFalse([flat[@"service"] boolValue]);
+}
+
+- (void)testFlatten_WidgetKeepsItsPageForTheCard {
+	NSDictionary *content = @{@"@type" : @"messageWidget", @"html" : @"<b>hi</b>",
+							  @"caption" : @{@"text" : @""}};
+	NSDictionary *flat = TGFlattenMessage(fxMsg(content, nil));
+	XCTAssertEqualObjects(flat[@"widgetHtml"], @"<b>hi</b>");
+	XCTAssertFalse([flat[@"service"] boolValue]);
+	XCTAssertEqualObjects(flat[@"text"], @"");
 }
 
 - (void)testFlatten_SenderTagExtracted {
@@ -1373,6 +1407,19 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 	XCTAssertEqualObjects(kb[@"inlineRows"][0][0][@"iconEmojiId"], @999);
 }
 
+- (void)testFlatten_BuyGameAndPasswordButtonsGetTheirOwnKinds {
+	NSDictionary *kb = TGFlattenReplyMarkup(@{@"@type" : @"replyMarkupInlineKeyboard", @"rows" : @[@[
+		@{@"text" : @"Pay", @"type" : @{@"@type" : @"inlineKeyboardButtonTypeBuy"}},
+		@{@"text" : @"Play", @"type" : @{@"@type" : @"inlineKeyboardButtonTypeCallbackGame"}},
+		@{@"text" : @"Transfer", @"type" : @{@"@type" : @"inlineKeyboardButtonTypeCallbackWithPassword",
+			@"data" : @"eA=="}}]]});
+	NSArray *row = kb[@"inlineRows"][0];
+	XCTAssertEqualObjects(row[0][@"kind"], @"buy");
+	XCTAssertEqualObjects(row[1][@"kind"], @"game");
+	XCTAssertEqualObjects(row[2][@"kind"], @"callbackPassword");
+	XCTAssertEqualObjects(row[2][@"data"], @"eA==");
+}
+
 - (void)testFlatten_ChatChangePhotoExtractsPhotoFileId {
 	NSDictionary *msg = fxMsg(@{
 		@"@type" : @"messageChatChangePhoto",
@@ -1523,6 +1570,28 @@ static NSString *evName(int64_t uid) { return uid == 7 ? @"Bob" : @"Eve"; }
 	XCTAssertEqualObjects(specs[3][@"suggestedName"], @"Helper");
 }
 
-@end
+// Official draws a game and an invoice as attached content (a link
+// preview with the media first); the bubble itself has no text.
+- (void)testFlatten_GameAndInvoiceAreLinkPreviews {
+	NSDictionary *game = TGFlattenMessage(fxMsg(@{@"@type" : @"messageGame", @"game" : @{
+		@"title" : @"Lumberjack", @"description" : @"Chop trees", @"text" : @{@"text" : @""}}}, nil));
+	XCTAssertEqualObjects(game[@"linkPreviewTitle"], @"Lumberjack");
+	XCTAssertEqualObjects(game[@"linkPreviewDesc"], @"Chop trees");
+	XCTAssertEqualObjects(game[@"text"], @"");
+	XCTAssertEqualObjects(game[@"service"], @NO);
+	NSDictionary *invoice = TGFlattenMessage(fxMsg(@{@"@type" : @"messageInvoice", @"currency" : @"USD",
+		@"total_amount" : @499, @"is_test" : @YES, @"product_info" : @{
+			@"title" : @"Shoes", @"description" : @{@"text" : @"Size 42"}}}, nil));
+	XCTAssertEqualObjects(invoice[@"linkPreviewTitle"], @"Shoes");
+	XCTAssertEqualObjects(invoice[@"linkPreviewDesc"], @"$4.99 INVOICE (Test)\nSize 42");
+	XCTAssertEqualObjects(invoice[@"text"], @"");
+}
 
-// vim:ft=objc
+- (void)testFlatten_CallTitlesAreOfficial {
+	NSDictionary *in = TGFlattenMessage(fxMsg(@{@"@type" : @"messageCall", @"is_video" : @NO,
+		@"duration" : @125, @"discard_reason" : @{@"@type" : @"callDiscardReasonHungUp"}}, nil));
+	XCTAssertEqualObjects(in[@"text"], @"Incoming Call");
+	XCTAssertEqualObjects(in[@"duration"], @125);
+}
+
+@end

@@ -1,3 +1,5 @@
+#import "TGArticleComposeViewController.h"
+#import "TGPollComposeViewController.h"
 #import "AppDelegate+URL.h"
 #import "AppDelegate+Walk.h"
 
@@ -868,8 +870,20 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 				return;
 			}
 			TGChatViewController *chat = (TGChatViewController *)nc.topViewController;
+			// sendsheet/effects and sendsheet/format open the sheet's rows that
+			// iOS 6 draws as a table once it has seven, which touch/ cannot pick.
 			if (schedule)
 				[chat holdScheduledSheet];
+			else if ([arg isEqualToString:@"effects"])
+				[chat pickMessageEffect];
+			else if ([arg isEqualToString:@"format"])
+				[chat showFormattingSheet];
+			else if ([arg isEqualToString:@"article"])
+				[TGPresent presentModal:[[TGArticleComposeViewController alloc] initWithChatId:chat.chatId]
+								   kind:TGModalForm from:chat];
+			else if ([arg isEqualToString:@"poll"])
+				[TGPresent presentModal:[[TGPollComposeViewController alloc] initWithChatId:chat.chatId
+						isChannel:chat.isChannel] kind:TGModalForm from:chat];
 			else
 				[chat showSendOptionsSheet];
 		});

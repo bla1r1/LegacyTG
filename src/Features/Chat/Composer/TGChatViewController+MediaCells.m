@@ -525,11 +525,7 @@ static CGFloat TGChatMediaCorner(void) {
 		__weak typeof(self) weakSelf = self;
 		cell.veilView.onTap = ^(TGMediaVeilKind k) {
 			TGChatViewController *me = weakSelf;
-			if (me) {
-				[TGSnackbar showInView:me.view
-								  text:@"Paying with Stars is not available in this app yet."
-							   seconds:2 onCommit:nil];
-			}
+			[me payInvoiceOfMessage:m];
 		};
 	} else {
 		cell.veilView.userInteractionEnabled = NO;

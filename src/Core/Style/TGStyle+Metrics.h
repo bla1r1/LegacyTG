@@ -124,6 +124,16 @@ static const CGFloat TGMetricEditToolbarButtonWidth = 140.0f;
 static const CGFloat TGMetricMapCardWidth       = 220.0f;
 /// Offline map card height.
 static const CGFloat TGMetricMapCardHeight      = 130.0f;
+/// A service card in the chat - a gift, a suggested photo, a wallpaper -
+/// as official draws it centred (ChatMessageGiftBubbleContentNode and its
+/// siblings): 220 pt wide, a 100 pt picture on top, a 34 pt pill button.
+static const CGFloat TGMetricServiceCardWidth   = 220.0f;
+static const CGFloat TGMetricServiceCardPicture = 100.0f;
+static const CGFloat TGMetricServiceCardButton  = 34.0f;
+/// Space left and right of the button's title (38 pt in all).
+static const CGFloat TGMetricServiceCardButtonPad = 19.0f;
+/// Top and side inset of the card's content.
+static const CGFloat TGMetricServiceCardInset   = 13.0f;
 /// The picture on a list row - chats, contacts, search, the forward picker.
 static const CGFloat TGMetricListAvatar = 40.0f;
 /// Text from the side of the screen (UIKit's own separator inset).
@@ -149,6 +159,8 @@ static const CGFloat TGMetricCornerBubbleFlat    = 16.0f;
 static const CGFloat TGMetricCornerBubbleSkeuo   = 10.0f;
 /// 5. Joined message bubble corner where runs meet.
 static const CGFloat TGMetricCornerBubbleJoined  = 5.0f;
+/// 24. Official's centred service card (gift, suggested photo, wallpaper).
+static const CGFloat TGMetricCornerServiceCard   = 24.0f;
 
 #pragma mark - circular and pill corner tokens
 

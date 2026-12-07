@@ -336,4 +336,34 @@ static BOOL mclAllHeightsIntegral(TGMessageCardFrames frames) {
 	XCTAssertTrue(f.lines[1].size.height < 2 * TGMetricLineSubhead);
 }
 
+/// Official's service card: a 100 pt round picture centred on top, the
+/// button a pill sized to its title, centred.
+- (void)testPlate_CentredPictureAndPill {
+	TGMessageCard *card = [[TGMessageCard alloc] init];
+	card.plate = YES;
+	card.imageFileId = 5;
+	card.imageIsRound = YES;
+	card.lines = @[@"Alice suggests you to use this profile photo."];
+	card.buttonTitle = @"View Photo";
+	CGFloat w = TGMetricServiceCardWidth - 2 * TGMetricServiceCardInset;
+	TGMessageCardFrames f = TGMessageCardLayout(card, w);
+	XCTAssertEqual(f.image.size.width, TGMetricServiceCardPicture);
+	XCTAssertTrue(fabs(CGRectGetMidX(f.image) - w / 2) <= 0.5f);
+	XCTAssertEqual(f.button.size.height, TGMetricServiceCardButton);
+	XCTAssertTrue(f.button.size.width < w);
+	XCTAssertTrue(fabs(CGRectGetMidX(f.button) - w / 2) <= 0.5f);
+	XCTAssertTrue(f.lines[0].origin.y > CGRectGetMaxY(f.image));
+}
+
+/// A giveaway is centred in its bubble but keeps the full-width button.
+- (void)testCentredBubbleCard_FullWidthButton {
+	TGMessageCard *card = [[TGMessageCard alloc] init];
+	card.centred = YES;
+	card.title = @"Giveaway Prizes";
+	card.buttonTitle = @"Learn More";
+	TGMessageCardFrames f = TGMessageCardLayout(card, 200);
+	XCTAssertEqual(f.button.size.width, 200.0f);
+	XCTAssertEqual(f.button.size.height, TGMetricButtonHeightSmall);
+}
+
 @end

@@ -3,6 +3,8 @@
 #import "TGClient+MessagesInternal.h"
 #import "TGClientInternal.h"
 
+static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictionary *options);
+
 @implementation TGClient (Messages)
 
 #pragma mark - messages
@@ -21,6 +23,9 @@
 					@"payload" : [button[@"gameShortName"] length]
 						? @{@"@type" : @"callbackQueryPayloadGame",
 							@"game_short_name" : button[@"gameShortName"]}
+						: [button[@"password"] length]
+						? @{@"@type" : @"callbackQueryPayloadDataWithPassword",
+							@"password" : button[@"password"], @"data" : button[@"data"] ?: @""}
 						: @{@"@type" : @"callbackQueryPayloadData",
 							@"data" : button[@"data"] ?: @""}}
 	   completion:^(NSDictionary *answer){
@@ -286,6 +291,7 @@
 			: (schedulingState[@"@type"]
 					? [TGClient messageSendOptionsSilent:NO schedulingState:schedulingState]
 					: nil);
+	sendOptions = TGSendOptionsWithEffect(sendOptions, options);
 	if (sendOptions[@"@type"])
 		request[@"options"] = sendOptions;
 
@@ -296,6 +302,20 @@
 	[self request:request completion:^(NSDictionary *result){
 		completion([result[@"@type"] isEqualToString:@"message"] ? result : nil);
 	}];
+}
+
+/// The composer's "Add an animated effect" choice rides in `options` as
+/// effectId (with disable_notification beside it) and becomes
+/// messageSendOptions.effect_id.
+static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictionary *options) {
+	int64_t effectId = [options[@"effectId"] longLongValue];
+	if (effectId <= 0)
+		return sendOptions;
+	NSMutableDictionary *out = [(sendOptions[@"@type"] ? sendOptions
+			: [TGClient messageSendOptionsSilent:[options[@"disable_notification"] boolValue]
+								 schedulingState:nil]) mutableCopy];
+	out[@"effect_id"] = @(effectId);
+	return out;
 }
 
 /// At a wall-clock date. The date is int32 seconds, which is what the
@@ -436,6 +456,7 @@
 			: (schedulingState[@"@type"]
 					? [TGClient messageSendOptionsSilent:NO schedulingState:schedulingState]
 					: nil);
+	sendOptions = TGSendOptionsWithEffect(sendOptions, options);
 	if (sendOptions[@"@type"])
 		request[@"options"] = sendOptions;
 

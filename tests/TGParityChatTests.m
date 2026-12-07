@@ -593,6 +593,21 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 #pragma mark - parity
 
 // ChatDeleteMessageContextItem: the timer under Delete.
+/// The secret chat timer button: Off, 1-15 s, 30 s, then a minute, an
+/// hour, a day and a week, each named in its own unit.
+- (void)testSecretTimer_OfficialValuesAndNames {
+	NSArray *values = TGSecretTimerValues();
+	XCTAssertEqual(values.count, (NSUInteger)21);
+	XCTAssertEqualObjects(values.firstObject, @0);
+	XCTAssertEqualObjects(values.lastObject, @604800);
+	XCTAssertEqualObjects(TGSecretTimerTitle(0), @"Off");
+	XCTAssertEqualObjects(TGSecretTimerTitle(1), @"1 second");
+	XCTAssertEqualObjects(TGSecretTimerTitle(30), @"30 seconds");
+	XCTAssertEqualObjects(TGSecretTimerTitle(60), @"1 minute");
+	XCTAssertEqualObjects(TGSecretTimerTitle(86400), @"1 day");
+	XCTAssertEqualObjects(TGSecretTimerTitle(604800), @"1 week");
+}
+
 - (void)testAutoDeleteText_ClockThenDays {
 	XCTAssertEqualObjects(TGAutoDeleteText(42), @"auto-deletes in 0:42");
 	XCTAssertEqualObjects(TGAutoDeleteText(3729), @"auto-deletes in 1:02:09");

@@ -120,6 +120,10 @@ NSInteger TGChatComposerLineCount(NSString *text, CGFloat width);
 /// "auto-deletes in 1:02:09", "auto-deletes in 2 days"
 /// (Conversation.AutoremoveRemaining*).
 NSString *TGAutoDeleteText(NSTimeInterval seconds);
+/// Official's secret chat timer choices in seconds, Off (0) first, and the
+/// name each goes by in the list.
+NSArray *TGSecretTimerValues(void);
+NSString *TGSecretTimerTitle(NSInteger seconds);
 
 /// Official's tooltip after a free transcription: "You have 3 free voice
 /// transcriptions left this week." Nil for an unknown count (-1).

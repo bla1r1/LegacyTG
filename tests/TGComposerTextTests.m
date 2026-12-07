@@ -3,6 +3,7 @@
 //
 #import "TGTestRunner.h"
 #import "TGComposerText.h"
+#import "TGRichComposer.h"
 
 @interface TGComposerTextTests : XCTestCase @end
 
@@ -399,6 +400,98 @@ static NSDictionary *ctBoldEntity(NSInteger offset, NSInteger length) {
 	XCTAssertEqualObjects(type[@"@type"], @"textEntityTypeCustomEmoji");
 	XCTAssertEqualObjects(type[@"custom_emoji_id"], @(8888888888888LL));
 	XCTAssertTrue([type[@"custom_emoji_id"] isKindOfClass:[NSNumber class]]);
+}
+
+#pragma mark - styles
+
+static NSDictionary *TGUnderline(void) { return @{@"@type" : @"textEntityTypeUnderline"}; }
+
+- (void)testStyle_GrowsInsideAndStaysOutAtEdges {
+	TGComposerText *t = [[TGComposerText alloc] initWithText:@"ab cd ef" entities:nil];
+	[t addStyle:TGUnderline() inRange:NSMakeRange(3, 2)];
+	[t replaceCharactersInRange:NSMakeRange(4, 0) withString:@"X"];   // inside
+	XCTAssertEqualObjects(t.styles[0][@"length"], @3);
+	[t replaceCharactersInRange:NSMakeRange(3, 0) withString:@"Y"];   // at start
+	XCTAssertEqualObjects(t.styles[0][@"offset"], @4);
+	[t replaceCharactersInRange:NSMakeRange(7, 0) withString:@"Z"];   // at end
+	XCTAssertEqualObjects(t.styles[0][@"length"], @3);
+}
+
+- (void)testStyle_DeletedRunIsDropped {
+	TGComposerText *t = [[TGComposerText alloc] initWithText:@"ab cd ef" entities:nil];
+	[t addStyle:TGUnderline() inRange:NSMakeRange(3, 2)];
+	[t replaceCharactersInRange:NSMakeRange(2, 4) withString:@""];
+	XCTAssertEqual(t.styles.count, 0u);
+}
+
+- (void)testStyle_ReachesFormattedTextTrimmed {
+	TGComposerText *t = [[TGComposerText alloc] initWithText:@"  hello  " entities:nil];
+	[t addStyle:@{@"@type" : @"textEntityTypeBlockQuote"} inRange:NSMakeRange(0, 9)];
+	NSDictionary *ft = [t formattedText];
+	XCTAssertEqualObjects(ft[@"text"], @"hello");
+	NSDictionary *e = [ft[@"entities"] lastObject];
+	XCTAssertEqualObjects(e[@"offset"], @0);
+	XCTAssertEqualObjects(e[@"length"], @5);
+	XCTAssertEqualObjects(e[@"type"][@"@type"], @"textEntityTypeBlockQuote");
+}
+
+- (void)testRichComposer_InlineMarkersBecomeRichTexts {
+	NSDictionary *rich = TGRichTextFromMarkup(@"a **b** c `d` **open");
+	XCTAssertEqualObjects(rich[@"@type"], @"richTexts");
+	NSArray *parts = rich[@"texts"];
+	XCTAssertEqualObjects(parts[1][@"@type"], @"richTextBold");
+	XCTAssertEqualObjects(parts[1][@"text"][@"text"], @"b");
+	XCTAssertEqualObjects(parts[3][@"@type"], @"richTextFixed");
+	XCTAssertEqualObjects(parts[4][@"text"], @" **open");
+	XCTAssertEqualObjects(TGRichTextFromMarkup(@"plain")[@"@type"], @"richTextPlain");
+}
+
+- (void)testRichComposer_BlocksBecomePageBlocksAndEmptyOnesDrop {
+	NSDictionary *message = TGInputRichMessageFromBlocks(@[
+		@{@"kind" : @"heading", @"text" : @"Title"},
+		@{@"kind" : @"text", @"text" : @"   "},
+		@{@"kind" : @"numbered", @"text" : @"one\n\ntwo"},
+		@{@"kind" : @"checklist", @"text" : @"task"},
+		@{@"kind" : @"code", @"text" : @"x **y**"},
+		@{@"kind" : @"quote", @"text" : @"said"},
+	]);
+	XCTAssertEqualObjects(message[@"@type"], @"inputRichMessage");
+	NSArray *blocks = message[@"source"][@"blocks"];
+	XCTAssertEqual(blocks.count, (NSUInteger)5);
+	XCTAssertEqualObjects(blocks[0][@"@type"], @"inputPageBlockSectionHeading");
+	XCTAssertEqualObjects(blocks[1][@"@type"], @"inputPageBlockList");
+	XCTAssertEqual([blocks[1][@"items"] count], (NSUInteger)2);
+	XCTAssertEqualObjects(blocks[1][@"items"][1][@"value"], @2);
+	XCTAssertEqualObjects(blocks[2][@"items"][0][@"has_checkbox"], @YES);
+	XCTAssertEqualObjects(blocks[3][@"text"][@"text"], @"x **y**");   // code keeps its markers
+	XCTAssertEqualObjects(blocks[4][@"@type"], @"inputPageBlockBlockQuote");
+}
+
+- (void)testRichComposer_FormulaLinkTableMediaAndParagraphMerge {
+	NSDictionary *rich = TGRichTextFromMarkup(@"see [site](https://t.me) and $x^2$");
+	NSArray *parts = rich[@"texts"];
+	XCTAssertEqualObjects(parts[1][@"@type"], @"richTextUrl");
+	XCTAssertEqualObjects(parts[1][@"url"], @"https://t.me");
+	XCTAssertEqualObjects(parts[3][@"@type"], @"richTextMathematicalExpression");
+	XCTAssertEqualObjects(parts[3][@"expression"], @"x^2");
+
+	NSArray *blocks = TGRichBlocksFromParagraphs(@[
+		@{@"kind" : @"bullet", @"text" : @"a"}, @{@"kind" : @"bullet", @"text" : @"b"},
+		@{@"kind" : @"table", @"text" : @"Name | Age"}, @{@"kind" : @"table", @"text" : @"Ann | 30"},
+		@{@"kind" : @"formula", @"text" : @"E=mc^2"},
+		@{@"kind" : @"photo", @"text" : @"", @"path" : @"/tmp/a.jpg", @"width" : @10, @"height" : @20},
+		@{@"kind" : @"divider", @"text" : @""},
+	]);
+	XCTAssertEqual(blocks.count, (NSUInteger)5);
+	NSArray *out = TGInputRichMessageFromBlocks(blocks)[@"source"][@"blocks"];
+	XCTAssertEqual([out[0][@"items"] count], (NSUInteger)2);
+	XCTAssertEqualObjects(out[1][@"@type"], @"inputPageBlockTable");
+	XCTAssertEqualObjects(out[1][@"cells"][0][1][@"is_header"], @YES);
+	XCTAssertEqualObjects(out[1][@"cells"][1][0][@"text"][@"text"], @"Ann");
+	XCTAssertEqualObjects(out[2][@"expression"], @"E=mc^2");
+	XCTAssertEqualObjects(out[3][@"@type"], @"inputPageBlockPhoto");
+	XCTAssertEqualObjects(out[3][@"photo"][@"photo"][@"path"], @"/tmp/a.jpg");
+	XCTAssertEqualObjects(out[4][@"@type"], @"inputPageBlockDivider");
 }
 
 @end

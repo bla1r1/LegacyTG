@@ -85,9 +85,14 @@ static NSAttributedString *TGInstantRichText(NSDictionary *text,
 		[out addAttribute:key value:@(style) range:NSMakeRange(0, out.length)];
 		return out;
 	}
-	if ([type isEqualToString:@"richTextCode"])
+	// TDLib's monospace run is richTextFixed; richTextCode was never sent.
+	if ([type isEqualToString:@"richTextFixed"] || [type isEqualToString:@"richTextCode"])
 		return TGInstantRichText(text[@"text"],
 				TGFontCodeAtSize(TGFontSizeMicro), colour, linkColour);
+	// A formula's source in the code face: there is no TeX typesetter on iOS 6.
+	if ([type isEqualToString:@"richTextMathematicalExpression"])
+		return TGInstantPlain([text[@"expression"] isKindOfClass:NSString.class] ? text[@"expression"] : @"",
+				TGFontCodeAtSize(font.pointSize), colour);
 	if ([type isEqualToString:@"richTextUrl"]) {
 		NSMutableAttributedString *out = [TGInstantRichText(text[@"text"], font,
 				linkColour, linkColour) mutableCopy];
@@ -133,7 +138,7 @@ static NSAttributedString *TGInstantRichText(NSDictionary *text,
 			[type isEqualToString:@"richTextMention"] ||
 			[type isEqualToString:@"richTextHashtag"] ||
 			[type isEqualToString:@"richTextCashtag"] ||
-			[type isEqualToString:@"richTextBankCard"] ||
+			[type isEqualToString:@"richTextBankCardNumber"] ||
 			[type isEqualToString:@"richTextMarked"] ||
 			[type isEqualToString:@"richTextSubscript"] ||
 			[type isEqualToString:@"richTextSuperscript"])
@@ -463,9 +468,14 @@ static void TGInstantAppendBlock(NSMutableAttributedString *out,
 				TGFontBodyStrong(), accent), indent, TGMetricPadSmall, TGMetricPadMedium);
 		return;
 	}
+	// A formula block: its source in the code face, centred on no typesetter.
+	if ([type isEqualToString:@"pageBlockMathematicalExpression"]) {
+		TGInstantAppend(out, TGInstantPlain([block[@"expression"] isKindOfClass:NSString.class] ? block[@"expression"] : @"",
+				TGFontCodeAtSize(TGFontBody().pointSize), primary), indent, TGMetricPadSmall, TGMetricPadMedium);
+		return;
+	}
 	// Anchors and markup the reader has no use for are simply absent.
-	if ([type isEqualToString:@"pageBlockUnsupported"] ||
-			[type isEqualToString:@"pageBlockMathematicalExpression"])
+	if ([type isEqualToString:@"pageBlockUnsupported"])
 		return;
 }
 

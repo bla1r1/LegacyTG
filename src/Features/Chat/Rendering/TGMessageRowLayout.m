@@ -57,7 +57,11 @@ BOOL TGMessageIsLocation(NSDictionary *m) {
 
 BOOL TGMessageRowWantsCard(NSDictionary *m) {
 	return ![m[@"service"] boolValue] ||
-			[m[@"kind"] isEqualToString:@"messageChatAddedToCommunity"];
+			[m[@"kind"] isEqualToString:@"messageChatAddedToCommunity"] ||
+			([m[@"kind"] isEqualToString:@"messageSuggestProfilePhoto"] && [m[@"suggestedPhotoFileId"] longLongValue] > 0) ||
+			([m[@"kind"] isEqualToString:@"messageChatSetBackground"] && [m[@"wallpaper"] isKindOfClass:NSDictionary.class]) ||
+			([m[@"kind"] isEqualToString:@"messageSuggestBirthdate"] &&
+					[m[@"suggestedBirthdate"][@"day"] integerValue] > 0);
 }
 
 NSString *TGMessageSenderLine(NSString *name, NSDictionary *m) {
@@ -255,6 +259,17 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 			[m[@"photoId"] isKindOfClass:NSNumber.class])
 			rowH += TGMetricListAvatar + TGMetricPadSmall;
 		layout.rowHeight = rowH;
+		return layout;
+	}
+
+	// Official's service card sits centred with no name and no time.
+	if (card.plate) {
+		CGFloat width = TGMetricServiceCardWidth;
+		CGFloat inner = width - TGDoubled(TGMetricServiceCardInset);
+		CGFloat height = TGMessageCardLayout(card, inner).size.height + TGDoubled(TGMetricServiceCardInset);
+		layout.bubbleFrame = CGRectMake(TGCenteredOrigin(tableW, width), kServiceEventGap, width, height);
+		layout.rowHeight = height + TGDoubled(kServiceEventGap);
+		layout.isPlateCard = YES;
 		return layout;
 	}
 
@@ -836,6 +851,17 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 		rowH += TGMetricReactionChipHeight + TGMetricReactionChipTop;
 	} else {
 		layout.reactionChipsFrame = CGRectZero;
+	}
+
+	// The outcome plate stands centred under the dice (official: 6 pt down).
+	NSString *outcome = TGStakeOutcomeLine(m, in.serviceWho);
+	if (outcome.length) {
+		CGFloat plateW = MIN(TGTextSize(outcome, TGFontMeta(), 0).width + TGDoubled(kServicePlatePad),
+				tableW - TGDoubled(kServicePlateMargin));
+		layout.outcomeText = outcome;
+		layout.outcomeFrame = CGRectMake(TGCenteredOrigin(tableW, plateW),
+				TGMetricBubbleRowInset + rowH + TGMetricPadSmall, plateW, kServicePlate);
+		rowH += TGMetricPadSmall + kServicePlate;
 	}
 
 	layout.rowHeight = MAX(rowH + TGDoubled(TGMetricBubbleRowInset), kBubbleRowMin);

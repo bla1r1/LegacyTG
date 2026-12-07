@@ -6,6 +6,7 @@
 //
 #import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
+#import "TGLocalization.h"
 #import "TGProfileViewController.h"
 #import "TGDevShowcase.h"
 #import "TGForwardPicker.h"
@@ -33,17 +34,46 @@
 	[self pressBotButton:rows[r][c] onMessage:m];
 }
 
+/// A game card's Play: the bot hands out the page, which opens in the app
+/// as official opens games.
+- (void)playGameOfMessage:(NSDictionary *)m {
+	NSDictionary *game = [m[@"game"] isKindOfClass:NSDictionary.class] ? m[@"game"] : @{};
+	[self pressBotButton:@{@"kind" : @"callback", @"text" : game[@"title"] ?: @"",
+						   @"gameShortName" : game[@"shortName"] ?: @""} onMessage:m];
+}
+
 - (void)pressBotButton:(NSDictionary *)button onMessage:(NSDictionary *)m {
 	NSString *kind = button[@"kind"];
 	int64_t chatId = self.chatId, messageId = [m[@"id"] longLongValue];
 	__weak typeof(self) weakSelf = self;
 
-	if ([kind isEqualToString:@"callback"]) {
+	if ([kind isEqualToString:@"game"]) {
+		NSDictionary *game = [m[@"game"] isKindOfClass:NSDictionary.class] ? m[@"game"] : @{};
+		NSMutableDictionary *withGame = [button mutableCopy];
+		withGame[@"kind"] = @"callback";
+		withGame[@"gameShortName"] = game[@"shortName"] ?: @"";
+		[self pressBotButton:withGame onMessage:m];
+	} else if ([kind isEqualToString:@"callbackPassword"]) {
+		[TGAlertSheet showSecureInput:TGLocalized(@"Enter Password")
+							  message:TGLocalized(@"Please enter your 2-Step Verification password to complete the transfer.")
+						  placeholder:TGLocalized(@"Password") action:TGLocalized(@"Done") inView:self.view
+							 onSubmit:^(NSString *password){
+			NSMutableDictionary *withPassword = [button mutableCopy];
+			withPassword[@"kind"] = @"callback";
+			withPassword[@"password"] = password;
+			[weakSelf pressBotButton:withPassword onMessage:m];
+		}];
+	} else if ([kind isEqualToString:@"buy"]) {
+		[self payInvoiceOfMessage:m];
+	} else if ([kind isEqualToString:@"callback"]) {
 		[[TGMessageStore shared] pressCallbackButton:button inChat:chatId messageId:messageId
 									completion:^(NSString *text, BOOL alert, NSString *url, NSString *error){
 			TGChatViewController *me = weakSelf;
 			if (error)
 				[TGSnackbar showInView:me.view text:error seconds:2 onCommit:nil];
+			else if (url.length && [button[@"gameShortName"] length])
+				[TGWebAppLauncher openGameURL:url title:[m[@"game"] isKindOfClass:NSDictionary.class] ? m[@"game"][@"title"] : nil
+										ofBot:[m[@"viaBotId"] longLongValue] ?: [m[@"senderId"] longLongValue] from:me];
 			else if (url.length)
 				[me handleOpenLink:url];
 			else if (text.length && alert)

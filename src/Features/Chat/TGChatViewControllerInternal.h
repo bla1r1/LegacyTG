@@ -45,7 +45,7 @@ static const NSInteger kChatChannelBottomBarTag = 0x9024;
 
 @class TGMessageStreamStore;
 
-FOUNDATION_EXPORT TGMessageCard *TGChatCardForRow(NSDictionary *m);
+FOUNDATION_EXPORT TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle);
 
 /// The composer's text view. UITextView has no placeholder or enabled flag,
 /// and the rest of the chat already speaks those two; the composer class
@@ -93,6 +93,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// posting and anonymous admin posting are both allowed states; the field
 /// says which one the message will use.
 @property (nonatomic, assign) BOOL silentPosting;
+/// The animated effect the next send carries (Add an animated effect); 0 none.
+@property (nonatomic, assign) int64_t pendingEffectId;
 @property (nonatomic, assign) BOOL canBeAnonymous;
 @property (nonatomic, strong) NSMutableDictionary *lottiePaths;   // fileId -> path
 /// Messages whose premium sticker effect already played in this visit.
@@ -598,9 +600,59 @@ UIImage *TGImageFromMinithumbnail(id mini);
 
 @end
 
+@interface TGChatViewController (Effects)
+/// A message's effect (messageSendOptions.effect_id) plays once over its
+/// bubble per chat visit, on the Full tier like a premium sticker's.
+- (void)playMessageEffectIn:(TGBubbleCell *)cell message:(NSDictionary *)m;
+@end
+
+@interface TGChatViewController (Payments)
+/// getPaymentForm for the message's invoice, then official's Stars sheet.
+- (void)payInvoiceOfMessage:(NSDictionary *)m;
+/// A video chat card's Join: the group call screen joins on open.
+- (void)openVideoChat:(int32_t)groupCallId;
+@end
+
+@interface TGChatViewController (TGChatViewTaps)
+/// A suggested profile photo or birthdate: set it after one question.
+- (BOOL)acceptSuggestionOfMessage:(NSDictionary *)m;
+- (void)applyWallpaperOfMessage:(NSDictionary *)m;
+@end
+
+@interface TGChatViewController (Bots)
+- (void)pressBotButton:(NSDictionary *)button onMessage:(NSDictionary *)m;
+/// A game card's Play: the page opens in the app.
+- (void)playGameOfMessage:(NSDictionary *)m;
+@end
+
+@interface TGChatViewController (RichMessages)
+/// A rich message's blocks in the Instant View reader; a partial one asks
+/// getFullRichMessage first.
+- (BOOL)showMoreOfRichMessage:(NSDictionary *)m;
+/// A widget card's Open: the HTML on the Mini App screen.
+- (void)openWidgetOfMessage:(NSDictionary *)m;
+/// Summarize: official's AI Summary block replaces the text in the bubble.
+- (void)summarizeMessageRow:(NSDictionary *)m;
+/// A tap on a summarized bubble: the original comes back. NO if none.
+- (BOOL)showOriginalOfSummary:(NSDictionary *)m;
+/// AI summaries in place of the text of the grouped rows.
+- (NSArray *)decoratedMessages:(NSArray *)grouped;
+@end
+
+@interface TGChatViewController (Translation)
+- (BOOL)chatTranslationOffered;
+- (NSString *)chatTranslationBarTitle;
+- (void)toggleChatTranslation;
+- (void)hideChatTranslationBar;
+- (NSArray *)translatedMessages:(NSArray *)grouped;
+- (void)regroupForTranslation;
+@end
+
 @interface TGChatViewController (Input)
 
 - (void)sendTapped;
+- (void)pickMessageEffect;
+- (void)showFormattingSheet;
 - (void)pickDocument;
 - (void)pickAudio;
 - (void)buildInputBar:(CGRect)b;
@@ -639,6 +691,18 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @end
 
 @interface TGChatViewController ()
+
+/// Whole-chat translation (TGChatViewController+Translation): on or off,
+/// message id -> translated text, and the ids already asked for.
+@property (nonatomic, assign) BOOL chatTranslationOn;
+@property (nonatomic, strong) NSMutableDictionary *chatTranslations;
+@property (nonatomic, strong) NSMutableSet *chatTranslationsAsked;
+/// Message id -> AI summary shown in place of its text (+RichMessages).
+@property (nonatomic, strong) NSMutableDictionary *chatSummaries;
+/// getFullRichMessage answers by message id; the bubble shows them in place.
+@property (nonatomic, strong) NSMutableDictionary *richFullMessages;
+- (NSDictionary *)actionBarRow;
+- (NSArray *)groupedMessagesFromMessages:(NSArray *)rawMessages;
 
 // Layout and cell helpers
 - (CGFloat)layoutForwardIn:(TGBubbleCell *)cell message:(NSDictionary *)m width:(CGFloat)width;

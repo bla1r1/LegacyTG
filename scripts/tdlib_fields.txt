@@ -83,13 +83,11 @@ skip  -         messageCopyOptions.new_caption  request options this client buil
 skip  -         messageCopyOptions.new_show_caption_above_media  request options this client builds, never reads
 skip  -         messageCopyOptions.replace_caption  request options this client builds, never reads
 skip  -         messageGameScore.game_id  official ignores it: the game is the replied message (ServiceMessageStrings.swift, .gameScore(gameId: _, score))
-skip  -         messagePassportDataReceived.credentials  Telegram Passport is not offered
 skip  -         messagePassportDataReceived.elements  Telegram Passport is not offered
 skip  -         messageProperties.can_be_copied_to_secret_chat  sending to secret chats from the forward picker is not offered
 skip  -         messageProperties.can_get_embedding_code  official iOS never offers embedding code
 skip  -         messageProperties.can_get_video_advertisements  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         messageReplyToMessage.origin_send_date  official's reply header shows no date (Chat ChatMessageReplyInfoNode.swift)
-skip  -         messageStakeDice.prize_gram_amount  Gram stakes are a TON feature, not offered
 skip  -         messageThreadInfo.unread_message_count  a thread opens from reply_info's read position; the count adds nothing on screen
 skip  -         messageTonConnectRequest.trace_id  TON wallet is not offered
 skip  -         messageTonWalletTransfer.is_comment_encrypted  TON wallet is not offered
@@ -127,7 +125,6 @@ skip  -         remoteFile.is_uploading_completed  upload progress is read from 
 skip  -         richTextBotCommand.bot_command  the same characters as the run's text; official's reader draws rich text runs and has no bot command handling (InstantPageUI)
 skip  -         richTextCashtag.cashtag  the same characters as the run's text; official's reader draws rich text runs and has no cashtag handling (InstantPageUI)
 skip  -         richTextDiff.old_text  AI text diff is not offered
-skip  -         richTextUrl.is_cached  cached-page hint, the link opens either way
 skip  -         secretChat.layer  protocol layer; TDLib negotiates it
 skip  -         sponsoredMessages.messages_between  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         stickerSet.thumbnail_outline  the outline is official's loading placeholder under a set's thumbnail (EntityKeyboard immediateThumbnailData), an effect this client draws without
@@ -196,7 +193,6 @@ skip  -         vectorPathCommandCubicBezierCurve.end_control_point  sticker out
 skip  -         vectorPathCommandCubicBezierCurve.end_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandCubicBezierCurve.start_control_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandLine.end_point  sticker outlines; thumbnails stand in
-skip  -         video.supports_streaming  videos are downloaded whole before playing
 skip  -         videoMessageAdvertisements.between_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         videoMessageAdvertisements.start_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         videoStoryboard.map_file  scrubbing storyboards are not drawn
@@ -212,7 +208,6 @@ skip  -         attachmentMenuBot.android_icon  Android only
 skip  -         attachmentMenuBot.android_side_menu_icon  Android only
 skip  -         authenticationCodeTypeFirebaseAndroid.device_verification_parameters  Android only
 skip  -         firebaseDeviceVerificationParametersPlayIntegrity.cloud_project_number  Android only
-skip  -         inputDocument.disable_content_type_detection  we send it; nothing to draw
 skip  -         inputMessageForwarded.copy_options  we send it; nothing to draw
 skip  -         inputMessageForwarded.in_game_share  we send it; nothing to draw
 skip  -         inputMessageForwarded.new_video_start_timestamp  we send it; nothing to draw
@@ -223,16 +218,13 @@ skip  -         inputMessageInvoice.photo_url  we send it; nothing to draw
 skip  -         inputMessageInvoice.photo_width  we send it; nothing to draw
 skip  -         inputMessageInvoice.provider_data  we send it; nothing to draw
 skip  -         inputMessageInvoice.provider_token  we send it; nothing to draw
-skip  -         inputPaidMediaTypeVideo.supports_streaming  we send it; nothing to draw
 skip  -         inputTextQuote.rich_texts  we send it; nothing to draw
-skip  -         inputVideo.supports_streaming  we send it; nothing to draw
 skip  -         message.chat_instance  bot accounts only
 skip  -         messagePaymentRefunded.invoice_payload  payment ids for the bot
 skip  -         messagePaymentRefunded.provider_payment_charge_id  payment ids for the bot
 skip  -         messagePaymentRefunded.telegram_payment_charge_id  payment ids for the bot
 skip  -         messagePaymentSuccessfulBot.invoice_payload  payment ids for the bot
 skip  -         messagePaymentSuccessfulBot.provider_payment_charge_id  payment ids for the bot
-skip  -         messagePaymentSuccessfulBot.shipping_option_id  payment ids for the bot
 skip  -         messagePaymentSuccessfulBot.telegram_payment_charge_id  payment ids for the bot
 skip  -         starTransactionTypeBotInvoiceSale.invoice_payload  payment ids for the bot
 skip  -         starTransactionTypeBotSubscriptionSale.invoice_payload  payment ids for the bot
@@ -245,7 +237,6 @@ skip  -         updateNewInlineCallbackQuery.chat_instance  bot accounts only
 skip  -         updateNewInlineQuery.chat_type  bot accounts only
 skip  -         updateNewInlineQuery.user_location  bot accounts only
 skip  -         updateNewPreCheckoutQuery.invoice_payload  bot accounts only
-skip  -         updateNewPreCheckoutQuery.shipping_option_id  bot accounts only
 skip  -         updateNewShippingQuery.invoice_payload  bot accounts only
 skip  -         inputMessageWidget.allow_queries  for bots only; a user account cannot send widgets
 skip  -         inputMessageWidget.is_shared  for bots only; a user account cannot send widgets
@@ -291,3 +282,29 @@ skip  -         botInfo.edit_description_link  Edit starts BotFather with the sa
 skip  -         botInfo.edit_description_media_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
 skip  -         botInfo.edit_settings_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
 skip  -         botVerificationParameters.organization_name  official never shows it to the verifier itself
+skip  -         paymentFormTypeRegular.additional_payment_options  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentFormTypeRegular.can_save_credentials  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentFormTypeRegular.need_password  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentFormTypeRegular.payment_provider  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentFormTypeRegular.saved_credentials  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentFormTypeRegular.saved_order_info  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentProviderSmartGlocal.public_token  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentProviderSmartGlocal.tokenize_url  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentProviderStripe.need_cardholder_name  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentProviderStripe.need_country  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentProviderStripe.need_postal_code  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentProviderStripe.publishable_key  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         paymentResult.verification_url  card invoices are refused (TGStarsCheckout); only Stars forms are paid
+skip  -         inputMessageSharedWidget.chat_data  widgets are sent by bots only
+skip  -         inputMessageSharedWidget.widget_id  widgets are sent by bots only
+skip  -         inputMessageWidget.chat_data  widgets are sent by bots only
+skip  -         inputMessageWidget.public_data  widgets are sent by bots only
+skip  -         messageWidget.can_send_background_queries  the widget page's bot queries are not bridged
+skip  -         messageWidget.can_send_queries  the widget page's bot queries are not bridged
+skip  -         messageWidget.chat_data  read by the widget's own script through queries, not bridged
+skip  -         messageWidget.is_copy  a copy draws the same card
+skip  -         messageWidget.public_data  read by the widget's own script through queries, not bridged
+skip  -         messageWidget.widget_id  shared widgets are resent by bots only
+skip  -         updateNewInlineWidgetQuery.widget_id  bot-only update
+skip  -         updateNewWidgetCopyQuery.widget_id  bot-only update
+skip  -         updateNewWidgetQuery.widget_id  bot-only update

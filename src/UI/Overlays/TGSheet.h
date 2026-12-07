@@ -36,4 +36,13 @@
 /// the same, so a subclass only calls this for its own close button.
 - (void)dismiss;
 
+/// A date-and-time wheel with Cancel and `doneTitle` on its bar, for a
+/// screen that asks for a moment (poll deadline). `onDone` gets the date.
++ (void)showDatePickerInView:(UIView *)host
+					 minimum:(NSDate *)minimum
+					 maximum:(NSDate *)maximum
+						date:(NSDate *)date
+				   doneTitle:(NSString *)doneTitle
+					  onDone:(void (^)(NSDate *date))onDone;
+
 @end

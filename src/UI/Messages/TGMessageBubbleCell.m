@@ -683,6 +683,8 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	for (NSInteger i = 0; i < 4; i++)
 		[self.bubble viewWithTag:TGBubbleSlotLayerTag + i].hidden = YES;
 	[[self.contentView viewWithTag:TGBubbleStickerEffectTag] removeFromSuperview];
+	[self.bubble viewWithTag:TGBubbleHeadingArrowTag].hidden = YES;
+	[self.contentView viewWithTag:TGBubbleOutcomeTag].hidden = YES;
 	self.cardView.hidden = YES;
 	self.veilView.hidden = YES;
 	[self stopLoopingVideo];

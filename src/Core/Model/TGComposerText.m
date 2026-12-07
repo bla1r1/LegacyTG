@@ -6,6 +6,7 @@
 @interface TGComposerText () {
 	NSString *_text;
 	NSArray *_customEmoji;
+	NSArray *_styles;
 }
 @end
 
@@ -13,10 +14,12 @@
 
 @synthesize text = _text;
 @synthesize customEmoji = _customEmoji;
+@synthesize styles = _styles;
 
 - (instancetype)initWithText:(NSString *)text entities:(NSArray *)entities {
 	if ((self = [super init])) {
 		_text = [text isKindOfClass:[NSString class]] ? [text copy] : @"";
+		_styles = @[];
 
 		if (![entities isKindOfClass:[NSArray class]]) {
 			_customEmoji = @[];
@@ -126,6 +129,26 @@
 		// Overlapping or strictly inside: dropped
 	}
 	_customEmoji = [kept copy];
+
+	NSInteger a = (NSInteger)range.location, b = (NSInteger)(range.location + range.length);
+	NSMutableArray *styles = [NSMutableArray arrayWithCapacity:_styles.count];
+	for (NSDictionary *style in _styles) {
+		NSInteger start = [style[@"offset"] integerValue];
+		NSInteger end = start + [style[@"length"] integerValue];
+		start = start < a ? start : (start >= b ? start + delta : a);
+		end = end <= a ? end : (end >= b ? end + delta : a + (NSInteger)replacement.length);
+		if (end > start)
+			[styles addObject:@{@"offset" : @(start), @"length" : @(end - start), @"type" : style[@"type"]}];
+	}
+	_styles = [styles copy];
+}
+
+- (void)addStyle:(NSDictionary *)type inRange:(NSRange)range {
+	if (![type isKindOfClass:[NSDictionary class]] || range.length == 0 ||
+		range.location + range.length > _text.length)
+		return;
+	_styles = [_styles arrayByAddingObject:@{@"offset" : @(range.location),
+											 @"length" : @(range.length), @"type" : type}];
 }
 
 - (void)insertCustomEmoji:(int64_t)emojiId fallback:(NSString *)fallback atIndex:(NSUInteger)index {
@@ -173,8 +196,15 @@
 			[kept addObject:entity];
 	}
 
+	// The edit is unknown, so a style survives only if its run still fits.
+	NSMutableArray *styles = [NSMutableArray arrayWithCapacity:_styles.count];
+	for (NSDictionary *style in _styles)
+		if ([style[@"offset"] integerValue] + [style[@"length"] integerValue] <= (NSInteger)newText.length)
+			[styles addObject:style];
+
 	_text = newText;
 	_customEmoji = [kept copy];
+	_styles = [styles copy];
 }
 
 - (NSDictionary *)formattedText {
@@ -208,6 +238,14 @@
 				},
 			}];
 		}
+	}
+
+	for (NSDictionary *style in _styles) {
+		NSInteger off = MAX([style[@"offset"] integerValue], (NSInteger)start);
+		NSInteger stop = MIN([style[@"offset"] integerValue] + [style[@"length"] integerValue], (NSInteger)end);
+		if (stop > off)
+			[entities addObject:@{@"@type" : @"textEntity", @"offset" : @(off - (NSInteger)start),
+								  @"length" : @(stop - off), @"type" : style[@"type"]}];
 	}
 
 	return @{

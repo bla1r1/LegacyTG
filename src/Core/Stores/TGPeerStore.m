@@ -202,6 +202,7 @@ static TGPeer *TGPeerFromRecords(NSDictionary *user, NSDictionary *chat,
 								 NSInteger memberCountOverride);
 
 @interface TGPeer ()
+@property (nonatomic, assign, readwrite) BOOL isContact;
 - (instancetype)initWithPeerId:(int64_t)peerId
                          isUser:(BOOL)isUser
                       isChannel:(BOOL)isChannel
@@ -314,7 +315,7 @@ static TGPeer *TGPeerFromRecords(NSDictionary *user, NSDictionary *chat,
 	if (!peerId)
 		peerId = [user[@"id"] longLongValue];
 
-	return [[TGPeer alloc] initWithPeerId:peerId
+	TGPeer *peer = [[TGPeer alloc] initWithPeerId:peerId
 								   isUser:isUser
 								isChannel:isChannel
 								  isGroup:isGroup
@@ -329,6 +330,8 @@ static TGPeer *TGPeerFromRecords(NSDictionary *user, NSDictionary *chat,
 								   online:online
 							 lastSeenText:lastSeen
 							  memberCount:memberCount];
+	peer.isContact = [user[@"is_contact"] boolValue];
+	return peer;
 }
 
 #pragma mark - avatar waiters

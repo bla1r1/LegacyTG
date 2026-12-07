@@ -8,6 +8,12 @@
 #import "TGPresent.h"
 #import "TGTheme.h"
 #import "TGLocalization.h"
+#import "TGStarsCheckout.h"
+#import "TGSettingsStore.h"
+
+BOOL TGWebAppTLSAvailable(void) {
+	return [[UIDevice currentDevice].systemVersion compare:@"9.0" options:NSNumericSearch] != NSOrderedAscending;
+}
 
 /// What a request for the address answers with; launchId is 0 when Telegram
 /// does not follow the session.
@@ -57,6 +63,12 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 	}];
 }
 
++ (void)openGameURL:(NSString *)url title:(NSString *)title ofBot:(int64_t)botId
+			   from:(UIViewController *)host {
+	[self rememberTheme];
+	[self showURL:url launch:0 bot:botId name:title chat:0 button:nil from:host];
+}
+
 /// The terms are asked once for each bot, as official does, then the app opens
 /// at once.
 + (void)launchBot:(int64_t)botId name:(NSString *)name chat:(int64_t)chatId button:(NSString *)button
@@ -89,6 +101,12 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 			@"By launching this mini app, you agree to the [Terms of Service for Mini Apps]().")
 			stringByReplacingOccurrencesOfString:@"]()" withString:@""]
 			stringByReplacingOccurrencesOfString:@"[" withString:@""];
+	// telegram.org and most Mini App hosts take only AES-GCM ciphers, which
+	// iOS gained in 9; the first launch says so instead of a blank page later.
+	if (!TGWebAppTLSAvailable())
+		terms = [terms stringByAppendingFormat:@"\n\n%@",
+				TGLocalizedFormat(@"Mini Apps need iOS 9 or later and may not load on iOS %@.",
+								  [UIDevice currentDevice].systemVersion)];
 	[TGAlertSheet showConfirm:terms title:name action:@"Open App" destructive:NO inView:host.view onConfirm:^{
 		[defaults setObject:[([defaults arrayForKey:key] ?: @[]) arrayByAddingObject:@(botId)] forKey:key];
 		open();
@@ -137,8 +155,17 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 		}];
 	};
 	TGWebAppDevice *device = [[TGWebAppDevice alloc] initWithBot:botId name:name];
+	__weak TGWebAppViewController *weakApp = app;
 	app.onDeviceEvent = ^BOOL(NSString *event, NSDictionary *data, UIView *view,
 			void (^reply)(NSString *, NSDictionary *)){
+		NSString *slug = [data[@"slug"] isKindOfClass:NSString.class] ? data[@"slug"] : nil;
+		if ([event isEqualToString:@"web_app_open_invoice"] && slug.length){
+			[TGStarsCheckout payInvoice:TGNamedInvoice(slug) media:nil place:name from:weakApp
+								   done:^(NSString *status){
+				reply(@"invoice_closed", @{@"slug" : slug, @"status" : status});
+			}];
+			return YES;
+		}
 		return [device handleEvent:event data:data inView:view reply:reply];
 	};
 	if (launchId)

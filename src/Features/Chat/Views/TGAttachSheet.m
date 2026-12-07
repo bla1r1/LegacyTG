@@ -252,10 +252,10 @@ static NSString *const kTileIdentifier = @"tile";
 	UIView *host = self.superview;
 	void (^onChoice)(TGAttachChoice) = self.onChoice;
 	// Official's order puts Poll before the checklist.
-	NSMutableArray *titles = [@[@"File", @"Music", @"Poll", @"Checklist", @"Add Quick Reply",
+	NSMutableArray *titles = [@[@"File", @"Music", @"Poll", @"Checklist", @"Article", @"Add Quick Reply",
 			@"Stake", @"Ephemeral Message"] mutableCopy];
 	NSMutableArray *rest = [@[@(TGAttachChoiceDocument), @(TGAttachChoiceAudio),
-			@(TGAttachChoicePoll), @(TGAttachChoiceChecklist), @(TGAttachChoiceQuickReply),
+			@(TGAttachChoicePoll), @(TGAttachChoiceChecklist), @(TGAttachChoiceArticle), @(TGAttachChoiceQuickReply),
 			@(TGAttachChoiceDice), @(TGAttachChoiceEphemeral)] mutableCopy];
 	if (self.hidesPoll){
 		[titles removeObjectAtIndex:2];

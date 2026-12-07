@@ -72,6 +72,10 @@ extern NSString *const TGSendStoreCanRetryKey;
 /// A new poll from the New Poll screen's draft (TGClient+Checklists.h).
 - (void)sendPoll:(NSDictionary *)draft toChat:(int64_t)chatId
 	  completion:(void (^)(BOOL ok, NSString *error))completion;
+/// An Article from the rich editor: TGInputRichMessageFromBlocks's message.
+/// Telegram refuses it without Premium; the error is its sentence.
+- (void)sendRichMessage:(NSDictionary *)message toChat:(int64_t)chatId
+			 completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)sendContactNamed:(NSString *)name phone:(NSString *)phone toChat:(int64_t)chatId;
 - (void)sendEphemeralText:(NSString *)text toChat:(int64_t)chatId
 			 receiverUserId:(int64_t)receiverUserId

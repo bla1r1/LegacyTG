@@ -10,6 +10,9 @@
 #import "TGMemberTag.h"
 #import "TGMessageLayout.h"
 #import "TGMessageMetrics.h"
+#import "TGMessageCard.h"
+#import "TGStyle.h"
+#import <math.h>
 
 @interface TGMessageRowLayoutTests : XCTestCase @end
 
@@ -525,6 +528,18 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 		XCTAssertTrue(stampLeft >= textRight,
 				@"Stamp (left %f) must not overlap or collide with text (right %f)", stampLeft, textRight);
 	}
+}
+
+/// Official's service card is centred, 220 pt wide, and skips the bubble
+/// skin (the cell draws the service plate instead).
+- (void)testPlateCard_CentredAndMarked {
+	TGMessageRowInput *in = rlInput(@{ @"kind": @"messageSuggestProfilePhoto", @"suggestedPhotoFileId": @7 });
+	in.card = TGMessageCardForRow(@{ @"kind": @"messageSuggestProfilePhoto", @"suggestedPhotoFileId": @7,
+									 @"peerName": @"Alice" });
+	TGMessageLayout *l = TGMessageRowLayout(in);
+	XCTAssertTrue(l.isPlateCard);
+	XCTAssertEqual(l.bubbleFrame.size.width, TGMetricServiceCardWidth);
+	XCTAssertTrue(fabs(CGRectGetMidX(l.bubbleFrame) - 160) <= 0.5f);
 }
 
 @end

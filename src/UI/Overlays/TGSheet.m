@@ -5,6 +5,26 @@
 #import "TGTheme.h"
 #import <QuartzCore/QuartzCore.h>
 #import "TGStyle.h"
+#import "TGBarItem.h"
+#import <objc/runtime.h>
+
+static char kDatePickerHolderKey;
+
+@interface TGDatePickerHolder : NSObject
+@property (nonatomic, weak) TGSheet *sheet;
+@property (nonatomic, weak) UIDatePicker *picker;
+@property (nonatomic, copy) void (^onDone)(NSDate *date);
+@end
+
+@implementation TGDatePickerHolder
+- (void)done {
+	NSDate *date = self.picker.date;
+	void (^onDone)(NSDate *) = self.onDone;
+	[self.sheet dismiss];
+	if (onDone && date)
+		onDone(date);
+}
+@end
 
 static const CGFloat kCorner     = TGMetricCornerCard;   ///< a floating card, all four
 static const CGFloat kEdgeCorner = TGMetricCornerCard; ///< a pinned card, top two
@@ -155,6 +175,39 @@ static TGSheet *sOpenSheet = nil;
 	[super didMoveToWindow];
 	if (!self.window && sOpenSheet == self)
 		sOpenSheet = nil;
+}
+
+#pragma mark - date picker
+
++ (void)showDatePickerInView:(UIView *)host minimum:(NSDate *)minimum maximum:(NSDate *)maximum
+						date:(NSDate *)date doneTitle:(NSString *)doneTitle
+					  onDone:(void (^)(NSDate *date))onDone {
+	TGSheet *sheet = [TGSheet sheetForView:host];
+	UIView *card = [sheet addCardOfHeight:TGMetricRow + TGMetricPickerHeight edgeToEdge:YES];
+	UIDatePicker *picker = [[UIDatePicker alloc] initWithFrame:
+			CGRectMake(0, TGMetricRow, card.bounds.size.width, TGMetricPickerHeight)];
+	picker.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	picker.datePickerMode = UIDatePickerModeDateAndTime;
+	picker.minimumDate = minimum;
+	picker.maximumDate = maximum;
+	picker.date = date ?: minimum ?: [NSDate date];
+	[card addSubview:picker];
+
+	// The bar's buttons answer through the holder, which lives as long as the bar.
+	TGDatePickerHolder *holder = [[TGDatePickerHolder alloc] init];
+	holder.sheet = sheet;
+	holder.picker = picker;
+	holder.onDone = onDone;
+	UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, card.bounds.size.width, TGMetricRow)];
+	bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	bar.items = @[
+		[TGBarItem plainItemWithTitle:@"Cancel" target:sheet action:@selector(dismiss)],
+		[TGBarItem flexibleSpace],
+		[TGBarItem itemWithTitle:doneTitle ?: @"Done" primary:YES target:holder action:@selector(done)],
+	];
+	objc_setAssociatedObject(bar, &kDatePickerHolderKey, holder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	[card addSubview:bar];
+	[sheet present];
 }
 
 @end

@@ -138,7 +138,15 @@
 		}
 		NSDictionary *product = result[@"product_info"];
 		NSDictionary *type = result[@"type"];
-		NSDictionary *invoice = [result[@"invoice"] isKindOfClass:NSDictionary.class] ? result[@"invoice"] : @{};
+		// paymentReceiptTypeRegular carries the invoice and the order.
+		NSDictionary *invoice = [type[@"invoice"] isKindOfClass:NSDictionary.class] ? type[@"invoice"] : @{};
+		NSDictionary *order = [type[@"order_info"] isKindOfClass:NSDictionary.class] ? type[@"order_info"] : @{};
+		NSDictionary *shipping = [type[@"shipping_option"] isKindOfClass:NSDictionary.class] ? type[@"shipping_option"] : @{};
+		NSMutableArray *parts = [NSMutableArray array];
+		for (NSString *key in @[@"invoice", @"shipping"])
+			for (NSDictionary *part in ([key isEqualToString:@"invoice"] ? invoice : shipping)[@"price_parts"])
+				if ([part isKindOfClass:NSDictionary.class])
+					[parts addObject:@{@"label" : TGAuditString(part, @"label"), @"amount" : TGAuditNumber(part, @"amount")}];
 		if (completion)
 			completion(@{@"kind" : TGAuditShortType(type[@"@type"]),
 						 @"title" : TGAuditString(product, @"title"),
@@ -146,7 +154,13 @@
 						 @"date" : TGAuditNumber(result, @"date"),
 						 @"sellerBotUserId" : TGAuditNumber(result, @"seller_bot_user_id"),
 						 @"paymentProviderUserId" : TGAuditNumber(type, @"payment_provider_user_id"),
-						 @"shippingOption" : type[@"shipping_option"] ?: @{},
+						 @"shippingOption" : shipping,
+						 @"shippingTitle" : TGAuditString(shipping, @"title"),
+						 @"currency" : TGAuditString(invoice, @"currency"),
+						 @"priceParts" : parts,
+						 @"orderName" : TGAuditString(order, @"name"),
+						 @"orderPhone" : TGAuditString(order, @"phone_number"),
+						 @"orderEmail" : TGAuditString(order, @"email_address"),
 						 @"tipAmount" : TGAuditNumber(type, @"tip_amount"),
 						 @"isFlexible" : @([invoice[@"is_flexible"] boolValue]),
 						 @"maxTipAmount" : @([invoice[@"max_tip_amount"] longLongValue]),

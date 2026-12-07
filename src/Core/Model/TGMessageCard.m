@@ -16,6 +16,7 @@ FOUNDATION_EXPORT NSString *TGMessageCardPrice(NSString *currency, int64_t amoun
 		_title = @"";
 		_lines = @[];
 		_titleStatusEmojiId = 0;
+		_imageColour = -1;
 	}
 	return self;
 }
@@ -143,15 +144,26 @@ static NSArray *TGMCCapLines(NSArray *lines) {
 	return lines ?: @[];
 }
 
+/// Official's gift title: "Gift from Alice", "Gift for Bob", or "Gift".
+static NSString *TGMCGiftTitle(NSDictionary *row) {
+	NSString *peer = TGMCString(row[@"peerName"]);
+	if (!peer.length)
+		return TGLocalized(@"Gift");
+	return TGMCBool(row[@"outgoing"]) ? TGLocalizedFormat(@"Gift for %@", peer)
+			: TGLocalizedFormat(@"Gift from %@", peer);
+}
+
 TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 	if (![row isKindOfClass:[NSDictionary class]])
 		return nil;
 
 	int64_t rowId = TGMCInt64(row[@"id"]);
 
-	// 1. invoice
+	// 1. invoice that sells paid media; any other invoice, like a game, is
+	// official's attached content, drawn as a link preview (TGFlattenMessage).
 	id rawInvoice = row[@"invoice"];
-	if ([rawInvoice isKindOfClass:[NSDictionary class]] && [rawInvoice count] > 0) {
+	if ([rawInvoice isKindOfClass:[NSDictionary class]] && [rawInvoice count] > 0 &&
+			TGMCBool(rawInvoice[@"hasPaidMedia"])) {
 		NSDictionary *invoice = (NSDictionary *)rawInvoice;
 		TGMessageCard *card = [[TGMessageCard alloc] init];
 		card.kicker = TGMCBool(invoice[@"isTest"]) ? @"Test Invoice" : @"Invoice";
@@ -186,8 +198,8 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 	if ([rawGiveaway isKindOfClass:[NSDictionary class]] && [rawGiveaway count] > 0) {
 		NSDictionary *giveaway = (NSDictionary *)rawGiveaway;
 		TGMessageCard *card = [[TGMessageCard alloc] init];
-		card.kicker = @"Giveaway";
-		card.title = @"Giveaway Prizes";
+		card.centred = YES;   // ChatMessageGiveawayBubbleContentNode
+		card.title = TGLocalized(@"Giveaway Prizes");
 
 		NSMutableArray *lines = [NSMutableArray array];
 		int64_t winnerCount = TGMCInt64(giveaway[@"winnerCount"]);
@@ -221,8 +233,8 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 	if ([rawWinners isKindOfClass:[NSDictionary class]] && [rawWinners count] > 0) {
 		NSDictionary *winners = (NSDictionary *)rawWinners;
 		TGMessageCard *card = [[TGMessageCard alloc] init];
-		card.kicker = @"Giveaway Results";
-		card.title = @"Winners Selected!";
+		card.centred = YES;
+		card.title = TGLocalized(@"Winners Selected!");
 
 		NSMutableArray *lines = [NSMutableArray array];
 		int64_t winnerCount = TGMCInt64(winners[@"winnerCount"]);
@@ -254,35 +266,37 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 	if ([rawGift isKindOfClass:[NSDictionary class]] && [rawGift count] > 0) {
 		NSDictionary *gift = (NSDictionary *)rawGift;
 		TGMessageCard *card = [[TGMessageCard alloc] init];
-		card.kicker = @"Gift";
-		int64_t starCount = TGMCInt64(gift[@"starCount"]);
-		if (starCount > 0)
-			card.title = (starCount == 1) ? @"1 Star" : TGLocalizedPluralValue(@"%@ Star", @"%@ Stars", [NSString stringWithFormat:@"%lld", (long long)starCount], (NSInteger)starCount);
-		else
-			card.title = @"Gift";
-
-		NSMutableArray *lines = [NSMutableArray array];
+		// Official's centred gift card (ChatMessageGiftBubbleContentNode,
+		// .starGift): who it is from or for, the note or what became of
+		// the gift, View.
+		card.plate = YES;
+		card.title = TGMCGiftTitle(row);
+		int64_t sellStars = TGMCInt64(gift[@"sellStarCount"]);
+		NSString *stars = TGLocalizedPluralValue(@"%@ Star", @"%@ Stars",
+				[NSString stringWithFormat:@"%lld", (long long)sellStars], (NSInteger)sellStars);
 		NSString *text = TGMCString(gift[@"text"]);
-		if (text.length)
-			[lines addObject:text];
-
-		if (TGMCBool(gift[@"wasConverted"])) {
-			int64_t sellStars = TGMCInt64(gift[@"sellStarCount"]);
-			NSString *starStr = (sellStars == 1) ? @"1 Star" : TGLocalizedPluralValue(@"%@ Star", @"%@ Stars", [NSString stringWithFormat:@"%lld", (long long)sellStars], (NSInteger)sellStars);
-			[lines addObject:[NSString stringWithFormat:@"Converted to %@", starStr]];
-		} else if (TGMCBool(gift[@"wasUpgraded"])) {
-			[lines addObject:@"Upgraded to a collectible"];
-		} else if (TGMCBool(gift[@"isSaved"])) {
-			[lines addObject:@"Shown on the profile"];
+		BOOL incoming = !TGMCBool(row[@"outgoing"]);
+		if (!text.length) {
+			if (TGMCBool(gift[@"wasUpgraded"]))
+				text = TGLocalized(@"This gift was upgraded.");
+			else if (incoming && TGMCBool(gift[@"wasConverted"]))
+				text = TGLocalizedFormat(@"You converted this gift to %@.", stars);
+			else if (incoming && TGMCBool(gift[@"isSaved"]))
+				text = sellStars > 0
+						? TGLocalizedFormat(@"You are displaying this gift on your page. You can also convert it to %@.", stars)
+						: TGLocalized(@"You are displaying this gift on your page.");
+			else if (incoming)
+				text = sellStars > 0
+						? TGLocalizedFormat(@"Display this gift on your page or convert it to %@.", stars)
+						: TGLocalized(@"Display this gift on your page.");
 		}
-
-		card.lines = TGMCCapLines(lines);
+		card.lines = text.length ? @[text] : @[];
 		int64_t thumbId = TGMCInt64(gift[@"stickerThumbFileId"]);
 		int64_t stickerId = TGMCInt64(gift[@"stickerFileId"]);
 		card.imageFileId = (thumbId > 0) ? thumbId : stickerId;
 		card.stickerFileId = stickerId;
 		card.imageAspect = 1.0f;
-		card.buttonTitle = @"View";
+		card.buttonTitle = TGLocalized(@"View");
 		card.action = TGMessageCardActionViewGift;
 		card.actionTargetId = TGMCInt64(gift[@"giftId"]);
 		return card;
@@ -293,18 +307,14 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 	if ([rawUpgraded isKindOfClass:[NSDictionary class]] && [rawUpgraded count] > 0) {
 		NSDictionary *upgraded = (NSDictionary *)rawUpgraded;
 		TGMessageCard *card = [[TGMessageCard alloc] init];
-		card.kicker = @"Collectible";
+		card.plate = YES;
+		card.title = TGMCGiftTitle(row);
 
 		NSString *title = TGMCString(upgraded[@"title"]);
 		int64_t number = TGMCInt64(upgraded[@"number"]);
-		if (title.length == 0)
-			card.title = @"Collectible";
-		else if (number == 0)
-			card.title = title;
-		else
-			card.title = [NSString stringWithFormat:@"%@ #%lld", title, (long long)number];
-
 		NSMutableArray *lines = [NSMutableArray array];
+		if (title.length)
+			[lines addObject:number ? [NSString stringWithFormat:@"%@ #%lld", title, (long long)number] : title];
 		NSString *model = TGMCString(upgraded[@"modelName"]);
 		if (model.length)
 			[lines addObject:[NSString stringWithFormat:@"Model: %@", model]];
@@ -320,30 +330,13 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 		card.imageFileId = modelStickerId;
 		card.stickerFileId = modelStickerId;
 		card.imageAspect = 1.0f;
-		card.buttonTitle = @"View";
+		card.buttonTitle = TGLocalized(@"View");
 		card.action = TGMessageCardActionViewGift;
 		card.actionTargetId = rowId;
 		return card;
 	}
 
-	// 6. game
-	id rawGame = row[@"game"];
-	if ([rawGame isKindOfClass:[NSDictionary class]] && [rawGame count] > 0) {
-		NSDictionary *game = (NSDictionary *)rawGame;
-		TGMessageCard *card = [[TGMessageCard alloc] init];
-		card.kicker = @"Game";
-		NSString *title = TGMCString(game[@"title"]);
-		card.title = title.length ? title : @"Game";
-		NSString *desc = TGMCString(game[@"description"]);
-		card.lines = desc.length ? @[desc] : @[];
-		card.imageFileId = TGMCInt64(game[@"photoFileId"]);
-		card.imageAspect = 16.0f / 9.0f;
-		card.buttonTitle = @"Play";
-		card.action = TGMessageCardActionPlayGame;
-		card.actionTargetId = TGMCInt64(game[@"gameId"]);
-		return card;
-	}
-
+	// 6. a game is attached content, drawn as a link preview (TGFlattenMessage).
 	// 7. sharedUsers
 	id rawUsers = row[@"sharedUsers"];
 	if ([rawUsers isKindOfClass:[NSArray class]] && [rawUsers count] > 0) {
@@ -454,15 +447,28 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 	if ([rawStory isKindOfClass:[NSDictionary class]] && [rawStory count] > 0) {
 		NSDictionary *story = (NSDictionary *)rawStory;
 		TGMessageCard *card = [[TGMessageCard alloc] init];
-		card.kicker = @"Story";
-		card.title = TGMCBool(story[@"viaMention"]) ? @"Mentioned you in a story" : @"Story";
-		card.lines = @[];
+		NSString *poster = TGMCString(row[@"peerName"]);
 		int64_t photoId = TGMCInt64(story[@"photoFileId"]);
 		if (photoId == 0)
 			photoId = TGMCInt64(story[@"thumbFileId"]);
 		card.imageFileId = photoId;
-		card.imageAspect = (photoId > 0) ? 0.75f : 0.0f;
-		card.buttonTitle = @"Open";
+		if (TGMCBool(story[@"viaMention"])) {
+			// ChatMessageStoryMentionContentNode: a centred card, the story
+			// in a circle, View Story.
+			card.plate = YES;
+			card.imageIsRound = YES;
+			card.imageAspect = 1.0f;
+			card.lines = @[TGMCBool(row[@"outgoing"]) ? TGLocalizedFormat(@"You mentioned %@\nin a story", poster)
+					: TGLocalizedFormat(@"%@ mentioned you\nin a story", poster)];
+			card.buttonTitle = TGLocalized(@"View Story");
+		} else {
+			// A forwarded story: official's forward header over the story
+			// itself, and a tap on it plays it.
+			card.kicker = TGLocalized(@"Forwarded Story");
+			card.lines = poster.length ? @[TGLocalizedFormat(@"From: %@", poster)] : @[];
+			card.imageAspect = 0.75f;
+			card.imageWide = YES;
+		}
 		card.action = TGMessageCardActionOpenStory;
 		card.actionTargetId = TGMCInt64(story[@"storyId"]);
 		card.actionChatId = TGMCInt64(story[@"posterChatId"]);
@@ -471,6 +477,74 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 
 	// 11. community
 	NSString *kind = TGMCString(row[@"kind"]);
+	NSString *peer = TGMCString(row[@"peerName"]);
+	BOOL outgoing = TGMCBool(row[@"outgoing"]);
+	// Official's centred card (ChatMessageProfilePhotoSuggestionContentNode):
+	// the photo in a circle, the sentence, View Photo.
+	if ([kind isEqualToString:@"messageSuggestProfilePhoto"] && TGMCInt64(row[@"suggestedPhotoFileId"]) > 0) {
+		TGMessageCard *card = [[TGMessageCard alloc] init];
+		card.plate = YES;
+		card.lines = @[outgoing ? TGLocalizedFormat(@"You suggested %@ to use this profile photo.", peer)
+				: TGLocalizedFormat(@"%@ suggests you to use this profile photo.", peer)];
+		card.imageFileId = TGMCInt64(row[@"suggestedPhotoFileId"]);
+		card.imageAspect = 1.0f;
+		card.imageIsRound = YES;
+		card.buttonTitle = TGLocalized(@"View Photo");
+		card.action = TGMessageCardActionAcceptSuggestion;
+		return card;
+	}
+	// ChatMessageWallpaperBubbleContentNode: the new wallpaper in a circle;
+	// View Wallpaper only for the one who did not set it.
+	id rawWallpaper = row[@"wallpaper"];
+	if ([kind isEqualToString:@"messageChatSetBackground"] && [rawWallpaper isKindOfClass:NSDictionary.class]) {
+		NSDictionary *wallpaper = rawWallpaper;
+		TGMessageCard *card = [[TGMessageCard alloc] init];
+		card.plate = YES;
+		card.lines = @[outgoing ? TGLocalized(@"You set a new wallpaper for this chat")
+				: TGLocalizedFormat(@"%1$@ set a new wallpaper for this chat", peer)];
+		int64_t thumb = TGMCInt64(wallpaper[@"thumbFileId"]);
+		card.imageFileId = thumb > 0 ? thumb : TGMCInt64(wallpaper[@"fileId"]);
+		// A colour or gradient wallpaper has no file: official's preview
+		// is the colour itself.
+		if (card.imageFileId == 0 && wallpaper[@"colour"])
+			card.imageColour = TGMCInt64(wallpaper[@"colour"]);
+		card.imageAspect = 1.0f;
+		card.imageIsRound = YES;
+		card.buttonTitle = outgoing ? nil : TGLocalized(@"View Wallpaper");
+		card.action = TGMessageCardActionViewWallpaper;
+		card.actionTargetId = rowId;
+		return card;
+	}
+	// ChatMessageBirthdateSuggestionContentNode: the sentence, the date
+	// under it, View.
+	id rawBirthdate = row[@"suggestedBirthdate"];
+	if ([kind isEqualToString:@"messageSuggestBirthdate"] && [rawBirthdate isKindOfClass:NSDictionary.class] &&
+			TGMCInt64(rawBirthdate[@"day"]) > 0) {
+		NSDictionary *bd = rawBirthdate;
+		TGMessageCard *card = [[TGMessageCard alloc] init];
+		card.plate = YES;
+		NSMutableArray *date = [NSMutableArray arrayWithObjects:
+				[NSString stringWithFormat:@"%@ %lld", TGLocalized(@"Day"), TGMCInt64(bd[@"day"])],
+				[NSString stringWithFormat:@"%@ %lld", TGLocalized(@"Month"), TGMCInt64(bd[@"month"])], nil];
+		if (TGMCInt64(bd[@"year"]) > 0)
+			[date addObject:[NSString stringWithFormat:@"%@ %lld", TGLocalized(@"Year"), TGMCInt64(bd[@"year"])]];
+		card.lines = @[outgoing ? TGLocalizedFormat(@"You suggested %@ to add a date of birth:", peer)
+				: TGLocalizedFormat(@"%@ suggests you to add you date of birth:.", peer),
+				[date componentsJoinedByString:@"   "]];
+		card.buttonTitle = outgoing ? nil : TGLocalized(@"View");
+		card.action = TGMessageCardActionAcceptSuggestion;
+		return card;
+	}
+	if ([kind isEqualToString:@"messageWidget"] && TGMCString(row[@"widgetHtml"]).length) {
+		TGMessageCard *card = [[TGMessageCard alloc] init];
+		card.kicker = @"Widget";
+		card.title = TGMCString(row[@"viaBot"]).length ? [@"@" stringByAppendingString:TGMCString(row[@"viaBot"])] : @"Widget";
+		// The card hides the bubble text, so the caption is its line.
+		card.lines = TGMCString(row[@"text"]).length ? @[TGMCString(row[@"text"])] : @[];
+		card.buttonTitle = @"Open";
+		card.action = TGMessageCardActionOpenWidget;
+		return card;
+	}
 	if ([kind isEqualToString:@"messageChatAddedToCommunity"]) {
 		TGMessageCard *card = [[TGMessageCard alloc] init];
 		card.kicker = @"Community";

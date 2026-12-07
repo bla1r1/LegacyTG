@@ -80,6 +80,8 @@ static const CGFloat kStampEyePad      = TGMetricZero;
 /// over a track that runs the row's width.
 static const CGFloat kPollTextColumn  = TGMetricPadLarge + TGMetricPad;
 static const CGFloat kPollShareWidth  = 40.0f;
+/// An option's media picture, right of its text, one row high.
+static const CGFloat kPollMediaSide   = TGMetricPollRow;
 static const CGFloat kPollTrackDrop   = TGMetricPadSmall;
 static const CGFloat kPollTrackHeight = TGMetricPadTiny;
 /// The "N voted" line under a poll's question.
@@ -114,6 +116,8 @@ static const CGFloat kChecklistStampRoom   = TGMetricLineBody;
 /// padding, and never under kPollRow. Layout and cell both call it, so the
 /// height they place and the height they draw cannot drift.
 FOUNDATION_EXPORT CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth);
+/// The width of an option's text: less the picture's column when it has media.
+FOUNDATION_EXPORT CGFloat TGPollOptionTextWidth(NSDictionary *option, CGFloat rowWidth);
 
 /// A file message's first line, and the words under the file when they are not
 /// the file's own name again.
@@ -199,6 +203,18 @@ FOUNDATION_EXPORT CGFloat TGMessagePollHeight(NSDictionary *m, NSIndexSet *pendi
 
 /// The service line as drawn: who acted (`who`, nil for a separator), and for
 /// a pin the quoted message once it is among `messages`.
+/// A call's line under its title, as official: "14:46, 5 minutes"
+/// (Notification.CallFormat with callDurationString), or the time alone.
+FOUNDATION_EXPORT NSString *TGCallStatusLine(NSString *stamp, NSInteger seconds);
+/// A contact's buttons as official names them
+/// (ChatMessageContactBubbleContentNode): MESSAGE for someone on Telegram,
+/// then ADD (or ADD CONTACT alone) while they are not in your contacts,
+/// and VIEW CONTACT when neither applies.
+FOUNDATION_EXPORT NSArray *TGContactButtonTitles(BOOL canMessage, BOOL canAdd);
+/// A stake dice's outcome as official puts it under the dice
+/// (ServiceMessageStrings, gameOutcome): "You won 2 TON", "Alice lost 1 TON";
+/// nil before the dice lands or for any other row.
+FOUNDATION_EXPORT NSString *TGStakeOutcomeLine(NSDictionary *m, NSString *who);
 FOUNDATION_EXPORT NSString *TGMessageServiceLine(NSDictionary *m, NSString *who,
 		NSArray *messages);
 

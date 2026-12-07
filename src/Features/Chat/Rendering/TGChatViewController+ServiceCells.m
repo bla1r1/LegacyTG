@@ -12,17 +12,31 @@
 #import "TGChecklistPresentation.h"
 #import "TGUIFormat.h"
 #import "TGStoryStore.h"
+#import "TGMediaStore.h"
+#import "TGPeerStore.h"
+#import "TGStickerStore.h"
+#import "TGIcons.h"
+#import "UIImage+WebP.h"
 
-/// The card a chat row shows, without the buttons this app cannot honour
-/// yet: there is no payment form and no group-call audio, and a Pay or Join
-/// that does nothing is worse than none. Layout and cell both call this, so
-/// the height always matches what is drawn.
-TGMessageCard *TGChatCardForRow(NSDictionary *m) {
-	TGMessageCard *card = TGMessageCardForRow(m);
-	if (card.action == TGMessageCardActionPay || card.action == TGMessageCardActionJoinCall){
-		card.buttonTitle = nil;
-		card.action = TGMessageCardActionNone;
-	}
+/// The card a chat row shows, with the user's emoji status on its title.
+/// Layout and cell both call this, so the height always matches what is drawn.
+TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
+	// The other person a gift or a suggestion names: who sent it, or for
+	// your own the one it went to (the chat itself in a private chat).
+	BOOL outgoing = [m[@"outgoing"] boolValue];
+	NSDictionary *gift = [m[@"gift"] isKindOfClass:NSDictionary.class] ? m[@"gift"]
+			: [m[@"upgradedGift"] isKindOfClass:NSDictionary.class] ? m[@"upgradedGift"] : nil;
+	int64_t who = gift ? [gift[outgoing ? @"receiverUserId" : @"senderUserId"] longLongValue]
+			: (outgoing ? 0 : [m[@"senderId"] longLongValue]);
+	NSString *peer = who ? [[TGMessageStore shared] nameForUserId:who] : chatTitle;
+	// A story names whoever posted it, a channel as well as a person.
+	NSDictionary *story = [m[@"story"] isKindOfClass:NSDictionary.class] ? m[@"story"] : nil;
+	int64_t poster = [story[@"posterChatId"] longLongValue];
+	if (poster)
+		peer = [[TGPeerStore shared] peerForId:poster].title ?: peer;
+	NSMutableDictionary *row = [m mutableCopy];
+	row[@"peerName"] = peer ?: @"";
+	TGMessageCard *card = TGMessageCardForRow(row);
 	if (card.action == TGMessageCardActionOpenUser && card.actionTargetId != 0) {
 		card.titleStatusEmojiId = [[TGMessageStore shared] emojiStatusIdForUser:card.actionTargetId];
 	}
@@ -50,11 +64,25 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		if (cell.cardView.superview != cell.bubble)
 			[cell.bubble addSubview:cell.cardView];
 		cell.cardView.hidden = NO;
-		TGMessageCard *card = TGChatCardForRow(m);
+		TGMessageCard *card = TGChatCardForRow(m, self.chatTitle);
 		CGFloat width = layout.bubbleFrame.size.width - TGDoubled(kPadH);
 		CGFloat senderH = layout.senderName.length ? TGMetricSenderLineHeight : TGMetricZero;
 		cell.cardView.frame = CGRectMake(kPadH, kPadV + senderH, width,
 				TGMessageCardLayout(card, width).size.height);
+		if (card.plate) {
+			// Official's service card: the plate's colour, no name, tail or time.
+			cell.bubble.backgroundColor = [theme serviceBubbleColour];
+			cell.bubble.layer.cornerRadius = TGMetricCornerServiceCard;
+			width = layout.bubbleFrame.size.width - TGDoubled(TGMetricServiceCardInset);
+			cell.cardView.frame = CGRectMake(TGMetricServiceCardInset, TGMetricServiceCardInset, width,
+					TGMessageCardLayout(card, width).size.height);
+			cell.sender.hidden = YES;
+			cell.senderAvatar.hidden = YES;
+			cell.tail.hidden = YES;
+			cell.bubbleBack.hidden = YES;
+			cell.time.text = @"";
+			cell.ticks.hidden = YES;
+		}
 		int64_t messageId = [m[@"id"] longLongValue];
 		__weak typeof(self) weakSelf = self;
 		cell.cardView.onAction = ^(TGMessageCard *tapped){
@@ -79,9 +107,10 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 				[[TGStoryStore shared] story:(int32_t)card.actionTargetId
 									fromChat:card.actionChatId
 								  completion:^(NSDictionary *story) {
-					int64_t photoId = [story[@"photoFileId"] longLongValue];
+					// TGStoryFlatten: the photo, or a video's thumbnail.
+					int64_t photoId = [story[@"thumbPhotoId"] longLongValue];
 					if (photoId <= 0)
-						photoId = [story[@"thumbFileId"] longLongValue];
+						photoId = [story[@"photoId"] longLongValue];
 					[storyPhotoCache setObject:@(photoId) forKey:cacheKey];
 					if (photoId > 0 && weakCardView) {
 						card.imageFileId = photoId;
@@ -92,6 +121,8 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 			}
 		}
 		[cell.cardView showCard:card];
+		if (card.plate)
+			return YES;
 
 		cell.time.text = layout.stamp;
 		cell.time.textColor = mine ? [theme timeMineColour] : [theme timeColour];
@@ -400,7 +431,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 						? [pollTheme destructiveColour] : [pollTheme bubbleAccentColour:mine];
 
 				NSString *optionText = TGPollOptionText(option);
-				CGFloat textW = rowW - kPollTextColumn - kPollShareWidth - TGMetricPadTiny;
+				CGFloat textW = TGPollOptionTextWidth(option, rowW);
 				CGFloat textH = TGTextSize(optionText, TGFontSubhead(), textW).height;
 				CGFloat rowH = TGPollOptionRowHeight(option, rowW);
 				CGFloat textY = TGMetricPadTiny;
@@ -443,6 +474,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 					label.text = optionText;
 				}
 				[row addSubview:label];
+				[self addPollOptionMedia:option toRow:row textEnd:textX + textW];
 
 				if (showsResults) {
 					NSInteger share = [option[@"percent"] isKindOfClass:NSNumber.class]
@@ -781,12 +813,18 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		cell.contactSeparatorH.frame = CGRectMake(TGMetricZero, sepY,
 				layout.bubbleFrame.size.width, TGMetricHairline);
 
-		CGFloat btnW = TGHalf(layout.bubbleFrame.size.width);
-		cell.contactSeparatorV.hidden = NO;
+		// Official's MESSAGE / ADD pair, or the one that applies.
+		int64_t contactUser = [contact[@"userId"] longLongValue];
+		BOOL canMessage = contactUser != 0 && contactUser != [[TGStickerStore shared] myUserId];
+		BOOL canAdd = !(contactUser != 0 && [[TGPeerStore shared] peerForId:contactUser].isContact);
+		NSArray *titles = TGContactButtonTitles(canMessage, canAdd);
+		CGFloat btnW = layout.bubbleFrame.size.width / titles.count;
+		cell.contactSeparatorV.hidden = titles.count < 2;
 		cell.contactSeparatorV.backgroundColor = [cardTheme separatorColour];
 		cell.contactSeparatorV.frame = CGRectMake(btnW, sepY, TGMetricHairline, TGMetricButtonHeightSmall);
 
-		cell.contactCallButton.hidden = NO;
+		cell.contactCallButton.hidden = !canMessage;
+		[cell.contactCallButton setTitle:titles.firstObject forState:UIControlStateNormal];
 		cell.contactCallButton.frame = CGRectMake(TGMetricZero, sepY, btnW, TGMetricButtonHeightSmall);
 		[cell.contactCallButton setTitleColor:[cardTheme bubbleAccentColour:mine] forState:UIControlStateNormal];
 		[cell.contactCallButton setTitleColor:[cardTheme buttonHighlightColour] forState:UIControlStateHighlighted];
@@ -794,8 +832,9 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		[cell.contactCallButton removeTarget:nil action:NULL forControlEvents:UIControlEventAllEvents];
 		[cell.contactCallButton addTarget:self action:@selector(contactCallButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
 
-		cell.contactAddButton.hidden = NO;
-		cell.contactAddButton.frame = CGRectMake(btnW, sepY, btnW, TGMetricButtonHeightSmall);
+		cell.contactAddButton.hidden = titles.count == (canMessage ? 1 : 0);
+		[cell.contactAddButton setTitle:titles.lastObject forState:UIControlStateNormal];
+		cell.contactAddButton.frame = CGRectMake(canMessage ? btnW : TGMetricZero, sepY, btnW, TGMetricButtonHeightSmall);
 		[cell.contactAddButton setTitleColor:[cardTheme bubbleAccentColour:mine] forState:UIControlStateNormal];
 		[cell.contactAddButton setTitleColor:[cardTheme buttonHighlightColour] forState:UIControlStateHighlighted];
 		cell.contactAddButton.tag = indexPath.row;
@@ -900,7 +939,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		// A live location says whether it still moves and when it last did,
 		// in place of an address.
 		NSDictionary *live = [m[@"live"] isKindOfClass:NSDictionary.class] ? m[@"live"] : nil;
-		UIImageView *headingArrow = (UIImageView *)[cell.bubble viewWithTag:91827];
+		UIImageView *headingArrow = (UIImageView *)[cell.bubble viewWithTag:TGBubbleHeadingArrowTag];
 		if (live) {
 			NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
 			NSTimeInterval sent = [m[@"date"] doubleValue];
@@ -911,7 +950,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 			if (TGLiveLocationIsActive(live, sent, now) && heading > 0 && heading <= 360) {
 				if (!headingArrow) {
 					headingArrow = [[UIImageView alloc] initWithFrame:CGRectZero];
-					headingArrow.tag = 91827;
+					headingArrow.tag = TGBubbleHeadingArrowTag;
 					headingArrow.userInteractionEnabled = NO;
 					headingArrow.contentMode = UIViewContentModeScaleAspectFit;
 					headingArrow.image = [TGIcons menuGlyphNamed:@"chevronUp"];
@@ -1001,6 +1040,43 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m) {
 		return;
 	self.actionMessage = self.messages[path.row];
 	[self runMessageAction:@"PollVoters"];
+}
+
+/// An option's media: its picture in a square right of the text, or the
+/// kind's name where there is no picture (a place, a link, a track).
+- (void)addPollOptionMedia:(NSDictionary *)option toRow:(UIView *)row textEnd:(CGFloat)textEnd {
+	NSDictionary *media = [option[@"media"] isKindOfClass:NSDictionary.class] ? option[@"media"] : nil;
+	if (![media[@"kind"] length])
+		return;
+	TGTheme *theme = [TGTheme shared];
+	UIImageView *picture = [[UIImageView alloc] initWithFrame:CGRectMake(textEnd + TGMetricPadSmall,
+			TGMetricPadTiny, kPollMediaSide, kPollMediaSide)];
+	picture.backgroundColor = [theme separatorColour];
+	picture.contentMode = UIViewContentModeScaleAspectFill;
+	picture.clipsToBounds = YES;
+	picture.layer.cornerRadius = TGMetricCornerSmall;
+	[row addSubview:picture];
+	int64_t fileId = [media[@"thumbFileId"] longLongValue];
+	if (fileId <= 0){
+		picture.image = [TGIcons glyphNamed:[media[@"kind"] isEqualToString:@"location"] ||
+				[media[@"kind"] isEqualToString:@"venue"] ? @"location" : @"attach"
+				colour:[theme secondaryTextColour] side:kPollMediaSide - TGDoubled(TGMetricPadSmall)];
+		picture.contentMode = UIViewContentModeCenter;
+		return;
+	}
+	__weak UIImageView *weakPicture = picture;
+	[[TGMediaStore shared] downloadFile:(NSInteger)fileId completion:^(NSString *path){
+		if (!path.length)
+			return;
+		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+			NSData *data = [NSData dataWithContentsOfFile:path];
+			const unsigned char *bytes = data.length >= 4 ? data.bytes : NULL;
+			UIImage *image = bytes && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+					? [UIImage convertFromWebP:path compressedData:NULL error:NULL]
+					: [UIImage imageWithData:data];
+			dispatch_async(dispatch_get_main_queue(), ^{ weakPicture.image = image; });
+		});
+	}];
 }
 
 - (void)quizExplanationMediaTapped:(UITapGestureRecognizer *)gr {

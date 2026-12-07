@@ -19,9 +19,19 @@
 /// [{@"offset", @"length", @"customEmojiId"}] in UTF-16 units, sorted by offset.
 @property (nonatomic, readonly, copy) NSArray *customEmoji;
 
+/// [{@"offset", @"length", @"type"}]: whole-run styles the field cannot
+/// show as markup (TDLib's Markdown has no underline or quote), where
+/// `type` is a textEntityType dictionary.
+@property (nonatomic, readonly, copy) NSArray *styles;
+
+/// Marks `range` with `type` (e.g. @{@"@type":@"textEntityTypeUnderline"}).
+- (void)addStyle:(NSDictionary *)type inRange:(NSRange)range;
+
 /// What the field did on a keystroke, paste or autocorrect: entities after
 /// the range shift by the change in length, any entity the range overlaps
 /// is dropped (its stand-in was edited, so it is no longer that emoji).
+/// A style grows with text typed inside it and shrinks with text deleted
+/// from it; text typed at either edge stays outside.
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
 
 /// Puts `fallback` at `index` and remembers it as custom emoji `emojiId`.
@@ -31,7 +41,7 @@
 /// entities whose stand-in is still at the same place in `text`.
 - (void)resetText:(NSString *)text;
 
-/// {"@type":"formattedText","text":...,"entities":[textEntityTypeCustomEmoji...]}
+/// {"@type":"formattedText","text":...,"entities":[custom emoji, then styles]}
 /// with leading and trailing whitespace trimmed and offsets moved to match.
 /// Markdown is not parsed here (TGClient's markdownParsed: does that).
 - (NSDictionary *)formattedText;

@@ -18,6 +18,9 @@ typedef NS_ENUM(NSInteger, TGMessageCardAction) {
 	TGMessageCardActionOpenGiveaway, ///< actionTargetId is the giveaway message id
 	TGMessageCardActionViewGift,
 	TGMessageCardActionOpenCommunity,
+	TGMessageCardActionOpenWidget,   ///< the message's HTML widget
+	TGMessageCardActionAcceptSuggestion, ///< set the suggested photo or birthday on your profile
+	TGMessageCardActionViewWallpaper, ///< actionTargetId is the message that set it
 };
 
 @interface TGMessageCard : NSObject
@@ -35,6 +38,9 @@ typedef NS_ENUM(NSInteger, TGMessageCardAction) {
 @property (nonatomic, assign) CGFloat imageAspect;
 /// Draw the picture as a circle (people, chats).
 @property (nonatomic, assign) BOOL imageIsRound;
+/// 0xRRGGBB filling the picture's place when there is no file (a
+/// colour wallpaper), or -1.
+@property (nonatomic, assign) int64_t imageColour;
 /// The button under the lines, or nil for none ("Pay $4.99", "Join", "Play").
 @property (nonatomic, copy) NSString *buttonTitle;
 @property (nonatomic, assign) TGMessageCardAction action;
@@ -42,10 +48,20 @@ typedef NS_ENUM(NSInteger, TGMessageCardAction) {
 @property (nonatomic, assign) int64_t actionChatId;
 /// Emoji status ID next to the title (e.g. for shared user cards).
 @property (nonatomic, assign) int64_t titleStatusEmojiId;
+/// Official draws it as a service message, centred on the service plate:
+/// the round picture on top, the text centred, a pill button (gifts, a
+/// suggested photo or birthday, a new wallpaper). No kicker.
+@property (nonatomic, assign) BOOL plate;
+/// Laid out as the plate, but inside an ordinary bubble with its
+/// full-width button (official's giveaway).
+@property (nonatomic, assign) BOOL centred;
+/// The picture spans the card at its own aspect, tall or wide (a story).
+@property (nonatomic, assign) BOOL imageWide;
 @end
 
 /// The card for a flattened message row (TGFlattenMessage output, with the
 /// "invoice", "gift", "upgradedGift", "giveaway", "giveawayWinners",
-/// "game", "sharedUsers", "sharedChat", "groupCall", "story" keys), or nil
-/// when the row is no card. Foundation only: safe off the main thread.
+/// "game", "sharedUsers", "sharedChat", "groupCall", "story" keys, and
+/// "peerName", the other person a gift or suggestion names), or nil when
+/// the row is no card. Foundation only: safe off the main thread.
 FOUNDATION_EXPORT TGMessageCard *TGMessageCardForRow(NSDictionary *row);

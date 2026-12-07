@@ -332,7 +332,7 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 	input.continuesAlbum = [self continuesAlbumAtRow:row];
 	input.isGroup = self.isGroup;
 	if (TGMessageRowWantsCard(m))
-		input.card = TGChatCardForRow(m);
+		input.card = TGChatCardForRow(m, self.chatTitle);
 	input.imageSize = [self imageSizeFor:m];
 	NSDictionary *replied = [self repliedMessageFor:m];
 	input.replied = replied;
@@ -352,7 +352,7 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 					statusId:[[TGMessageStore shared] emojiStatusIdForUser:senderId]] + boost;
 		};
 	}
-	if ([m[@"service"] boolValue] && !m[@"separator"])
+	if (([m[@"service"] boolValue] && !m[@"separator"]) || [m[@"stakeGrams"] longLongValue] > 0)
 		input.serviceWho = [[TGMessageStore shared] nameForUserId:[m[@"senderId"] longLongValue]];
 	input.messages = self.messages;
 	input.pendingVotes = self.pendingPollVotes[@([msgId longLongValue])];

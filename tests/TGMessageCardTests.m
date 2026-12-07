@@ -185,29 +185,21 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 #pragma mark - Precedence
 
-- (void)testPrecedence_InvoiceOverGame {
-	NSDictionary *row = @{
-		@"id": @42,
-		@"invoice": @{@"title": @"Invoice Title"},
-		@"game": @{@"title": @"Game Title"},
-	};
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Invoice");
-	XCTAssertEqualObjects(card.title, @"Invoice Title");
-	XCTAssertEqual(card.action, TGMessageCardActionPay);
+- (void)testPrecedence_InvoiceAndGameAreLinkPreviewsNotCards {
+	// Official draws both as attached content under the text (the link
+	// preview), not as a card; only paid media in an invoice is a card.
+	XCTAssertNil(TGMessageCardForRow(@{@"id": @42, @"invoice": @{@"title": @"Invoice Title"}}));
+	XCTAssertNil(TGMessageCardForRow(@{@"id": @43, @"game": @{@"title": @"Game Title"}}));
 }
 
-- (void)testPrecedence_InvoiceOverAll {
+- (void)testPrecedence_PaidMediaInvoiceOverAll {
 	NSDictionary *row = @{
 		@"id": @100,
-		@"invoice": @{@"title": @"Invoice"},
+		@"invoice": @{@"title": @"Invoice", @"hasPaidMedia": @YES},
 		@"giveaway": @{@"starCount": @10},
-		@"game": @{@"title": @"Game"},
 		@"story": @{@"storyId": @5},
 	};
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
 	XCTAssertEqualObjects(card.kicker, @"Invoice");
 }
 
@@ -218,8 +210,8 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"gift": @{@"giftId": @99},
 	};
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Giveaway");
+	XCTAssertTrue(card.centred);
+	XCTAssertEqualObjects(card.title, @"Giveaway Prizes");
 	XCTAssertEqual(card.action, TGMessageCardActionOpenGiveaway);
 }
 
@@ -230,8 +222,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"gift": @{@"giftId": @77},
 	};
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Giveaway Results");
+	XCTAssertEqualObjects(card.title, @"Winners Selected!");
 }
 
 - (void)testPrecedence_GiftOverUpgradedGift {
@@ -241,8 +232,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"upgradedGift": @{@"title": @"Collectible"},
 	};
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Gift");
+	XCTAssertEqual(card.action, TGMessageCardActionViewGift);
 	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)55);
 }
 
@@ -253,21 +243,8 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"game": @{@"gameId": @33},
 	};
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Collectible");
-	XCTAssertEqualObjects(card.title, @"Gem #7");
-}
-
-- (void)testPrecedence_GameOverSharedUsers {
-	NSDictionary *row = @{
-		@"id": @14,
-		@"game": @{@"gameId": @22, @"title": @"Chess"},
-		@"sharedUsers": @[mcUser(@1, @"A", @"B", @"ab", @0)],
-	};
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Game");
-	XCTAssertEqual(card.action, TGMessageCardActionPlayGame);
+	XCTAssertTrue(card.plate);
+	XCTAssertEqualObjects(card.lines[0], @"Gem #7");
 }
 
 - (void)testPrecedence_SharedUsersOverSharedChat {
@@ -313,15 +290,15 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"hasPaidMedia": @YES, @"paidMediaCaption": @"Behind the scenes",
 	}));
 	XCTAssertEqualObjects(card.lines, (@[@"Behind the scenes"]));
-	TGMessageCard *plain = TGMessageCardForRow(mcRow(@503, @"invoice", @{
+	XCTAssertNil(TGMessageCardForRow(mcRow(@503, @"invoice", @{
 		@"title": @"Photos", @"description": @"Product text",
 		@"hasPaidMedia": @NO, @"paidMediaCaption": @"Ignored",
-	}));
-	XCTAssertEqualObjects(plain.lines, (@[@"Product text"]));
+	})));
 }
 
 - (void)testInvoice_StandardNormalFlow {
 	NSDictionary *row = mcRow(@501, @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"Premium Membership",
 		@"description": @"One year access",
 		@"photoFileId": @888,
@@ -347,6 +324,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 - (void)testInvoice_TestInvoiceKicker {
 	NSDictionary *row = mcRow(@502, @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"Widget",
 		@"currency": @"EUR",
 		@"totalAmount": @1250,
@@ -360,6 +338,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 - (void)testInvoice_EmptyTitleFallsBackToInvoice {
 	NSDictionary *row = mcRow(@503, @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"",
 		@"currency": @"USD",
 		@"totalAmount": @0,
@@ -372,6 +351,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 - (void)testInvoice_ReceiptMessageIdShowsReceipt {
 	NSDictionary *row = mcRow(@504, @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"Paid Item",
 		@"receiptMessageId": @12345,
 		@"currency": @"USD",
@@ -384,6 +364,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 - (void)testInvoice_EmptyDescriptionGivesNoLines {
 	NSDictionary *row = mcRow(@505, @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"Item",
 		@"description": @"",
 	});
@@ -394,9 +375,11 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 - (void)testInvoice_StringAndNumberRowId {
 	NSDictionary *rowNum = mcRow(@5368324170671202286LL, @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"Item",
 	});
 	NSDictionary *rowStr = mcRow(@"5368324170671202286", @"invoice", @{
+		@"hasPaidMedia": @YES,
 		@"title": @"Item",
 	});
 	TGMessageCard *cardNum = TGMessageCardForRow(rowNum);
@@ -488,8 +471,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"stickerFileId": @999,
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Giveaway");
+	XCTAssertTrue(card.centred);
 	XCTAssertEqualObjects(card.title, @"Giveaway Prizes");
 	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)4);
 	XCTAssertEqualObjects(card.lines[0], @"100 Stars");
@@ -542,8 +524,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"giveawayMessageId": @801,
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Giveaway Results");
+	XCTAssertTrue(card.centred);
 	XCTAssertEqualObjects(card.title, @"Winners Selected!");
 	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)1);
 	XCTAssertEqualObjects(card.lines[0], @"1 winner");
@@ -663,19 +644,15 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 #pragma mark - Gift
 
-- (void)testGift_StarsTitleSingular {
-	NSDictionary *row = mcRow(@1, @"gift", @{@"giftId": @10, @"starCount": @1});
+- (void)testGift_TitleNamesTheOtherSide {
+	// Official: "Gift from Alice" received, "Gift for Bob" sent, a plate.
+	NSMutableDictionary *row = [mcRow(@1, @"gift", @{@"giftId": @10}) mutableCopy];
+	row[@"peerName"] = @"Alice";
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Gift");
-	XCTAssertEqualObjects(card.title, @"1 Star");
-}
-
-- (void)testGift_StarsTitlePlural {
-	NSDictionary *row = mcRow(@2, @"gift", @{@"giftId": @11, @"starCount": @25});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.title, @"25 Stars");
+	XCTAssertTrue(card.plate);
+	XCTAssertEqualObjects(card.title, @"Gift from Alice");
+	row[@"outgoing"] = @YES;
+	XCTAssertEqualObjects(TGMessageCardForRow(row).title, @"Gift for Alice");
 }
 
 - (void)testGift_ZeroStarsTitleIsGift {
@@ -685,18 +662,14 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	XCTAssertEqualObjects(card.title, @"Gift");
 }
 
-- (void)testGift_WasConvertedSingularStar {
+- (void)testGift_NoteWinsOverStatus {
 	NSDictionary *row = mcRow(@4, @"gift", @{
 		@"giftId": @13,
 		@"wasConverted": @YES,
 		@"sellStarCount": @1,
 		@"text": @"Happy birthday!",
 	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)2);
-	XCTAssertEqualObjects(card.lines[0], @"Happy birthday!");
-	XCTAssertEqualObjects(card.lines[1], @"Converted to 1 Star");
+	XCTAssertEqualObjects(TGMessageCardForRow(row).lines, (@[@"Happy birthday!"]));
 }
 
 - (void)testGift_WasConvertedPluralStars {
@@ -705,32 +678,20 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"wasConverted": @YES,
 		@"sellStarCount": @10,
 	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)1);
-	XCTAssertEqualObjects(card.lines[0], @"Converted to 10 Stars");
+	XCTAssertEqualObjects(TGMessageCardForRow(row).lines, (@[@"You converted this gift to 10 Stars."]));
 }
 
 - (void)testGift_WasUpgraded {
-	NSDictionary *row = mcRow(@6, @"gift", @{
-		@"giftId": @15,
-		@"wasUpgraded": @YES,
-	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)1);
-	XCTAssertEqualObjects(card.lines[0], @"Upgraded to a collectible");
+	NSDictionary *row = mcRow(@6, @"gift", @{@"giftId": @15, @"wasUpgraded": @YES});
+	XCTAssertEqualObjects(TGMessageCardForRow(row).lines, (@[@"This gift was upgraded."]));
 }
 
 - (void)testGift_IsSaved {
-	NSDictionary *row = mcRow(@7, @"gift", @{
-		@"giftId": @16,
-		@"isSaved": @YES,
-	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)1);
-	XCTAssertEqualObjects(card.lines[0], @"Shown on the profile");
+	NSDictionary *row = mcRow(@7, @"gift", @{@"giftId": @16, @"isSaved": @YES});
+	XCTAssertEqualObjects(TGMessageCardForRow(row).lines, (@[@"You are displaying this gift on your page."]));
+	NSDictionary *fresh = mcRow(@8, @"gift", @{@"giftId": @16, @"sellStarCount": @5});
+	XCTAssertEqualObjects(TGMessageCardForRow(fresh).lines,
+			(@[@"Display this gift on your page or convert it to 5 Stars."]));
 }
 
 - (void)testGift_ThumbnailPreferredOverSticker {
@@ -774,9 +735,8 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"modelStickerFileId": @333,
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Collectible");
-	XCTAssertEqualObjects(card.title, @"Pepe #42");
+	XCTAssertTrue(card.plate);
+	XCTAssertEqualObjects(card.lines[0], @"Pepe #42");
 	XCTAssertEqual((int64_t)card.imageFileId, (int64_t)333);
 	XCTAssertTrue(fabs(card.imageAspect - 1.0f) < 0.001f);
 	XCTAssertEqualObjects(card.buttonTitle, @"View");
@@ -790,18 +750,14 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"number": @0,
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.title, @"Pepe");
+	XCTAssertEqualObjects(card.lines[0], @"Pepe");
 }
 
 - (void)testUpgradedGift_EmptyTitle {
-	NSDictionary *row = mcRow(@203, @"upgradedGift", @{
-		@"title": @"",
-		@"number": @0,
-	});
+	NSDictionary *row = mcRow(@203, @"upgradedGift", @{@"title": @"", @"number": @0});
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.title, @"Collectible");
+	XCTAssertEqualObjects(card.title, @"Gift");
+	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)0);
 }
 
 - (void)testUpgradedGift_ModelSymbolBackdropLines {
@@ -814,10 +770,7 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
 	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)3);
-	XCTAssertEqualObjects(card.lines[0], @"Model: Dragon");
-	XCTAssertEqualObjects(card.lines[1], @"Symbol: Fire");
-	XCTAssertEqualObjects(card.lines[2], @"Backdrop: Crimson");
+	XCTAssertEqualObjects(card.lines, (@[@"Spike #10", @"Model: Dragon", @"Symbol: Fire", @"Backdrop: Crimson"]));
 }
 
 - (void)testUpgradedGift_TargetIsRowId {
@@ -827,58 +780,6 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	TGMessageCard *card = TGMessageCardForRow(row);
 	XCTAssertTrue(card != nil);
 	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)8888);
-}
-
-#pragma mark - Game
-
-- (void)testGame_StandardProperties {
-	NSDictionary *row = mcRow(@301, @"game", @{
-		@"gameId": @777,
-		@"title": @"Lumberjack",
-		@"description": @"Chop trees quickly",
-		@"photoFileId": @555,
-	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Game");
-	XCTAssertEqualObjects(card.title, @"Lumberjack");
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)1);
-	XCTAssertEqualObjects(card.lines[0], @"Chop trees quickly");
-	XCTAssertEqual((int64_t)card.imageFileId, (int64_t)555);
-	XCTAssertTrue(fabs(card.imageAspect - (16.0f / 9.0f)) < 0.001f);
-	XCTAssertEqualObjects(card.buttonTitle, @"Play");
-	XCTAssertEqual(card.action, TGMessageCardActionPlayGame);
-	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)777);
-}
-
-- (void)testGame_EmptyTitleFallsBackToGame {
-	NSDictionary *row = mcRow(@302, @"game", @{
-		@"gameId": @778,
-		@"title": @"",
-	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.title, @"Game");
-}
-
-- (void)testGame_EmptyDescriptionGivesNoLines {
-	NSDictionary *row = mcRow(@303, @"game", @{
-		@"gameId": @779,
-		@"title": @"Pong",
-		@"description": @"",
-	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)0);
-}
-
-- (void)testGame_TargetIsGameId {
-	NSDictionary *row = mcRow(@1001, @"game", @{
-		@"gameId": @4004,
-	});
-	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)4004);
 }
 
 #pragma mark - SharedUsers
@@ -1171,33 +1072,36 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 
 #pragma mark - Story
 
-- (void)testStory_StandardStory {
-	NSDictionary *row = mcRow(@701, @"story", @{
+- (void)testStory_ForwardedStoryHeaderOverPicture {
+	NSMutableDictionary *row = [mcRow(@701, @"story", @{
 		@"storyId": @555,
 		@"posterChatId": @666,
 		@"viaMention": @NO,
-	});
+		@"photoFileId": @9,
+	}) mutableCopy];
+	row[@"peerName"] = @"Alice";
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.kicker, @"Story");
-	XCTAssertEqualObjects(card.title, @"Story");
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)0);
-	XCTAssertEqual((int64_t)card.imageFileId, (int64_t)0);
-	XCTAssertEqualObjects(card.buttonTitle, @"Open");
+	XCTAssertEqualObjects(card.kicker, @"Forwarded Story");
+	XCTAssertEqualObjects(card.lines, (@[@"From: Alice"]));
+	XCTAssertTrue(card.imageWide);
+	XCTAssertEqual((int64_t)card.imageFileId, (int64_t)9);
+	XCTAssertEqual((NSUInteger)card.buttonTitle.length, (NSUInteger)0);
 	XCTAssertEqual(card.action, TGMessageCardActionOpenStory);
 	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)555);
 	XCTAssertEqual((int64_t)card.actionChatId, (int64_t)666);
 }
 
 - (void)testStory_ViaMention {
-	NSDictionary *row = mcRow(@702, @"story", @{
+	NSMutableDictionary *row = [mcRow(@702, @"story", @{
 		@"storyId": @556,
 		@"posterChatId": @667,
 		@"viaMention": @YES,
-	});
+	}) mutableCopy];
+	row[@"peerName"] = @"Bob";
 	TGMessageCard *card = TGMessageCardForRow(row);
-	XCTAssertTrue(card != nil);
-	XCTAssertEqualObjects(card.title, @"Mentioned you in a story");
+	XCTAssertTrue(card.plate);
+	XCTAssertEqualObjects(card.lines, (@[@"Bob mentioned you\nin a story"]));
+	XCTAssertEqualObjects(card.buttonTitle, @"View Story");
 }
 
 - (void)testStory_TargetsAndPosterChatId {
@@ -1343,6 +1247,62 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	});
 	XCTAssertEqual((int64_t)storyCard.imageFileId, (int64_t)5001);
 	XCTAssertEqual(storyCard.action, TGMessageCardActionOpenStory);
+}
+
+- (void)testWidgetAndSuggestedPhoto_GetTheirCards {
+	TGMessageCard *widget = TGMessageCardForRow(@{@"kind" : @"messageWidget", @"widgetHtml" : @"<p>x</p>",
+												  @"viaBot" : @"weatherbot"});
+	XCTAssertEqual(widget.action, TGMessageCardActionOpenWidget);
+	XCTAssertEqualObjects(widget.title, @"@weatherbot");
+	XCTAssertEqualObjects(widget.buttonTitle, @"Open");
+	XCTAssertEqualObjects(TGMessageCardForRow(@{@"kind" : @"messageWidget", @"widgetHtml" : @"<p>x</p>",
+												@"text" : @"Weather"}).lines, @[@"Weather"]);
+	XCTAssertNil(TGMessageCardForRow(@{@"kind" : @"messageWidget", @"widgetHtml" : @""}));
+
+	TGMessageCard *photo = TGMessageCardForRow(@{@"kind" : @"messageSuggestProfilePhoto",
+												 @"suggestedPhotoFileId" : @(42), @"text" : @"Ann suggests this photo"});
+	XCTAssertEqual(photo.action, TGMessageCardActionAcceptSuggestion);
+	XCTAssertEqual(photo.imageFileId, (int64_t)42);
+	XCTAssertTrue(photo.imageIsRound);
+	XCTAssertEqualObjects(photo.buttonTitle, @"View Photo");
+}
+
+- (void)testSuggestedPhoto_IsAPlate {
+	NSDictionary *row = @{@"id": @1, @"kind": @"messageSuggestProfilePhoto", @"suggestedPhotoFileId": @7,
+						  @"peerName": @"Alice"};
+	TGMessageCard *card = TGMessageCardForRow(row);
+	XCTAssertTrue(card.plate);
+	XCTAssertTrue(card.imageIsRound);
+	XCTAssertEqualObjects(card.lines, (@[@"Alice suggests you to use this profile photo."]));
+	XCTAssertEqualObjects(card.buttonTitle, @"View Photo");
+}
+
+- (void)testWallpaper_PlateWithViewOnlyForTheOtherSide {
+	NSMutableDictionary *row = [@{@"id": @2, @"kind": @"messageChatSetBackground", @"peerName": @"Bob",
+		@"wallpaper": @{@"fileId": @41, @"thumbFileId": @42}} mutableCopy];
+	TGMessageCard *card = TGMessageCardForRow(row);
+	XCTAssertTrue(card.plate);
+	XCTAssertEqual((int64_t)card.imageFileId, (int64_t)42);
+	XCTAssertEqualObjects(card.lines, (@[@"Bob set a new wallpaper for this chat"]));
+	XCTAssertEqualObjects(card.buttonTitle, @"View Wallpaper");
+	XCTAssertEqual(card.action, TGMessageCardActionViewWallpaper);
+	XCTAssertEqual(card.imageColour, (int64_t)-1);
+	NSDictionary *colour = @{@"id": @4, @"kind": @"messageChatSetBackground", @"peerName": @"Bob",
+		@"wallpaper": @{@"fileId": @0, @"thumbFileId": @0, @"colour": @0x6fa3d8}};
+	XCTAssertEqual(TGMessageCardForRow(colour).imageColour, (int64_t)0x6fa3d8);
+	row[@"outgoing"] = @YES;
+	card = TGMessageCardForRow(row);
+	XCTAssertEqualObjects(card.lines, (@[@"You set a new wallpaper for this chat"]));
+	XCTAssertEqual((NSUInteger)card.buttonTitle.length, (NSUInteger)0);
+}
+
+- (void)testBirthdate_PlateWithTheDate {
+	NSDictionary *row = @{@"id": @3, @"kind": @"messageSuggestBirthdate", @"peerName": @"Eve",
+						  @"suggestedBirthdate": @{@"day": @5, @"month": @3, @"year": @0}};
+	TGMessageCard *card = TGMessageCardForRow(row);
+	XCTAssertTrue(card.plate);
+	XCTAssertEqualObjects(card.lines[1], @"Day 5   Month 3");
+	XCTAssertEqualObjects(card.buttonTitle, @"View");
 }
 
 @end

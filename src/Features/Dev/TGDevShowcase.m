@@ -7,6 +7,7 @@
 #import "TGTheme.h"
 #import "TGIcons.h"
 #import "TGMessageStore.h"
+#import "TGMessageFlatten.h"
 
 @implementation TGDevShowcase
 
@@ -672,45 +673,6 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"text"       : @"Missed Call",
 	}];
 
-	// 24. Game Card
-	[list addObject:@{
-		@"id"         : @24,
-		@"chatId"     : @(kDevChatId),
-		@"senderId"   : @(senderBot),
-		@"outgoing"   : @YES,
-		@"date"       : @(baseTime + 240),
-		@"kind"       : @"messageGame",
-		@"text"       : @"🎮 Corsairs - HTML5 Telegram Game",
-		@"game" : @{@"gameId" : @1, @"shortName" : @"corsairs", @"title" : @"Corsairs",
-			@"description" : @"An HTML5 sea battle", @"photoFileId" : @0, @"animationFileId" : @0},
-	}];
-
-	// 25. Invoice
-	[list addObject:@{
-		@"id"         : @25,
-		@"chatId"     : @(kDevChatId),
-		@"senderId"   : @(senderBot),
-		@"outgoing"   : @YES,
-		@"date"       : @(baseTime + 250),
-		@"kind"       : @"messageInvoice",
-		@"text"       : @"Invoice: Telegram Premium (1 Year) — $29.99",
-		@"invoice" : @{@"title" : @"Telegram Premium (1 Year)", @"description" : @"Faster downloads and more",
-			@"photoFileId" : @0, @"currency" : @"USD", @"totalAmount" : @2999, @"isTest" : @YES,
-			@"receiptMessageId" : @0},
-	}];
-
-	// 26. Story
-	[list addObject:@{
-		@"id"         : @26,
-		@"chatId"     : @(kDevChatId),
-		@"senderId"   : @(senderPeer),
-		@"outgoing"   : @NO,
-		@"date"       : @(baseTime + 260),
-		@"kind"       : @"messageStory",
-		@"text"       : @"Telegram Story",
-		@"story" : @{@"posterChatId" : @(senderPeer), @"storyId" : @1, @"viaMention" : @NO},
-	}];
-
 	// 27. Unread Separator
 	[list addObject:@{
 		@"id"         : @27,
@@ -838,6 +800,67 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"outgoing" : @NO, @"date" : @(baseTime + 299), @"kind" : @"messageText",
 		@"text" : @"Exactly that part.", @"replyId" : @2,
 		@"replyText" : @"standard plain text message", @"replyQuoteManual" : @YES}];
+
+	// 45-49. Raw TDLib messages through the real flatten: a rich message,
+	// a widget, a poll with option media, a stake dice, a suggested photo.
+	NSDictionary *(^raw)(NSInteger, NSDictionary *) = ^NSDictionary *(NSInteger mid, NSDictionary *content){
+		NSMutableDictionary *row = [TGFlattenMessage(@{@"@type" : @"message", @"id" : @(mid),
+				@"chat_id" : @(kDevChatId), @"date" : @(baseTime + 299),
+				@"sender_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(senderPeer)},
+				@"content" : content}) mutableCopy];
+		row[@"chatId"] = @(kDevChatId);
+		return row;
+	};
+	NSDictionary *(^plain)(NSString *) = ^NSDictionary *(NSString *text){
+		return @{@"@type" : @"richTextPlain", @"text" : text};
+	};
+	[list addObject:raw(45, @{@"@type" : @"messageRichMessage", @"message" : @{@"is_full" : @NO, @"blocks" : @[
+		@{@"@type" : @"pageBlockSectionHeading", @"text" : plain(@"Release notes"), @"size" : @1},
+		@{@"@type" : @"pageBlockParagraph", @"text" : @{@"@type" : @"richTexts", @"texts" : @[
+			plain(@"Energy is "), @{@"@type" : @"richTextMathematicalExpression", @"expression" : @"E=mc^2"},
+			plain(@", see "), @{@"@type" : @"richTextUrl", @"text" : plain(@"the site"), @"url" : @"https://telegram.org"}]}},
+		@{@"@type" : @"pageBlockMathematicalExpression", @"expression" : @"a^2 + b^2 = c^2"},
+		@{@"@type" : @"pageBlockTable", @"caption" : plain(@""), @"cells" : @[
+			@[@{@"text" : plain(@"Device"), @"is_header" : @YES}, @{@"text" : plain(@"Tier"), @"is_header" : @YES}],
+			@[@{@"text" : plain(@"iPod 4")}, @{@"text" : plain(@"Vintage")}]]},
+		@{@"@type" : @"pageBlockBlockQuote", @"credit" : plain(@"Official"), @"blocks" : @[
+			@{@"@type" : @"pageBlockParagraph", @"text" : plain(@"Quoted words")}]},
+		@{@"@type" : @"pageBlockButtonRow", @"buttons" : @[@{@"text" : plain(@"Open site"),
+			@"type" : @{@"@type" : @"inlineKeyboardButtonTypeUrl", @"url" : @"https://telegram.org"},
+			@"style" : @{@"@type" : @"buttonStylePrimary"}}]}]}})];
+	[list addObject:raw(46, @{@"@type" : @"messageWidget", @"html" : @"<h1>Widget</h1><p>Hello from a bot.</p>",
+		@"caption" : @{@"text" : @"Weather"}})];
+	[list addObject:raw(47, @{@"@type" : @"messagePoll", @"poll" : @{@"id" : @"1",
+		@"question" : @{@"text" : @"Where do we meet?"}, @"type" : @{@"@type" : @"pollTypeRegular"},
+		@"total_voter_count" : @0, @"options" : @[
+			@{@"text" : @{@"text" : @"The park"}, @"media" : @{@"@type" : @"pollMediaLocation", @"location" : @{}}},
+			@{@"text" : @{@"text" : @"Read the plan", @"entities" : @[@{@"offset" : @9, @"length" : @4,
+					@"type" : @{@"@type" : @"textEntityTypeTextUrl", @"url" : @"https://t.me"}}]}},
+			@{@"text" : @{@"text" : @"The menu"}, @"media" : @{@"@type" : @"pollMediaDocument", @"document" : @{}}}]}})];
+	[list addObject:raw(48, @{@"@type" : @"messageStakeDice", @"value" : @5, @"stake_gram_amount" : @1000000000LL,
+		@"prize_gram_amount" : @2000000000LL, @"final_state" : @{@"@type" : @"diceStickersRegular", @"sticker" : @{}}})];
+	[list addObject:raw(50, @{@"@type" : @"messageTonConnectRequest", @"session_id" : @1,
+		@"state" : @{@"@type" : @"tonConnectRequestStatePending", @"expiration_date" : @0},
+		@"dapp_name" : @"Fragment"})];
+	// 24-26 and 51-56: game, invoice and stories through the real flatten,
+	// and official's centred service cards.
+	[list addObject:raw(24, @{@"@type" : @"messageGame", @"game" : @{@"id" : @1, @"short_name" : @"corsairs",
+		@"title" : @"Corsairs", @"description" : @"An HTML5 sea battle", @"text" : @{@"text" : @""}}})];
+	[list addObject:raw(25, @{@"@type" : @"messageInvoice", @"currency" : @"USD", @"total_amount" : @2999,
+		@"is_test" : @YES, @"product_info" : @{@"title" : @"Telegram Premium (1 Year)",
+			@"description" : @{@"text" : @"Faster downloads and more"}}})];
+	[list addObject:raw(26, @{@"@type" : @"messageStory", @"story_poster_chat_id" : @(senderPeer),
+		@"story_id" : @1, @"via_mention" : @NO})];
+	[list addObject:raw(51, @{@"@type" : @"messageStory", @"story_poster_chat_id" : @(senderPeer),
+		@"story_id" : @2, @"via_mention" : @YES})];
+	[list addObject:raw(52, @{@"@type" : @"messageChatSetBackground", @"old_background_message_id" : @0,
+		@"only_for_self" : @NO, @"background" : @{@"background" : @{@"type" : @{@"fill" : @{@"color" : @(0x6fa3d8)}}}}})];
+	[list addObject:raw(53, @{@"@type" : @"messageSuggestBirthdate", @"birthdate" : @{@"day" : @5, @"month" : @3,
+		@"year" : @1990}})];
+	[list addObject:raw(54, @{@"@type" : @"messageCall", @"is_video" : @NO, @"duration" : @185,
+		@"discard_reason" : @{@"@type" : @"callDiscardReasonHungUp"}})];
+	[list addObject:raw(49, @{@"@type" : @"messageSuggestProfilePhoto", @"photo" : @{@"sizes" : @[
+		@{@"photo" : @{@"id" : @(999999)}}]}})];
 
 	// 30. Final interactive text
 	[list addObject:@{

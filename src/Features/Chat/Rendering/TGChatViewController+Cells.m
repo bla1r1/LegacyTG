@@ -544,6 +544,16 @@ static char kTGReactionChipsShownKey;
 				key.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
 				[key setTitle:b[@"text"] forState:UIControlStateNormal];
 				[key setTitleColor:fgColour forState:UIControlStateNormal];
+				// The custom emoji before the title, as official draws it; a
+				// picture still loading leaves the title alone until the row redraws.
+				id icon = [b[@"iconEmojiId"] longLongValue]
+						? [[TGCustomEmojiStore shared] imageForId:[b[@"iconEmojiId"] longLongValue]
+															 side:key.titleLabel.font.pointSize]
+						: nil;
+				if ([icon isKindOfClass:UIImage.class]) {
+					[key setImage:icon forState:UIControlStateNormal];
+					key.titleEdgeInsets = UIEdgeInsetsMake(TGMetricZero, TGMetricPadSmall, TGMetricZero, TGMetricZero);
+				}
 				[key addTarget:self action:@selector(botButtonTapped:)
 			  forControlEvents:UIControlEventTouchUpInside];
 				[keys addSubview:key];
@@ -552,6 +562,32 @@ static char kTGReactionChipsShownKey;
 		keys.hidden = NO;
 	} else {
 		keys.hidden = YES;
+	}
+
+	// A stake dice's outcome stands under it on a service plate. iOS 6
+	// draws a label's own fill square, so the plate is a view of its own.
+	UIView *outcome = [cell.contentView viewWithTag:TGBubbleOutcomeTag];
+	if (layout.outcomeText.length) {
+		UILabel *outcomeText = outcome.subviews.firstObject;
+		if (!outcome) {
+			outcome = [[UIView alloc] initWithFrame:CGRectZero];
+			outcome.tag = TGBubbleOutcomeTag;
+			outcomeText = [[UILabel alloc] initWithFrame:CGRectZero];
+			outcomeText.font = TGFontMeta();
+			outcomeText.textAlignment = NSTextAlignmentCenter;
+			outcomeText.backgroundColor = [UIColor clearColor];
+			[outcome addSubview:outcomeText];
+			[cell.contentView addSubview:outcome];
+		}
+		outcome.backgroundColor = [theme serviceBubbleColour];
+		outcome.layer.cornerRadius = [theme bubbleCornerRadius];
+		outcome.frame = layout.outcomeFrame;
+		outcomeText.textColor = [theme serviceTextColour];
+		outcomeText.frame = outcome.bounds;
+		outcomeText.text = layout.outcomeText;
+		outcome.hidden = NO;
+	} else {
+		outcome.hidden = YES;
 	}
 
 	// 9. Time & delivery ticks. Eye, text and ticks sit where
@@ -1117,7 +1153,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	TGTheme *theme = [TGTheme shared];
 	UIColor *fill = cell.bubble.backgroundColor;
 	BOOL plain = !fill || CGColorGetAlpha(fill.CGColor) < TGAlphaEpsilon;
-	if (plain || layout.isService || layout.isSticker || layout.isRound) {
+	if (plain || layout.isService || layout.isSticker || layout.isRound || layout.isPlateCard) {
 		[cell settleHiddenViews];
 		return;
 	}

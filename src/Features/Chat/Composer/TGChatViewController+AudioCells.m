@@ -4,6 +4,7 @@
 //
 #import "TGChatViewControllerInternal.h"
 #import "TGMusicPlayer.h"
+#import "TGMessageMetrics.h"
 #import "TGStyle.h"
 #import "TGUIFormat.h"
 
@@ -44,7 +45,7 @@
 		cell.subtitle.hidden = NO;
 		cell.subtitle.font = TGFontMeta();
 		cell.subtitle.textColor = [callTheme bubbleSecondaryColour:mine];
-		cell.subtitle.text = layout.stamp;
+		cell.subtitle.text = TGCallStatusLine(layout.stamp, [m[@"duration"] integerValue]);
 
 		cell.contactCallButton.hidden = NO;
 		cell.contactCallButton.frame =

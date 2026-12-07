@@ -4,6 +4,7 @@
 #import "TGTestRunner.h"
 #import "TGMessageMetrics.h"
 #import "TGMessageFlatten.h"
+#import "TGMessageRowLayout.h"
 
 @interface TGMessageMetricsTests : XCTestCase @end
 
@@ -138,6 +139,14 @@
 	XCTAssertEqualObjects(TGMessageServiceLine(@{ @"text": @"Group created" }, @"Ann", nil),
 			@"Group created");
 	XCTAssertEqualObjects(TGMessageServiceLine(@{ @"text": @"Today" }, nil, nil), @"Today");
+	// Seen on the iPod: "Pavel Durov Pavel Durov suggested a new profile photo".
+	XCTAssertEqualObjects(TGMessageServiceLine(@{ @"text": @"Ann suggested a new profile photo" }, @"Ann", nil),
+			@"Ann suggested a new profile photo");
+	XCTAssertEqualObjects(TGMessageServiceLine(@{ @"text": @"Wallet request from Fragment",
+			@"kind": @"messageTonConnectRequest" }, @"Ann", nil), @"Wallet request from Fragment");
+	XCTAssertTrue(TGMessageRowWantsCard(@{ @"service": @YES, @"kind": @"messageSuggestProfilePhoto",
+			@"suggestedPhotoFileId": @42 }));
+	XCTAssertFalse(TGMessageRowWantsCard(@{ @"service": @YES, @"kind": @"messageSuggestProfilePhoto" }));
 }
 
 - (void)testService_PinQuotesTheLoadedMessage {
@@ -214,21 +223,26 @@
 	XCTAssertTrue([stamp hasPrefix:@"\u23F1 "]);
 }
 
+static NSDictionary *TGRT(NSString *text) {
+	return @{@"@type": @"richTextPlain", @"text": text};
+}
+
+/// TDLib's shape: messageRichMessage{message: richMessage{blocks, is_full}}.
+/// The old flatten read content.blocks and table "rows", so every real rich
+/// message drew as "Rich message".
 - (void)testRichMessageFlatten_ExtractsFormattingTableAndButtons {
 	NSDictionary *content = @{
 		@"@type": @"messageRichMessage",
-		@"blocks": @[
-			@{@"@type": @"pageBlockHeader", @"text": @{@"@type": @"richTextPlain", @"text": @"Title"}},
-			@{@"@type": @"pageBlockTable", @"rows": @[
-				@[@{@"text": @{@"@type": @"richTextPlain", @"text": @"A"}, @"is_header": @YES},
-				  @{@"text": @{@"@type": @"richTextPlain", @"text": @"B"}, @"is_header": @YES}],
-				@[@{@"text": @{@"@type": @"richTextPlain", @"text": @"1"}},
-				  @{@"text": @{@"@type": @"richTextPlain", @"text": @"2"}}],
+		@"message": @{@"@type": @"richMessage", @"is_full": @NO, @"blocks": @[
+			@{@"@type": @"pageBlockHeader", @"header": TGRT(@"Title")},
+			@{@"@type": @"pageBlockTable", @"caption": TGRT(@""), @"cells": @[
+				@[@{@"text": TGRT(@"A"), @"is_header": @YES}, @{@"text": TGRT(@"B"), @"is_header": @YES}],
+				@[@{@"text": TGRT(@"1")}, @{@"text": TGRT(@"2")}],
 			]},
-			@{@"@type": @"pageBlockRelatedArticles", @"articles": @[
+			@{@"@type": @"pageBlockRelatedArticles", @"header": TGRT(@""), @"articles": @[
 				@{@"title": @"Read More", @"url": @"https://telegram.org"}
 			]},
-		],
+		]},
 	};
 	NSDictionary *out = TGRichMessageFlatten(content);
 	NSString *text = out[@"text"];
@@ -237,6 +251,94 @@
 	XCTAssertTrue([text rangeOfString:@"1 | 2"].location != NSNotFound);
 	XCTAssertTrue([out[@"entities"] count] >= 2);
 	XCTAssertEqual([out[@"inlineRows"] count], (NSUInteger)1);
+	XCTAssertEqual([out[@"blocks"] count], (NSUInteger)3);
+	XCTAssertEqualObjects(out[@"isFull"], @NO);
+}
+
+- (void)testRichMessageFlatten_FormulaQuoteDocumentButtonRowAndMentions {
+	NSDictionary *content = @{@"@type": @"messageRichMessage", @"message": @{@"blocks": @[
+		@{@"@type": @"pageBlockMathematicalExpression", @"expression": @"e=mc^2"},
+		@{@"@type": @"pageBlockBlockQuote", @"credit": TGRT(@"Ann"), @"blocks": @[
+			@{@"@type": @"pageBlockParagraph", @"text": TGRT(@"quoted")}]},
+		@{@"@type": @"pageBlockDocument", @"document": @{@"file_name": @"spec.pdf"}, @"caption": @{@"text": TGRT(@"")}},
+		@{@"@type": @"pageBlockButtonRow", @"buttons": @[
+			@{@"text": TGRT(@"Open"), @"type": @{@"@type": @"inlineKeyboardButtonTypeUrl", @"url": @"https://t.me"},
+			  @"style": @{@"@type": @"buttonStylePrimary"}}]},
+		@{@"@type": @"pageBlockParagraph", @"text": @{@"@type": @"richTexts", @"texts": @[
+			@{@"@type": @"richTextMention", @"text": TGRT(@"@ann"), @"username": @"ann"},
+			TGRT(@" "),
+			@{@"@type": @"richTextMathematicalExpression", @"expression": @"x^2"}]}},
+	]}};
+	NSDictionary *out = TGRichMessageFlatten(content);
+	NSString *text = out[@"text"];
+	XCTAssertTrue([text hasPrefix:@"e=mc^2\nquoted\n— Ann\nspec.pdf"], @"%@", text);
+	XCTAssertTrue([text hasSuffix:@"@ann x^2"], @"%@", text);
+	NSMutableSet *types = [NSMutableSet set];
+	for (NSDictionary *e in out[@"entities"])
+		[types addObject:e[@"type"][@"@type"]];
+	for (NSString *type in @[@"textEntityTypeCode", @"textEntityTypeBlockQuote", @"textEntityTypeUnderline",
+							 @"textEntityTypeMention"])
+		XCTAssertTrue([types containsObject:type], @"%@", type);
+	XCTAssertFalse([types containsObject:@"textEntityTypeMentionName"]);
+	NSDictionary *button = out[@"inlineRows"][0][0];
+	XCTAssertEqualObjects(button[@"text"], @"Open");
+	XCTAssertEqualObjects(button[@"kind"], @"url");
+	XCTAssertEqualObjects(button[@"style"], @"buttonStylePrimary");
+	XCTAssertEqualObjects(out[@"isFull"], @YES);
+}
+
+- (void)testSummarizedRow_PutsOfficialHeaderOverTheSummary {
+	NSDictionary *row = @{@"id": @5, @"text": @"long original", @"entities": @[]};
+	NSDictionary *out = TGSummarizedRow(row, @"short");
+	XCTAssertEqualObjects(out[@"text"], @"AI Summary\nTap to see original text\nshort");
+	XCTAssertEqualObjects(out[@"isSummary"], @YES);
+	XCTAssertEqualObjects(out[@"entities"][0][@"type"][@"@type"], @"textEntityTypeBold");
+	XCTAssertEqual(TGSummarizedRow(row, @""), row);
+}
+
+- (void)testRichShownRow_PartEndsInShowMoreAndFullPageReplacesIt {
+	NSDictionary *part = @{@"id": @6, @"kind": @"messageRichMessage", @"text": @"Intro",
+						   @"entities": @[], @"richFull": @NO};
+	NSDictionary *shown = TGRichShownRow(part, nil);
+	XCTAssertEqualObjects(shown[@"text"], @"Intro\nShow more");
+	XCTAssertEqualObjects(shown[@"richShowMore"], @YES);
+	XCTAssertEqualObjects(shown[@"entities"][0][@"offset"], @6);
+
+	NSDictionary *page = @{@"blocks": @[@{@"@type": @"pageBlockParagraph",
+		@"text": @{@"@type": @"richTextPlain", @"text": @"Intro and the rest"}}], @"is_full": @YES};
+	NSDictionary *full = TGRichShownRow(part, page);
+	XCTAssertEqualObjects(full[@"text"], @"Intro and the rest");
+	XCTAssertEqualObjects(full[@"richFull"], @YES);
+	XCTAssertNil(full[@"richShowMore"]);
+
+	NSDictionary *whole = @{@"kind": @"messageRichMessage", @"text": @"All", @"richFull": @YES};
+	XCTAssertEqual(TGRichShownRow(whole, nil), whole);
+	NSDictionary *plain = @{@"kind": @"messageText", @"text": @"x"};
+	XCTAssertEqual(TGRichShownRow(plain, nil), plain);
+}
+
+- (void)testCallStatusLine_TimeThenLength {
+	XCTAssertEqualObjects(TGCallStatusLine(@"12:05", 0), @"12:05");
+	XCTAssertEqualObjects(TGCallStatusLine(@"12:05", 45), @"12:05, 45 seconds");
+	XCTAssertEqualObjects(TGCallStatusLine(@"12:05", 60), @"12:05, 1 minute");
+	XCTAssertEqualObjects(TGCallStatusLine(@"12:05", 7300), @"12:05, 2 hours");
+}
+
+- (void)testContactButtons_AsOfficial {
+	XCTAssertEqualObjects(TGContactButtonTitles(YES, YES), (@[@"MESSAGE", @"ADD"]));
+	XCTAssertEqualObjects(TGContactButtonTitles(YES, NO), (@[@"MESSAGE"]));
+	XCTAssertEqualObjects(TGContactButtonTitles(NO, YES), (@[@"ADD CONTACT"]));
+	XCTAssertEqualObjects(TGContactButtonTitles(NO, NO), (@[@"VIEW CONTACT"]));
+}
+
+- (void)testStakeOutcome_WonOrLostAndStakeInStamp {
+	NSDictionary *won = @{@"stakeGrams": @1000000000LL, @"prizeGrams": @2000000000LL, @"outgoing": @YES};
+	XCTAssertEqualObjects(TGStakeOutcomeLine(won, @"Me"), @"You won 2 TON");
+	NSDictionary *lost = @{@"stakeGrams": @1000000000LL, @"prizeGrams": @0};
+	XCTAssertEqualObjects(TGStakeOutcomeLine(lost, @"Bob"), @"Bob lost 1 TON");
+	XCTAssertNil(TGStakeOutcomeLine(@{@"stakeGrams": @0}, @"Bob"));
+	NSString *stamp = TGMessageStampText(@{@"date": @0, @"stakeGrams": @1000000000LL});
+	XCTAssertTrue([stamp hasPrefix:@"1 TON "]);
 }
 
 @end

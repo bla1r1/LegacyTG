@@ -21,7 +21,9 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	NSTimer *_inject;
 	UIView *_bottomBar;
 	UIButton *_mainButton, *_secondaryButton;
-	BOOL _backShown, _settingsShown, _asksBeforeClosing, _loaded, _closed;
+	BOOL _backShown, _settingsShown, _asksBeforeClosing, _loaded, _closed, _fullscreen;
+	/// Official's full screen keeps Close and More as pills over the page.
+	UIButton *_floatClose, *_floatMore;
 	CGSize _toldSize;
 }
 
@@ -73,6 +75,8 @@ static const NSTimeInterval kRevealAfter = 10.0;
 
 /// Once: the timer holds this controller, and Telegram is told the app closed.
 - (void)finish {
+	if (_fullscreen)
+		[[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
 	[_inject invalidate];
 	_inject = nil;
 	_closed = YES;
@@ -118,10 +122,70 @@ static const NSTimeInterval kRevealAfter = 10.0;
 		x += width + TGMetricPad;
 	}
 	_web.frame = CGRectMake(TGMetricZero, TGMetricZero, size.width, size.height - barH);
+	if (_floatClose){
+		[_floatClose sizeToFit];
+		[_floatMore sizeToFit];
+		CGFloat w = _floatClose.frame.size.width + TGDoubled(TGMetricPad);
+		_floatClose.frame = CGRectMake(TGMetricPad, TGMetricPad, w, TGMetricButtonSmallH);
+		w = _floatMore.frame.size.width + TGDoubled(TGMetricPad);
+		_floatMore.frame = CGRectMake(size.width - TGMetricPad - w, TGMetricPad, w, TGMetricButtonSmallH);
+	}
 	if (!CGSizeEqualToSize(_toldSize, _web.frame.size)){
 		_toldSize = _web.frame.size;
 		[self sendViewport];
 	}
+}
+
+#pragma mark - full screen
+
+- (BOOL)prefersStatusBarHidden {
+	return _fullscreen;
+}
+
+- (UIButton *)addFloatingButton:(NSString *)title action:(SEL)action {
+	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+	button.titleLabel.font = TGFontRowStrong();
+	[button setTitle:title forState:UIControlStateNormal];
+	[button setTitleColor:[[TGTheme shared] accentColour] forState:UIControlStateNormal];
+	button.backgroundColor = [[TGTheme shared] listBackgroundColour];
+	button.layer.cornerRadius = TGMetricCornerControl;
+	button.hidden = YES;
+	[button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+	[self.view addSubview:button];
+	return button;
+}
+
+- (void)floatCloseTapped {
+	if (_backShown) [self backTapped]; else [self closeTapped];
+}
+
+- (void)setFullscreen:(BOOL)on {
+	if (_fullscreen == on){
+		[self send:@"fullscreen_failed" data:@{@"error" : on ? @"ALREADY_FULLSCREEN" : @"UNSUPPORTED"}];
+		return;
+	}
+	_fullscreen = on;
+	if (!_floatClose){
+		_floatClose = [self addFloatingButton:TGLocalized(@"Close") action:@selector(floatCloseTapped)];
+		_floatMore = [self addFloatingButton:@"\u22EF" action:@selector(showMore)];
+	}
+	[_floatClose setTitle:TGLocalized(_backShown ? @"Back" : @"Close") forState:UIControlStateNormal];
+	_floatClose.hidden = _floatMore.hidden = !on;
+	[self.navigationController setNavigationBarHidden:on animated:YES];
+	if ([self respondsToSelector:@selector(setNeedsStatusBarAppearanceUpdate)])
+		[self setNeedsStatusBarAppearanceUpdate];
+	[[UIApplication sharedApplication] setStatusBarHidden:on withAnimation:UIStatusBarAnimationFade];
+	[self.view bringSubviewToFront:_floatClose];
+	[self.view bringSubviewToFront:_floatMore];
+	[self.view setNeedsLayout];
+	[self send:@"fullscreen_changed" data:@{@"is_fullscreen" : @(on)}];
+	[self send:@"content_safe_area_changed" data:[self contentSafeArea]];
+}
+
+/// In full screen the page keeps its own content below the pills.
+- (NSDictionary *)contentSafeArea {
+	CGFloat top = _fullscreen ? TGMetricButtonSmallH + TGDoubled(TGMetricPad) : TGMetricZero;
+	return @{@"top" : @(top), @"bottom" : @0, @"left" : @0, @"right" : @0};
 }
 
 - (void)refreshLeftButton {
@@ -247,10 +311,13 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	} else if ([name isEqualToString:@"web_app_request_viewport"]){
 		_loaded = YES;
 		[self sendViewport];
-	} else if ([name isEqualToString:@"web_app_request_safe_area"] ||
-			   [name isEqualToString:@"web_app_request_content_safe_area"]){
-		[self send:[name isEqualToString:@"web_app_request_safe_area"] ? @"safe_area_changed" : @"content_safe_area_changed"
-			  data:@{@"top" : @0, @"bottom" : @0, @"left" : @0, @"right" : @0}];
+	} else if ([name isEqualToString:@"web_app_request_fullscreen"] ||
+			   [name isEqualToString:@"web_app_exit_fullscreen"]){
+		[self setFullscreen:[name isEqualToString:@"web_app_request_fullscreen"]];
+	} else if ([name isEqualToString:@"web_app_request_safe_area"]){
+		[self send:@"safe_area_changed" data:@{@"top" : @0, @"bottom" : @0, @"left" : @0, @"right" : @0}];
+	} else if ([name isEqualToString:@"web_app_request_content_safe_area"]){
+		[self send:@"content_safe_area_changed" data:[self contentSafeArea]];
 	} else if ([name isEqualToString:@"web_app_request_theme"]){
 		NSDictionary *params = TGWebAppThemeParams(_url);
 		if (params)

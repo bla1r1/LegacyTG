@@ -1015,6 +1015,17 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	XCTAssertEqualObjects(effect[@"emoji"], @"🔥");
 	XCTAssertTrue([effect[@"premium"] boolValue]);
 
+	[[TGMessageStore shared] messageEffectWithId:124 completion:^(NSDictionary *found){ effect = found; }];
+	answerM(c, plain(@{@"@type" : @"messageEffect", @"id" : @(124), @"emoji" : @"🎉",
+						@"type" : @{@"@type" : @"messageEffectTypeEmojiReaction",
+									@"effect_animation" : @{@"sticker" : @{@"id" : @(777)}}}}));
+	XCTAssertEqualObjects(effect[@"animationFileId"], @(777));
+	[[TGMessageStore shared] messageEffectWithId:125 completion:^(NSDictionary *found){ effect = found; }];
+	answerM(c, plain(@{@"@type" : @"messageEffect", @"id" : @(125), @"emoji" : @"❤",
+						@"type" : @{@"@type" : @"messageEffectTypePremiumSticker",
+									@"sticker" : @{@"full_type" : @{@"premium_animation" : @{@"id" : @(888)}}}}}));
+	XCTAssertEqualObjects(effect[@"animationFileId"], @(888));
+
 	[[TGMessageStore shared] messageEffectWithId:123 completion:^(NSDictionary *found){ effect = found; }];
 	answerM(c, @{@"@type" : @"error", @"code" : @(404),
 				 @"message" : @"Not Found"});
@@ -1355,6 +1366,21 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	XCTAssertEqualObjects(entities[0][@"offset"], @(6));
 	XCTAssertEqualObjects(entities[0][@"length"], @(2));
 	XCTAssertEqualObjects(entities[0][@"type"][@"custom_emoji_id"], @(9999LL));
+}
+
+/// "Add an animated effect": the picked id goes as messageSendOptions.effect_id
+/// with every other option field present, silence kept.
+- (void)testSendFormattedText_EffectIdBecomesSendOption {
+	TGClient *c = M();
+	NSDictionary *formatted = @{@"@type" : @"formattedText", @"text" : @"boom", @"entities" : @[]};
+	[c sendFormattedText:formatted toChat:5 thread:0 replyTo:0 schedulingState:nil
+				 options:@{@"effectId" : @(5104841245755180586LL), @"disable_notification" : @YES}
+			  completion:nil];
+	NSDictionary *options = lastM(c, @"sendMessage")[@"options"];
+	XCTAssertEqualObjects(options[@"@type"], @"messageSendOptions");
+	XCTAssertEqualObjects(options[@"effect_id"], @(5104841245755180586LL));
+	XCTAssertEqualObjects(options[@"disable_notification"], @YES);
+	XCTAssertNotNil(options[@"scheduling_state"]);
 }
 
 - (void)testSendFormattedText_ReplyToPresentWhenNonZero {

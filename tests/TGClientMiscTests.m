@@ -165,6 +165,44 @@ static void answerMisc(TGClient *c, NSString *type, NSDictionary *answer) {
 	XCTAssertEqualObjects(sent[@"id"], @(9001));
 }
 
+- (void)testPaymentForm_StarsInvoiceOfMessageAndPayWithoutCredentials {
+	TGClient *c = MiscClient();
+	__block NSDictionary *form = nil;
+	[[TGSettingsStore shared] paymentFormForInvoice:TGMessageInvoice(55, -100777)
+			completion:^(NSDictionary *f, NSString *error){ form = f; }];
+	NSDictionary *request = lastMisc(c, @"getPaymentForm");
+	XCTAssertEqualObjects(request[@"input_invoice"][@"@type"], @"inputInvoiceMessage");
+	XCTAssertEqualObjects(request[@"input_invoice"][@"chat_id"], @(-100777));
+	XCTAssertEqualObjects(request[@"input_invoice"][@"message_id"], @(55));
+	answerMisc(c, @"getPaymentForm", @{@"@type" : @"paymentForm", @"id" : @"8800",
+		@"type" : @{@"@type" : @"paymentFormTypeStars", @"star_count" : @(25)},
+		@"seller_bot_user_id" : @(42), @"product_info" : @{@"title" : @"Pack"}});
+	XCTAssertEqualObjects(form[@"formId"], @"8800");
+	XCTAssertEqualObjects(form[@"starCount"], @(25));
+	XCTAssertEqualObjects(form[@"title"], @"Pack");
+
+	__block BOOL paid = NO;
+	[[TGSettingsStore shared] payStarsForm:form[@"formId"] invoice:TGMessageInvoice(55, -100777)
+			completion:^(BOOL ok, NSString *error){ paid = ok; }];
+	NSDictionary *pay = lastMisc(c, @"sendPaymentForm");
+	XCTAssertEqualObjects(pay[@"payment_form_id"], @"8800");
+	XCTAssertEqualObjects(pay[@"credentials"], [NSNull null]);
+	XCTAssertEqualObjects(pay[@"input_invoice"][@"message_id"], @(55));
+	answerMisc(c, @"sendPaymentForm", @{@"@type" : @"paymentResult", @"success" : @YES});
+	XCTAssertTrue(paid);
+}
+
+- (void)testPaymentForm_CardFormReportsNoStarPrice {
+	TGClient *c = MiscClient();
+	__block NSDictionary *form = nil;
+	[[TGSettingsStore shared] paymentFormForInvoice:TGNamedInvoice(@"abc")
+			completion:^(NSDictionary *f, NSString *error){ form = f; }];
+	answerMisc(c, @"getPaymentForm", @{@"@type" : @"paymentForm", @"id" : @"1",
+		@"type" : @{@"@type" : @"paymentFormTypeRegular"}});
+	XCTAssertEqualObjects(lastMisc(c, @"getPaymentForm")[@"input_invoice"][@"name"], @"abc");
+	XCTAssertEqualObjects(form[@"starCount"], @(0));
+}
+
 - (void)testAddOffer_NoPriceSendsNothing {
 	TGClient *c = MiscClient();
 	__block NSString *failure = nil;
