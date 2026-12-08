@@ -9,6 +9,7 @@
 #import "TGWebTLSClient.h"
 #import "TGWebTLSProtocol.h"
 #import "TGWebCompat.h"
+#import "TGCapabilities.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -861,6 +862,10 @@ static void TGTestServerStop(tg_test_server_t *srv) {
 	const char *primer =
 		":root{--bw:max(1px, 0.0625rem);--bm:#d1d9e0b3;--sh:#0008;}"
 		".box{border:var(--bw) solid var(--bm);color:light-dark(#111,#eee);box-shadow:0 1px var(--sh);}"
+		".btn{display:inline-grid;place-items:center;place-content:center;inset:auto 0 0;flex:1;}"
+		"@media (width<=calc(48rem - .02px)){.narrow{display:none;}}"
+		"@media (min-width:63.25rem){.wide{display:none;}}"
+		"@container nav (width<34rem){.ic{display:none;}}"
 		".sr-only{position:absolute;clip-path:rect(0 0 0 0);}";
 	size_t plen = 0;
 	char *pout = tg_web_rewrite_css(primer, strlen(primer), &plen);
@@ -869,6 +874,12 @@ static void TGTestServerStop(tg_test_server_t *srv) {
 	XCTAssertTrue([ps rangeOfString:@"border:1px solid rgba(209,217,224,0.702);"].location != NSNotFound);
 	XCTAssertTrue([ps rangeOfString:@"color:#111;"].location != NSNotFound);
 	XCTAssertTrue([ps rangeOfString:@"rgba(0,0,0,0.533)"].location != NSNotFound);
+	XCTAssertTrue([ps rangeOfString:@"-webkit-box-pack:center;"].location != NSNotFound);
+	XCTAssertTrue([ps rangeOfString:@"top:auto;right:0;bottom:0;left:0;"].location != NSNotFound);
+	XCTAssertTrue([ps rangeOfString:@"-webkit-box-flex:1;"].location != NSNotFound);
+	XCTAssertTrue([ps rangeOfString:@"@media (max-width:767.98px)"].location != NSNotFound);
+	XCTAssertTrue([ps rangeOfString:@"@media (min-width:1012px)"].location != NSNotFound);
+	XCTAssertTrue([ps rangeOfString:@"@media (max-width:544px)"].location != NSNotFound);
 	XCTAssertTrue([ps rangeOfString:@"clip:rect(0,0,0,0);"].location != NSNotFound);
 }
 
@@ -1203,6 +1214,17 @@ static NSString *TGTestRunInJSC(NSString *jsCode) {
 	XCTAssertEqualObjects(content, @"COOKIE_OK");
 	[[NSFileManager defaultManager] removeItemAtPath:dest error:nil];
 	TGTestServerStop(srv);
+}
+
+- (void)testWebPortImagePathDetection {
+	XCTAssertTrue([TGCapabilities isWebPortImagePath:"/Library/MobileSubstrate/DynamicLibraries/WebPort.dylib"]);
+	XCTAssertTrue([TGCapabilities isWebPortImagePath:"/Library/MobileSubstrate/DynamicLibraries/lululab_wk.dylib"]);
+	XCTAssertTrue([TGCapabilities isWebPortImagePath:"/usr/lib/lululab/WebKitPort.dylib"]);
+	XCTAssertFalse([TGCapabilities isWebPortImagePath:"/Library/MobileSubstrate/DynamicLibraries/lululab_stbridge.dylib"]);
+	XCTAssertFalse([TGCapabilities isWebPortImagePath:"/System/Library/Frameworks/WebKit.framework/WebKit"]);
+	XCTAssertFalse([TGCapabilities isWebPortImagePath:NULL]);
+	XCTAssertFalse([TGCapabilities hasWebPortLoaded]);
+	XCTAssertTrue([TGCapabilities effectiveWebKitVersionX100] >= 600);
 }
 
 @end

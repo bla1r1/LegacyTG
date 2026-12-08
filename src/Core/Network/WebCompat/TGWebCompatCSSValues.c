@@ -685,6 +685,12 @@ static void expand_value(const char *val, size_t vlen, const tg_css_vars_t *vt,
 						sb_puts(out, tg_web_compat_is_dark_mode() ? "#30363d" : "#d1d9e0");
 					} else if (slice_has_ci(val + ns, ne - ns, "borderWidth")){
 						sb_puts(out, "1px");
+					} else if (slice_has_ci(val + ns, ne - ns, "fgColor-default") ||
+					           slice_has_ci(val + ns, ne - ns, "color-fg-default")){
+						sb_puts(out, tg_web_compat_is_dark_mode() ? "#f0f6fc" : "#1f2328");
+					} else if (slice_has_ci(val + ns, ne - ns, "fgColor-muted") ||
+					           slice_has_ci(val + ns, ne - ns, "color-fg-muted")){
+						sb_puts(out, tg_web_compat_is_dark_mode() ? "#9198a1" : "#59636e");
 					}
 				}
 				i = close + 1;
@@ -941,6 +947,78 @@ int tg_css_eval_supports(const char *cond, size_t len) {
 	return eval_supports_expr(cond, len, 0);
 }
 
+static double parse_media_px_term(const char **pp, const char *end, int *ok) {
+	const char *p = *pp;
+	while (p < end && isspace((unsigned char)*p)) p++;
+	char *e = NULL;
+	char buf[48];
+	size_t n = (size_t)(end - p);
+	if (n >= sizeof(buf)) n = sizeof(buf) - 1;
+	memcpy(buf, p, n);
+	buf[n] = '\0';
+	double v = strtod(buf, &e);
+	if (e == buf){ *ok = 0; return 0.0; }
+	p += (size_t)(e - buf);
+	size_t rem = (size_t)(end - p);
+	if (rem >= 3 && tg_ci_prefix(p, rem, "rem")){ v *= 16.0; p += 3; }
+	else if (rem >= 2 && tg_ci_prefix(p, rem, "em")){ v *= 16.0; p += 2; }
+	else if (rem >= 2 && tg_ci_prefix(p, rem, "px")){ p += 2; }
+	else if (v != 0.0){ *ok = 0; return 0.0; }
+	*pp = p;
+	*ok = 1;
+	return v;
+}
+
+static void format_px_num(double total, tg_sb_t *out) {
+	char num[32];
+	double rounded = (double)(long long)(total + (total >= 0 ? 0.5 : -0.5));
+	if (fabs(total - rounded) < 0.005)
+		snprintf(num, sizeof(num), "%lldpx", (long long)rounded);
+	else
+		snprintf(num, sizeof(num), "%.2fpx", total);
+	sb_puts(out, num);
+}
+
+static void emit_media_length(const char *v, size_t vl, tg_sb_t *out) {
+	while (vl > 0 && isspace((unsigned char)*v)){ v++; vl--; }
+	while (vl > 0 && isspace((unsigned char)v[vl - 1])) vl--;
+	if (vl > 6 && tg_ci_prefix(v, vl, "calc(") && v[vl - 1] == ')'){
+		const char *p = v + 5;
+		const char *end = v + vl - 1;
+		int ok = 0;
+		double total = parse_media_px_term(&p, end, &ok);
+		if (ok){
+			while (p < end){
+				while (p < end && isspace((unsigned char)*p)) p++;
+				if (p >= end) break;
+				char op = *p++;
+				if (op != '+' && op != '-'){ ok = 0; break; }
+				int ok2 = 0;
+				double rhs = parse_media_px_term(&p, end, &ok2);
+				if (!ok2){ ok = 0; break; }
+				total = (op == '+') ? (total + rhs) : (total - rhs);
+			}
+			if (ok){
+				format_px_num(total, out);
+				return;
+			}
+		}
+	}
+	// iOS 6 WebKit mis-evaluates rem/em inside @media queries (treats 63.25rem as 63.25px);
+	// convert bare rem/em lengths to px using the standard 16px root font size.
+	if (vl >= 3 && (tg_ci_prefix(v + vl - 3, 3, "rem") || tg_ci_prefix(v + vl - 2, 2, "em"))){
+		const char *p = v;
+		const char *end = v + vl;
+		int ok = 0;
+		double px = parse_media_px_term(&p, end, &ok);
+		if (ok && p == end){
+			format_px_num(px, out);
+			return;
+		}
+	}
+	sb_put(out, v, vl);
+}
+
 void tg_css_emit_media_header(const char *hdr, size_t len, int dark, tg_sb_t *out) {
 	size_t pcs = len;
 	int has_dim = 0;
@@ -964,12 +1042,40 @@ void tg_css_emit_media_header(const char *hdr, size_t len, int dark, tg_sb_t *ou
 	}
 
 	size_t i = 0;
+	// Lower @container [name] (...) -> @media (...) for iOS 6-12 WebKit
+	if (tg_ci_prefix(hdr, len, "@container")){
+		size_t paren = 10;
+		while (paren < len && hdr[paren] != '(') paren++;
+		if (paren < len){
+			sb_puts(out, "@media ");
+			i = paren;
+		}
+	}
 	while (i < len){
 		if (hdr[i] == '('){
 			size_t j = i + 1;
 			while (j < len && isspace((unsigned char)hdr[j])) j++;
 			int is_w = tg_ci_prefix(hdr + j, len - j, "width");
 			int is_h = !is_w && tg_ci_prefix(hdr + j, len - j, "height");
+			int is_mm = !is_w && !is_h &&
+			            (tg_ci_prefix(hdr + j, len - j, "min-width") ||
+			             tg_ci_prefix(hdr + j, len - j, "max-width") ||
+			             tg_ci_prefix(hdr + j, len - j, "min-height") ||
+			             tg_ci_prefix(hdr + j, len - j, "max-height"));
+			if (is_mm){
+				size_t close = tg_find_matching_paren(hdr, len, i);
+				if (close < len){
+					const char *col = (const char *)memchr(hdr + j, ':', close - j);
+					if (col){
+						size_t cpos = (size_t)(col - hdr);
+						sb_put(out, hdr + i, cpos - i + 1);
+						emit_media_length(hdr + cpos + 1, close - (cpos + 1), out);
+						sb_putc(out, ')');
+						i = close + 1;
+						continue;
+					}
+				}
+			}
 			if (is_w || is_h){
 				size_t k = j + (is_w ? 5 : 6);
 				while (k < len && isspace((unsigned char)hdr[k])) k++;
@@ -989,7 +1095,7 @@ void tg_css_emit_media_header(const char *hdr, size_t len, int dark, tg_sb_t *ou
 						sb_putc(out, '(');
 						sb_puts(out, prefix);
 						sb_puts(out, is_w ? "width:" : "height:");
-						sb_put(out, hdr + vstart, vend - vstart);
+						emit_media_length(hdr + vstart, vend - vstart, out);
 						sb_putc(out, ')');
 						i = close + 1;
 						continue;
@@ -1168,7 +1274,7 @@ static void emit_declaration(const char *prop, size_t plen,
 			if (ios_ver >= 1003)
 				sb_puts(out, "display:inline-grid;");
 			else
-				sb_puts(out, "display:-webkit-inline-box;-webkit-box-align:center;display:-webkit-inline-flex;display:inline-flex;display:inline-grid;");
+				sb_puts(out, "display:-webkit-inline-box;-webkit-box-orient:horizontal;-webkit-box-align:center;-webkit-box-pack:center;display:-webkit-inline-flex;-webkit-align-items:center;-webkit-justify-content:center;display:inline-flex;align-items:center;justify-content:center;");
 			free(ev.data); return;
 		}
 	}
@@ -1221,6 +1327,12 @@ static void emit_declaration(const char *prop, size_t plen,
 		else if (tg_ci_prefix(v, vl, "flex-end") || tg_ci_eq(v, vl, "end")) sb_puts(out, "-webkit-box-align:end;");
 		else if (tg_ci_prefix(v, vl, "flex-start") || tg_ci_eq(v, vl, "start")) sb_puts(out, "-webkit-box-align:start;");
 		else if (tg_ci_prefix(v, vl, "stretch")) sb_puts(out, "-webkit-box-align:stretch;");
+	} else if (tg_ci_eq(prop, plen, "place-items")){
+		if (tg_ci_prefix(v, vl, "center"))
+			sb_puts(out, "-webkit-box-align:center;-webkit-box-pack:center;-webkit-align-items:center;align-items:center;justify-items:center;");
+	} else if (tg_ci_eq(prop, plen, "place-content")){
+		if (tg_ci_prefix(v, vl, "center"))
+			sb_puts(out, "-webkit-box-align:center;-webkit-box-pack:center;-webkit-align-content:center;align-content:center;-webkit-justify-content:center;justify-content:center;");
 	} else if (tg_ci_eq(prop, plen, "flex-wrap")){
 		if (tg_ci_prefix(v, vl, "wrap")){
 			sb_puts(out, "-webkit-box-orient:vertical;-webkit-flex-wrap:wrap;flex-wrap:wrap;");
@@ -1233,6 +1345,12 @@ static void emit_declaration(const char *prop, size_t plen,
 		}
 	} else if (tg_ci_eq(prop, plen, "flex-grow")){
 		sb_puts(out, "-webkit-box-flex:"); sb_put(out, v, vl); sb_putc(out, ';');
+	} else if (tg_ci_eq(prop, plen, "flex")){
+		if (vl > 0 && isdigit((unsigned char)v[0])){
+			size_t n = 0;
+			while (n < vl && (isdigit((unsigned char)v[n]) || v[n] == '.')) n++;
+			sb_puts(out, "-webkit-box-flex:"); sb_put(out, v, n); sb_putc(out, ';');
+		}
 	} else if (tg_ci_eq(prop, plen, "font-family")){
 		if (strstr(v, "ui-sans-serif") || strstr(v, "system-ui")){
 			sb_puts(out, "font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;");
@@ -1246,13 +1364,35 @@ static void emit_declaration(const char *prop, size_t plen,
 		sb_puts(out, "clip:rect(0,0,0,0);");
 	}
 
-	if (tg_ci_eq(prop, plen, "inset") && memchr(v, ' ', vl) == NULL){
-		sb_puts(out, "top:"); sb_put(out, v, vl);
-		sb_puts(out, ";right:"); sb_put(out, v, vl);
-		sb_puts(out, ";bottom:"); sb_put(out, v, vl);
-		sb_puts(out, ";left:"); sb_put(out, v, vl);
-		sb_putc(out, ';');
-		free(ev.data); return;
+	if (tg_ci_eq(prop, plen, "inset")){
+		// Expand 1/2/3/4-value inset shorthand -> top/right/bottom/left
+		const char *toks[4];
+		size_t tlens[4];
+		int nt = 0;
+		size_t ti = 0;
+		while (ti < vl && nt < 4){
+			while (ti < vl && isspace((unsigned char)v[ti])) ti++;
+			if (ti >= vl) break;
+			size_t ts = ti;
+			int pd = 0;
+			while (ti < vl && (pd > 0 || !isspace((unsigned char)v[ti]))){
+				if (v[ti] == '(') pd++;
+				else if (v[ti] == ')' && pd > 0) pd--;
+				ti++;
+			}
+			toks[nt] = v + ts;
+			tlens[nt] = ti - ts;
+			nt++;
+		}
+		if (nt >= 1 && nt <= 4){
+			int t = 0, r = (nt >= 2 ? 1 : 0), b = (nt >= 3 ? 2 : 0), l = (nt == 4 ? 3 : r);
+			sb_puts(out, "top:"); sb_put(out, toks[t], tlens[t]);
+			sb_puts(out, ";right:"); sb_put(out, toks[r], tlens[r]);
+			sb_puts(out, ";bottom:"); sb_put(out, toks[b], tlens[b]);
+			sb_puts(out, ";left:"); sb_put(out, toks[l], tlens[l]);
+			sb_putc(out, ';');
+			free(ev.data); return;
+		}
 	}
 
 	static const struct { const char *from; const char *a; const char *b; } kLogical[] = {

@@ -252,6 +252,16 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 
 - (void)rebuildSections {
 	BOOL inApp = [TGBrowserViewController useInAppBrowser];
+	NSString *compatFooter = nil;
+	if ([TGCapabilities systemVersion] < 8.0){
+		if ([TGCapabilities hasWebPortLoaded]){
+			compatFooter = TGLocalized(@"Web Port (lululab.net) is active in LegacyTG. Modern WebKit engine is in use.");
+		} else if ([TGCapabilities hasWebPortInstalled]){
+			compatFooter = TGLocalized(@"Web Port is installed. Enable it for LegacyTG in Settings > lululab for a newer WebKit engine.");
+		} else if ([TGCapabilities memoryMB] >= 512){
+			compatFooter = TGLocalized(@"On iOS 6-7 with 512 MB+ RAM, installing Web Port from lululab.net in Cydia adds a newer WebKit engine.");
+		}
+	}
 	__weak typeof(self) weakSelf = self;
 	self.sections = @[
 		TGSection(TGLocalized(@"OPEN LINKS IN"), nil, @[
@@ -264,7 +274,7 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 				[weakSelf rebuildSections];
 			}),
 		]),
-		TGSection(nil, nil, @[
+		TGSection(nil, compatFooter, @[
 			TGSwitchRow(TGLocalized(@"Show Browser Tab"), [RootViewController showsBrowserTab], ^(BOOL on){
 				[RootViewController setShowsBrowserTab:on];
 				[weakSelf rebuildSections];

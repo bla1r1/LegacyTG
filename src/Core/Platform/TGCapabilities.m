@@ -5,6 +5,11 @@
 #import <CoreText/CoreText.h>
 #import <VideoToolbox/VideoToolbox.h>
 #include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 @implementation TGCapability
 @end
@@ -232,10 +237,56 @@ static void TGSetWanted(NSString *key, BOOL wanted) {
 	return [self systemVersion] < 9.0;
 }
 
++ (BOOL)isWebPortImagePath:(const char *)path {
+	if (!path || !path[0])
+		return NO;
+	const char *base = strrchr(path, '/');
+	const char *name = base ? (base + 1) : path;
+	if (strcasestr(name, "WebPort") != NULL || strcasestr(name, "WebKitPort") != NULL)
+		return YES;
+	// lululab.net package me.lululab.wk (exclude stbridge / libvlc / prefs)
+	if (strcasestr(path, "lululab") != NULL &&
+	    (strcasestr(name, "wk") != NULL || strcasestr(name, "webkit") != NULL))
+		return YES;
+	return NO;
+}
+
++ (BOOL)hasWebPortLoaded {
+	static BOOL loaded = NO;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+#ifdef __APPLE__
+		uint32_t count = _dyld_image_count();
+		for (uint32_t i = 0; i < count; i++){
+			if ([self isWebPortImagePath:_dyld_get_image_name(i)]){
+				loaded = YES;
+				break;
+			}
+		}
+#endif
+	});
+	return loaded;
+}
+
++ (BOOL)hasWebPortInstalled {
+	if ([self hasWebPortLoaded])
+		return YES;
+	return [[NSFileManager defaultManager] fileExistsAtPath:@"/var/lib/dpkg/info/me.lululab.wk.list"];
+}
+
++ (int)effectiveWebKitVersionX100 {
+	if ([self hasWebPortLoaded])
+		return 1205;
+	double v = [self systemVersion];
+	int major = (int)v;
+	int minor = (int)((v - major) * 10.0 + 0.5);
+	return major * 100 + minor;
+}
+
 + (BOOL)webCompatEnabled {
 	NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
 	if ([ud objectForKey:@"TGWebCompatEnabled"] == nil)
-		return [self systemVersion] < 9.0;
+		return [self effectiveWebKitVersionX100] < 900;
 	return [ud boolForKey:@"TGWebCompatEnabled"];
 }
 
@@ -250,7 +301,7 @@ static void TGSetWanted(NSString *key, BOOL wanted) {
 }
 
 + (BOOL)needsWoff2Transcode {
-	return [self systemVersion] < 10.0;
+	return [self effectiveWebKitVersionX100] < 1000;
 }
 
 /// iOS 7's typesetter segfaults outright when it meets a character the emoji

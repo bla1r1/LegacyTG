@@ -76,8 +76,21 @@
 /// (always on iOS 6-8 for TLS; on iOS 9+ only when Modern JS & CSS is enabled).
 + (BOOL)usesWebProtocol;
 
-/// YES on iOS 6-9 where WebKit lacks native WOFF2 font decoding.
+/// YES on iOS 6-9 where WebKit lacks native WOFF2 font decoding (unless Web Port is active).
 + (BOOL)needsWoff2Transcode;
+
+/// YES when the lululab.net Web Port tweak (me.lululab.wk) is loaded into this process.
++ (BOOL)hasWebPortLoaded;
+
+/// YES when Web Port is either active in this process or installed via Cydia/dpkg.
++ (BOOL)hasWebPortInstalled;
+
+/// Effective WebKit capability level as iOS major*100+minor (e.g. 601 for stock iOS 6.1,
+/// 1205 when Web Port provides a modern WebKit engine on iOS 6-7).
++ (int)effectiveWebKitVersionX100;
+
+/// Helper for unit tests: returns YES if a dyld image path looks like Web Port.
++ (BOOL)isWebPortImagePath:(const char *)path;
 
 /// Emoji the system font can draw. Each iOS knows a later Unicode, and one
 /// it does not know renders as nothing at all, so lists are filtered by it.

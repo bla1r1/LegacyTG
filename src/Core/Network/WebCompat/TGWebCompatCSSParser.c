@@ -66,6 +66,8 @@ static tg_css_node_kind_t classify_at_rule(const char *s, size_t len) {
 		return TG_CSS_AT_LAYER;
 	if (tg_ci_prefix(s, len, "@media") && (len == 6 || !isalnum((unsigned char)s[6])))
 		return TG_CSS_AT_MEDIA;
+	if (tg_ci_prefix(s, len, "@container") && (len == 10 || !isalnum((unsigned char)s[10])))
+		return TG_CSS_AT_MEDIA;
 	if (tg_ci_prefix(s, len, "@supports") && (len == 9 || !isalnum((unsigned char)s[9])))
 		return TG_CSS_AT_SUPPORTS;
 	if (tg_ci_prefix(s, len, "@font-face") && (len == 10 || !isalnum((unsigned char)s[10])))

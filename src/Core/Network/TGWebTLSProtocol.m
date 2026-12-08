@@ -205,10 +205,8 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 		__block NSMutableData *compatBuf = nil;
 		BOOL compatOn = [TGCapabilities webCompatEnabled];
 		BOOL woff2On = [TGCapabilities needsWoff2Transcode];
-		double iosVer = [TGCapabilities systemVersion];
-		int major = (int)iosVer;
-		int minor = (int)((iosVer - major) * 10.0 + 0.5);
-		tg_web_compat_set_ios_version(major * 100 + minor);
+		int effectiveVer = [TGCapabilities effectiveWebKitVersionX100];
+		tg_web_compat_set_ios_version(effectiveVer);
 		tg_web_compat_set_woff2_rewrite(woff2On ? 1 : 0);
 		TGWebTLSMetrics metrics;
 		memset(&metrics, 0, sizeof(metrics));
@@ -280,7 +278,7 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 			// Do not persist rewritten CSS across launches on iOS < 10: cross-stylesheet
 			// var(--x) resolution depends on theme sheets (e.g. light.css) passing through
 			// TGWebCompatCSS to populate the shared token cache.
-			NSURLCacheStoragePolicy cachePolicy = (compatKind == 2 && iosVer < 10.0)
+			NSURLCacheStoragePolicy cachePolicy = (compatKind == 2 && effectiveVer < 1000)
 				? NSURLCacheStorageNotAllowed
 				: NSURLCacheStorageAllowed;
 			[self.client URLProtocol:self
