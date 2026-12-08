@@ -81,6 +81,23 @@ static NSString *TGDefaultBackgroundDetail(NSDictionary *state) {
 	[messageRows addObject:TGOpenRow(@"Text Size",
 			[NSString stringWithFormat:@"%.0fpt", theme.messageFontSize],
 			^{ [weakSelf chooseTextSize]; })];
+	[messageRows addObject:TGTapRow(TGLocalized(@"Message Corners"),
+			[NSString stringWithFormat:@"%.0f pt", theme.bubbleCornerRadius], ^{
+		NSArray *labels = @[@"8 pt", @"12 pt", @"16 pt", @"20 pt"];
+		static const CGFloat radii[4] = {8.0f, 12.0f, 16.0f, 20.0f};
+		[TGAlertSheet showChoices:labels title:TGLocalized(@"Message Corners")
+				destructiveIndex:-1 inView:weakSelf.view onChoice:^(NSInteger idx){
+			if (idx < 0 || idx >= 4) return;
+			[TGTheme shared].bubbleCornerRadius = radii[idx];
+			[weakSelf repaint];
+		}];
+	})];
+	BOOL tapNext = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGMediaTapNext"]
+			? [[NSUserDefaults standardUserDefaults] boolForKey:@"TGMediaTapNext"] : YES;
+	[messageRows addObject:TGSwitchRow(TGLocalized(@"Tap to Show Next Media"), tapNext, ^(BOOL on){
+		[[NSUserDefaults standardUserDefaults] setBool:on forKey:@"TGMediaTapNext"];
+		[[NSUserDefaults standardUserDefaults] synchronize];
+	})];
 	[messageRows addObject:TGOpenRow(@"Animations", nil, ^{
 		[weakSelf openPage:TGSettingsPagePowerSaving];
 	})];

@@ -222,10 +222,8 @@ skip  -         inputTextQuote.rich_texts  we send it; nothing to draw
 skip  -         message.chat_instance  bot accounts only
 skip  -         messagePaymentRefunded.invoice_payload  payment ids for the bot
 skip  -         messagePaymentRefunded.provider_payment_charge_id  payment ids for the bot
-skip  -         messagePaymentRefunded.telegram_payment_charge_id  payment ids for the bot
 skip  -         messagePaymentSuccessfulBot.invoice_payload  payment ids for the bot
 skip  -         messagePaymentSuccessfulBot.provider_payment_charge_id  payment ids for the bot
-skip  -         messagePaymentSuccessfulBot.telegram_payment_charge_id  payment ids for the bot
 skip  -         starTransactionTypeBotInvoiceSale.invoice_payload  payment ids for the bot
 skip  -         starTransactionTypeBotSubscriptionSale.invoice_payload  payment ids for the bot
 skip  -         updateNewBusinessCallbackQuery.chat_instance  bot accounts only

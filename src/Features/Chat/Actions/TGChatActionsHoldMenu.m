@@ -9,6 +9,7 @@
 #import "TGDateFormat.h"
 #import "TGOptions.h"
 #import "TGMessageStore.h"
+#import "TGStarsStore.h"
 #import "TGInstantViewController.h"
 #import "TGMessageAudienceViewController.h"
 #import "TGChecklistViewController.h"
@@ -964,6 +965,37 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 	} else if ([action isEqualToString:@"Report"]){
 		[self reportMessages:@[@(messageId)] title:TGLocalized(@"Report Message") optionId:nil];
 
+	} else if ([action isEqualToString:@"Paid Reaction"]){
+		int64_t reactionChatId = self.chatId;
+		__weak typeof(self) weakSelf = self;
+		NSArray *choices = @[@"1 ★", @"10 ★", @"50 ★", @"100 ★"];
+		static const int64_t counts[] = {1, 10, 50, 100};
+		[TGAlertSheet showChoices:choices
+							title:TGLocalized(@"Star Reaction")
+						  message:TGLocalized(@"Choose how many Stars to send as a reaction.")
+				 destructiveIndex:-1
+						   inView:self.view
+						 onChoice:^(NSInteger index){
+			if (index < 0 || index >= 4)
+				return;
+			[[TGStarsStore shared] sendPaidReactionInChat:reactionChatId
+												messageId:messageId
+												starCount:counts[index]
+												anonymous:NO
+											   completion:^(BOOL ok, NSString *error){
+				dispatch_async(dispatch_get_main_queue(), ^{
+					TGChatViewController *me = weakSelf;
+					if (!me)
+						return;
+					if (ok)
+						[TGSnackbar showInView:me.view text:TGLocalized(@"Reaction sent.") seconds:2 onCommit:nil];
+					else
+						[TGAlertSheet showMessage:(error.length ? error : TGLocalized(@"An error occurred."))
+											title:TGLocalized(@"Star Reaction") inView:me.view];
+				});
+			}];
+		}];
+
 	} else if ([action isEqualToString:@"Report Reaction"]){
 		// The flattening decided who is being reported: the latest reactor
 		// the message named, with the emoji it put on this bubble.
@@ -1468,6 +1500,9 @@ static NSString *TGStatGraphLine(NSDictionary *graph, NSString *label) {
 		NSString *viaBot = m[@"viaBot"];
 		if ([viaBot isKindOfClass:NSString.class] && viaBot.length)
 			[lines addObject:[NSString stringWithFormat:@"Via: @%@", viaBot]];
+		if ([m[@"guestBotCallerId"] longLongValue] > 0)
+			[lines addObject:[NSString stringWithFormat:@"Guest Bot Caller: %lld",
+					(long long)[m[@"guestBotCallerId"] longLongValue]]];
 		NSString *fwd = m[@"forward"];
 		if ([fwd isKindOfClass:NSString.class] && fwd.length)
 			[lines addObject:[NSString stringWithFormat:@"Forwarded from: %@", fwd]];

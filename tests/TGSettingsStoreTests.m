@@ -312,6 +312,14 @@ static void TGSTAnswer(TGClient *c, NSDictionary *answer) {
 	NSArray *types = optimize[@"file_types"];
 	XCTAssertEqualObjects(types.firstObject[@"@type"], @"fileTypePhoto");
 	XCTAssertEqual([optimize[@"size"] longLongValue], -1LL);
+
+	[[TGSettingsStore shared] clearCacheForChat:-10055 completion:nil];
+	NSDictionary *chatOpt = TGSTRequest(c, @"optimizeStorage");
+	XCTAssertEqualObjects(chatOpt[@"chat_ids"], @[@(-10055)]);
+
+	[[TGSettingsStore shared] recentCallsFromOffset:@"off_2" completion:nil];
+	NSDictionary *calls = TGSTRequest(c, @"searchCallMessages");
+	XCTAssertEqualObjects(calls[@"offset"], @"off_2");
 }
 
 #pragma mark - folders

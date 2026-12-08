@@ -71,6 +71,31 @@
 	}];
 }
 
+- (void)sendGift:(int64_t)giftId
+		 toOwner:(NSString *)ownerKind
+		 ownerId:(int64_t)ownerId
+			text:(NSString *)text
+	   isPrivate:(BOOL)isPrivate
+   payForUpgrade:(BOOL)payForUpgrade
+	  completion:(void (^)(BOOL, NSString *))completion {
+	if (!giftId || !ownerId){
+		if (completion) completion(NO, @"A gift id and recipient are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"sendGift",
+					@"gift_id" : @(giftId),
+					@"owner_id" : TGAuditSender(ownerKind ?: @"user", ownerId),
+					@"text" : @{@"@type" : @"formattedText",
+								@"text" : text ?: @"",
+								@"entities" : @[]},
+					@"is_private" : @(isPrivate),
+					@"pay_for_upgrade" : @(payForUpgrade)}
+	   completion:^(NSDictionary *result){
+		BOOL failed = TGAuditFailed(result);
+		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
 - (void)receivedGift:(NSString *)receivedGiftId
 		  completion:(void (^)(NSDictionary *, NSString *))completion {
 	if (!receivedGiftId.length){

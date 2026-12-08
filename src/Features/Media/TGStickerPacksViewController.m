@@ -239,7 +239,29 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		}
 	}
 
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	NSString *suggestMode = [defaults stringForKey:@"TGSuggestStickersByEmoji"] ?: @"All Sets";
+	BOOL loopStickers = [defaults objectForKey:@"TGLoopAnimatedStickers"]
+			? [defaults boolForKey:@"TGLoopAnimatedStickers"] : YES;
+	NSArray *settingsRows = @[
+		TGTapRow(TGLocalized(@"Suggest by Emoji"), TGLocalized(suggestMode), ^{
+			NSArray *opts = @[@"All Sets", @"Installed Sets", @"None"];
+			[TGAlertSheet showChoices:opts title:TGLocalized(@"Suggest by Emoji")
+					destructiveIndex:-1 inView:weakSelf.view onChoice:^(NSInteger pick){
+				if (pick < 0 || pick >= (NSInteger)opts.count) return;
+				[defaults setObject:opts[(NSUInteger)pick] forKey:@"TGSuggestStickersByEmoji"];
+				[defaults synchronize];
+				[weakSelf rebuildSections];
+			}];
+		}),
+		TGSwitchRow(TGLocalized(@"Loop Animated Stickers"), loopStickers, ^(BOOL on){
+			[defaults setBool:on forKey:@"TGLoopAnimatedStickers"];
+			[defaults synchronize];
+		}),
+	];
+
 	self.sections = @[
+		TGSection(TGLocalized(@"SETTINGS"), nil, settingsRows),
 		TGSection(nil, nil, topRows),
 		TGSection(TGLocalized(@"My Stickers"), nil, ownedRows),
 		TGSection(TGLocalized(@"Trending"), nil, trendingRows),

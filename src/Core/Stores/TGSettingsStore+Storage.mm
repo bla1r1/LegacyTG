@@ -180,6 +180,47 @@ static NSTimeInterval TGNetworkStatsSince;
 	}];
 }
 
+- (void)storageBreakdownWithChatsCompletion:(void (^)(NSArray *, NSArray *, long long))completion {
+	[self storageBreakdownWithCompletion:^(NSArray *categories, long long total){
+		[[TGClient shared] request:@{@"@type" : @"getStorageStatistics", @"chat_limit" : @(50)}
+		   completion:^(NSDictionary *stats){
+			NSMutableArray *chats = [NSMutableArray array];
+			for (NSDictionary *entry in stats[@"by_chat"]){
+				int64_t cid = [entry[@"chat_id"] longLongValue];
+				long long sz = [entry[@"size"] longLongValue];
+				if (cid != 0 && sz > 0)
+					[chats addObject:@{@"chatId" : @(cid), @"bytes" : @(sz)}];
+			}
+			[chats sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b){
+				long long x = [a[@"bytes"] longLongValue], y = [b[@"bytes"] longLongValue];
+				return x > y ? NSOrderedAscending : (x < y ? NSOrderedDescending : NSOrderedSame);
+			}];
+			if (completion) completion(categories ?: @[], chats, total);
+		}];
+	}];
+}
+
+- (void)clearCacheForChat:(int64_t)chatId completion:(void (^)(long long))completion {
+	[[TGClient shared] request:@{
+		@"@type"          : @"optimizeStorage",
+		@"size"           : @(-1),
+		@"ttl"            : @(-1),
+		@"count"          : @(-1),
+		@"immunity_delay" : @(0),
+		@"file_types"     : @[],
+		@"chat_ids"       : @[@(chatId)],
+		@"exclude_chat_ids" : @[],
+		@"return_deleted_file_statistics" : @YES,
+		@"chat_limit"     : @(0),
+	} completion:^(NSDictionary *stats){
+		long long freed = 0;
+		for (NSDictionary *byChat in stats[@"by_chat"])
+			for (NSDictionary *byType in byChat[@"by_file_type"])
+				freed += [byType[@"size"] longLongValue];
+		if (completion) completion(freed);
+	}];
+}
+
 - (void)clearLocalDatabase {
 	// Wipes cached chats/messages but keeps the session.
 	[[TGClient shared] send:@{@"@type" : @"optimizeStorage", @"chat_limit" : @(0)}];

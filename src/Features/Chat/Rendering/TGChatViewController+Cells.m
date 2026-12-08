@@ -1072,20 +1072,24 @@ static void TGBubbleCorners(TGTheme *theme, BOOL mine, BOOL first, BOOL last,
 
 static UIImage *sBubbleCache[8];
 static __weak TGTheme *sCachedTheme = nil;
+static CGFloat sCachedRadius = -1;
 
 void TGBubbleFlushCache(void) {
 	for (int i = 0; i < 8; i++)
 		sBubbleCache[i] = nil;
 	sCachedTheme = nil;
+	sCachedRadius = -1;
 }
 
 /// Every bubble background there is - mine or theirs, first of a run or not,
 /// tailed or not - is one of eight pictures, drawn once.
 UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
-	if (sCachedTheme != theme) {
+	CGFloat radius = [theme bubbleCornerRadius];
+	if (sCachedTheme != theme || sCachedRadius != radius) {
 		for (int i = 0; i < 8; i++)
 			sBubbleCache[i] = nil;
 		sCachedTheme = theme;
+		sCachedRadius = radius;
 	}
 	unsigned slot = (mine ? 1u : 0u) | (first ? 2u : 0u) | (last ? 4u : 0u);
 	if (sBubbleCache[slot])

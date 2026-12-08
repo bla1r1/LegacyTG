@@ -125,10 +125,6 @@
 	return rgb(0xB0, 0xB0, 0xB6);
 }
 
-- (CGFloat)bubbleCornerRadius {
-	return TGMetricCornerBubbleSkeuo;
-}
-
 - (CGFloat)bubbleJoinedCornerRadius {
 	return TGMetricCornerBubbleJoined;
 }

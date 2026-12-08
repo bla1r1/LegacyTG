@@ -141,6 +141,7 @@
 /// reopen. Sending a log twice is allowed; the row only records that one did.
 @property (nonatomic, strong) NSMutableDictionary *callDiagnostics;
 @property (nonatomic, assign) NSInteger recentCallsFilter;
+@property (nonatomic, copy) NSString *recentCallsNextOffset;
 /// The root page names what its rows are set to, the way Telegram's does:
 /// the cache size under Data and Storage, the current device under Devices,
 /// the pack name under Language and the proxy state under Proxy. They are

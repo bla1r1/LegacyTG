@@ -256,6 +256,16 @@
 - (void)reuseStarSubscription:(NSString *)subscriptionId
 				   completion:(void (^)(BOOL ok, NSString *error))completion;
 
+- (void)refundStarPaymentForUser:(int64_t)userId
+						chargeId:(NSString *)chargeId
+					  completion:(void (^)(BOOL ok, NSString *error))completion;
+
+- (void)sendPaidReactionInChat:(int64_t)chatId
+					 messageId:(int64_t)messageId
+					 starCount:(int64_t)starCount
+					 anonymous:(BOOL)anonymous
+					completion:(void (^)(BOOL ok, NSString *error))completion;
+
 @end
 
 @interface TGStarsStore (Gifts)
@@ -268,6 +278,14 @@
 - (void)canSendGift:(int64_t)giftId
 		 completion:(void (^)(NSDictionary *result,
 							  NSString *error))completion;
+
+- (void)sendGift:(int64_t)giftId
+		 toOwner:(NSString *)ownerKind
+		 ownerId:(int64_t)ownerId
+			text:(NSString *)text
+	   isPrivate:(BOOL)isPrivate
+   payForUpgrade:(BOOL)payForUpgrade
+	  completion:(void (^)(BOOL ok, NSString *error))completion;
 
 - (void)receivedGift:(NSString *)receivedGiftId
 		  completion:(void (^)(NSDictionary *gift,

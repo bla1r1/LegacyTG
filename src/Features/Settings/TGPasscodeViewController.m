@@ -3,6 +3,7 @@
 //
 #import "TGPasscodeViewController.h"
 #import "TGPasscode.h"
+#import "TGAccountStore.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
 #import "TGLocalization.h"
@@ -127,6 +128,17 @@ static const CGFloat kBorderWidth = 1.5f;
 - (void)viewWillAppear:(BOOL)animated {
 	[super viewWillAppear:animated];
 	[self.hiddenInput becomeFirstResponder];
+	if (self.mode == TGPasscodeModeUnlock &&
+			[TGPasscode biometricsAvailable] && [TGPasscode biometricsEnabled]){
+		__weak typeof(self) weakSelf = self;
+		[TGPasscode evaluateBiometricsWithReason:TGLocalized(@"Unlock Telegram")
+									  completion:^(BOOL ok){
+			TGPasscodeViewController *me = weakSelf;
+			if (!me || !ok) return;
+			[me.hiddenInput resignFirstResponder];
+			if (me.onSuccess) me.onSuccess();
+		}];
+	}
 }
 
 - (void)viewDidLayoutSubviews {
@@ -245,6 +257,12 @@ static const CGFloat kBorderWidth = 1.5f;
 	switch (self.mode) {
 		case TGPasscodeModeUnlock: {
 			if ([TGPasscode verifyPasscode:pin]) {
+				[self.hiddenInput resignFirstResponder];
+				if (self.onSuccess) self.onSuccess();
+			} else if ([TGPasscode shouldEraseDataAfterFailedAttempt]) {
+				[TGPasscode clearPasscode];
+				[TGPasscode setLocked:NO];
+				[[TGAccountStore shared] logOut];
 				[self.hiddenInput resignFirstResponder];
 				if (self.onSuccess) self.onSuccess();
 			} else {

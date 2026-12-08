@@ -1,6 +1,7 @@
 #import "TGReportViewController.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGMessageStore.h"
+#import "TGStarsStore.h"
 #import "TGChatParityModel.h"
 #import "TGRows.h"
 #import "TGProfileHeaderView.h"
@@ -432,8 +433,80 @@
 	}
 
 	if ([title isEqualToString:@"Send a Gift"]){
-		[TGAlertSheet showMessage:TGLocalized(@"Telegram Stars purchases are not available on this device.")
-							title:TGLocalized(@"Send a Gift") inView:self.view];
+		NSString *ownerKind = self.userId > 0 ? @"user" : @"chat";
+		int64_t ownerId = self.userId > 0 ? self.userId : self.chatId;
+		__weak typeof(self) weakSelf = self;
+		[[TGStarsStore shared] availableGiftsWithCompletion:^(NSArray *gifts, NSString *error){
+			dispatch_async(dispatch_get_main_queue(), ^{
+				TGProfileViewController *me = weakSelf;
+				if (!me)
+					return;
+				if (!gifts.count){
+					[TGAlertSheet showMessage:(error.length ? error : TGLocalized(@"An error occurred."))
+										title:TGLocalized(@"Send a Gift") inView:me.view];
+					return;
+				}
+				NSUInteger limit = MIN(gifts.count, (NSUInteger)15);
+				NSMutableArray *choices = [NSMutableArray arrayWithCapacity:limit];
+				for (NSUInteger i = 0; i < limit; i++){
+					NSDictionary *g = gifts[i];
+					NSString *emoji = [g[@"emoji"] isKindOfClass:NSString.class] ? g[@"emoji"] : @"🎁";
+					NSString *label = [g[@"title"] isKindOfClass:NSString.class] && [g[@"title"] length]
+							? g[@"title"] : TGLocalized(@"Gift");
+					long long stars = [g[@"starCount"] longLongValue];
+					[choices addObject:[NSString stringWithFormat:@"%@ %@ — %lld ★", emoji, label, stars]];
+				}
+				[TGAlertSheet showChoices:choices
+									title:TGLocalized(@"Send a Gift")
+								  message:nil
+						 destructiveIndex:-1
+								   inView:me.view
+								 onChoice:^(NSInteger index){
+					if (index < 0 || (NSUInteger)index >= limit)
+						return;
+					NSDictionary *picked = gifts[(NSUInteger)index];
+					int64_t giftId = [picked[@"id"] longLongValue];
+					void (^doSend)(NSString *) = ^(NSString *note){
+						[[TGStarsStore shared] sendGift:giftId
+												toOwner:ownerKind
+												ownerId:ownerId
+												   text:note
+											  isPrivate:NO
+										  payForUpgrade:NO
+											 completion:^(BOOL ok, NSString *sendError){
+							dispatch_async(dispatch_get_main_queue(), ^{
+								TGProfileViewController *s = weakSelf;
+								if (!s)
+									return;
+								if (ok)
+									[TGSnackbar showInView:s.view text:TGLocalized(@"Gift sent.") seconds:2 onCommit:nil];
+								else
+									[TGAlertSheet showMessage:(sendError.length ? sendError : TGLocalized(@"An error occurred."))
+														title:TGLocalized(@"Send a Gift") inView:s.view];
+							});
+						}];
+					};
+					[TGAlertSheet showChoices:@[TGLocalized(@"Send"), TGLocalized(@"Add a Message")]
+										title:choices[(NSUInteger)index]
+									  message:nil
+							 destructiveIndex:-1
+									   inView:me.view
+									 onChoice:^(NSInteger sendIdx){
+						if (sendIdx == 0){
+							doSend(@"");
+						} else if (sendIdx == 1){
+							[TGAlertSheet showInput:choices[(NSUInteger)index]
+											message:nil
+										placeholder:TGLocalized(@"Message")
+											   text:@""
+											 action:TGLocalized(@"Send")
+											 inView:me.view
+										   onSubmit:doSend];
+						}
+					}];
+				}];
+			});
+		}];
 		return;
 	}
 

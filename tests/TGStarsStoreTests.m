@@ -299,4 +299,35 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 	XCTAssertEqual([TGStarsTestRequest(c, @"deleteGiftCollection")[@"collection_id"] intValue], 4);
 }
 
+- (void)testRefundStarPaymentRequestShape {
+	TGClient *c = TGStarsTestClient();
+	[[TGStarsStore shared] refundStarPaymentForUser:42 chargeId:@"chg_123" completion:nil];
+	NSDictionary *request = TGStarsTestRequest(c, @"refundStarPayment");
+	XCTAssertNotNil(request);
+	XCTAssertEqual([request[@"user_id"] longLongValue], 42LL);
+	XCTAssertEqualObjects(request[@"telegram_payment_charge_id"], @"chg_123");
+}
+
+- (void)testSendPaidReactionRequestShape {
+	TGClient *c = TGStarsTestClient();
+	[[TGStarsStore shared] sendPaidReactionInChat:-1001 messageId:55 starCount:10 anonymous:YES completion:nil];
+	NSDictionary *request = TGStarsTestRequest(c, @"addPendingPaidMessageReaction");
+	XCTAssertNotNil(request);
+	XCTAssertEqual([request[@"chat_id"] longLongValue], -1001LL);
+	XCTAssertEqual([request[@"message_id"] longLongValue], 55LL);
+	XCTAssertEqual([request[@"star_count"] longLongValue], 10LL);
+	XCTAssertEqualObjects(request[@"type"][@"@type"], @"paidReactionTypeAnonymous");
+}
+
+- (void)testSendGiftRequestShape {
+	TGClient *c = TGStarsTestClient();
+	[[TGStarsStore shared] sendGift:99 toOwner:@"user" ownerId:77 text:@"Happy!" isPrivate:NO payForUpgrade:NO completion:nil];
+	NSDictionary *request = TGStarsTestRequest(c, @"sendGift");
+	XCTAssertNotNil(request);
+	XCTAssertEqual([request[@"gift_id"] longLongValue], 99LL);
+	XCTAssertEqualObjects(request[@"owner_id"][@"@type"], @"messageSenderUser");
+	XCTAssertEqual([request[@"owner_id"][@"user_id"] longLongValue], 77LL);
+	XCTAssertEqualObjects(request[@"text"][@"text"], @"Happy!");
+}
+
 @end

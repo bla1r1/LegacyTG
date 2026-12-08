@@ -104,10 +104,17 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 /// Their Recent Calls page is a search across every chat for call messages -
 /// there is no separate call log in TDLib.
 - (void)recentCallsWithCompletion:(void (^)(NSArray *))completion {
-	__weak TGClient *weakSelf = [TGClient shared];
+	[self recentCallsFromOffset:@"" completion:^(NSArray *calls, NSString *nextOffset){
+		(void)nextOffset;
+		if (completion) completion(calls);
+	}];
+}
+
+- (void)recentCallsFromOffset:(NSString *)offset
+				   completion:(void (^)(NSArray *, NSString *))completion {
 	[[TGClient shared] request:@{
 		@"@type"         : @"searchCallMessages",
-		@"offset"        : @"",
+		@"offset"        : offset ?: @"",
 		@"limit"         : @(50),
 		@"only_missed"   : @NO,
 	} completion:^(NSDictionary *result){
@@ -130,7 +137,9 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 				@"duration" : content[@"duration"] ?: @(0),
 			}];
 		}
-		if (completion) completion(out);
+		NSString *next = [result[@"next_offset"] isKindOfClass:NSString.class]
+				? result[@"next_offset"] : @"";
+		if (completion) completion(out, next);
 	}];
 }
 

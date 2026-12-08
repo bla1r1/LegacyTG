@@ -466,7 +466,9 @@ static const NSTimeInterval kChromeStays = 3.5;
 /// the right third goes on, and the middle shows or hides the chrome. A tap
 /// on a control never reaches here - the delegate below refuses it.
 - (void)tapAt:(UITapGestureRecognizer *)tap {
-	if (self.items.count < 2){
+	BOOL tapNext = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGMediaTapNext"]
+			? [[NSUserDefaults standardUserDefaults] boolForKey:@"TGMediaTapNext"] : YES;
+	if (!tapNext || self.items.count < 2){
 		[self toggleChrome];
 		return;
 	}

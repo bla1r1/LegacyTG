@@ -605,6 +605,8 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 						: TGLocalized(@"Add Fact Check"),
 				@"Fact Check", @"data", NO);
 	}
+	if (context.isChannel && !service)
+		add(TGLocalized(@"Star Reaction"), @"Paid Reaction", @"star", NO);
 	if (context.isChannel)
 		add(TGLocalized(@"Forwarded Messages"), @"Public Forwards", @"forward", NO);
 	if (context.mine && [message[@"kind"] isEqualToString:@"messageLiveLocation"] &&

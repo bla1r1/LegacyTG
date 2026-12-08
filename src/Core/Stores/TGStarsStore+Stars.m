@@ -54,6 +54,7 @@ static NSString *TGStarsWithdrawalState(NSDictionary *state) {
 				continue;
 			[rows addObject:@{
 				@"id" : TGAuditString(transaction, @"id"),
+				@"userId" : TGAuditNumber(transaction[@"type"], @"user_id"),
 				@"date" : TGAuditNumber(transaction, @"date"),
 				@"starCount" : TGAuditNumber(transaction[@"star_amount"], @"star_count"),
 				@"isRefund" : @([transaction[@"is_refund"] boolValue]),
@@ -139,6 +140,53 @@ static NSString *TGStarsWithdrawalState(NSDictionary *state) {
 	   completion:^(NSDictionary *result){
 		BOOL failed = TGAuditFailed(result);
 		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)refundStarPaymentForUser:(int64_t)userId
+						chargeId:(NSString *)chargeId
+					  completion:(void (^)(BOOL, NSString *))completion {
+	if (!userId || !chargeId.length){
+		if (completion) completion(NO, @"A user id and charge id are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"refundStarPayment",
+					@"user_id" : @(userId),
+					@"telegram_payment_charge_id" : chargeId}
+	   completion:^(NSDictionary *result){
+		BOOL failed = TGAuditFailed(result);
+		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)sendPaidReactionInChat:(int64_t)chatId
+					 messageId:(int64_t)messageId
+					 starCount:(int64_t)starCount
+					 anonymous:(BOOL)anonymous
+					completion:(void (^)(BOOL, NSString *))completion {
+	if (!chatId || !messageId || starCount <= 0){
+		if (completion) completion(NO, @"A message and positive star count are needed.");
+		return;
+	}
+	NSDictionary *type = @{@"@type" : anonymous ? @"paidReactionTypeAnonymous"
+												: @"paidReactionTypeRegular"};
+	[[TGClient shared] request:@{@"@type" : @"addPendingPaidMessageReaction",
+					@"chat_id" : @(chatId),
+					@"message_id" : @(messageId),
+					@"star_count" : @(starCount),
+					@"type" : type}
+	   completion:^(NSDictionary *result){
+		if (TGAuditFailed(result)){
+			if (completion) completion(NO, TGAuditError(result));
+			return;
+		}
+		[[TGClient shared] request:@{@"@type" : @"commitPendingPaidMessageReactions",
+						@"chat_id" : @(chatId),
+						@"message_id" : @(messageId)}
+		   completion:^(NSDictionary *commitResult){
+			BOOL failed = TGAuditFailed(commitResult);
+			if (completion) completion(!failed, failed ? TGAuditError(commitResult) : nil);
+		}];
 	}];
 }
 

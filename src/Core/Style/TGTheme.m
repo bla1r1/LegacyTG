@@ -255,6 +255,21 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 													   object:nil];
 }
 
+- (CGFloat)bubbleCornerRadius {
+	CGFloat stored = [NSUserDefaults.standardUserDefaults floatForKey:@"TGBubbleCornerRadius"];
+	if (stored >= 4.0f && stored <= 22.0f)
+		return stored;
+	return 16.0f;
+}
+
+- (void)setBubbleCornerRadius:(CGFloat)radius {
+	CGFloat clamped = MAX(4.0f, MIN(22.0f, radius));
+	[NSUserDefaults.standardUserDefaults setFloat:clamped forKey:@"TGBubbleCornerRadius"];
+	[NSUserDefaults.standardUserDefaults synchronize];
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGThemeChangedNotification
+													   object:nil];
+}
+
 #pragma mark - imported themes
 
 // Store file name only to survive container path changes across reinstall

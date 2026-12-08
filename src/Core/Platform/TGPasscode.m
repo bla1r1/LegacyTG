@@ -2,6 +2,7 @@
 // TGPasscode.m - App passcode lock management and security.
 //
 #import "TGPasscode.h"
+#import <objc/message.h>
 #import "TGDatabaseKey.h"
 #import <CommonCrypto/CommonDigest.h>
 #import <CommonCrypto/CommonCryptor.h>
@@ -431,6 +432,73 @@ static BOOL TGStorePIN(NSString *pin) {
 		return YES;
 	}
 	return NO;
+}
+
+static NSString *const kPrefBiometrics = @"TGPasscodeBiometrics";
+static NSString *const kPrefEraseData  = @"TGPasscodeEraseData";
+
++ (BOOL)biometricsAvailable {
+	Class ctxClass = NSClassFromString(@"LAContext");
+	if (!ctxClass)
+		return NO;
+	id ctx = [[ctxClass alloc] init];
+	SEL sel = NSSelectorFromString(@"canEvaluatePolicy:error:");
+	if (!ctx || ![ctx respondsToSelector:sel])
+		return NO;
+	NSError *err = nil;
+	// LAPolicyDeviceOwnerAuthenticationWithBiometrics == 1
+	BOOL (*fn)(id, SEL, NSInteger, NSError **) = (BOOL (*)(id, SEL, NSInteger, NSError **))objc_msgSend;
+	return fn(ctx, sel, 1, &err);
+}
+
++ (BOOL)biometricsEnabled {
+	return [[NSUserDefaults standardUserDefaults] boolForKey:kPrefBiometrics];
+}
+
++ (void)setBiometricsEnabled:(BOOL)enabled {
+	[[NSUserDefaults standardUserDefaults] setBool:enabled forKey:kPrefBiometrics];
+	[[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (void)evaluateBiometricsWithReason:(NSString *)reason
+						  completion:(void (^)(BOOL ok))completion {
+	Class ctxClass = NSClassFromString(@"LAContext");
+	if (!ctxClass){
+		if (completion) completion(NO);
+		return;
+	}
+	id ctx = [[ctxClass alloc] init];
+	SEL evalSel = NSSelectorFromString(@"evaluatePolicy:localizedReason:reply:");
+	if (!ctx || ![ctx respondsToSelector:evalSel]){
+		if (completion) completion(NO);
+		return;
+	}
+	void (^reply)(BOOL, NSError *) = ^(BOOL success, NSError *error){
+		(void)error;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (completion) completion(success);
+		});
+	};
+	void (*fn)(id, SEL, NSInteger, NSString *, void (^)(BOOL, NSError *)) =
+			(void (*)(id, SEL, NSInteger, NSString *, void (^)(BOOL, NSError *)))objc_msgSend;
+	fn(ctx, evalSel, 1, reason ?: @"Unlock Telegram", reply);
+}
+
++ (BOOL)eraseDataEnabled {
+	return [[NSUserDefaults standardUserDefaults] boolForKey:kPrefEraseData];
+}
+
++ (void)setEraseDataEnabled:(BOOL)enabled {
+	[[NSUserDefaults standardUserDefaults] setBool:enabled forKey:kPrefEraseData];
+	[[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (BOOL)shouldEraseDataAfterFailedAttempt {
+	if (![self eraseDataEnabled])
+		return NO;
+	NSInteger failed = 0;
+	TGReadLockState(&failed, NULL, NULL);
+	return failed >= 10;
 }
 
 @end

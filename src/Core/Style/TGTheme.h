@@ -66,6 +66,9 @@ extern NSString *const TGThemeChangedNotification;
 /// Message text size in points. Persisted; 15 is the default.
 @property (nonatomic, assign) CGFloat messageFontSize;
 
+/// Message bubble corner radius in points (8..20). Persisted; 16 is the default.
+@property (nonatomic, assign) CGFloat bubbleCornerRadius;
+
 #pragma mark - wallpaper
 
 /// The chat wallpaper, or nil for a plain background. Either a picture the
@@ -429,7 +432,6 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 /// Tactile outer border on theirs.
 - (UIColor *)skeuoBubbleTheirsBorderColour;
 
-- (CGFloat)bubbleCornerRadius;
 - (CGFloat)bubbleJoinedCornerRadius; ///< corners where bubbles of one run meet
 - (CGFloat)bubbleBorderWidth;       ///< 0 when flat
 

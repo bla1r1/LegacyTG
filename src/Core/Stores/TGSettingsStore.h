@@ -112,6 +112,7 @@ FOUNDATION_EXPORT NSDictionary *TGChatNotificationSettingsMerged(NSDictionary *c
 	- (void)resendRecoveryEmailCode;
 	- (void)deleteAccountWithReason:(NSString *)reason password:(NSString *)password completion:(void (^)(BOOL ok))completion;
 	- (void)recentCallsWithCompletion:(void (^)(NSArray *calls))completion;
+	- (void)recentCallsFromOffset:(NSString *)offset completion:(void (^)(NSArray *calls, NSString *nextOffset))completion;
 	- (void)privacyRule:(NSString *)setting completion:(void (^)(NSString *value))completion;
 	- (void)privacyRuleDetails:(NSString *)setting completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds))completion;
 	- (void)setPrivacyRule:(NSString *)setting to:(NSString *)value;
@@ -224,6 +225,8 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 	- (void)storageStatsWithCompletion:(void (^)(long long bytes, NSInteger files))completion;
 	- (void)clearCacheOfTypes:(NSArray *)kinds completion:(void (^)(long long freed))completion;
 	- (void)storageBreakdownWithCompletion:(void (^)(NSArray *categories, long long total))completion;
+	- (void)storageBreakdownWithChatsCompletion:(void (^)(NSArray *categories, NSArray *chats, long long total))completion;
+	- (void)clearCacheForChat:(int64_t)chatId completion:(void (^)(long long freed))completion;
 	- (void)clearLocalDatabase;
 	- (void)fileInfo:(NSInteger)fileId completion:(void (^)(NSDictionary *info))completion;
 	- (void)fileDownloadedPrefixSize:(NSInteger)fileId offset:(long long)offset completion:(void (^)(long long bytes))completion;

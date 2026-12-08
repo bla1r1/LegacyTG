@@ -8,6 +8,7 @@
 #import "TGRows.h"
 #import "TGRowCell.h"
 #import "TGSettingsStore.h"
+#import "TGChatListStore.h"
 #import "TGLabel.h"
 
 
@@ -25,6 +26,7 @@ static UIColor *TGSliceColour(NSUInteger index);
 
 @interface TGStorageViewController ()
 @property (nonatomic, strong) NSArray *categories;   // name / bytes / kinds
+@property (nonatomic, strong) NSArray *chatCaches;   // chatId / bytes
 @property (nonatomic, assign) long long total;
 @property (nonatomic, assign) NSInteger fileCount;
 @property (nonatomic, assign) BOOL working;
@@ -112,9 +114,11 @@ static UIColor *TGSliceColour(NSUInteger index);
 		weakSelf.totalText = TGBytes(bytes);
 		[weakSelf rebuildSections];
 	}];
-	[[TGSettingsStore shared] storageBreakdownWithCompletion:^(NSArray *categories,
+	[[TGSettingsStore shared] storageBreakdownWithChatsCompletion:^(NSArray *categories,
+														NSArray *chats,
 														long long total){
 		weakSelf.categories = categories;
+		weakSelf.chatCaches = chats ?: @[];
 		weakSelf.total = total;
 		weakSelf.totalText = TGBytes(total);
 		weakSelf.loaded = YES;
@@ -188,6 +192,25 @@ static UIColor *TGSliceColour(NSUInteger index);
 			@[keepRow])];
 	[sections addObject:TGSection(TGLocalized(@"MAXIMUM CACHE SIZE"),
 			cacheFooter, @[cacheRow])];
+	if (self.chatCaches.count){
+		NSMutableArray *chatRows = [NSMutableArray array];
+		for (NSDictionary *entry in self.chatCaches){
+			int64_t cid = [entry[@"chatId"] longLongValue];
+			long long bytes = [entry[@"bytes"] longLongValue];
+			NSString *name = [[TGChatListStore shared] titleForChat:cid] ?: TGLocalized(@"Chat");
+			[chatRows addObject:TGTapRow(name, TGBytes(bytes), ^{
+				[TGAlertSheet showConfirm:TGLocalizedFormat(@"Clear %@ of cached media for %@?", TGBytes(bytes), name)
+									title:name action:TGLocalized(@"Clear") destructive:YES
+								   inView:weakSelf.view onConfirm:^{
+					[[TGSettingsStore shared] clearCacheForChat:cid completion:^(long long freed){
+						(void)freed;
+						[weakSelf refresh];
+					}];
+				}];
+			})];
+		}
+		[sections addObject:TGSection(TGLocalized(@"CHATS"), nil, chatRows)];
+	}
 
 	self.sections = sections;
 	[self reloadRows];

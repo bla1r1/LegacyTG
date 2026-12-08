@@ -720,6 +720,10 @@
 			[weakSelf rebuild];
 		}];
 		weakSelf.closeBirthdayRows = [[TGProfileStore shared] contactCloseBirthdayUsers] ?: @[];
+		[[TGSettingsStore shared] blockedUsersWithCompletion:^(NSArray *users){
+			weakSelf.blocked = users ?: @[];
+			[weakSelf rebuild];
+		}];
 		NSNumber *savedPersonal =
 				[NSUserDefaults.standardUserDefaults objectForKey:
 						TGAccountStoreDefaultsKey(@"TGPersonalChatId")];
@@ -808,8 +812,9 @@
 	}
 
 	if (self.page == TGSettingsPageRecentCalls){
-		[[TGSettingsStore shared] recentCallsWithCompletion:^(NSArray *calls){
-			weakSelf.calls = calls;
+		[[TGSettingsStore shared] recentCallsFromOffset:@"" completion:^(NSArray *calls, NSString *nextOffset){
+			weakSelf.calls = calls ?: @[];
+			weakSelf.recentCallsNextOffset = nextOffset ?: @"";
 			[weakSelf rebuild];
 		}];
 		return;

@@ -72,6 +72,8 @@ NSString *TGMessageSenderLine(NSString *name, NSDictionary *m) {
 	if ([via isKindOfClass:NSString.class] && via.length)
 		name = [NSString stringWithFormat:@"%@ %@", name,
 				TGLocalizedFormat(@"via %@", [@"@" stringByAppendingString:via])];
+	else if ([m[@"guestBotCallerId"] longLongValue] > 0)
+		name = [NSString stringWithFormat:@"%@ · %@", name, TGLocalized(@"Guest Bot")];
 	return name;
 }
 

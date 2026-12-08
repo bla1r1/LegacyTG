@@ -22,6 +22,7 @@
 #import "TGDevBotConsoleViewController.h"
 #import "TGStarsGiftsViewController.h"
 #import "TGStarsViewController.h"
+#import "TGStarsStore.h"
 #import "TGDevTestHarnessViewController.h"
 #import "TGAffiliateProgramsViewController.h"
 #import "TGSupportInfoViewController.h"
@@ -229,7 +230,7 @@ static BOOL TGNotificationsWarning(void) {
 			[weakSelf openPage:TGSettingsPageLanguage];
 		}),
 	])];
-	[sections addObject:TGSection(nil, nil, @[
+	NSMutableArray *premiumRows = [@[
 		TGIconRow(TGLocalized(@"Telegram Premium"), @"star", TGIconTilePurple(), ^{
 			[weakSelf showPremiumState];
 		}),
@@ -239,8 +240,26 @@ static BOOL TGNotificationsWarning(void) {
 			stars.hidesBottomBarWhenPushed = YES;
 			[weakSelf.navigationController pushViewController:stars animated:YES];
 		}),
-		[weakSelf tier2BusinessRow],
-	])];
+		TGIconOpenRow(TGLocalized(@"Send a Gift"), @"gift", TGIconTileViolet(), ^{
+			TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
+			contacts.title = TGLocalized(@"Send a Gift");
+			contacts.hidesBottomBarWhenPushed = YES;
+			__weak typeof(contacts) weakContacts = contacts;
+			contacts.onSelectUser = ^(NSDictionary *user){
+				int64_t uid = [user[@"id"] longLongValue];
+				if (!uid)
+					return;
+				NSString *name = [user[@"name"] isKindOfClass:NSString.class] ? user[@"name"] : @"";
+				TGProfileViewController *profile = [[TGProfileViewController alloc] initWithChatId:uid userId:uid title:name];
+				profile.hidesBottomBarWhenPushed = YES;
+				[weakContacts.navigationController pushViewController:profile animated:YES];
+			};
+			[weakSelf.navigationController pushViewController:contacts animated:YES];
+		}),
+	] mutableCopy];
+	if (TGSettingsShowsEmojiStatusRow(me))
+		[premiumRows addObject:[weakSelf tier2BusinessRow]];
+	[sections addObject:TGSection(nil, nil, premiumRows)];
 	[sections addObject:TGSection(nil, nil, @[
 		TGIconOpenRow(TGLocalized(@"Ask a Question"), @"chat", TGIconTileAmber(), ^{
 			[weakSelf openSupport];
@@ -1190,6 +1209,20 @@ static NSString *TGCallDebugText(NSDictionary *call) {
 		if (missed)
 			row[TGRowTitleColour] = [[TGTheme shared] destructiveColour];
 		[rows addObject:row];
+	}
+	if (self.recentCallsNextOffset.length){
+		NSString *offset = self.recentCallsNextOffset;
+		[rows addObject:TGActionRow(TGLocalized(@"Load More"), ^{
+			[[TGSettingsStore shared] recentCallsFromOffset:offset
+												 completion:^(NSArray *more, NSString *next){
+				TGSettingsViewController *me = weakSelf;
+				if (!me) return;
+				if (more.count)
+					me.calls = [me.calls arrayByAddingObjectsFromArray:more];
+				me.recentCallsNextOffset = next ?: @"";
+				[me rebuild];
+			}];
+		})];
 	}
 	[allSections addObject:TGSection(nil, nil, rows)];
 	return allSections;

@@ -516,7 +516,8 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 		TGSection(nil,
 			@"Automatically delete messages for everyone after a period of time in all new chats you start.",
 			@[
-			TGIconTapOpenRow(@"Blocked Users", nil,
+			TGIconTapOpenRow(@"Blocked Users",
+					(weakSelf.blocked.count ? [NSString stringWithFormat:@"%lu", (unsigned long)weakSelf.blocked.count] : nil),
 					@"close", TGIconTileCoral(), ^{
 				[weakSelf openPage:TGSettingsPageBlocked];
 			}),
@@ -1240,7 +1241,21 @@ static NSInteger TGBlockedPersonIndex(NSIndexPath *indexPath) {
 					}
 				}];
 			})
-		])
+		]),
+		TGSection(nil,
+				TGLocalized(@"Erase all local Telegram data after 10 failed passcode attempts."),
+				[TGPasscode biometricsAvailable] ? @[
+					TGSwitchRow(TGLocalized(@"Unlock with Touch ID"), [TGPasscode biometricsEnabled], ^(BOOL on){
+						[TGPasscode setBiometricsEnabled:on];
+					}),
+					TGSwitchRow(TGLocalized(@"Erase Data"), [TGPasscode eraseDataEnabled], ^(BOOL on){
+						[TGPasscode setEraseDataEnabled:on];
+					}),
+				] : @[
+					TGSwitchRow(TGLocalized(@"Erase Data"), [TGPasscode eraseDataEnabled], ^(BOOL on){
+						[TGPasscode setEraseDataEnabled:on];
+					}),
+				]),
 	];
 }
 

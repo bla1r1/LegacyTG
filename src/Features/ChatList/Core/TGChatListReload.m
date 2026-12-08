@@ -163,9 +163,14 @@
 		}
 		self.emptyView.hidden = NO;
 	} else if (!hasContent) {
-		NSString *empty = [TGChatListStore shared].archivedChats.count
-				? TGLocalized(@"All of your chats are archived.")
-				: TGLocalized(@"You have no\nconversations yet.");
+		NSString *empty = self.showsArchive
+				? TGLocalized(@"Archived Chats")
+				: ([TGChatListStore shared].archivedChats.count
+						? TGLocalized(@"All of your chats are archived.")
+						: TGLocalized(@"You have no\nconversations yet."));
+		NSString *emptySub = self.showsArchive
+				? TGLocalized(@"Swipe left on any chat to archive it. Archived chats are muted and hidden from your main chat list.")
+				: nil;
 		// The "Loading..." view has a one-line title and no button; rebuild
 		// rather than retitle it, or the two-line sentence clips.
 		if (self.emptyView && ![self.emptyView.titleLabel.text isEqualToString:empty]) {
@@ -176,8 +181,8 @@
 			self.emptyView = [TGEmptyView emptyViewWithFrame:self.view.bounds
 			                                           image:[TGIcons emptyChatsIllustration]
 			                                           title:empty
-			                                        subtitle:nil
-			                                     buttonTitle:TGLocalized(@"Start Messaging")
+			                                        subtitle:emptySub
+			                                     buttonTitle:(self.showsArchive ? nil : TGLocalized(@"Start Messaging"))
 			                                          target:self
 			                                          action:@selector(composeTapped)];
 			[self.view addSubview:self.emptyView];

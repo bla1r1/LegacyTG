@@ -273,12 +273,21 @@ static NSArray *TGContactSections(NSArray *users) {
 		subtitle = [NSString stringWithFormat:@"+%@", u[@"phone"]];
 	}
 
+	if ([u[@"is_scam"] boolValue])
+		subtitle = subtitle.length ? [NSString stringWithFormat:@"%@ · %@", TGLocalized(@"SCAM"), subtitle] : TGLocalized(@"SCAM");
+	else if ([u[@"is_fake"] boolValue])
+		subtitle = subtitle.length ? [NSString stringWithFormat:@"%@ · %@", TGLocalized(@"FAKE"), subtitle] : TGLocalized(@"FAKE");
+
 	__weak typeof(self) weakSelf = self;
 	NSMutableDictionary *row = TGPeerRow(userId, name, subtitle, ^{
 		[weakSelf selectUser:u];
 	});
 	row[TGRowAvatarUser] = @YES;
 	row[TGRowOnline] = @(online);
+	if ([u[@"is_verified"] boolValue])
+		row[TGRowVerified] = @YES;
+	if ([u[@"is_premium"] boolValue])
+		row[TGRowPremium] = @YES;
 	if (statusEmojiId > 0)
 		row[TGRowStatusEmojiId] = @(statusEmojiId);
 	if ([self isPicking]){

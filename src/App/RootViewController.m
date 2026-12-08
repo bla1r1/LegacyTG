@@ -16,6 +16,8 @@
 #import "TGPlayerView.h"
 #import "TGChatViewController.h"
 #import "TGChatListStore.h"
+#import "TGPeerStore.h"
+#import "TGProfileStore.h"
 #import "TGBrowserViewController.h"
 #if TG_DEV
 #import "TGDevModeViewController.h"
@@ -183,6 +185,7 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 			object:nil queue:[NSOperationQueue mainQueue]
 		usingBlock:^(NSNotification *note){
 		[weakListSelf updateChatsBadge];
+		[weakListSelf updateSettingsTabAvatar];
 	}];
 	[self updateChatsBadge];
 	[[TGTheme shared] styleNavigationBar:contactsNC.navigationBar];
@@ -377,6 +380,31 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 	NSString *text = [[TGChatListStore shared]
 			compactBadgeTextForCount:[TGChatListStore shared].unreadTotal];
 	self.chatsNC.tabBarItem.badgeValue = text.length ? text : nil;
+}
+
+- (void)updateSettingsTabAvatar {
+	if (![self.settingsNC.tabBarItem respondsToSelector:@selector(setSelectedImage:)])
+		return;
+	int64_t myId = [[TGProfileStore shared].me[@"id"] longLongValue];
+	if (!myId)
+		return;
+	__weak typeof(self) weakSelf = self;
+	void (^apply)(UIImage *) = ^(UIImage *avatar){
+		if (!avatar || !weakSelf.settingsNC) return;
+		if ([avatar respondsToSelector:@selector(imageWithRenderingMode:)]){
+			UIImage *orig = [avatar imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+			weakSelf.settingsNC.tabBarItem.image = orig;
+			weakSelf.settingsNC.tabBarItem.selectedImage = orig;
+		}
+	};
+	UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:myId side:24.0f];
+	if (cached){
+		apply(cached);
+	} else {
+		[[TGPeerStore shared] loadAvatarForPeer:myId side:24.0f completion:^(UIImage *loaded){
+			apply(loaded);
+		}];
+	}
 }
 
 @end

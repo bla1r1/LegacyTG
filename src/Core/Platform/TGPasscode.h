@@ -35,4 +35,16 @@ FOUNDATION_EXPORT NSString *const TGPasscodeDidUnlockNotification;
 + (void)noteAppBackgrounded;
 + (BOOL)shouldLockOnForeground;
 
+/// Touch ID / Face ID via runtime-loaded LAContext (iOS 8+, returns NO on iOS 6-7).
++ (BOOL)biometricsAvailable;
++ (BOOL)biometricsEnabled;
++ (void)setBiometricsEnabled:(BOOL)enabled;
++ (void)evaluateBiometricsWithReason:(NSString *)reason
+						  completion:(void (^)(BOOL ok))completion;
+
+/// When enabled, 10 consecutive failed passcode attempts trigger local data wipe.
++ (BOOL)eraseDataEnabled;
++ (void)setEraseDataEnabled:(BOOL)enabled;
++ (BOOL)shouldEraseDataAfterFailedAttempt;
+
 @end
