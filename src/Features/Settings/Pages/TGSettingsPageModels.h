@@ -97,6 +97,34 @@ NSString *TGRecentCallKindKey(BOOL missed, BOOL outgoing);
 NSDictionary *TGRecentCallRowText(NSString *kind, BOOL missed, NSString *when,
 		NSString *duration);
 
+/// Summary message for Two-Step Verification detail: hint, recovery email
+/// pattern, and pending reset date when present.
+NSString *TGSettingsTwoStepSummaryText(NSDictionary *state);
+
+/// Parses a custom Auto-Delete day count (1..365) into seconds; returns -1
+/// when invalid.
+NSInteger TGSettingsAutoDeleteSecondsForDays(NSString *input);
+
+/// Summary label for Messages privacy ("Everybody", "My Contacts & Premium",
+/// or "N Stars").
+NSString *TGSettingsNewChatPrivacyLabel(NSDictionary *settings);
+
+/// YES when the Settings root account card should include the Emoji Status row
+/// (Telegram Premium accounts only, as server enforces Premium on emoji status).
+BOOL TGSettingsShowsEmojiStatusRow(NSDictionary *me);
+
+/// Formats a quick reply shortcut name with its leading slash ("/hello").
+NSString *TGQuickReplyDisplayTitle(NSString *name);
+
+/// Extracts the sticker pack cover thumbnail file id (or 0 when unavailable).
+NSInteger TGStickerPackThumbFileId(NSDictionary *stickerSet);
+
+/// Label for the Power Saving battery threshold (0 = "Off", else "N%").
+NSString *TGPowerSavingThresholdLabel(NSInteger percent);
+
+/// Human-readable name for a TDLib folder tag color id (-1 = "None", 0..6).
+NSString *TGFolderColorName(NSInteger colorId);
+
 #ifdef __cplusplus
 }
 #endif

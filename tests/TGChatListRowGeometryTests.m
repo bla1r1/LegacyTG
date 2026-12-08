@@ -292,4 +292,76 @@ static const CGFloat kGap = 8.0f;
 	XCTAssertEqual(TGFolderStripOffset(50, 8, 60, 320, 200), (CGFloat)0);
 }
 
+- (void)testArchiveStoryRingPrefersUnseenOverSeen {
+	XCTAssertEqual(TGChatListArchiveStoryRing(@[]), (NSInteger)0);
+	XCTAssertEqual(TGChatListArchiveStoryRing(@[@{@"id" : @1, @"storyRing" : @0}]), (NSInteger)0);
+	XCTAssertEqual(TGChatListArchiveStoryRing(@[@{@"id" : @1, @"storyRing" : @1}]), (NSInteger)1);
+	XCTAssertEqual(TGChatListArchiveStoryRing(@[@{@"id" : @1, @"storyRing" : @1},
+			@{@"id" : @2, @"storyRing" : @2}]), (NSInteger)2);
+}
+
+- (void)testArchiveMoreMenuIncludesMarkAllReadOnlyWhenUnread {
+	NSArray *withUnread = TGChatListArchiveMoreMenuItems(YES);
+	XCTAssertEqual(withUnread.count, (NSUInteger)3);
+	XCTAssertEqualObjects(withUnread[0][@"title"], @"Select Chats");
+	XCTAssertEqualObjects(withUnread[1][@"title"], @"Mark All as Read");
+	XCTAssertEqualObjects(withUnread[2][@"title"], @"Archive Settings");
+
+	NSArray *withoutUnread = TGChatListArchiveMoreMenuItems(NO);
+	XCTAssertEqual(withoutUnread.count, (NSUInteger)2);
+	XCTAssertEqualObjects(withoutUnread[0][@"title"], @"Select Chats");
+	XCTAssertEqualObjects(withoutUnread[1][@"title"], @"Archive Settings");
+}
+
+- (void)testMyStoryTileShowsRingOnlyWhenOwnStoriesExist {
+	XCTAssertFalse(TGStoryTileShowsRing(nil));
+	XCTAssertFalse(TGStoryTileShowsRing(@{@"isOwn" : @YES, @"stories" : @[]}));
+	XCTAssertTrue(TGStoryTileShowsRing(@{@"isOwn" : @YES, @"stories" : @[@{@"id" : @1}]}));
+}
+
+- (void)testHoldMenuIncludesContactsFolderAndSelectActions {
+	NSDictionary *stranger = @{@"id" : @10, @"userId" : @10, @"isGroup" : @NO,
+			@"isSaved" : @NO, @"isPinned" : @NO, @"isMuted" : @NO, @"unread" : @1};
+	NSArray *titles = [TGChatListHoldMenuItems(stranger, NO, NO, YES, 0, @[]) valueForKey:@"title"];
+	XCTAssertTrue([titles containsObject:@"Add to Contacts"]);
+	XCTAssertTrue([titles containsObject:@"Add to Folder"]);
+	XCTAssertTrue([titles containsObject:@"Select"]);
+	XCTAssertTrue([titles containsObject:@"Delete Chat"]);
+
+	NSDictionary *group = @{@"id" : @-100, @"isGroup" : @YES, @"isPinned" : @NO};
+	NSArray *folderTitles = [TGChatListHoldMenuItems(group, NO, YES, YES, 5, @[]) valueForKey:@"title"];
+	XCTAssertFalse([folderTitles containsObject:@"Add to Contacts"]);
+	XCTAssertTrue([folderTitles containsObject:@"Remove from Folder"]);
+	XCTAssertTrue([folderTitles containsObject:@"Select"]);
+	XCTAssertTrue([folderTitles containsObject:@"Delete and Leave"]);
+}
+
+- (void)testNetworkSpinnerAndProxyMarkHelpers {
+	XCTAssertFalse(TGChatListShouldShowSpinner(nil));
+	XCTAssertFalse(TGChatListShouldShowSpinner(@""));
+	XCTAssertTrue(TGChatListShouldShowSpinner(@"Connecting..."));
+
+	XCTAssertFalse(TGChatListHasEnabledProxy(@[]));
+	XCTAssertFalse(TGChatListHasEnabledProxy(@[@{@"id" : @1, @"enabled" : @NO}]));
+	XCTAssertTrue(TGChatListHasEnabledProxy(@[@{@"id" : @1, @"enabled" : @NO},
+			@{@"id" : @2, @"enabled" : @YES}]));
+}
+
+- (void)testFolderUnreadCountAndPillTitle {
+	NSArray *chats = @[
+		@{@"id" : @1, @"unread" : @3, @"folderIds" : @[@7]},
+		@{@"id" : @2, @"markedUnread" : @YES, @"folderIds" : @[@7, @8]},
+		@{@"id" : @3, @"unread" : @0, @"folderIds" : @[@7]},
+		@{@"id" : @4, @"unread" : @2, @"archiveOrder" : @100, @"folderIds" : @[@7]},
+	];
+	XCTAssertEqual(TGChatListFolderUnreadCount(0, chats), (NSInteger)2);
+	XCTAssertEqual(TGChatListFolderUnreadCount(7, chats), (NSInteger)2);
+	XCTAssertEqual(TGChatListFolderUnreadCount(8, chats), (NSInteger)1);
+	XCTAssertEqual(TGChatListFolderUnreadCount(9, chats), (NSInteger)0);
+
+	XCTAssertEqualObjects(TGChatListFolderPillTitle(@"Work", 0), @"Work");
+	XCTAssertEqualObjects(TGChatListFolderPillTitle(@"Work", 3), @"Work · 3");
+	XCTAssertEqualObjects(TGChatListFolderPillTitle(@"Work", 150), @"Work · 99+");
+}
+
 @end

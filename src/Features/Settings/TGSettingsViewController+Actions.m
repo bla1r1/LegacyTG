@@ -1,5 +1,6 @@
 #import "TGProfileViewController.h"
 #import "TGSettingsViewControllerInternal.h"
+#import "TGSettingsPageModels.h"
 #import "TGPrivacyRuleViewController.h"
 #import "TGAlertSheet.h"
 #import "TGStyle.h"
@@ -225,12 +226,13 @@
 /// request carries the one just typed and nothing keeps it afterwards.
 - (void)showTwoStepState {
 	__weak typeof(self) weakSelf = self;
-	[[TGAccountStore shared] hasPasswordWithCompletion:^(BOOL has, NSString *email){
+	[[TGAccountStore shared] passwordStateWithCompletion:^(NSDictionary *state){
 		TGSettingsViewController *me = weakSelf;
 		if (!me)
 			return;
-
-		(void)email;
+		me.passwordState = state ?: @{};
+		BOOL has = [state[@"hasPassword"] boolValue];
+		NSString *summary = TGSettingsTwoStepSummaryText(state);
 		NSArray *choices = has
 				? @[@"Change Password", @"Recovery Email", @"Disable Password",
 					@"Forgot Password?"]
@@ -238,7 +240,7 @@
 
 		[TGAlertSheet showChoices:choices
 							title:@"Two-Step Verification"
-						  message:nil
+						  message:summary
 				 destructiveIndex:(has ? 2 : -1)
 						   inView:me.view
 						 onChoice:^(NSInteger index){

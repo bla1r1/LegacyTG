@@ -59,6 +59,7 @@ FOUNDATION_EXPORT NSString *TGAccountStoreDefaultsKey(NSString *base);
 
 
 	- (void)hasPasswordWithCompletion:(void (^)(BOOL hasPassword, NSString *recoveryEmail))completion;
+	- (void)passwordStateWithCompletion:(void (^)(NSDictionary *state))completion;
 	- (void)sendPhoneNumber:(NSString *)phoneNumber;
 	- (void)sendCode:(NSString *)code;
 	- (void)sendPassword:(NSString *)password;

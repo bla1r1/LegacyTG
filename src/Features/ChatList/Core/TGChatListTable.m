@@ -184,6 +184,9 @@ static NSString *TGChatDate(NSTimeInterval unix) {
 			row = TGArchiveChatRow(TGLocalized(@"Archived Chats"), TGChatListArchiveText(archived));
 			row[TGRowChatUnread] = @(TGChatListArchiveUnread(archived));
 			row[TGRowChatMuted] = @YES;
+			NSInteger ring = TGChatListArchiveStoryRing(archived);
+			if (ring > 0)
+				row[TGRowChatStoryRing] = @(ring);
 		} else {
 			row = TGSavedMessagesChatRow(TGLocalized(@"Saved Messages"),
 					TGLocalized(@"Your own notes and forwards"));

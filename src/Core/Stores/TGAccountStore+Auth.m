@@ -632,6 +632,14 @@ static NSDictionary *TGPasswordStateSummary(NSDictionary *state) {
 	};
 }
 
+- (void)passwordStateWithCompletion:(void (^)(NSDictionary *state))completion {
+	[[TGClient shared] request:@{@"@type" : @"getPasswordState"}
+	   completion:^(NSDictionary *result){
+		if (completion)
+			completion(TGPasswordStateSummary(result) ?: @{});
+	}];
+}
+
 - (void)requestAccountPasswordRecoveryWithCompletion:
 		(void (^)(NSString *pattern, NSString *error))completion {
 	[[TGClient shared] request:@{@"@type" : @"requestPasswordRecovery"}

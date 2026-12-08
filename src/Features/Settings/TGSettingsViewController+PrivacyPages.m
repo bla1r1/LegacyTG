@@ -24,6 +24,8 @@
 #import "TGUIFormat.h"
 #import "TGSettingsPageModels.h"
 #import "TGPresent.h"
+#import "TGPageViewController.h"
+#import "TGProfileViewController.h"
 #import "TGInAppAlert.h"
 #import "TGReactionNotificationsViewController.h"
 
@@ -95,23 +97,40 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 	// two things the reaction bar reads before it draws.
 	NSString *defaultEmoji = [TGMessageStore shared].defaultReactionEmoji ?: @"\U0001F44D";
 	NSArray *reactionRows = @[
-		TGTapRow(@"Quick Reaction", defaultEmoji, ^{
-			NSArray *choices = [TGReactionPicker defaultReactions];
-			[TGAlertSheet showChoices:choices
-								title:@"Quick Reaction"
-							  message:nil
-					   destructiveIndex:-1
-							   inView:weakSelf.view
-							 onChoice:^(NSInteger index){
-				NSString *emoji = choices[(NSUInteger)index];
-				[[TGMessageStore shared] setDefaultReactionEmoji:emoji completion:^(BOOL ok){
-					if (!ok)
-						[TGAlertSheet showMessage:@"An error occurred."
-											 title:@"Reactions"
-											inView:weakSelf.view];
-					[weakSelf loadForPage];
-				}];
-			}];
+		TGOpenRow(@"Quick Reaction", defaultEmoji, ^{
+			TGPageTemplate *tpl = [TGPageTemplate templateWithKind:TGPageKindSettings];
+			tpl.title = TGLocalized(@"Quick Reaction");
+			TGPageViewController *page = [[TGPageViewController alloc] initWithTemplate:tpl];
+			page.hidesBottomBarWhenPushed = YES;
+			__weak TGPageViewController *weakPage = page;
+			__block NSString *current = defaultEmoji;
+			__block void (^reloadPicker)(void) = nil;
+			reloadPicker = ^{
+				TGPageViewController *p = weakPage;
+				if (!p) return;
+				NSMutableArray *picks = [NSMutableArray array];
+				for (NSString *emoji in [TGReactionPicker defaultReactions]){
+					[picks addObject:TGCheckRow(emoji, nil, [emoji isEqualToString:current], ^{
+						current = emoji;
+						reloadPicker();
+						[[TGMessageStore shared] setDefaultReactionEmoji:emoji completion:^(BOOL ok){
+							if (!ok)
+								[TGAlertSheet showMessage:@"An error occurred."
+													 title:@"Reactions" inView:p.view];
+							[weakSelf loadForPage];
+						}];
+					})];
+				}
+				p.sections = @[
+					TGSection(TGLocalized(@"CURRENT REACTION"),
+							TGLocalized(@"Double-tap any message to quickly react with this emoji."),
+							@[TGSubtitleRow(current, TGLocalized(@"Quick Reaction"), nil)]),
+					TGSection(TGLocalized(@"CHOOSE REACTION"), nil, picks),
+				];
+				[p.tableView reloadData];
+			};
+			reloadPicker();
+			[weakSelf.navigationController pushViewController:page animated:YES];
 		}),
 		TGRedRow(@"Clear Recent Emoji", ^{
 			[TGAlertSheet showConfirm:nil
@@ -512,11 +531,30 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 			TGIconTapRow(@"Auto-Delete Messages", autoDeleteLabel,
 					@"archive", TGIconTileGrey(), ^{
 				[TGAlertSheet showChoices:@[@"Off", @"1 day", @"1 week",
-						TGLocalizedPluralValue(@"%@ month", @"%@ months", @"1", 1)]
+						TGLocalizedPluralValue(@"%@ month", @"%@ months", @"1", 1),
+						TGLocalized(@"Set Custom Time")]
 									title:@"Auto-Delete Messages"
 						 destructiveIndex:-1
 								   inView:weakSelf.view
 								 onChoice:^(NSInteger index){
+					if (index == 4){
+						[TGAlertSheet showInput:TGLocalized(@"Set Custom Time")
+										message:TGLocalized(@"Enter number of days (1–365)")
+									placeholder:@"7" text:nil action:TGLocalized(@"Save")
+										 inView:weakSelf.view onSubmit:^(NSString *text){
+							NSInteger custom = TGSettingsAutoDeleteSecondsForDays(text);
+							if (custom <= 0){
+								[TGAlertSheet showMessage:TGLocalized(@"Please enter a number between 1 and 365.")
+													title:TGLocalized(@"Auto-Delete Messages")
+												   inView:weakSelf.view];
+								return;
+							}
+							[[TGSettingsStore shared] setDefaultMessageAutoDeleteTime:custom];
+							weakSelf.autoDeleteDefault = custom;
+							[weakSelf rebuild];
+						}];
+						return;
+					}
 					static const NSInteger seconds[4] = {0, 86400, 604800, 2592000};
 					[[TGSettingsStore shared] setDefaultMessageAutoDeleteTime:seconds[index]];
 					weakSelf.autoDeleteDefault = seconds[index];
@@ -528,7 +566,8 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 		TGSection(nil,
 			@"You will receive Telegram login codes via email and not SMS. Please enter an email address to which you have access.",
 			@[
-			TGIconTapRow(@"Login Email", nil,
+			TGIconTapRow(@"Login Email",
+					([weakSelf.passwordState[@"loginEmail"] length] ? weakSelf.passwordState[@"loginEmail"] : nil),
 					@"chat", TGIconTileSky(), ^{
 				[weakSelf showLoginEmailFlow];
 			}),
@@ -536,7 +575,18 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 
 		TGSection(@"PRIVACY",
 			@"You can restrict which users are allowed to add you to groups and channels.",
-			rules),
+			[rules arrayByAddingObjectsFromArray:@[
+				TGOpenRow(TGLocalized(@"Messages"),
+						TGSettingsNewChatPrivacyLabel(weakSelf.incomingChatPrivacy), ^{
+					[weakSelf openMessagesPrivacyPage];
+				}),
+				TGOpenRow(TGLocalized(@"Close Birthdays"),
+						(weakSelf.closeBirthdayRows.count
+								? [NSString stringWithFormat:@"%lu", (unsigned long)weakSelf.closeBirthdayRows.count]
+								: nil), ^{
+					[weakSelf showCloseBirthdaysList];
+				}),
+			]]),
 
 		TGSection(nil,
 			@"Automatically archive and mute new chats, groups and channels from non-contacts.",
@@ -587,10 +637,10 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 		]),
 
 		TGSection(nil,
-			@"Tools to set the default folder, auto-archive and hide new chats from non-contacts.",
+			@"Manage synced contacts, payment info, cloud drafts and secret-chat link previews.",
 			@[
 			TGOpenRow(@"Data Settings", nil, ^{
-				[weakSelf openPage:TGSettingsPageData];
+				[weakSelf openPrivacyDataSettings];
 			}),
 		]),
 
@@ -900,6 +950,178 @@ static NSInteger TGBlockedPersonIndex(NSIndexPath *indexPath) {
 							   inView:weakSelf.view];
 		}];
 	}];
+}
+
+- (void)showCloseBirthdaysList {
+	__weak typeof(self) weakSelf = self;
+	NSArray *items = self.closeBirthdayRows.count
+			? self.closeBirthdayRows : ([[TGProfileStore shared] contactCloseBirthdayUsers] ?: @[]);
+	NSMutableArray *rows = [NSMutableArray array];
+	for (NSDictionary *entry in items){
+		int64_t uid = [entry[@"user_id"] longLongValue];
+		NSString *name = uid ? ([[TGMessageStore shared] nameForUserId:uid] ?: TGLocalized(@"Contact")) : TGLocalized(@"Contact");
+		NSDictionary *bday = [entry[@"birthdate"] isKindOfClass:NSDictionary.class] ? entry[@"birthdate"] : nil;
+		NSString *detail = bday ? [NSString stringWithFormat:@"%02ld.%02ld",
+				(long)[bday[@"day"] integerValue], (long)[bday[@"month"] integerValue]] : @"";
+		[rows addObject:@{
+			@"title" : name,
+			@"detail" : detail,
+			@"opens" : @YES,
+			@"tap" : ^{
+				if (!uid) return;
+				TGProfileViewController *p = [[TGProfileViewController alloc]
+						initWithChatId:uid userId:uid title:name];
+				p.hidesBottomBarWhenPushed = YES;
+				[weakSelf.navigationController pushViewController:p animated:YES];
+			}
+		}];
+	}
+	if (items.count){
+		[rows addObject:@{
+			@"title" : TGLocalized(@"Hide Birthdays"),
+			@"destructive" : @YES,
+			@"tap" : ^{ [weakSelf hideCloseBirthdays]; }
+		}];
+	}
+	TGListViewController *list = [[TGListViewController alloc] init];
+	list.listTitle = TGLocalized(@"Close Birthdays");
+	list.rows = rows;
+	list.emptyText = TGLocalized(@"No upcoming birthdays");
+	list.hidesBottomBarWhenPushed = YES;
+	[self.navigationController pushViewController:list animated:YES];
+}
+
+- (void)openMessagesPrivacyPage {
+	__weak typeof(self) weakSelf = self;
+	TGPageTemplate *tpl = [TGPageTemplate templateWithKind:TGPageKindSettings];
+	tpl.title = TGLocalized(@"Messages");
+	TGPageViewController *page = [[TGPageViewController alloc] initWithTemplate:tpl];
+	page.hidesBottomBarWhenPushed = YES;
+	__weak TGPageViewController *weakPage = page;
+
+	__block BOOL allowUnknown = [self.incomingChatPrivacy[@"allow_new_chats_from_unknown_users"] boolValue];
+	__block int64_t stars = [self.incomingChatPrivacy[@"incoming_paid_message_star_count"] longLongValue];
+	__block void (^reloadPage)(void) = nil;
+	reloadPage = ^{
+		TGPageViewController *p = weakPage;
+		if (!p) return;
+		NSString *priceText = stars > 0 ? [NSString stringWithFormat:@"%lld Stars", stars] : TGLocalized(@"Off");
+		p.sections = @[
+			TGSection(TGLocalized(@"WHO CAN SEND ME MESSAGES"),
+					TGLocalized(@"Restrict new chats from users who are not in your contacts. Premium users can also charge Stars for incoming messages."),
+					@[
+				TGSwitchRow(TGLocalized(@"Allow from Everybody"), allowUnknown, ^(BOOL on){
+					allowUnknown = on;
+					if (on) stars = 0;
+					[[TGSettingsStore shared] setNewChatPrivacyAllowUnknown:allowUnknown
+														   paidMessageStars:stars
+																 completion:^(BOOL ok, NSString *err){
+						if (!ok && err.length)
+							[TGAlertSheet showMessage:err title:TGLocalized(@"Messages") inView:p.view];
+						weakSelf.incomingChatPrivacy = @{
+							@"allow_new_chats_from_unknown_users" : @(allowUnknown),
+							@"incoming_paid_message_star_count" : @(stars),
+						};
+						[weakSelf rebuild];
+						reloadPage();
+					}];
+				}),
+				TGTapRow(TGLocalized(@"Charge for Messages"), priceText, ^{
+					[TGAlertSheet showInput:TGLocalized(@"Charge for Messages")
+									message:TGLocalized(@"Enter Stars per message (0 to turn off)")
+								placeholder:@"0"
+									   text:(stars > 0 ? [NSString stringWithFormat:@"%lld", stars] : @"")
+									 action:TGLocalized(@"Save")
+									 inView:p.view
+								   onSubmit:^(NSString *text){
+						int64_t val = MAX((int64_t)0, [text longLongValue]);
+						stars = val;
+						if (stars > 0) allowUnknown = NO;
+						[[TGSettingsStore shared] setNewChatPrivacyAllowUnknown:allowUnknown
+															   paidMessageStars:stars
+																	 completion:^(BOOL ok, NSString *err){
+							if (!ok && err.length)
+								[TGAlertSheet showMessage:err title:TGLocalized(@"Messages") inView:p.view];
+							weakSelf.incomingChatPrivacy = @{
+								@"allow_new_chats_from_unknown_users" : @(allowUnknown),
+								@"incoming_paid_message_star_count" : @(stars),
+							};
+							[weakSelf rebuild];
+							reloadPage();
+						}];
+					}];
+				}),
+			]),
+		];
+		[p.tableView reloadData];
+	};
+	reloadPage();
+	[self.navigationController pushViewController:page animated:YES];
+}
+
+- (void)openPrivacyDataSettings {
+	__weak typeof(self) weakSelf = self;
+	TGPageTemplate *tpl = [TGPageTemplate templateWithKind:TGPageKindSettings];
+	tpl.title = TGLocalized(@"Data Settings");
+	TGPageViewController *page = [[TGPageViewController alloc] initWithTemplate:tpl];
+	page.hidesBottomBarWhenPushed = YES;
+	__weak TGPageViewController *weakPage = page;
+
+	BOOL linkPreviews = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGSecretChatLinkPreviews"]
+			? [[NSUserDefaults standardUserDefaults] boolForKey:@"TGSecretChatLinkPreviews"] : YES;
+	page.sections = @[
+		TGSection(TGLocalized(@"CONTACTS"), nil, @[
+			TGRedRow(TGLocalized(@"Delete Synced Contacts"), ^{
+				[TGAlertSheet showConfirm:TGLocalized(@"Delete all synced contacts from Telegram servers?")
+									title:TGLocalized(@"Delete Synced Contacts")
+								   action:TGLocalized(@"Delete")
+							  destructive:YES
+								   inView:weakPage.view ?: weakSelf.view
+								onConfirm:^{
+					[[TGSettingsStore shared] clearImportedContacts];
+					[weakSelf toast:TGLocalized(@"Done")];
+				}];
+			}),
+		]),
+		TGSection(TGLocalized(@"PAYMENTS"), nil, @[
+			TGRedRow(TGLocalized(@"Clear Payment and Shipping Info"), ^{
+				[TGAlertSheet showConfirm:TGLocalized(@"Clear your saved payment and shipping information?")
+									title:TGLocalized(@"Clear Payment and Shipping Info")
+								   action:TGLocalized(@"Clear")
+							  destructive:YES
+								   inView:weakPage.view ?: weakSelf.view
+								onConfirm:^{
+					[[TGSettingsStore shared] deleteSavedOrderInfoWithCompletion:^(BOOL ok, NSString *err){
+						[TGAlertSheet showMessage:(ok ? TGLocalized(@"Done") : (err ?: TGLocalized(@"An error occurred.")))
+											title:TGLocalized(@"Payments")
+										   inView:weakPage.view ?: weakSelf.view];
+					}];
+				}];
+			}),
+		]),
+		TGSection(TGLocalized(@"CLOUD DRAFTS"), nil, @[
+			TGRedRow(TGLocalized(@"Clear All Cloud Drafts"), ^{
+				[TGAlertSheet showConfirm:TGLocalized(@"Clear all unsent draft messages across your devices?")
+									title:TGLocalized(@"Clear All Cloud Drafts")
+								   action:TGLocalized(@"Clear")
+							  destructive:YES
+								   inView:weakPage.view ?: weakSelf.view
+								onConfirm:^{
+					[[TGSettingsStore shared] clearAllDraftMessages];
+					[weakSelf toast:TGLocalized(@"Done")];
+				}];
+			}),
+		]),
+		TGSection(TGLocalized(@"SECRET CHATS"),
+				TGLocalized(@"Link previews will be generated on Telegram servers. We do not store data about the links you send."),
+				@[
+			TGSwitchRow(TGLocalized(@"Link Previews"), linkPreviews, ^(BOOL on){
+				[[NSUserDefaults standardUserDefaults] setBool:on forKey:@"TGSecretChatLinkPreviews"];
+				[[NSUserDefaults standardUserDefaults] synchronize];
+			}),
+		]),
+	];
+	[self.navigationController pushViewController:page animated:YES];
 }
 
 - (void)hideCloseBirthdays {

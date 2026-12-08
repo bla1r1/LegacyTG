@@ -842,6 +842,48 @@ static NSString *TGChatFolderDefaultIconName(NSDictionary *folder) {
 	}];
 }
 
+- (void)setNewChatPrivacyAllowUnknown:(BOOL)allowUnknown
+					 paidMessageStars:(int64_t)stars
+						   completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"setNewChatPrivacySettings",
+		@"settings" : @{
+			@"@type" : @"newChatPrivacySettings",
+			@"allow_new_chats_from_unknown_users" : @(allowUnknown),
+			@"incoming_paid_message_star_count" : @(MAX((int64_t)0, stars)),
+		},
+	} completion:^(NSDictionary *result){
+		if (!completion) return;
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		completion(ok, ok ? nil : result[@"message"]);
+	}];
+}
+
+- (void)setGiftSettingsShowGiftButton:(BOOL)showButton
+						acceptedTypes:(NSDictionary *)acceptedTypes
+						   completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSDictionary *types = [acceptedTypes isKindOfClass:NSDictionary.class] ? acceptedTypes : @{};
+	[[TGClient shared] request:@{
+		@"@type" : @"setGiftSettings",
+		@"settings" : @{
+			@"@type" : @"giftSettings",
+			@"show_gift_button" : @(showButton),
+			@"accepted_gift_types" : @{
+				@"@type" : @"acceptedGiftTypes",
+				@"unlimited_gifts" : @([types[@"unlimitedGifts"] boolValue]),
+				@"limited_gifts" : @([types[@"limitedGifts"] boolValue]),
+				@"upgraded_gifts" : @([types[@"upgradedGifts"] boolValue]),
+				@"premium_subscription" : @([types[@"premiumSubscription"] boolValue]),
+				@"gifts_from_channels" : @([types[@"giftsFromChannels"] boolValue]),
+			},
+		},
+	} completion:^(NSDictionary *result){
+		if (!completion) return;
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		completion(ok, ok ? nil : result[@"message"]);
+	}];
+}
+
 - (void)notificationExceptionsWithCompletion:
 		(void (^)(NSArray *chats))completion {
 	[[TGClient shared] request:@{@"@type" : @"getChatNotificationSettingsExceptions",

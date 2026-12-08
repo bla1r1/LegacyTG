@@ -7,6 +7,7 @@
 #import "TGAlertSheet.h"
 #import "TGRows.h"
 #import "TGSettingsStore.h"
+#import "TGSettingsFormatting.h"
 #import "TGSettingsPageModels.h"
 #import "TGProfileStore.h"
 #import "TGIcons.h"
@@ -22,6 +23,11 @@
 @property (nonatomic, strong) NSMutableArray *restrictUserIds;
 @property (nonatomic, assign) BOOL loaded;
 @property (nonatomic, assign) int64_t publicPhotoId;
+@property (nonatomic, copy) NSString *p2pRuleType;
+@property (nonatomic, assign) BOOL showReadDate;
+@property (nonatomic, assign) BOOL readDateLoaded;
+@property (nonatomic, assign) BOOL showGiftButton;
+@property (nonatomic, strong) NSMutableDictionary *acceptedGiftTypes;
 @end
 
 @implementation TGPrivacyRuleViewController
@@ -42,8 +48,44 @@
 	[super viewDidLoad];
 	self.pageKind = TGPageKindSettings;
 	self.title = self.ruleTitle;
+	self.acceptedGiftTypes = [@{
+		@"unlimitedGifts" : @YES,
+		@"limitedGifts" : @YES,
+		@"upgradedGifts" : @YES,
+		@"premiumSubscription" : @YES,
+		@"giftsFromChannels" : @YES,
+	} mutableCopy];
 	[self loadDetails];
 	[self loadPublicPhoto];
+	[self loadExtraRuleSettings];
+}
+
+- (void)loadExtraRuleSettings {
+	__weak typeof(self) weakSelf = self;
+	if ([self.setting isEqualToString:@"AllowCalls"]){
+		[[TGSettingsStore shared] privacyRule:@"AllowPeerToPeerCalls" completion:^(NSString *value){
+			weakSelf.p2pRuleType = value;
+			if (weakSelf.loaded)
+				[weakSelf rebuildSections];
+		}];
+	} else if ([self.setting isEqualToString:@"ShowStatus"]){
+		[[TGProfileStore shared] readDatePrivacySettingsWithCompletion:^(BOOL shown){
+			weakSelf.showReadDate = shown;
+			weakSelf.readDateLoaded = YES;
+			if (weakSelf.loaded)
+				[weakSelf rebuildSections];
+		}];
+	}
+}
+
+- (void)saveGiftSettings {
+	__weak typeof(self) weakSelf = self;
+	[[TGSettingsStore shared] setGiftSettingsShowGiftButton:self.showGiftButton
+											  acceptedTypes:self.acceptedGiftTypes
+												 completion:^(BOOL ok, NSString *error){
+		if (!ok && error.length)
+			[TGAlertSheet showMessage:error title:weakSelf.ruleTitle inView:weakSelf.view];
+	}];
 }
 
 - (void)loadDetails {
@@ -122,6 +164,61 @@
 			[photoRows addObject:remove];
 		}
 		[sections addObject:TGSection(nil, TGLocalized(@"You can upload a public photo for those who are restricted from viewing your real profile photo."), photoRows)];
+	}
+	if ([self.setting isEqualToString:@"AllowCalls"]){
+		[sections addObject:TGSection(TGLocalized(@"PEER-TO-PEER"),
+				TGLocalized(@"Peer-to-peer calls improve audio and video quality but reveal your IP address to the caller."),
+				@[TGOpenRow(TGLocalized(@"Peer-to-Peer"), TGPrivacyLabel(self.p2pRuleType), ^{
+					TGPrivacyRuleViewController *p2p = [[TGPrivacyRuleViewController alloc]
+							initWithSetting:@"AllowPeerToPeerCalls" title:TGLocalized(@"Peer-to-Peer")];
+					p2p.onChanged = ^(NSString *s, NSString *newType){
+						(void)s;
+						weakSelf.p2pRuleType = newType;
+						[weakSelf rebuildSections];
+					};
+					p2p.hidesBottomBarWhenPushed = YES;
+					[weakSelf.navigationController pushViewController:p2p animated:YES];
+				})])];
+	}
+	if ([self.setting isEqualToString:@"ShowStatus"] && self.readDateLoaded){
+		[sections addObject:TGSection(nil,
+				TGLocalized(@"Hide the time when you read messages in private chats. You will also not see other users' read times unless you have Telegram Premium."),
+				@[TGSwitchRow(TGLocalized(@"Hide Read Time"), !self.showReadDate, ^(BOOL hide){
+					weakSelf.showReadDate = !hide;
+					[[TGProfileStore shared] setReadDateShown:!hide completion:^(BOOL ok, NSString *err){
+						if (!ok){
+							weakSelf.showReadDate = hide;
+							if (err.length)
+								[TGAlertSheet showMessage:err title:weakSelf.ruleTitle inView:weakSelf.view];
+							[weakSelf rebuildSections];
+						}
+					}];
+				})])];
+	}
+	if ([self.setting isEqualToString:@"AutosaveGifts"]){
+		[sections addObject:TGSection(nil,
+				TGLocalized(@"Show a gift icon in the message input field so others can easily send you a gift."),
+				@[TGSwitchRow(TGLocalized(@"Show Gift Button"), self.showGiftButton, ^(BOOL on){
+					weakSelf.showGiftButton = on;
+					[weakSelf saveGiftSettings];
+				})])];
+		NSArray *giftDefs = @[
+			@[@"unlimitedGifts", @"Unlimited Gifts"],
+			@[@"limitedGifts", @"Limited Gifts"],
+			@[@"upgradedGifts", @"Upgraded Gifts"],
+			@[@"premiumSubscription", @"Telegram Premium"],
+			@[@"giftsFromChannels", @"Gifts from Channels"],
+		];
+		NSMutableArray *giftRows = [NSMutableArray array];
+		for (NSArray *pair in giftDefs){
+			NSString *key = pair[0];
+			BOOL on = [self.acceptedGiftTypes[key] boolValue];
+			[giftRows addObject:TGSwitchRow(TGLocalized(pair[1]), on, ^(BOOL val){
+				weakSelf.acceptedGiftTypes[key] = @(val);
+				[weakSelf saveGiftSettings];
+			})];
+		}
+		[sections addObject:TGSection(TGLocalized(@"ACCEPTED GIFT TYPES"), nil, giftRows)];
 	}
 	self.sections = sections;
 	[self reloadRows];

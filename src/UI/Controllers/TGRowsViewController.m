@@ -7,6 +7,7 @@
 #import "TGLocalization.h"
 #import "TGRowCell.h"
 #import "TGPeerRowCell.h"
+#import "TGChatRowCell.h"
 #import "TGMessageResultRowCell.h"
 #import "TGPictureRowCell.h"
 #import "TGTabStripRowCell.h"
@@ -410,6 +411,8 @@ heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 	NSString *kind = row[TGRowKind];
 	if ([kind isEqualToString:TGKindPeerRow])
 		return [TGPeerRowCell heightForRow:row inTableView:tableView];
+	if ([kind isEqualToString:TGKindChatRow])
+		return TGMetricChatRow;
 	if ([kind isEqualToString:TGKindMessageResult])
 		return [TGMessageResultRowCell heightForRow:row inTableView:tableView];
 	if ([kind isEqualToString:TGKindProfileHeader] ||
@@ -447,6 +450,8 @@ heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 	NSString *kind = row[TGRowKind];
 	if ([kind isEqualToString:TGKindPeerRow])
 		return [TGPeerRowCell cellForTableView:tableView row:row];
+	if ([kind isEqualToString:TGKindChatRow])
+		return [TGChatRowCell cellForTableView:tableView row:row];
 	if ([kind isEqualToString:TGKindMessageResult])
 		return [TGMessageResultRowCell cellForTableView:tableView row:row];
 	if ([kind isEqualToString:TGKindProfileHeader] ||

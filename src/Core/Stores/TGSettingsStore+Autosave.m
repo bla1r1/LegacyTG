@@ -94,5 +94,36 @@ static NSDictionary *TGFlattenAutosaveScope(NSDictionary *settings) {
 	}];
 }
 
+- (void)setAutosaveSettingsForChat:(int64_t)chatId
+							photos:(BOOL)photos
+							videos:(BOOL)videos
+					  maxVideoSize:(long long)maxVideoSize
+						completion:(void (^)(BOOL ok))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"setAutosaveSettings",
+		@"scope" : @{@"@type" : @"autosaveSettingsScopeChat", @"chat_id" : @(chatId)},
+		@"settings" : @{
+			@"@type" : @"scopeAutosaveSettings",
+			@"autosave_photos" : @(photos),
+			@"autosave_videos" : @(videos),
+			@"max_video_file_size" : @(maxVideoSize > 0 ? maxVideoSize : (10 * 1024 * 1024)),
+		},
+	} completion:^(NSDictionary *result){
+		if (completion)
+			completion(![result[@"@type"] isEqualToString:@"error"]);
+	}];
+}
+
+- (void)removeAutosaveExceptionForChat:(int64_t)chatId
+							completion:(void (^)(BOOL ok))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"setAutosaveSettings",
+		@"scope" : @{@"@type" : @"autosaveSettingsScopeChat", @"chat_id" : @(chatId)},
+	} completion:^(NSDictionary *result){
+		if (completion)
+			completion(![result[@"@type"] isEqualToString:@"error"]);
+	}];
+}
+
 
 @end

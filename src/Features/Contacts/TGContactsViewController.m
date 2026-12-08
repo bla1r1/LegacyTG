@@ -8,6 +8,7 @@
 #import "TGContactsStore.h"
 #import "TGMessageStore.h"
 #import "TGProfileStore.h"
+#import "TGSearchStore.h"
 #import "TGCustomEmojiStore.h"
 #import "TGIcons.h"
 #import "TGTheme.h"
@@ -28,6 +29,8 @@
 @property (nonatomic, strong) NSArray *users;
 @property (nonatomic, strong) UISearchBar *searchBar;
 @property (nonatomic, strong) NSArray *filteredUsers;
+@property (nonatomic, strong) NSArray *serverSearchUsers;
+@property (nonatomic, assign) NSInteger searchGeneration;
 @property (nonatomic, assign) BOOL isSearching;
 /// Who is ticked, while this screen is picking rather than opening.
 @property (nonatomic, strong) NSMutableSet *picked;
@@ -240,6 +243,13 @@ static NSArray *TGContactSections(NSArray *users) {
 			[rows addObject:[self rowForUser:user]];
 		NSString *header = [group[@"title"] length] ? group[@"title"] : nil;
 		[sections addObject:TGSection(header, nil, rows)];
+	}
+	if (self.isSearching && ![self isPicking] && !self.onSelectUser){
+		__weak typeof(self) weakSelf = self;
+		NSDictionary *addRow = TGAddGlyphRow(TGLocalized(@"Add Contact"), @"add", ^{
+			[weakSelf addContactTapped];
+		});
+		[sections addObject:TGSection(nil, nil, @[addRow])];
 	}
 	self.sections = sections;
 }
@@ -473,8 +483,10 @@ static NSString *TGContactName(NSDictionary *u) {
 - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
 	NSString *trimmed = [searchText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	if (!trimmed.length) {
+		self.searchGeneration++;
 		self.isSearching = NO;
 		self.filteredUsers = @[];
+		self.serverSearchUsers = @[];
 		[self updateSearchEmptyViewForQuery:nil];
 		[self rebuildSections];
 		[self.tableView reloadData];
@@ -501,6 +513,19 @@ static NSString *TGContactName(NSDictionary *u) {
 	[self updateSearchEmptyViewForQuery:trimmed];
 	[self rebuildSections];
 	[self.tableView reloadData];
+
+	NSInteger gen = ++self.searchGeneration;
+	__weak typeof(self) weakSelf = self;
+	[[TGSearchStore shared] searchContactsForQuery:trimmed completion:^(NSArray *users){
+		TGContactsViewController *me = weakSelf;
+		if (!me || me.searchGeneration != gen || !me.isSearching)
+			return;
+		me.serverSearchUsers = users ?: @[];
+		me.filteredUsers = TGContactsMergeSearchResults(matches, me.serverSearchUsers);
+		[me updateSearchEmptyViewForQuery:trimmed];
+		[me rebuildSections];
+		[me.tableView reloadData];
+	}];
 }
 
 - (void)updateSearchEmptyViewForQuery:(NSString *)query {

@@ -21,7 +21,8 @@
 static const CGFloat kMotionReach = TGMetricWallpaperMotion;
 static const CGFloat kBubbleWidthShare = 0.72f;
 
-@interface TGWallpaperPreviewController ()
+@interface TGWallpaperPreviewController () <UIScrollViewDelegate>
+@property (nonatomic, strong) UIScrollView *cropScroll;
 @property (nonatomic, strong) UIImageView *picture;
 @property (nonatomic, strong) UIView *topBubble;
 @property (nonatomic, strong) UIView *bottomBubble;
@@ -54,11 +55,21 @@ static const CGFloat kBubbleWidthShare = 0.72f;
 	self.navigationItem.leftBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
 			target:self action:@selector(cancel)];
 
-	self.picture = [[UIImageView alloc] initWithFrame:CGRectInset(self.view.bounds, -kMotionReach, -kMotionReach)];
+	self.cropScroll = [[UIScrollView alloc] initWithFrame:CGRectInset(self.view.bounds, -kMotionReach, -kMotionReach)];
+	self.cropScroll.delegate = self;
+	self.cropScroll.minimumZoomScale = 1.0f;
+	self.cropScroll.maximumZoomScale = 3.0f;
+	self.cropScroll.showsHorizontalScrollIndicator = NO;
+	self.cropScroll.showsVerticalScrollIndicator = NO;
+	self.cropScroll.bouncesZoom = YES;
+	self.cropScroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	[self.view addSubview:self.cropScroll];
+
+	self.picture = [[UIImageView alloc] initWithFrame:self.cropScroll.bounds];
 	self.picture.contentMode = UIViewContentModeScaleAspectFill;
 	self.picture.clipsToBounds = YES;
 	self.picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-	[self.view addSubview:self.picture];
+	[self.cropScroll addSubview:self.picture];
 
 	self.topBubble = [self bubbleWithText:self.topText mine:NO];
 	self.bottomBubble = [self bubbleWithText:self.bottomText mine:YES];
@@ -242,7 +253,35 @@ static const CGFloat kBubbleWidthShare = 0.72f;
 		button.enabled = !busy;
 }
 
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView {
+	(void)scrollView;
+	return self.picture;
+}
+
+- (UIImage *)croppedImageIfZoomed {
+	if (!self.image || !self.cropScroll)
+		return self.image;
+	BOOL zoomed = self.cropScroll.zoomScale > 1.01f ||
+			fabs(self.cropScroll.contentOffset.x) > 1.0f ||
+			fabs(self.cropScroll.contentOffset.y) > 1.0f;
+	if (!zoomed)
+		return self.image;
+	CGSize size = self.cropScroll.bounds.size;
+	if (size.width <= 0 || size.height <= 0)
+		return self.image;
+	UIGraphicsBeginImageContextWithOptions(size, YES, 0);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	CGContextTranslateCTM(ctx, -self.cropScroll.contentOffset.x, -self.cropScroll.contentOffset.y);
+	[self.cropScroll.layer renderInContext:ctx];
+	UIImage *cropped = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	return cropped ?: self.image;
+}
+
 - (void)actionTapped:(UIButton *)button {
+	UIImage *cropped = [self croppedImageIfZoomed];
+	if (cropped && cropped != self.image)
+		self.image = cropped;
 	if (self.onAction)
 		self.onAction(self, button.tag);
 }

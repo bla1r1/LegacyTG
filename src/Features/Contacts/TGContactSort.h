@@ -23,3 +23,17 @@ FOUNDATION_EXPORT NSArray *TGContactsSortedByName(NSArray *users);
 
 /// The name a contact row shows: full name, else @username, else the number.
 FOUNDATION_EXPORT NSString *TGContactDisplayName(NSDictionary *user);
+
+/// Merges local contact matches with server contact search hits, preserving
+/// order and deduplicating by user id.
+FOUNDATION_EXPORT NSArray *TGContactsMergeSearchResults(NSArray *localMatches,
+		NSArray *serverMatches);
+
+/// Trims a contact note and wraps it in a TDLib formattedText dictionary, or
+/// returns nil when blank.
+FOUNDATION_EXPORT NSDictionary *TGContactFormattedNote(NSString *noteText);
+
+/// Validates and trims New Channel form inputs. Returns @{@"title", @"description"}
+/// when title is non-empty after trimming, or nil when invalid.
+FOUNDATION_EXPORT NSDictionary *TGNewChannelSanitizedInput(NSString *title,
+		NSString *description);

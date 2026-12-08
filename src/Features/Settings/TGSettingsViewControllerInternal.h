@@ -90,6 +90,8 @@
 /// Privacy: who may write first, and the chat shown as this account's own.
 @property (nonatomic, assign) BOOL newChatAllowUnknown;
 @property (nonatomic, assign) BOOL newChatPrivacyLoaded;
+@property (nonatomic, strong) NSDictionary *incomingChatPrivacy;
+@property (nonatomic, strong) NSDictionary *passwordState;
 @property (nonatomic, assign) int64_t personalChatId;
 /// Privacy: the read-date switch and the close-friends count, both read per
 /// open. The contacts with a birthday nearby come from the client's update

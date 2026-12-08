@@ -13,6 +13,7 @@
 #import "TGTextStylesViewController.h"
 #import "TGAdminRightsViewController.h"
 #import "TGSimilarChannelsViewController.h"
+#import "TGSettingsPageModels.h"
 #import "TGLocalization.h"
 
 @interface TGAccountPrivacyRowsTests : XCTestCase @end
@@ -168,6 +169,61 @@
 			@"Nicegram (ID: 12)");
 	XCTAssertEqualObjects(TGSessionAppName(@{ @"application_name" : @"Telegram iOS", @"is_official_application" : @YES, @"api_id" : @1 }),
 			@"Telegram iOS");
+}
+
+- (void)testTwoStepSummaryFormatsHintRecoveryAndPendingReset {
+	XCTAssertNil(TGSettingsTwoStepSummaryText(@{@"hasPassword" : @NO}));
+	NSString *summary = TGSettingsTwoStepSummaryText(@{
+		@"hasPassword" : @YES,
+		@"hint" : @"my pet",
+		@"recoveryPattern" : @"a***@b.com",
+		@"pendingResetDate" : @1700000000,
+	});
+	XCTAssertTrue([summary containsString:@"my pet"]);
+	XCTAssertTrue([summary containsString:@"a***@b.com"]);
+	XCTAssertTrue([summary containsString:@"Reset Password"]);
+}
+
+- (void)testAutoDeleteCustomDaysValidation {
+	XCTAssertEqual(TGSettingsAutoDeleteSecondsForDays(@"7"), (NSInteger)(7 * 86400));
+	XCTAssertEqual(TGSettingsAutoDeleteSecondsForDays(@" 365 "), (NSInteger)(365 * 86400));
+	XCTAssertEqual(TGSettingsAutoDeleteSecondsForDays(@"0"), (NSInteger)-1);
+	XCTAssertEqual(TGSettingsAutoDeleteSecondsForDays(@"400"), (NSInteger)-1);
+	XCTAssertEqual(TGSettingsAutoDeleteSecondsForDays(@"abc"), (NSInteger)-1);
+}
+
+- (void)testNewChatPrivacyLabelFormatsEverybodyContactsAndStars {
+	XCTAssertEqualObjects(TGSettingsNewChatPrivacyLabel(@{@"allow_new_chats_from_unknown_users" : @YES}), @"Everybody");
+	XCTAssertEqualObjects(TGSettingsNewChatPrivacyLabel(@{@"allow_new_chats_from_unknown_users" : @NO}), @"My Contacts");
+	XCTAssertEqualObjects(TGSettingsNewChatPrivacyLabel(@{
+		@"allow_new_chats_from_unknown_users" : @NO,
+		@"incoming_paid_message_star_count" : @25,
+	}), @"25 Stars");
+}
+
+- (void)testEmojiStatusRowShownOnlyForPremiumAccounts {
+	XCTAssertFalse(TGSettingsShowsEmojiStatusRow(nil));
+	XCTAssertFalse(TGSettingsShowsEmojiStatusRow(@{@"id" : @1, @"is_premium" : @NO}));
+	XCTAssertTrue(TGSettingsShowsEmojiStatusRow(@{@"id" : @1, @"is_premium" : @YES}));
+}
+
+- (void)testQuickReplyDisplayTitleAndStickerPackThumbId {
+	XCTAssertEqualObjects(TGQuickReplyDisplayTitle(@"hello"), @"/hello");
+	XCTAssertEqualObjects(TGQuickReplyDisplayTitle(@"/hello"), @"/hello");
+	XCTAssertEqualObjects(TGQuickReplyDisplayTitle(@""), @"/shortcut");
+
+	XCTAssertEqual(TGStickerPackThumbFileId(@{}), (NSInteger)0);
+	XCTAssertEqual(TGStickerPackThumbFileId(@{@"cover" : @{@"thumbId" : @42, @"fileId" : @99}}), (NSInteger)42);
+	XCTAssertEqual(TGStickerPackThumbFileId(@{@"cover" : @{@"thumbId" : @0, @"fileId" : @99}}), (NSInteger)99);
+}
+
+- (void)testPowerSavingThresholdAndFolderColorNames {
+	XCTAssertEqualObjects(TGPowerSavingThresholdLabel(0), @"Off");
+	XCTAssertEqualObjects(TGPowerSavingThresholdLabel(20), @"20%");
+	XCTAssertEqualObjects(TGFolderColorName(-1), @"None");
+	XCTAssertEqualObjects(TGFolderColorName(0), @"Red");
+	XCTAssertEqualObjects(TGFolderColorName(5), @"Blue");
+	XCTAssertEqualObjects(TGFolderColorName(99), @"None");
 }
 
 @end

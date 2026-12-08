@@ -27,6 +27,9 @@
 #import "TGControls.h"
 #import "TGPresent.h"
 #import "TGSettingsViewController.h"
+#import "TGChatRowCell.h"
+#import "TGPeerStore.h"
+#import "TGIcons.h"
 
 
 @interface TGSearchViewController () <UISearchBarDelegate>
@@ -186,9 +189,14 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 	[self applyTheme];
 }
 
+- (void)viewWillDisappear:(BOOL)animated {
+	[super viewWillDisappear:animated];
+	[self.scopeHost removeFromSuperview];
+}
+
 - (void)viewWillLayoutSubviews {
 	[super viewWillLayoutSubviews];
-	if (self.scopeHost && self.tableView.tableHeaderView == self.scopeHost)
+	if (self.scopeHost && self.scopeHost.superview)
 		[self layoutScopeButtons];
 	[self updateEmptyState];
 }
@@ -301,11 +309,15 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 }
 
 - (void)layoutScopeButtons {
-	CGFloat width = self.view.bounds.size.width;
-	CGRect hostFrame = self.scopeHost.frame;
-	hostFrame.size.width = width;
-	self.scopeHost.frame = hostFrame;
-	self.scopeStrip.frame = CGRectMake(0, 0, width, TGMetricSearchScopeRow);
+	UIView *host = self.scopeHost.superview ?: self.view;
+	CGFloat width = host.bounds.size.width ?: TGMetricScreenWidth;
+	CGFloat bottom = host.bounds.size.height;
+	if (self.tabBarController && !self.tabBarController.tabBar.hidden &&
+			host == self.tabBarController.view)
+		bottom = CGRectGetMinY(self.tabBarController.tabBar.frame);
+	self.scopeHost.frame = CGRectMake(TGMetricZero, bottom - TGMetricSearchScopeRow,
+			width, TGMetricSearchScopeRow);
+	self.scopeStrip.frame = CGRectMake(TGMetricZero, TGMetricZero, width, TGMetricSearchScopeRow);
 
 	UISegmentedControl *segments = self.scopeSegments;
 	UIFont *font = TGFontCaptionStrong();
@@ -336,12 +348,26 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 }
 
 - (void)setScopeBarVisible:(BOOL)visible {
-	UIView *wanted = visible ? self.scopeHost : nil;
-	if (self.tableView.tableHeaderView == wanted)
-		return;
-	self.tableView.tableHeaderView = wanted;
-	if (visible)
+	UIView *host = self.navigationController.view ?: self.view;
+	if (visible){
+		if (self.scopeHost.superview != host){
+			self.scopeHost.autoresizingMask = UIViewAutoresizingFlexibleWidth |
+					UIViewAutoresizingFlexibleTopMargin;
+			[host addSubview:self.scopeHost];
+		}
 		[self layoutScopeButtons];
+		UIEdgeInsets inset = self.tableView.contentInset;
+		inset.bottom = TGMetricSearchScopeRow;
+		self.tableView.contentInset = inset;
+		self.tableView.scrollIndicatorInsets = inset;
+	} else {
+		if (self.scopeHost.superview)
+			[self.scopeHost removeFromSuperview];
+		UIEdgeInsets inset = self.tableView.contentInset;
+		inset.bottom = TGMetricZero;
+		self.tableView.contentInset = inset;
+		self.tableView.scrollIndicatorInsets = inset;
+	}
 }
 
 - (void)scopeChanged:(UISegmentedControl *)segments {
@@ -1082,8 +1108,37 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 				if (![fids isKindOfClass:NSArray.class] || ![fids containsObject:@(self.tokenFolderId)])
 					continue;
 			}
-			NSMutableDictionary *row = [self peerRowForChat:chat
-					detail:chat[@"text"]];
+			NSDictionary *live = nil;
+			for (NSDictionary *cached in [TGChatListStore shared].chats){
+				if ([cached[@"id"] longLongValue] == chatId){
+					live = cached;
+					break;
+				}
+			}
+			NSDictionary *source = live ?: chat;
+			NSMutableDictionary *row = nil;
+			if (live || [source[@"date"] doubleValue] > 0 || [source[@"unread"] integerValue] > 0){
+				row = TGChatRow(source, TGSearchDateText(source[@"date"]));
+				BOOL saved = [source[@"isSaved"] boolValue];
+				UIImage *avatar = saved ? [TGIcons savedMessagesAvatarOfSide:TGMetricChatAvatar]
+						: [[TGPeerStore shared] cachedAvatarForPeer:chatId side:TGMetricChatAvatar];
+				if (!avatar){
+					NSString *title = source[@"title"] ?: @"";
+					avatar = [TGIcons avatarWithInitials:[TGIcons initialsForTitle:title]
+													size:TGMetricChatAvatar colourId:chatId];
+					if (!saved && chatId){
+						[[TGPeerStore shared] loadAvatarForPeer:chatId side:TGMetricChatAvatar
+													 completion:^(UIImage *loaded){
+							if (loaded) [weakSelf reloadVisibleRows];
+						}];
+					}
+				}
+				row[TGRowChatAvatarImage] = avatar;
+				row[TGRowChatLayout] = [TGChatRowCell accessoriesValueForRow:row
+						width:(self.tableView.bounds.size.width ?: TGMetricScreenWidth)];
+			} else {
+				row = [self peerRowForChat:chat detail:chat[@"text"]];
+			}
 			row[TGRowTap] = ^{ [weakSelf openChatId:chatId
 					title:chat[@"title"] ?: @"" messageId:0
 					isGroup:[chat[@"isGroup"] boolValue]]; };

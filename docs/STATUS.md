@@ -3,11 +3,12 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **Done:** 826
-- **Partial:** 98
-- **Missing:** 47
+- **Done:** 903
+- **Partial:** 25
+- **Missing:** 45
 - **Dev-only:** 14
-- **Total tracked features:** 987
+- **n/a:** 2
+- **Total tracked features:** 989
 
 ---
 
@@ -43,41 +44,41 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Date of the last message | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | `TGChatDate` keeps today as a clock. |
 | Folder tags on the row | `done` | ``Core/Client/Chats/TGClient+ChatFolders.mm`` | `chat_lists`/`folderIds` are copied and the folder names ride in the compact trailing badge. |
 | Forum row names its latest topics | `missing` | ``src/Features/ChatList/Core/TGChatListSelection.m`` | The row previews the last message; a tap opens the topic list, not a topic. |
-| Archive row with unread and story states | `partial` | ``src/Features/ChatList/Core/TGChatListReload.m`` | The row lists the archived chats' names and counts unread ones; no archived-story ring. |
-| Archive screen with its own More menu | `partial` | ``src/Features/ChatList/Core/TGChatListReload.m`` | Pushes the filtered list, but `buildHeaderButtons` returns early, so the archive has no bar actions. |
+| Archive row with unread and story states | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Archive row lists titles, muted unread count (`TGChatListArchiveUnread`), and archived-story ring (`TGChatListArchiveStoryRing` -> `TGRowChatStoryRing`). |
+| Archive screen with its own More menu | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Archive navigation bar shows `TGBarRoleMore` (`archiveMoreTapped`): Select Chats, Mark All as Read, Archive Settings; Done while editing. |
 | Stories strip | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Horizontal story rings above the first chat. |
-| My Story first tile | `partial` | ``src/Features/ChatList/Core/TGChatListReload.m`` | The tile always draws a plus; it does not become a ring when own stories exist. |
+| My Story first tile | `done` | ``src/UI/Rows/TGStoryStripRowCell.m`` | Draws an accent/seen story ring around the own avatar when active own stories exist (`TGStoryTileShowsRing`), or the plus badge when none exist. |
 | Story tile hold menu | `done` | ``src/Features/ChatList/Core/TGChatListReload.m`` | Hide from row / move to main. |
 | Collapsed story beside the title | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | First active story appears once the strip scrolls off. |
 | Edit mode selection | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Checkmarks, Select All, count. |
 | Bulk pin / read / mute / archive / delete | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Toolbar actions apply to every selected chat. |
 | Drag pinned chats | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Only pinned rows get a move handle; writes the whole pinned list. |
-| Hold menu | `partial` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Has those actions; no Add to Contacts, Add/Remove Folder or Select. |
-| Swipe actions on iOS 8+ | `partial` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Five text buttons on one swipe; at 320 pt the delete target is very narrow. |
+| Hold menu | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | `TGChatListHoldMenuItems`: Add to Contacts (non-contact private), Pin/Unpin (+ Move Up/Down), Mute/Unmute, Mark as Read/Unread, Add to / Remove from Folder, Select, Archive/Unarchive, Delete/Leave. |
+| Swipe actions on iOS 8+ | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Trailing swipe shows 3 buttons (Delete/Leave, Mute/Unmute, Pin/Unpin/Unarchive); leading swipe on iOS 11+ shows Read/Unread. |
 | Delete with undo window | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Row returns if the snackbar is not committed. |
 | Compose sheet | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | The pencil opens New Message with New Group and New Channel above the contacts and their search. |
 | Join a chat or folder by link | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | Resolves invite links and folder links. |
 | Saved Messages row | `done` | ``src/Features/ChatList/Core/TGChatListReload.m`` | `headerRows` adds the Saved Messages row and the tap opens it. |
 | Empty state | `done` | ``src/Features/ChatList/Core/TGChatListReload.m`` | "You have no conversations yet", or "All of your chats are archived." when only the archive has chats. |
-| Network state as the title subtitle | `partial` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | "Waiting for network" replaces the second line; no spinner and the line disappears on ready. |
-| Proxy and lock marks in the title row | `partial` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | The passcode lock sits beside the title when a passcode is set; no proxy mark. |
-| Header hierarchy | `partial` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Story strip, search and pills all live in `tableHeaderView`; `parkOffset` is zero, so the stack scrolls away. |
+| Network state as the title subtitle | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | Connection state draws under the title with an animated `TGSpinnerMake()` indicator (`TGChatListShouldShowSpinner`) and disappears on ready. |
+| Proxy and lock marks in the title row | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | Passcode lock and enabled-proxy mark (`TGChatListHasEnabledProxy`, taps to `TGSettingsPageProxy`) sit beside the title. |
+| Header hierarchy | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Expanded stories and search bar sit in `tableHeaderView` and park above the fold via `TGChatListParkOffset`; folder strip pins in section 0 header. |
 | Unread badge on the Chats tab | `done` | ``App/RootViewController.m`` | `TGChatListStoreChangedNotification` updates the Chats tab badge. |
 | Folder list on the title chevron | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Lists folders plus "Mark All Read". |
-| Folder tabs with counts | `partial` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Pills draw without a per-folder unread count or edit/delete. The strip keeps its scroll across a switch (`TGFolderStripOffset`); no Archived pill, the archive is the row on top of All chats. |
-| Folder bar stays pinned and capsule-selected | `missing` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | The strip scrolls away and the selected pill is a solid accent fill. |
+| Folder tabs with counts | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Folder pills show per-folder unread counts (`TGChatListFolderUnreadCount`, `TGChatListFolderPillTitle`), keep scroll (`TGFolderStripOffset`), and hold opens Edit/Delete Folder. |
+| Folder bar stays pinned and capsule-selected | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Folder pill strip lives in sticky `viewForHeaderInSection:0` so it stays pinned above the scrolling list. |
 | Title stays "Chats" | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | Title remains "Chats" (or "Archived Chats") across folder switches. |
 | Long-press folder reorder | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Drags the strip and persists the order. |
 | Create / rename / delete folders | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Create, rename, add/remove chats, counts, icons, delete. |
-| Folder edit/delete in the strip | `missing` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Editing lives only in Settings; the strip has no edit/delete. |
+| Folder edit/delete in the strip | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Stationary long-press on a folder pill opens `showFolderMenuForId:title:fromView:` with Edit Folder and Delete Folder. |
 | Recommended folders | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Suggested folders can be created. |
 | Archive appears once | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | No Archived pill: the archive is only the row at the top of All, as official. |
 | Pull-down search field | `done` | ``src/Features/ChatList/Core/TGChatListFolders.m`` | Opens on the stories row; the field appears on pull. |
 | Local title search | `done` | ``Features/ChatList/TGChatListViewController+Search.m`` | Case-insensitive title match, instant. |
 | Message search from the field | `done` | ``Features/ChatList/TGChatListViewController+Search.m`` | `searchMessages:` results are appended below title hits. |
 | Global search screen | `done` | ``Features/ChatList/TGChatListViewController+Search.m`` | All, Chats, Channels, Apps, Posts, Messages, Media, Links, Files, Music, Voice and Downloads (`TGSearchScope`). |
-| Search results use real rows | `partial` | ``src/Features/ChatList/TGSearchViewController.m`` | People and chats are shared peer rows, messages `TGMessageResultRow`; a chat hit is not yet the full chat row with preview and badge. |
-| Search filter bar at the bottom | `partial` | ``Features/ChatList/TGSearchViewController.m`` | Scope pills sit in `tableHeaderView` and scroll away; selected pill is a plain accent fill. |
+| Search results use real rows | `done` | ``src/Features/ChatList/TGSearchViewController.m`` | Chat hits render as full `TGChatRow` / `TGChatRowCell` rows with preview, date, avatar and unread badge; messages use `TGMessageResultRow`. |
+| Search filter bar at the bottom | `done` | ``Features/ChatList/TGSearchViewController.m`` | Scope `UIToolbar` (`TGBarSegments` + Filters) pins at the bottom of the navigation view with matching bottom table inset. |
 | Search tokens for archive, folder, peer and date | `done` | ``Features/ChatList/TGSearchViewController.m`` | Search Filters sets archive, folder, peer and date (today / 7 / 30 days) tokens; the query honours them. |
 | Downloads shortcut in search | `done` | ``Features/ChatList/TGSearchViewController.m`` | Downloads scope pill routes to Downloads page in Settings. |
 | Header notice panel | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | `TGChatListNotice` puts the first suggested action (Protect Your Account, Premium expiring) above the list, with hide. |
@@ -360,7 +361,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 |---|---|---|---|
 | Stories strip on the chat list | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Horizontal story rings above the first chat. |
 | Story ring on every chat row avatar | `done` | ``Features/Chat/Views/TGChatCell.m`` | Chat rows draw the story ring from `storyRing` (`TGChatRowCell`). |
-| My Story first tile | `partial` | ``src/Features/ChatList/Core/TGChatListReload.m`` | The plus always draws; no ring around the own tile. |
+| My Story first tile | `done` | ``src/UI/Rows/TGStoryStripRowCell.m`` | Draws an accent/seen story ring around the own avatar when active own stories exist (`TGStoryTileShowsRing`), or the plus badge when none exist. |
 | Story tile hold menu | `done` | ``src/Features/ChatList/Core/TGChatListReload.m`` | Hide from row / move to main. |
 | Collapsed story beside the title | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | First active story appears once the strip scrolls off. |
 | Story viewer | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Viewer sends `openStory` / `closeStory` and scores progress per story. |
@@ -379,7 +380,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Story albums | `done` | ``Features/Stories/TGStoryAlbumsViewController.m`` | `getChatStoryAlbums`, `getStoryAlbumStories`, create/rename/delete/reorder. |
 | Album story order | `done` | ``Features/Stories/TGStoryAlbumsViewController.m`` | `reorderStoryAlbumStories` and add/remove story calls. |
 | Archive | `done` | ``Features/Stories/TGStoryArchiveViewController.m`` | `getChatArchivedStories` fills the archive. |
-| Story Archive and albums on the profile | `partial` | ``Core/Model/TGProfileTabs.m`` | Archive is a tab on the own profile; albums are only in the Stories menu. |
+| Story Archive and albums on the profile | `done` | ``Features/Profile/TGProfileViewController+Media.m`` | Archive is a tab on the own profile (`TGProfileTabs.m`); the Stories tab loads `storyAlbumsForChat:` (`TGProfileData.m`) and draws an album strip (`TGStoryAlbumTabs`, `innerStripForKind:`) that filters by album and opens `TGStoryAlbumsViewController` on hold. |
 | Own-profile Stories tab | `done` | ``Core/Model/TGProfileTabs.m`` | Own public profile always gets Stories; the empty action posts one. |
 | Story ring around the profile avatar | `done` | ``src/UI/Controls/TGProfileHeaderView.m`` | One arc a story, unseen ones in the accent colour; a tap opens the stories, a hold the photos. |
 | Story notifications | `done` | ``Features/Stories/TGStorySettingsViewController.m`` | `getStoryNotificationSettingsExceptions` and the per-chat switch. |
@@ -387,10 +388,10 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Public stories search | `done` | ``Core/Client/Stories/TGClient+StoriesDiscovery.m`` | `searchPublicStoriesByTag`, `ByLocation`, `ByVenue` open in the same viewer. |
 | Reply to a story with a message | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Reply in the viewer sends a message that replies to the story. |
 | Share or repost a story | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Share in the viewer's menu sends the story to a chat. |
-| Story in a message bubble | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card says "Story by …" and Open plays it; the story's own picture is not in the card. |
-| Live story screen | `partial` | ``Features/Stories/TGLiveStoryViewController.m`` | Metadata, RTMP key, join and donor lists are real; no video player or decoder. |
-| Live story playback | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | Joining copies the tgcalls payload; no RTMP/AVPlayer pipeline. |
-| Live story host | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | `startLiveStory` is called, but this client has no camera encoder. |
+| Story in a message bubble | `done` | ``Core/Model/TGMessageCard.m`` | Forwarded story card with the story's photo or thumbnail and "From: …"; a mention draws the round card with View Story. |
+| Live story screen | `partial` | ``Features/Stories/TGLiveStoryViewController.m`` | Metadata, RTMP key, join and donor lists are real; Watch opens the RTMP URL in `MPMoviePlayerViewController`, the host gets a camera preview. |
+| Live story playback | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | Joining copies the tgcalls payload; Watch hands the RTMP ingest URL to `MPMoviePlayerViewController`, which cannot play RTMP. No tgcalls stream pipeline. |
+| Live story host | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | `startLiveStory` is called and an `AVCaptureSession` preview shows the camera; no encoder sends it. |
 | Story comments and paid pins | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | Only donor and reaction records are listed. |
 | Business stories | `dev-only` | ``Features/Stories/TGStoryViewerViewController.m`` | Rows exist and show Telegram's refusal; no business connection is modelled. |
 
@@ -528,26 +529,26 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Presence on every row | `done` | ``Features/Contacts/TGContactsViewController.m`` | `TGStatusTextFromTDStatus` fills the subtitle and online uses the accent colour. |
 | Sort by last seen or name | `done` | ``Features/Contacts/TGContactsViewController.m`` | "Sort" bar button offers By Last Seen / By Name and persists the choice. |
 | Contact order | `done` | ``Features/Contacts/TGContactsViewController.m`` | Presence order when sorting by last seen; A-Z sections and the index rail when by name. |
-| Search inside Contacts | `partial` | ``Features/Contacts/TGContactsViewController.m`` | Local search over the loaded contacts; no server or device-book lookup and no Add row. |
+| Search inside Contacts | `done` | ``Features/Contacts/TGContactsViewController.m`` | Merges local contact matches with server `searchContactsForQuery:` hits (`TGContactsMergeSearchResults`) and appends an Add Contact row. |
 | Invite Friends | `done` | ``Features/Contacts/TGContactsViewController.m`` | First Contacts row shares the account's `t.me` link; AddressBook permission & import supported. |
 | Contacts permission banner | `done` | `TBD` | Contacts asks for address-book access and says "Contacts Access Denied" with the way to Settings when refused. |
 | Import a phone book | `done` | `TBD` | Sync Contacts sends the phone book through `importPhoneBookContacts`. |
-| Import footer | `partial` | ``Features/Contacts/TGContactsViewController.m`` | The old developer-facing line is still the footer, under every list. |
+| Import footer | `done` | ``Features/Contacts/TGContactsViewController.m`` | `updateImportedFooter` shows the localized plural contact count (`TGLocalizedPluralValue`) or "Contacts". |
 | Add a contact | `done` | ``Features/Contacts/TGNewContactViewController.m`` | Three fields; Done runs `importContacts` / `addContact`. |
 | Live phone resolution | `done` | ``Features/Contacts/TGNewContactViewController.m`` | New Contact resolves the number 0.4 s after typing stops and shows the Telegram name or "Not on Telegram yet". |
 | Country code and formatted phone | `done` | ``Features/Contacts/TGNewContactViewController.m`` | Country row with code before the phone field. |
-| Note, sync-to-phone and QR add | `partial` | ``Features/Contacts/TGNewContactViewController.m`` | Scan QR Code and Share My Phone Number exist; no note field or sync-to-phone switch. |
+| Note, sync-to-phone and QR add | `done` | ``Features/Contacts/TGNewContactViewController.m`` | Includes Notes field (`TGContactFormattedNote`), Save to Phone switch (writes to `ABAddressBook` when authorized), Scan QR Code and Share My Phone Number. |
 | Delete a contact | `done` | ``src/Features/Profile/TGEditPeerViewController.m`` | At the bottom of the contact's Edit. |
 | Block a person | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Confirm sheet, then `setUser:blocked:`. |
 | Share a contact | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Opens the share sheet. |
 | Start a secret chat | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Confirms and creates the secret chat. |
-| Groups in common | `partial` | ``src/Features/Profile/Core/TGProfileLifecycle.m`` | Card row and a More action sheet of titles; the Groups tab is not offered. |
+| Groups in common | `done` | ``Core/Model/TGProfileTabs.m`` | User profiles with `commonGroupCount > 0` offer the Groups tab (`TGProfileTabKinds`), loading `groupsInCommonWithUser:`. |
 | Contact rows: name and status typography | `partial` | ``Features/Contacts/TGContactsViewController.m`` | 15 pt regular both names, 13 pt status. |
 | Verified, Premium, emoji-status, scam and fake labels | `missing` | ``Features/Contacts/TGContactsViewController.m`` | Initials avatar and text only; no row badges. |
 | Own profile: no header actions | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Own profile builds Saved, Story and More only. |
-| Info card wording | `partial` | ``src/Features/Profile/Core/TGProfileLifecycle.m`` | Lowercase keys and no QR control. |
-| Premium and private states as badges | `partial` | ``src/Features/Profile/Core/TGProfileLifecycle.m`` | Rows such as "personal photo" and "share theme" are still separate detail rows. |
-| Rows do what the value means | `partial` | ``src/Features/Profile/Core/TGProfileData.m`` | Most rows copy their value; the bio opens its first link and the channel/location rows open. |
+| Info card wording | `done` | ``src/Features/Profile/Core/TGProfileLogic.m`` | Title-case card labels (Mobile, Username, Birthday, Bio, Location, Link, Description) and QR accessory button on Username and Link (`TGProfileTable.m`). |
+| Premium and private states as badges | `done` | ``src/Features/Profile/Core/TGProfileLogic.m`` | No separate detail rows for personal photo or share theme; Premium, emoji status and verification render as badges in `TGProfileHeaderView`. |
+| Rows do what the value means | `done` | ``src/Features/Profile/Core/TGProfileTable.m`` | `openDetailKind:` runs phone call menu/Fragment, collectible username sheet, gift on birthday, URLs in bio/note, Maps on location, hours unfold, and chat/key opens. |
 | Sort is the left navigation item | `done` | ``Features/Contacts/TGContactsViewController.m`` | The left item is "Sort"; the old Import button is gone. |
 | Block and Delete Contact are profile rows | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Block is a profile row; Delete Contact is a red row on Edit. |
 | Profile music strip | `done` | ``src/Features/Profile/Core/TGProfileLifecycle.m`` | First profile-audio track starts playback from a strip. |
@@ -562,7 +563,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Optional Calls tab | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Switch in Recent Calls; the root builds the tab when enabled. |
 | Active group calls above Recent Calls | `done` | `TBD` | ACTIVE GROUP CALLS section above the list (`TGActiveGroupCallsFromChats`). |
 | New Group full form | `done` | ``Features/Contacts/TGContactsViewController.m`` | After the pick, official's New Group form: Group Name, the people picked, Create in the bar. No photo at creation; Set Group Photo is on the new group's edit page. |
-| New Channel form | `partial` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | A single "Channel name" alert after the compose sheet. |
+| New Channel form | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | `openNewChannelFormFrom:` opens a `TGPageKindForm` with Channel Name, optional Description, Set Channel Photo picker, and Create bar button. |
 | Compose rows over the contact list | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | New Message shows New Group and New Channel above the contacts, with search. |
 | Username in the profile header | `done` | ``src/Features/Profile/Core/TGProfileHeader.m`` | Official shows none there either: the username is the first row of the card. |
 | Contact picker for groups and channels | `done` | ``Features/Contacts/TGContactsViewController.m`` | Contact picker with group mode sends `createNewBasicGroupChat`. |
@@ -665,7 +666,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
-| Create a channel | `partial` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | Compose sheet sends `createSupergroup` with `is_channel`, then asks for a name in an alert. |
+| Create a channel | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | New Channel form validates input (`TGNewChannelSanitizedInput`), calls `createSupergroupNamed:description:isChannel:YES`, uploads optional photo and opens the channel. |
 | Post as an administrator | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Composer is enabled only with `can_send_basic_messages` or `can_be_edited`. |
 | Read-only channel for subscribers | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Composer is replaced by a "Join" or "Mute" stand-in. |
 | Join a channel | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | `joinChat` from the bottom bar. |
@@ -677,7 +678,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Channel photo / name / description | `done` | ``src/Features/Groups/Core/TGGroupSections.m`` | Editable through the same identity section as a group. |
 | Public / private channel type | `done` | ``src/Features/Groups/Core/TGGroupSections.m`` | Editable username switches the type. |
 | Channel username management | `done` | ``src/Features/Groups/Core/TGGroupUsernames.m`` | Editable, active, disabled names; remove and disable all. |
-| Public link on the profile | `partial` | ``src/Features/Groups/Core/TGGroupSections.m`` | No profile link row; the link lives in Group Settings. |
+| Public link on the profile | `done` | ``src/Features/Profile/Core/TGProfileLogic.m`` | `TGProfileGroupInfoRows` puts the `t.me/<username>` (or invite) Link row with extra active usernames and QR accessory first on group/channel profiles. |
 | Invite links | `done` | ``src/Features/Groups/Core/TGGroupInvites.m`` | The same Invite Links page as a group: dates, limits, QR, a revoked section. |
 | Subscription invite links | `done` | ``src/Features/Groups/Core/TGGroupInvites.m`` | Creates a paid subscription link. |
 | Sign messages | `done` | ``src/Features/Groups/Core/TGGroupSections.m`` | `sign_messages` switch in Permissions and Behaviour. |
@@ -754,7 +755,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Tapping a call redials | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Tap redials; the info button opens the profile with the recent calls. |
 | Missed calls labelled "Missed" | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | `typeLabel` is "Missed" for a missed call and the row is destructive. |
 | Call history paging | `missing` | ``src/Core/Client/Account/TGClient+AccountTwoStep.m`` | One `searchCallMessages` request for 50; `next_offset` is not followed. |
-| Empty call list | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | A plain "No recent calls" / "No missed calls" row. |
+| Empty call list | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Official "Your recent calls will appear here" / "You have no missed calls" empty state. |
 | Optional Calls tab | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Switch in Recent Calls; `RootViewController` builds the tab when enabled. |
 | Call log and debug diagnostics | `dev-only` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Inside `#if TG_DEV`; the release list has no diagnostics. |
 | Clear call history | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Account-wide `clearAllCallMessages`. |
@@ -797,26 +798,26 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Accounts switcher | `done` | ``Features/Settings/TGAccountsViewController.m`` | Switch Account pushes the list: avatar (the file stays in that slot's TDLib directory), name, phone, Premium star, the last unread total each account reported, the active one ticked; a tap switches, a swipe offers Log Out, Add Account while under the limit. Log Out on an account that is not running switches to it and sends `logOut` once it is ready; after any sign-out the slot leaves the list and the next account becomes active instead of the login screen. Inactive accounts show their last known count: only the active slot runs TDLib. Tests: `TGClientAccountSlotsTests`. The list checked on the iPod touch 4 with one account; switching and Log Out not run on a device. |
 | Four account slots | `done` | ``Core/Client/TGClient+Accounts.m`` | Four accounts for everyone; each slot has its own TDLib directory. Official keeps a free account at three, but only in the client (maximumNumberOfAccounts), and a Premium limit Telegram's server does not check is open here. Test: `TGClientAccountSlotsTests.testSlotLimit_FourWithoutPremium`. |
 | My Profile row | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens the account's own profile. |
-| Account header | `partial` | ``Features/Settings/TGSettingsViewController.m`` | 80 pt avatar in a 168 pt cell, 22 pt name, phone only. |
+| Account header | `done` | ``Features/Settings/TGSettingsViewController.m`` | `profileHeaderRow` draws rounded avatar, full name, and `+phone • @username` via `TGProfileHeaderRowCell`. |
 | QR and Edit bar items | `done` | ``Features/Settings/TGSettingsViewController.m`` | QR Code on the left and Edit on the right of the Settings root. |
-| Top edit block | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | One "My Profile" row and a separate Edit form; Emoji Status is its own row. |
-| Emoji Status | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Shown to every account in the account card; the picker exists. |
+| Top edit block | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Account card has My Profile, Change Profile Photo, Set Username (when unset), and Emoji Status (Premium). |
+| Emoji Status | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Gated on Premium (`TGSettingsShowsEmojiStatusRow`), opens `TGEmojiStatusViewController`. |
 | Saved Messages | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens the saved-messages chat. |
 | Recent Calls page | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Filter, New Call, peer rows with info button, active group calls. |
-| Devices / sessions | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Pushes `TGSessionsViewController`; rows show app name + platform + IP. |
-| Devices row value | `partial` | ``Features/Settings/TGSettingsViewController.m`` | "N active" counts only other sessions. |
-| Chat Folders page | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Most editing exists; counts are behind a "Chat Count" alert and creation is the last row. |
+| Devices / sessions | `done` | ``Features/Settings/TGSessionsViewController.m`` | Pushes `TGSessionsViewController`; rows show device model, platform, location and online/last-active date on 2 lines (`TGSessionRowDetail`). |
+| Devices row value | `done` | ``Features/Settings/TGSettingsFormatting.h`` | `TGSettingsDevicesValue` returns total session count (`otherSessions + 1`) or "Add Device" when 0. |
+| Chat Folders page | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Displays inline per-folder chat counts (`TGFoldersPageModel`), Create New Folder, recommended folders, and full folder editor. |
 | Folder rows | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Rows display formatted chat count (N chats). |
 | My Stories | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens the profile's Stories tab. |
 | Proxy | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Add, enable, edit and remove proxies. |
-| Proxy row value | `partial` | ``Features/Settings/TGSettingsViewController.m`` | Shows the server hostname or "On"/"Off"; the row is always present. |
+| Proxy row value | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Proxy row is shown only when a proxy is configured (`proxyDetail.length > 0`) with its hostname or On/Off status. |
 | Notifications and Sounds | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Official order: category pages with exceptions, Reactions, in-app switches, names on lock-screen, badge counter, New Contacts, reset. |
 | Notification warning badge | `done` | ``Features/Settings/Pages/TGSettingsPagesCore.m`` | Red ! on Notifications and Sounds while iOS notifications are off. |
 | Privacy and Security | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Security, six rules, messages, close friends, contacts, account status, payments, link. |
-| Data and Storage | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | All pages exist; File Tools and the network state page are still on the user's path. |
-| Appearance | `partial` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Themes (light and dark official files), text size, wallpaper, defaults, emoji themes and Your Color; no Auto-Night, bubbles or icons. |
-| Power Saving | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Sticker animation, wallpaper, GIF autoplay and media preloading; no master or threshold. On Vintage (iPod touch 4, 3GS) the page keeps only Autoplay GIFs: that tier shows still stickers and no chat wallpaper whatever the switches say, and Settings > Device says so (19 November 2026). |
-| Language | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Pack picker changes TDLib's language; the app's own ~2200 strings stay English. |
+| Data and Storage | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Cache, Data Usage, Auto-Download, Save to Photos, Web Browser and Proxy; File Tools and network diagnostics are gated behind `TG_DEV`. |
+| Appearance | `partial` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Themes (light and dark official files), text size, wallpaper, defaults, emoji themes and Your Color; Auto-Night Theme row; no bubbles or icons. |
+| Power Saving | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Master Power Saving Mode switch, Auto-Enable Below battery threshold (`TGPowerSavingThresholdLabel`), plus sticker, wallpaper and GIF controls (Vintage keeps GIFs + master). |
+| Language | `done` | ``src/Core/Support/TGLocalization.h`` | Pack picker downloads official Telegram language packs; 1900+ `TGLocalized` / `TGLocalizedPlural` calls translate the app UI. |
 | Language row value | `done` | ``Features/Settings/TGSettingsViewController.m`` | Uses the pack's `native_name` ("Русский", etc.) when available. |
 | Language pack tools | `dev-only` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | The string editor lives on the dev language page. |
 | Stickers and Emoji | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens pack management. |
@@ -824,34 +825,34 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Send a Gift | `missing` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | No release row; the gift console is `TG_DEV`. |
 | Telegram Business | `done` | ``Features/Settings/TGSettingsViewController+Tier2.m`` | Opens `TGBusinessViewController`. |
 | Business and Premium gating | `missing` | ``Features/Settings/TGSettingsViewController+Tier2.m`` | Business row is always present. |
-| Help rows | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Ask a Question, FAQ, Features, Privacy Policy, Get the App; no Tips. |
+| Help rows | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Official three Help rows: Ask a Question, Telegram FAQ, and Telegram Features (`openTelegramTips`). |
 | Ask a Question intro | `missing` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Opens the support chat immediately. |
 | Telegram FAQ in-app | `missing` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens `https://telegram.org/faq` in Safari. |
 | This Device | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Tier, software, hardware and per-feature availability. |
 | Log out | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Confirmation, then `logOut`. |
-| Section order | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Header, account card, chat/device card, proxy, app settings, stickers, Premium/Business, Help, This Device, Log out. |
+| Section order | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Header, account card, optional proxy, Saved/Calls/Devices/Folders, Notifications/Privacy/Data/Appearance/Power/Language, Premium/Stars/Business, Help, Device, Log out. |
 | No duplicate Chat Themes row | `missing` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | "Stickers and Emoji" exists; no duplicate "Chat Themes" now, so the row is gone. |
-| Appearance preview | `partial` | ``Features/Settings/TGSettingsViewController.m`` | Two hardcoded lines with a gradient; no reply, sender or date. |
-| Theme list | `partial` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Check rows: Classic plus `.tgios-theme` files; no thumbnails or built-in cards. |
-| Chat theme picker | `partial` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Lists emoji themes and opens a read-only detail alert; no way to apply one. |
-| Accent colour chooser | `partial` | ``Features/Profile/TGProfileAppearanceViewController.m`` | Swatch screen exists for profile/name colour; no background/accent/messages preview. |
+| Appearance preview | `done` | ``src/UI/Rows/TGChatPreviewRowCell.m`` | Draws sender, reply quote, incoming/outgoing bubbles (`TGBubbleBackImage`), timestamps and live wallpaper. |
+| Theme list | `done` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Visual theme carousel (`TGThemeCardsRow`) and emoji/custom theme grid (`TGThemeGridRow`). |
+| Chat theme picker | `done` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | `chatThemesSections` displays emoji and custom themes and applies any selection live via `selectThemeId:`. |
+| Accent colour chooser | `done` | ``Features/Profile/TGProfileAppearanceViewController.m`` | Profile and Name tabs with live `TGProfileHeaderView` / reply preview, diagonal swatches, and pattern icon picker. |
 | Chat background page | `done` | ``Features/Settings/TGBackgroundsViewController.m`` | Local textures, Telegram's backgrounds and the colour/gradient editor; profile More > Change Wallpaper opens it for one chat ("Choose Wallpaper", from Photos, Remove Wallpaper). Fixed 7 December 2026: the grid stayed empty because it waited on `getBackgrounds`, which TDLib does not have (`getInstalledBackgrounds` already carries the stock set), and every stock background had a check, because TDLib's `is_default` marks the stock set, not the current one. Test: `TGParitySettingsTests.testBackgrounds_OneCheckAndNotEveryStockBackground`; `scripts/lint_tdtypes.sh` now fails on any request type the scheme lacks. |
 | Background colour, gradient and pattern | `done` | ``Features/Settings/TGBackgroundEditorViewController.m`` | Full color and linear gradient wallpaper editor with live bubble preview and palette presets. |
-| Photo wallpaper crop, blur and motion | `partial` | ``src/UI/Controllers/TGWallpaperPreviewController.m`` | Every way to set a background opens official's Background Preview first: the gallery, a library photo, a chat's own wallpaper and View Wallpaper on a suggested one. Blurred for a picture, Motion (16 pt parallax, iOS 7+) for a picture or pattern, the dimming slider in the dark theme for a chat, then Set, or Apply for Me / Apply for Me and Name. The effects go to TDLib in the background type and the chat draws them. Local textures preview with Set only. Checked on the iPod touch 4 without pressing Set. No crop. |
+| Photo wallpaper crop, blur and motion | `done` | ``src/UI/Controllers/TGWallpaperPreviewController.m`` | Background Preview supports pinch-zoom/pan crop (`cropScroll` 1–3×, `croppedImageIfZoomed`), Blurred, Motion (16 pt parallax, iOS 7+), dimming slider, and Set / Apply for Me / Apply for Me and Name. |
 | Your Color row | `done` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | One "Your Color" row opens the profile appearance screen. |
 | Night Theme and Auto-Night | `done` | ``Core/Style/TGTheme.h`` | Dark themes and Night Blue built-in; Auto-Night scheduled mode with From/To time picker in Appearance settings. |
-| Bubble corners editor | `missing` | ``Core/Style/TGTheme+Effects.m`` | Fixed radius; `TGMetricCornerBubbleFlat` is never used. |
-| Folder editor | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Eight-item action sheet plus add/remove chats; no excluded-read/muted/archived or tag colour. |
+| Bubble corners editor | `missing` | ``Core/Style/TGTheme+Effects.m`` | Fixed radius; `TGMetricCornerBubbleFlat` is used only for media cells and the background editor preview, with no user control. |
+| Folder editor | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Rename, add/remove chats, Exclude Muted / Read / Archived, Tag Color (`TGFolderColorName`), Share Folder, New Chats, Default Icon and Delete Folder. |
 | Sticker and emoji settings | `missing` | ``Features/Media/TGStickerPacksViewController.m`` | Sticker page is packs, archive and custom emoji only. |
-| Quick reaction setup | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | "Default Reaction" opens the fixed seven-emoji picker; no demo or current-reaction row. |
+| Quick reaction setup | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Dedicated Quick Reaction page (`TGPageKindSettings`) showing the current reaction preview and checkmarked picker calling `setDefaultReactionEmoji:`. |
 | Reaction notifications | `done` | ``Features/Settings/TGReactionNotificationsViewController.m`` | Messages and stories sources, sender name and sound on their own page. |
-| Quick reply list | `partial` | ``Features/Chat/TGQuickRepliesViewController.m`` | Plain rows with a count and preview; no slash name or inline creation. |
-| Text size | `partial` | ``Features/Settings/TGSettingsViewController+Actions.m`` | 13/15/17/19 pt; only chat text changes. |
-| Sticker pack rows | `partial` | ``Features/Media/TGStickerPacksViewController.m`` | Subtitle row with short name, count and type; no sticker artwork. |
-| Root wording | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Root has "Stickers and Emoji"; the sticker page is titled "Stickers". |
-| Settings navigation bar | `partial` | ``Features/Settings/TGSettingsViewController.m`` | Hides on scroll down and is not restored in `viewWillAppear:`. |
+| Quick reply list | `done` | ``Features/Chat/TGQuickRepliesViewController.m`` | Prefixes shortcut names with `/` (`TGQuickReplyDisplayTitle`) and places `+ New Quick Reply` at the top of the list. |
+| Text size | `done` | ``Core/Style/TGTheme.m`` | `TGTextSizeViewController` slider adjusts `messageFontSize` and updates `TGStyleSetTextScaleDelta` across the entire UI. |
+| Sticker pack rows | `done` | ``Features/Media/TGStickerPacksViewController.m`` | Owned, trending and archived pack rows decode and display cover sticker artwork (`TGStickerPackThumbFileId` -> `TGRowTrailingImage`). |
+| Root wording | `done` | ``Features/Media/TGStickerPacksViewController.m`` | Sticker page title matches official "Stickers and Emoji". |
+| Settings navigation bar | `done` | ``Features/Settings/TGSettingsViewController.m`` | `viewWillAppear:` restores the navigation bar if hidden (`setNavigationBarHidden:NO`). |
 | Dark background editing | `done` | ``Features/Settings/TGBackgroundsViewController.m`` | Automatically follows active theme dark/light state. |
-| Telegram Defaults presentation | `partial` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | Alerts print raw ids and type names. |
+| Telegram Defaults presentation | `done` | ``Features/Settings/TGSettingsViewController+AppearancePages.m`` | `TGDefaultBackgroundDetail` shows the background's readable name or "Chat Wallpaper" without raw ids or type names. |
 | Design: iOS 7+ navigation bar | `missing` | ``Core/Style/TGTheme.m`` | Blue `#517DA2` bar with white title on every OS. |
 | Design: iOS 7+ tab bar | `missing` | ``Core/Style/TGTheme.m`` | `barTintColor` and `tintColor` are both `#517DA2`. |
 | Design: accent and values | `missing` | ``Core/Style/TGTheme+Colours.m`` | Accent `#517DA2`; values `#51AEE7`. |
@@ -874,7 +875,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Language translation controls | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Translate Messages section (`Show Translate Button`, `Translate Entire Chats`, `Do Not Translate`). |
 | Show next media on tap | `missing` | `—` | No media setting. |
 | App icon picker | `missing` | `—` | No picker; iOS 6 has no alternate-icon API. |
-| Settings row badges | `partial` | ``Features/Settings/TGSettingsViewController.m`` | No "New", red "!" or device-count badge model; |
+| Settings row badges | `done` | ``src/UI/Rows/TGRowCell.m`` | Red `!` badge via `TGRowBadge` (Notifications warning) and device count via `TGSettingsDevicesValue`. |
 
 ## Privacy & Security
 
@@ -890,15 +891,15 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Touch ID / Face ID | `missing` | ``Core/Platform/TGPasscode.h`` | No `LAContext` or biometric path anywhere. |
 | Wrong-passcode data wipe | `missing` | ``Core/Platform/TGPasscode.m`` | Attempts are counted for the shake only; no erase option. |
 | Two-step verification | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | Set, change, recovery address, turn off, forgot password. |
-| Two-step screen detail | `partial` | ``Core/Client/TGClient+Auth.m`` | `getPasswordState` is reduced to a BOOL plus "set"; hint and `pending_reset_date` never reach the user. |
+| Two-step screen detail | `done` | ``Features/Settings/TGSettingsViewController+Actions.m`` | `passwordStateWithCompletion:` loads `hint`, `recoveryPattern` and `pendingResetDate` and displays them via `TGSettingsTwoStepSummaryText` in Two-Step Verification. |
 | Login email address | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Set, verify, resend, remove. |
-| Login Email row value | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | The row exists with a nil detail, so it looks unset even when set. |
+| Login Email row value | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Login Email row shows `passwordState[@"loginEmail"]` when set. |
 | Change phone number | `done` | ``src/Features/Settings/TGChangePhoneFlow.m`` | Change Number in Edit Profile; until 5 December 2026 the flow had no row that opened it. |
 | Temporary password | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Create a one-time password for another device. |
 | Application verification | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Shows required/none and submits the code. |
 | Current session | `done` | ``Features/Settings/TGSessionsViewController.m`` | Row detail: device model and platform, TDLib's location (the IP only when it has none), then online for this device or the last-active date for the others, on two lines (`TGMetricSessionRow`). Checked on the iPod touch 4. Test: `TGAccountPrivacyRowsTests.testSessions_DetailAndTtlUseTheirOfficialShape`. |
 | Other sessions | `done` | ``Features/Settings/TGSessionsViewController.m`` | Each row opens sign-out and its call/secret-chat switches. |
-| Session row detail | `partial` | ``src/Core/Client/Account/TGClient+AccountPeople.m`` | `device_model`, `location` and `last_active_date` are never shown. |
+| Session row detail | `done` | ``Features/Settings/TGSessionsViewController.m`` | `TGSessionRowDetail` displays `model`, `platform`, `location`, and `lastActiveText` (or `online`) on 2 lines (`TGMetricSessionRow`). |
 | Terminate one session | `done` | ``Features/Settings/TGSessionsViewController.m`` | Confirms then `terminateSession`. |
 | Terminate all other sessions | `done` | ``Features/Settings/TGSessionsViewController.m`` | `terminateAllOtherSessions`. |
 | Inactive session timeout | `done` | ``Features/Settings/TGSessionsViewController.m`` | 1 week to 1 year. |
@@ -910,27 +911,27 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Last Seen privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Everybody / My Contacts / Nobody plus Always / Never share exception lists (`TGPrivacyRuleViewController`). |
 | Profile photo privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Three choices with exception lists, and Set Public Photo when not everyone sees the photo (`TGPrivacyOffersPublicPhoto`). |
 | Phone number privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Three choices with exceptions; Finding by Phone Number is its own row. |
-| Calls privacy | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Three choices with exceptions. Calls themselves go peer-to-peer when TDLib allows it (`TGCallDirectPath`); the Peer-to-Peer rule (`AllowPeerToPeerCalls`) has no row. |
+| Calls privacy | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Three choices with exceptions plus the Peer-to-Peer (`AllowPeerToPeerCalls`) sub-page inside Calls privacy. |
 | Group invite privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Group Invites is one of the six three-choice rows. |
 | Forwarded-message link privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Forwarded Messages is one of the six three-choice rows. |
 | Birthday privacy | `done` | ``Features/Profile/TGEditProfileViewController.m`` | Birthday privacy is chosen in Edit Profile. |
 | Bio privacy | `done` | ``src/Features/Settings/TGSettingsViewController.m`` | Bio has its row in Privacy and a line under the field in Edit Profile. |
-| Gifts privacy | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | A Gifts privacy row (`AutosaveGifts`); no accepted gift types or gift button rows. |
+| Gifts privacy | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Gifts privacy (`AutosaveGifts`) includes Show Gift Button and 5 Accepted Gift Types switches wired to `setGiftSettings`. |
 | Voice message privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Voice Messages row (`AllowPrivateVoiceAndVideoNoteMessages`). |
 | Added-by-phone privacy | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Finding by Phone Number row (`AllowFindingByPhoneNumber`). |
 | Privacy exception lists | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Dedicated privacy rule screen with Always Allow / Never Allow contact pickers and live TDLib sync. |
 | Privacy row order and wording | `done` | ``Features/Settings/TGSettingsViewController.m`` | Eleven rows in official order: Last Seen, Photos, Phone, Bio, Birthday, Calls, Voice, Groups, Finding by Phone, Forwards, Gifts. |
-| Read receipts | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | A top-level Read Receipts switch in the Messages card. |
-| Delete messages by default | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Four fixed choices; any other server value prints plain days, no custom picker. |
-| Messages from unknown users | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | One boolean switch; no Premium state or Stars price row. |
+| Read receipts | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Hide Read Time switch inside Last Seen & Online (`ShowStatus`), backed by `readDatePrivacySettingsWithCompletion:` / `setReadDateShown:`. |
+| Delete messages by default | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Four presets plus Set Custom Time (1–365 days via `TGSettingsAutoDeleteSecondsForDays`). |
+| Messages from unknown users | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Messages privacy page (`openMessagesPrivacyPage`) with Allow from Everybody toggle and Charge for Messages Stars price (`setNewChatPrivacyAllowUnknown:paidMessageStars:`). |
 | Personal chat | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Choose a personal chat. |
 | Inactive groups | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | List and leave. |
 | My public chats | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Lists public chats. |
 | Close friends | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Picker and count. |
-| Close birthdays | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | The row calls `hideContactCloseBirthdays` instead of showing the list. |
+| Close birthdays | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | `showCloseBirthdaysList` shows contacts with upcoming birthdays (tap opens profile) plus Hide Birthdays action. |
 | Suggest frequent contacts | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Writes `disable_top_chats`. |
 | Delete synced contacts | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Confirmed `clearImportedContacts`. |
-| Data sub-screen | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Delete Synced Contacts here; Clear Drafts lives in Data and Storage; no payment-info or secret-chat link-preview row. |
+| Data sub-screen | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | `openPrivacyDataSettings` offers Delete Synced Contacts, Clear Payment and Shipping Info, Clear All Cloud Drafts, and Secret Chats Link Previews switch. |
 | Freeze state | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Dates, appeal link, open appeal. |
 | Subscription state | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Reads the account's subscription record. |
 | Age verification | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Shows the parameters Telegram sent. |
@@ -943,21 +944,21 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Session secret-chat and call switches | `done` | ``Features/Settings/TGSessionsViewController.m`` | Per-session accept calls / accept secret chats. |
 | Storage: KEEP MEDIA options | `done` | ``Features/Settings/TGStorageViewController.m`` | Keep Media options sheet (3 days, 1 week, 1 month, Forever) backed by TDLib option. |
 | Storage: maximum cache size | `done` | ``Features/Settings/TGStorageViewController.m`` | Maximum Cache Size options sheet (5 GB, 20 GB, 50 GB, No Limit) backed by TDLib option. |
-| Storage: category rows and selection | `partial` | ``Features/Settings/TGStorageViewController.m`` | Tapping a category clears that whole type after a sheet; no selection or per-type clear button. |
+| Storage: category rows and selection | `done` | ``Features/Settings/TGStorageViewController.m`` | Category rows toggle multi-selection (`toggleKinds:`) and show a Clear Selected button with the selected byte total. |
 | Storage: chats view and per-chat exceptions | `missing` | ``Features/Settings/TGStorageViewController.m`` | No chats view and no per-chat exceptions. |
-| Storage: category split and colours | `partial` | ``Core/Client/TGClient+Files.mm`` | Five buckets plus Other; profile photos and thumbnails sit inside Photos. |
-| Clear Cache amount | `partial` | ``Features/Settings/TGStorageViewController.m`` | "Clear Cache" plus the ring total; sends empty `file_types`, so TDLib keeps thumbnails, profile photos, stickers and wallpapers. |
-| Data & Storage summaries | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Storage Usage row is nil; Network Usage reads "X in, Y out". |
-| Network Usage screen | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | One "X in, Y out" row with a reset confirm. |
+| Storage: category split and colours | `done` | ``Core/Stores/TGSettingsStore+Storage.mm`` | Six buckets (Photos, Videos, Files, Music, Voice, Stickers) plus Other (`fileTypeProfilePhoto`, `fileTypeThumbnail`, `fileTypeWallpaper`, `fileTypeUnknown`) with chart palette colours. |
+| Clear Cache amount | `done` | ``Core/Stores/TGSettingsStore+Storage.mm`` | Clear Selected sends explicit `file_types` for every chosen category including Other (thumbnails, profile photos, wallpapers). |
+| Data & Storage summaries | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Cache row shows `TGBytes(rootCacheBytes)` and Data Usage shows `TGBytes(networkReceived + networkSent)`. |
+| Network Usage screen | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | `TGDataUsageViewController` displays Data Received, Data Sent, "Your data usage since …" footer, and Reset Statistics confirm. |
 | Per-connection auto-download | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Cellular and Wi-Fi pages edit the medium and high presets, with Reset. |
 | Auto-download summary | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Cellular shows the medium preset's photo size, Wi-Fi the high preset's, as TDLib's presets mean. |
 | Mobile/Wi-Fi caps | `done` | ``Core/Stores/TGSettingsStore+Storage.mm`` | `setAutoDownloadOverMobile` copies TDLib's medium/high presets; 10 MB is only the fallback when TDLib returns none, and no screen calls it. |
-| Autosave per peer type | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Three sections of two switches; exceptions are read-only "Chat" plus a raw id. |
-| Autosave exception rows | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Raw ids, no add or remove. |
-| Archive and mute non-contacts | `partial` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Lives in Data and Storage instead. |
-| Custom sounds assignment | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Sounds can be added and removed; no row assigns one. |
-| Incomplete login attempts | `partial` | `—` | `is_password_pending` is read into the session record; no separate incomplete-login section. |
-| Saved music privacy | `partial` | `—` | Saved music is a profile tab (`TGProfileAudioViewController`); the privacy list has no row for `ShowProfileAudio`. |
+| Autosave per peer type | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Private Chats, Groups and Channels sections with Photos/Videos switches plus Add/Remove Exceptions. |
+| Autosave exception rows | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Resolves chat titles (`TGChatNameForId`), supports Add an Exception (`setAutosaveSettingsForChat:`) and per-row Open / Remove (`removeAutosaveExceptionForChat:`). |
+| Archive and mute non-contacts | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Automatically Archive switch lives in Privacy and Security (`archive_and_mute_new_chats_from_unknown_users`). |
+| Custom sounds assignment | `done` | ``Features/Settings/TGNotificationCategoryViewController.m`` | Category and exception Sound pickers list Default, None, and all `savedNotificationSoundsWithCompletion:` tones and call `setScope:soundId:`. |
+| Incomplete login attempts | `done` | ``Features/Settings/TGSessionsViewController.m`` | `INCOMPLETE LOGIN ATTEMPTS` section lists `unconfirmedSessions` (`isUnconfirmed` / `is_password_pending`) above Active Sessions. |
+| Saved music privacy | `done` | ``Features/Settings/TGSettingsViewController.m`` | `ShowProfileAudio` ("Saved Music") row in `privacySettings` / `privacyTitles` with full rule and exception editor. |
 | Passkeys | `missing` | `—` | No passkey screen; the calls exist only in the `TG_DEV` bot console. |
 | Badge section | `missing` | `—` | No badge settings. |
 | In-app notifications | `done` | ``Core/Support/TGInAppAlert.h`` | In-App Sounds, Vibrate and Preview, and Names on lock-screen. |
@@ -1045,7 +1046,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Bot info card | `done` | ``src/Features/Profile/Core/TGProfileLogic.m`` | See Profiles; commands are only in the chat. |
 | Bot commands and menu button | `dev-only` | ``Features/Dev/TGDevBotConsoleViewController.m`` | `getCommands` / `setCommands` / `getMenuButton` are console rows, not a bot settings screen. |
 | Owned bots | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | A bot profile's Bot Settings opens `TGDevBotConsoleViewController`; name, description, photo and similar bots are rows. |
-| Guest bots | `missing` | ``Core/Model/TGMessageFlatten.m`` | `guest_bot_caller_id` is not parsed. |
+| Guest bots | `missing` | ``Core/Model/TGMessageFlatten.m`` | `guest_bot_caller_id` is parsed into `guestBotCallerId`; nothing draws it. |
 | Bot verification | `dev-only` | ``Features/Dev/TGDevBotConsoleViewController.m`` | Debug "Verify A User Or Chat" row only. |
 | Invoices | `partial` | ``Core/Model/TGMessageContentCommerce.m``, ``Features/BotsPayments/TGStarsCheckout.m`` | Stars invoices pay through `TGStarsCheckout`; card invoices with a provider web URL (`paymentProviderOther` or `additional_payment_options`) open in `TGBrowserViewController` over our TLS stack. Native-only Stripe/SmartGlocal tokenization forms are still refused with an alert. |
 | Paid media | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Tapping the veil asks getPaymentForm, then official's "Confirm Your Purchase" ("Do you want to unlock 2 photos in X for N Stars?", Confirm and Pay) and sendPaymentForm; too few Stars shows "N Stars Needed" with Get Stars to the Stars page. A card (non-Stars) invoice is refused with a sentence: its provider form needs TLS iOS 6-8 lacks. Host-tested; not paid on a device. |
@@ -1073,7 +1074,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Passport | `missing` | `—` | All 8 Passport functions are never sent; no capture or 2FA vault. |
 | StoreKit purchases | `missing` | `—` | No StoreKit linkage; `canPurchaseFromStore` and `assignStoreTransaction` are never sent. |
 | Refund a Star payment | `missing` | `—` | `refundStarPayment` and `editUserStarSubscription` are never sent. |
-| Gift privacy | `partial` | `—` | A Gifts privacy row exists; no accepted types or `setGiftSettings`. |
+| Gift privacy | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Gifts privacy (`AutosaveGifts`) includes Show Gift Button and 5 Accepted Gift Types switches wired to `setGiftSettings`. |
 
 
 ## Unified UI (bar buttons, modals, menus)

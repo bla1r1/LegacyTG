@@ -16,6 +16,9 @@
 #import "TGChatListRowGeometry.h"
 #import "TGBarItem.h"
 #import "TGControls.h"
+#import "TGPresent.h"
+#import "TGSettingsStore.h"
+#import "TGSettingsViewController.h"
 
 
 // Height of the folder pill strip above the chat list (official-style tabs).
@@ -64,7 +67,21 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 /// the dashed add-story circle beside the blue compose button. Both are
 /// custom views because the stock bar items cannot carry those shapes.
 - (void)buildHeaderButtons {
-	if (self.showsArchive || self.folderId != 0)
+	if (self.showsArchive){
+		if (self.editingChats){
+			UIBarButtonItem *done = [TGBarItem itemWithRole:TGBarRoleDone
+					target:self action:@selector(toggleChatListEditing)];
+			self.navigationItem.rightBarButtonItems = @[done];
+			self.navigationItem.rightBarButtonItem = done;
+		} else {
+			UIBarButtonItem *more = [TGBarItem itemWithRole:TGBarRoleMore
+					target:self action:@selector(archiveMoreTapped)];
+			self.navigationItem.rightBarButtonItems = @[more];
+			self.navigationItem.rightBarButtonItem = more;
+		}
+		return;
+	}
+	if (self.folderId != 0)
 		return;
 
 	UIBarButtonItem *edit = [TGBarItem
@@ -89,6 +106,37 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 - (void)lockAppTapped {
 	[TGPasscode setLocked:YES];
 	[TGPasscodeViewController presentUnlockIfLocked];
+}
+
+- (void)archiveMoreTapped {
+	NSArray *archived = [TGChatListStore shared].archivedChats;
+	BOOL hasUnread = TGChatListArchiveUnread(archived) > 0;
+	NSArray *items = TGChatListArchiveMoreMenuItems(hasUnread);
+	__weak typeof(self) weakSelf = self;
+	[TGPresent showMenu:items fromView:nil onController:self
+			   onChoice:^(NSInteger choice, NSString *title){
+		TGChatListViewController *me = weakSelf;
+		if (!me) return;
+		if ([title isEqualToString:@"Select Chats"]){
+			if (!me.editingChats)
+				[me toggleChatListEditing];
+		} else if ([title isEqualToString:@"Mark All as Read"]){
+			for (NSDictionary *chat in [TGChatListStore shared].archivedChats){
+				int64_t chatId = [chat[@"id"] longLongValue];
+				NSNumber *lastId = chat[@"lastId"];
+				if ([lastId longLongValue])
+					[[TGChatListStore shared] markRead:@[lastId] inChat:chatId];
+				else
+					[[TGChatListStore shared] setChat:chatId markedUnread:NO];
+			}
+			[me reload];
+		} else if ([title isEqualToString:@"Archive Settings"]){
+			TGSettingsViewController *settings = [[TGSettingsViewController alloc] init];
+			settings.page = TGSettingsPageData;
+			settings.hidesBottomBarWhenPushed = YES;
+			[me.navigationController pushViewController:settings animated:YES];
+		}
+	}];
 }
 
 /// Telegram's Edit is multi-select, not a settings mode: check the chats,
@@ -233,7 +281,8 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 /// the accent colour. Tapping one switches the list in place - no sheet,
 /// no navigation.
 - (void)buildFolderTabsInto:(UIView *)header atY:(CGFloat)y width:(CGFloat)width folders:(NSArray *)folders {
-	UIScrollView *previous = (UIScrollView *)[self.tableView.tableHeaderView viewWithTag:kFolderStripTag];
+	UIView *prevHost = self.folderHeaderView ?: self.tableView.tableHeaderView;
+	UIScrollView *previous = (UIScrollView *)[prevHost viewWithTag:kFolderStripTag];
 	CGFloat previousOffset = [previous isKindOfClass:UIScrollView.class]
 			? previous.contentOffset.x : TGMetricZero;
 	CGRect activeFrame = CGRectZero;
@@ -244,20 +293,22 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 	strip.backgroundColor = [UIColor clearColor];
 	[header addSubview:strip];
 
+	NSArray *allChats = self.mergedChats ?: [TGChatListStore shared].chats;
 	UIFont *font = TGFontCaptionStrong();
-	CGFloat x = 8;
+	CGFloat x = TGMetricPadSmall;
 	for (NSInteger i = 0; i <= (NSInteger)folders.count; i++){
 		NSString *title = nil;
-		if (i > 0)
-			title = [folders[i - 1] isKindOfClass:NSDictionary.class]
-					? folders[i - 1][@"title"] : nil;
+		NSInteger fid = 0;
+		if (i > 0 && [folders[i - 1] isKindOfClass:NSDictionary.class]){
+			title = folders[i - 1][@"title"];
+			fid = [folders[i - 1][@"id"] integerValue];
+		}
 		NSString *label = (i == 0) ? @"All" : nil;
 		if (!label)
 			label = [title isKindOfClass:NSString.class] && title.length
 					? title : @"Folders";
 		BOOL active = (i == 0 && self.folderId == 0) ||
-				(i > 0 && [folders[i - 1] isKindOfClass:NSDictionary.class] &&
-				 [folders[i - 1][@"id"] integerValue] == self.folderId);
+				(i > 0 && fid == self.folderId);
 		// The strip is rebuilt during a switch. Paint the pill that was
 		// active with its old colour first, then fade it and the new active
 		// pill to their new colours, so the highlight slides rather than
@@ -265,15 +316,15 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		BOOL shownActive = active;
 		if (self.folderHighlightPending){
 			shownActive = (i == 0 && self.folderHighlightPreviousId == 0) ||
-					(i > 0 && [folders[i - 1] isKindOfClass:NSDictionary.class] &&
-					 [folders[i - 1][@"id"] integerValue] ==
-							self.folderHighlightPreviousId);
+					(i > 0 && fid == self.folderHighlightPreviousId);
 		}
 		// Size the pill from the word it will show: setTitle: translates the
 		// built-in names, so measuring the English "All" cut the Russian pill.
 		// A folder's own title is the account's text, not ours, and stays raw.
 		BOOL builtIn = (i == 0) || !title.length;
-		NSString *shown = builtIn ? TGLocalized(label) : label;
+		NSString *baseShown = builtIn ? TGLocalized(label) : label;
+		NSInteger unreadCount = TGChatListFolderUnreadCount(fid, allChats);
+		NSString *shown = TGChatListFolderPillTitle(baseShown, unreadCount);
 		CGFloat w = MIN([shown sizeWithFont:font].width + kFolderPillPad, kFolderPillMax);
 		CGFloat pillHeight = kFolderTabRow - TGDoubled(TGMetricFolderPillInset);
 		UIButton *pill = TGPillButton(shown, font,
@@ -283,10 +334,7 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		if (active)
 			activeFrame = pill.frame;
 		if (i > 0){
-			// A folder pill can be picked up and put elsewhere: held long
-			// enough it follows the finger, and wherever it drops is the
-			// order the strip keeps. "All chats" stays first - its slot is
-			// what main_chat_list_position says, and the strip never moves.
+			// Hold without dragging opens Edit/Delete; dragging reorders.
 			UILongPressGestureRecognizer *drag =
 					[[UILongPressGestureRecognizer alloc]
 					initWithTarget:self action:@selector(folderDragged:)];
@@ -338,12 +386,16 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		CGPoint here = [gesture locationInView:pill];
 		self.folderDragOffset = here.x - TGHalf(pill.bounds.size.width);
 		self.folderDragFrame = pill.frame;
+		self.folderDragStart = [gesture locationInView:strip];
+		self.folderDragMoved = NO;
 		strip.scrollEnabled = NO;
 		pill.transform = CGAffineTransformMakeScale(TGTransformScalePillActive, TGTransformScalePillActive);
 		pill.alpha = TGAlphaPillInactive;
 	}
 	else if (gesture.state == UIGestureRecognizerStateChanged){
 		CGPoint here = [gesture locationInView:strip];
+		if (fabs(here.x - self.folderDragStart.x) > TGMetricPadSmall)
+			self.folderDragMoved = YES;
 		// Content coordinates: a pill's frame lives where the strip scrolls
 		// over, and the finger's x is in the visible half of it.
 		CGFloat x_in_content = here.x - strip.contentOffset.x
@@ -387,7 +439,13 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 				slot++;
 		}
 		if (slot == from){
-			[self.tableView reloadData];   // a hand back down on its slot
+			if (!self.folderDragMoved){
+				NSDictionary *folder = folders[(NSUInteger)from];
+				NSInteger folderId = [folder[@"id"] integerValue];
+				NSString *folderTitle = folder[@"title"] ?: TGLocalized(@"Folders");
+				[self showFolderMenuForId:folderId title:folderTitle fromView:pill];
+			}
+			[self.tableView reloadData];
 			return;
 		}
 
@@ -407,77 +465,119 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 	}
 }
 
-/// Sticky section header. In a plain table the pinning keeps the pill strip
-/// at the top edge while the chat list scrolls beneath it, so the folder
-/// switcher outlives the collapsing search header - after the chats load,
-/// hideHeaderAboveFrom still parks the big header above the fold, as it
-/// always has, and the pills are no longer riding along with it.
+- (void)showFolderMenuForId:(NSInteger)folderId title:(NSString *)title fromView:(UIView *)source {
+	NSArray *items = @[
+		@{@"title" : @"Edit Folder", @"icon" : @"edit"},
+		@{@"title" : @"Delete Folder", @"icon" : @"delete", @"destructive" : @YES},
+	];
+	__weak typeof(self) weakSelf = self;
+	[TGPresent showMenu:items fromView:source onController:self
+			   onChoice:^(NSInteger choice, NSString *picked){
+		TGChatListViewController *me = weakSelf;
+		if (!me) return;
+		if ([picked isEqualToString:@"Edit Folder"]){
+			TGSettingsViewController *settings = [[TGSettingsViewController alloc] init];
+			settings.page = TGSettingsPageFolders;
+			settings.hidesBottomBarWhenPushed = YES;
+			[me.navigationController pushViewController:settings animated:YES];
+		} else {
+			[TGAlertSheet showConfirm:TGLocalizedFormat(@"Delete \"%@\"?", title)
+								title:TGLocalized(@"Delete Folder")
+							   action:TGLocalized(@"Delete")
+						  destructive:YES
+							   inView:me.view
+							onConfirm:^{
+				[[TGSettingsStore shared] deleteFolder:folderId leavingChats:@[]];
+				if (me.folderId == folderId){
+					me.folderId = 0;
+					[me refreshListTitleView];
+				}
+				[me reload];
+			}];
+		}
+	}];
+}
+
+/// Sticky section header: keeps the folder pill strip pinned at the top edge
+/// while the chat list scrolls beneath it and the search/stories header parks
+/// above the fold.
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
-	// Folders live on the title's chevron now. Keeping a second sticky row
-	// would put the old pill strip back above the stories every time.
-	return 0;
+	if (section != 0 || self.showsArchive || self.searchResults)
+		return TGMetricZero;
+	return [TGChatListStore shared].folders.count > 0 ? kFolderTabRow : TGMetricZero;
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
-	return nil;
+	if (section != 0 || self.showsArchive || self.searchResults)
+		return nil;
+	NSArray *folders = [TGChatListStore shared].folders;
+	if (!folders.count)
+		return nil;
+	if (!self.folderHeaderView)
+		[self rebuildFolderHeaderView];
+	return self.folderHeaderView;
+}
+
+- (void)rebuildFolderHeaderView {
+	NSArray *folders = [TGChatListStore shared].folders;
+	if (self.showsArchive || !folders.count){
+		self.folderHeaderView = nil;
+		return;
+	}
+	CGFloat width = self.tableView.bounds.size.width ?: TGMetricScreenWidth;
+	UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero, TGMetricZero,
+			width, kFolderTabRow)];
+	bar.backgroundColor = [[TGTheme shared] listBackgroundColour];
+	[self buildFolderTabsInto:bar atY:TGMetricZero width:width folders:folders];
+	self.folderHeaderView = bar;
 }
 
 - (void)rebuildTableHeader {
 	BOOL fadeStories = self.storiesFadePending;
 	self.storiesFadePending = NO;
-	// Telegram stacks the header in this order: the expanded story row,
-	// the search field, then the folder pills. The story row is a pull-down
-	// sheet that is normally collapsed into the title avatar.
-	CGFloat width = self.tableView.bounds.size.width ?: 320;
+	// Stories and search live in tableHeaderView so they park above the fold;
+	// folder pills live in the sticky section 0 header so they stay pinned.
+	CGFloat width = self.tableView.bounds.size.width ?: TGMetricScreenWidth;
 	UIColor *bg = [[TGTheme shared] listBackgroundColour];
 	BOOL hasStories = self.storiesExpanded && [self collapsedStoryRow] != nil;
 	CGFloat storyH = hasStories ? TGMetricStoryStripRow : TGMetricZero;
 	CGFloat searchH = TGMetricRow;
-	BOOL hasFolders = !self.showsArchive && [TGChatListStore shared].folders.count > 0;
-	CGFloat folderH = hasFolders ? kFolderTabRow : TGMetricZero;
-	CGFloat height = storyH + searchH + folderH;
+	CGFloat height = storyH + searchH;
 
-	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height)];
+	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero, TGMetricZero, width, height)];
 	header.backgroundColor = bg;
 
 	if (hasStories){
 		if (!self.headerStoriesCell)
 			self.headerStoriesCell = [TGStoryStripRowCell
 					cellForRow:TGStoryStripRow(@[], nil)];
-		self.headerStoriesCell.frame = CGRectMake(0, 0, width, storyH);
+		self.headerStoriesCell.frame = CGRectMake(TGMetricZero, TGMetricZero, width, storyH);
 		self.headerStoriesCell.backgroundColor = bg;
 		self.headerStoriesCell.contentView.backgroundColor = bg;
 		[self configureStoriesCell:self.headerStoriesCell];
 		[header addSubview:self.headerStoriesCell];
 	}
-	self.searchBar.frame = CGRectMake(0, storyH, width, searchH);
+	self.searchBar.frame = CGRectMake(TGMetricZero, storyH, width, searchH);
 	[header addSubview:self.searchBar];
 
-	if (hasFolders)
-		[self buildFolderTabsInto:header atY:(storyH + searchH) width:width
-				folders:[TGChatListStore shared].folders];
+	[self rebuildFolderHeaderView];
 
 	if (fadeStories && !hasStories){
 		CATransition *fade = [CATransition animation];
 		fade.type = kCATransitionFade;
 		fade.duration = TGAnimationDurationFast;
-		// Collapsing removes the strip and changes the header height; the
-		// rows below move by that height in one frame, which the table fade
-		// covers.
 		[self.tableView.layer addAnimation:fade forKey:@"tg.stories"];
 	}
 
 	self.tableView.tableHeaderView = header;
 	if (fadeStories && hasStories){
-		// Expanding adds the strip as a new row. Fading its content in is
-		// enough - the space for it is already part of the new header.
 		UIView *content = self.headerStoriesCell.contentView;
 		content.alpha = TGAlphaTransparent;
 		TGMotionQuick(^{
 			content.alpha = TGAlphaOpaque;
 		}, nil);
 	}
-	if (self.folderHighlightPending){
+	if (self.folderHighlightPending && self.folderHeaderView){
 		NSArray *folders = [TGChatListStore shared].folders;
 		NSInteger oldTag = 0, newTag = 0;
 		for (NSInteger i = 0; i <= (NSInteger)folders.count; i++){
@@ -490,7 +590,7 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 				newTag = 100 + i;
 		}
 		void (^fadePill)(NSInteger, BOOL) = ^(NSInteger tag, BOOL active){
-			UIButton *pill = (UIButton *)[header viewWithTag:tag];
+			UIButton *pill = (UIButton *)[self.folderHeaderView viewWithTag:tag];
 			if (![pill isKindOfClass:UIButton.class])
 				return;
 			CATransition *fade = [CATransition animation];
@@ -499,8 +599,6 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 			[pill.layer addAnimation:fade forKey:@"tg.folderHighlight"];
 			TGPillPaint(pill, active);
 		};
-		// The old and new chosen pills are already in the header; only their
-		// colours change, so one fade covers both halves of the move.
 		if (oldTag && oldTag != newTag)
 			fadePill(oldTag, NO);
 		if (newTag && newTag != oldTag)
@@ -508,8 +606,6 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		self.folderHighlightPending = NO;
 	}
 	self.headerHeight = height;
-	// Was a constant zero, so nothing was ever hidden: the search field and
-	// the archive row sat on screen at every launch, phone and iPad alike.
 	self.parkOffset = TGChatListParkOffset(height, [self headerRows], kRowHeight);
 	[self refreshListTitleView];
 }

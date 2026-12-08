@@ -319,3 +319,90 @@ NSDictionary *TGRecentCallRowText(NSString *kind, BOOL missed, NSString *when,
 			? [NSString stringWithFormat:@"%@ (%@)", kind, duration] : kind;
 	return @{@"subtitle" : subtitle ?: @"", @"trailing" : when ?: @""};
 }
+
+NSString *TGSettingsTwoStepSummaryText(NSDictionary *state) {
+	if (![state isKindOfClass:NSDictionary.class] || ![state[@"hasPassword"] boolValue])
+		return nil;
+	NSMutableArray *lines = [NSMutableArray array];
+	NSString *hint = [state[@"hint"] isKindOfClass:NSString.class] ? state[@"hint"] : @"";
+	if (hint.length)
+		[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Hint"), hint]];
+	NSString *recovery = [state[@"recoveryPattern"] isKindOfClass:NSString.class] ? state[@"recoveryPattern"] : @"";
+	if (recovery.length)
+		[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Recovery Email"), recovery]];
+	else if ([state[@"hasRecoveryEmail"] boolValue])
+		[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Recovery Email"), TGLocalized(@"On")]];
+	double resetAt = [state[@"pendingResetDate"] doubleValue];
+	if (resetAt > 0){
+		NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
+		fmt.dateStyle = NSDateFormatterMediumStyle;
+		fmt.timeStyle = NSDateFormatterShortStyle;
+		NSString *when = [fmt stringFromDate:[NSDate dateWithTimeIntervalSince1970:resetAt]] ?: @"";
+		if (when.length)
+			[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Reset Password"), when]];
+	}
+	return lines.count ? [lines componentsJoinedByString:@"\n"] : nil;
+}
+
+NSInteger TGSettingsAutoDeleteSecondsForDays(NSString *input) {
+	if (![input isKindOfClass:NSString.class])
+		return -1;
+	NSString *trimmed = [input stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (!trimmed.length)
+		return -1;
+	NSCharacterSet *nonDigits = [[NSCharacterSet decimalDigitCharacterSet] invertedSet];
+	if ([trimmed rangeOfCharacterFromSet:nonDigits].location != NSNotFound)
+		return -1;
+	NSInteger days = [trimmed integerValue];
+	if (days < 1 || days > 365)
+		return -1;
+	return days * 86400;
+}
+
+NSString *TGSettingsNewChatPrivacyLabel(NSDictionary *settings) {
+	if (![settings isKindOfClass:NSDictionary.class])
+		return TGLocalized(@"Everybody");
+	int64_t stars = [settings[@"incoming_paid_message_star_count"] longLongValue];
+	if (stars > 0)
+		return [NSString stringWithFormat:@"%lld Stars", stars];
+	BOOL allowUnknown = [settings[@"allow_new_chats_from_unknown_users"] boolValue];
+	return allowUnknown ? TGLocalized(@"Everybody") : TGLocalized(@"My Contacts");
+}
+
+BOOL TGSettingsShowsEmojiStatusRow(NSDictionary *me) {
+	if (![me isKindOfClass:NSDictionary.class])
+		return NO;
+	return [me[@"is_premium"] boolValue] || [me[@"isPremium"] boolValue];
+}
+
+NSString *TGQuickReplyDisplayTitle(NSString *name) {
+	NSString *clean = [name isKindOfClass:NSString.class] ? name : @"";
+	if (!clean.length)
+		return @"/shortcut";
+	return [clean hasPrefix:@"/"] ? clean : [@"/" stringByAppendingString:clean];
+}
+
+NSInteger TGStickerPackThumbFileId(NSDictionary *stickerSet) {
+	if (![stickerSet isKindOfClass:NSDictionary.class])
+		return 0;
+	NSDictionary *cover = [stickerSet[@"cover"] isKindOfClass:NSDictionary.class]
+			? stickerSet[@"cover"] : nil;
+	NSInteger tid = [cover[@"thumbId"] integerValue];
+	return tid > 0 ? tid : [cover[@"fileId"] integerValue];
+}
+
+NSString *TGPowerSavingThresholdLabel(NSInteger percent) {
+	if (percent <= 0)
+		return TGLocalized(@"Off");
+	return [NSString stringWithFormat:@"%ld%%", (long)percent];
+}
+
+NSString *TGFolderColorName(NSInteger colorId) {
+	static NSArray *names = nil;
+	if (!names)
+		names = @[@"Red", @"Orange", @"Violet", @"Green", @"Cyan", @"Blue", @"Pink"];
+	if (colorId < 0 || colorId >= (NSInteger)names.count)
+		return TGLocalized(@"None");
+	return TGLocalized(names[(NSUInteger)colorId]);
+}

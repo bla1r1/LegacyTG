@@ -65,3 +65,43 @@ NSArray *TGContactsSortedByName(NSArray *users) {
 				TGContactDisplayName(b)];
 	}];
 }
+
+NSArray *TGContactsMergeSearchResults(NSArray *localMatches, NSArray *serverMatches) {
+	NSMutableArray *merged = [NSMutableArray array];
+	NSMutableSet *seen = [NSMutableSet set];
+	for (NSArray *source in @[localMatches ?: @[], serverMatches ?: @[]]){
+		for (NSDictionary *u in source){
+			if (![u isKindOfClass:NSDictionary.class])
+				continue;
+			NSNumber *uid = u[@"id"];
+			if (uid && [seen containsObject:uid])
+				continue;
+			if (uid)
+				[seen addObject:uid];
+			[merged addObject:u];
+		}
+	}
+	return merged;
+}
+
+NSDictionary *TGContactFormattedNote(NSString *noteText) {
+	if (![noteText isKindOfClass:NSString.class])
+		return nil;
+	NSString *trimmed = [noteText stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (!trimmed.length)
+		return nil;
+	return @{@"@type" : @"formattedText", @"text" : trimmed, @"entities" : @[]};
+}
+
+NSDictionary *TGNewChannelSanitizedInput(NSString *title, NSString *description) {
+	NSString *cleanTitle = [title isKindOfClass:NSString.class]
+			? [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+			: @"";
+	if (!cleanTitle.length)
+		return nil;
+	NSString *cleanDesc = [description isKindOfClass:NSString.class]
+			? [description stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+			: @"";
+	return @{@"title" : cleanTitle, @"description" : cleanDesc};
+}

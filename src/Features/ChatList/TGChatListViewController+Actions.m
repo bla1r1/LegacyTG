@@ -6,6 +6,9 @@
 #import "TGChatParityModel.h"
 #import "TGChatListRowGeometry.h"
 #import "TGPresent.h"
+#import "TGPeerStore.h"
+#import "TGContactsStore.h"
+#import "TGSettingsStore.h"
 
 /// A flick that never reached half the buttons' width still opens the row.
 /// Below this the pan reads as a slow drag and the half-way rule decides.
@@ -65,37 +68,11 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		return;
 	self.actionChat = rows[index];
 
-	BOOL pinned = [self.actionChat[@"isPinned"] boolValue];
-	BOOL muted  = [self.actionChat[@"isMuted"] boolValue];
-	// A one-to-one chat is only deleted; a group is left as well, and the menu
-	// has to say which of the two is about to happen.
-	BOOL isGroup = [self.actionChat[@"isGroup"] boolValue];
-	BOOL unread = [self.actionChat[@"markedUnread"] boolValue] ||
-				  [self.actionChat[@"unread"] integerValue] > 0;
-	NSArray *items = @[
-		@{@"title" : (pinned ? @"Unpin" : @"Pin"),
-		  @"icon"  : (pinned ? @"unpin" : @"pin")},
-		@{@"title" : (muted ? @"Unmute" : @"Mute"),
-		  @"icon"  : (muted ? @"unmute" : @"mute")},
-		@{@"title" : (unread ? @"Mark as Read" : @"Mark as Unread"),
-		  @"icon"  : @"select"},
-		@{@"title" : (self.showsArchive ? @"Unarchive" : @"Archive"),
-		  @"icon"  : (self.showsArchive ? @"unarchive" : @"archive")},
-		@{@"title" : (isGroup ? @"Delete and Leave" : @"Delete Chat"),
-		  @"icon"  : @"delete", @"destructive" : @YES},
-	];
-	// Pinned chats keep the order they are given; these two are how it is
-	// given on a device with no drag-to-reorder list.
-	NSArray *pinnedIds = [self pinnedChatIds];
-	NSUInteger at = [pinnedIds indexOfObject:self.actionChat[@"id"]];
-	if (pinned && !self.showsArchive && at != NSNotFound) {
-		NSMutableArray *more = [items mutableCopy];
-		if (at > 0)
-			[more insertObject:@{@"title" : @"Move Up", @"icon" : @"chevronUp"} atIndex:1];
-		if (at + 1 < pinnedIds.count)
-			[more insertObject:@{@"title" : @"Move Down", @"icon" : @"chevronDown"} atIndex:(at > 0 ? 2 : 1)];
-		items = more;
-	}
+	int64_t userId = [self.actionChat[@"userId"] longLongValue];
+	BOOL isContact = userId > 0 ? [[TGPeerStore shared] peerForId:userId].isContact : NO;
+	BOOL hasFolders = [TGChatListStore shared].folders.count > 0;
+	NSArray *items = TGChatListHoldMenuItems(self.actionChat, self.showsArchive,
+			isContact, hasFolders, self.folderId, [self pinnedChatIds]);
 
 	// The row stays lit over the dimmed list and the card hangs from it, as
 	// official's chat list hold does.
@@ -131,7 +108,69 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 	// "pin", "mute", "archive", missed every branch below and fell through to
 	// the last one - deleting the chat.
 	NSString *verb = action.lowercaseString;
-	if ([action hasPrefix:@"Move "]) {
+	if ([action isEqualToString:@"Add to Contacts"]){
+		int64_t uid = [self.actionChat[@"userId"] longLongValue];
+		NSString *title = self.actionChat[@"title"] ?: @"";
+		if (uid > 0){
+			__weak typeof(self) weakSelf = self;
+			[[TGContactsStore shared] addContactWithUserId:uid firstName:title
+					lastName:@"" phone:@"" completion:^(BOOL ok){
+				if (ok)
+					[TGSnackbar showInView:weakSelf.navigationController.view ?: weakSelf.view
+							text:TGLocalized(@"Contact added.") seconds:2 onCommit:nil];
+			}];
+		}
+	} else if ([action isEqualToString:@"Select"]){
+		NSDictionary *chosen = self.actionChat;
+		if (!self.editingChats)
+			[self toggleChatListEditing];
+		NSUInteger idx = [[self visibleChats] indexOfObject:chosen];
+		if (idx != NSNotFound){
+			NSIndexPath *path = [NSIndexPath indexPathForRow:(NSInteger)([self headerRows].count + idx)
+					inSection:0];
+			[self.tableView selectRowAtIndexPath:path animated:YES
+					scrollPosition:UITableViewScrollPositionNone];
+			[self refreshEditToolbar];
+			[self refreshListTitleView];
+		}
+	} else if ([action isEqualToString:@"Add to Folder"]){
+		NSArray *folders = [TGChatListStore shared].folders;
+		if (folders.count){
+			NSMutableArray *titles = [NSMutableArray array];
+			for (NSDictionary *f in folders)
+				[titles addObject:(f[@"title"] ?: @"Folder")];
+			__weak typeof(self) weakSelf = self;
+			[TGPresent showList:titles title:TGLocalized(@"Add to Folder")
+					destructiveIndex:-1 from:self onPick:^(NSInteger picked){
+				if (picked < 0 || picked >= (NSInteger)folders.count) return;
+				NSInteger fid = [folders[(NSUInteger)picked][@"id"] integerValue];
+				[[TGSettingsStore shared] folderDetails:fid completion:^(NSDictionary *detail){
+					NSMutableArray *ids = [NSMutableArray arrayWithArray:
+							detail[@"included_chat_ids"] ?: @[]];
+					if (![ids containsObject:@(chatId)])
+						[ids addObject:@(chatId)];
+					[[TGSettingsStore shared] editFolder:fid name:nil chats:ids
+							completion:^(BOOL ok){
+						if (ok) [weakSelf reload];
+					}];
+				}];
+			}];
+		}
+	} else if ([action isEqualToString:@"Remove from Folder"]){
+		NSInteger fid = self.folderId;
+		if (fid != 0){
+			__weak typeof(self) weakSelf = self;
+			[[TGSettingsStore shared] folderDetails:fid completion:^(NSDictionary *detail){
+				NSMutableArray *ids = [NSMutableArray arrayWithArray:
+						detail[@"included_chat_ids"] ?: @[]];
+				[ids removeObject:@(chatId)];
+				[[TGSettingsStore shared] editFolder:fid name:nil chats:ids
+						completion:^(BOOL ok){
+					if (ok) [weakSelf reload];
+				}];
+			}];
+		}
+	} else if ([action hasPrefix:@"Move "]) {
 		NSMutableArray *ids = [[self pinnedChatIds] mutableCopy];
 		NSUInteger at = [ids indexOfObject:@(chatId)];
 		NSUInteger to = [action isEqualToString:@"Move Up"] ? at - 1 : at + 1;

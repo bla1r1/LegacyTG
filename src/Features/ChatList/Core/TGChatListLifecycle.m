@@ -21,6 +21,8 @@
 #import "TGAppActivity.h"
 #import "TGLabel.h"
 #import "TGControls.h"
+#import "TGSettingsStore.h"
+#import "TGSettingsViewController.h"
 
 
 // Height of the folder pill strip above the chat list (official-style tabs).
@@ -220,6 +222,7 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	[super viewWillAppear:animated];
 	[self reselectActiveChatIfPad];
 	[self buildHeaderButtons];
+	[self refreshProxyMark];
 	if (self.visibleRowsStale) {
 		self.visibleRowsStale = NO;
 		NSArray *visible = [self.tableView indexPathsForVisibleRows];
@@ -270,6 +273,21 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	lock.hidden = ![TGPasscode hasPasscode];
 	[box addSubview:lock];
 	self.listLockButton = lock;
+
+	UIButton *proxy = TGGlyphButton(
+			[TGIcons glyphNamed:@"wifi" colour:[[TGTheme shared] barTitleColour] side:lockSide],
+			CGRectMake(kListTitleWidth - lockSide - TGMetricPadTiny,
+					TGCenteredOrigin(kListTitleHeight, lockSide),
+					lockSide, lockSide), self, @selector(proxyMarkTapped));
+	proxy.hidden = !self.proxyEnabled;
+	[box addSubview:proxy];
+	self.listProxyButton = proxy;
+
+	UIActivityIndicatorView *spinner = TGSpinnerMake();
+	spinner.color = [[TGTheme shared] barSubtitleColour];
+	spinner.transform = CGAffineTransformMakeScale(0.65f, 0.65f);
+	[box addSubview:spinner];
+	self.listSpinner = spinner;
 
 	// The folder strip on the table header is the only folder switcher;
 	// official keeps no chevron on the title.
@@ -329,6 +347,20 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	}
 	self.listSubtitleLabel.text = line;
 	self.listSubtitleLabel.hidden = !hasLine;
+	if (self.listSpinner){
+		self.listSpinner.color = [[TGTheme shared] barSubtitleColour];
+		if (TGChatListShouldShowSpinner(self.connectionLine)){
+			CGFloat subW = [line sizeWithFont:self.listSubtitleLabel.font].width;
+			CGFloat spinSide = TGMetricLineMicro;
+			CGFloat spinX = MAX(TGMetricPadTiny,
+					TGHalf(kListTitleWidth - subW) - spinSide - TGMetricPadTiny);
+			self.listSpinner.center = CGPointMake(spinX + TGHalf(spinSide),
+					TGMetricBorderWidth + TGMetricLineRow + TGHalf(TGMetricLineMicro));
+			[self.listSpinner startAnimating];
+		} else {
+			[self.listSpinner stopAnimating];
+		}
+	}
 	// One line centres itself in the bar; two share it, the name on top and
 	// the network beneath, which is the same stack the chat header uses.
 	self.listTitleLabel.frame = CGRectMake(TGMetricZero,
@@ -350,6 +382,23 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 					hasLine ? TGCenteredOrigin(TGMetricLineRow, lockSide)
 							: TGCenteredOrigin(kListTitleHeight, lockSide),
 					lockSide, lockSide);
+		}
+	}
+	if (self.listProxyButton){
+		BOOL showProxy = self.proxyEnabled && !self.editingChats;
+		self.listProxyButton.hidden = !showProxy;
+		if (showProxy){
+			CGFloat proxySide = TGMetricLineSubhead;
+			CGFloat textWidth = [name sizeWithFont:self.listTitleLabel.font].width;
+			CGFloat px = MIN(kListTitleWidth - proxySide - TGMetricPadTiny,
+					(kListTitleWidth + textWidth) * 0.5f + TGMetricPadTiny);
+			self.listProxyButton.frame = CGRectMake(px,
+					hasLine ? TGCenteredOrigin(TGMetricLineRow, proxySide)
+							: TGCenteredOrigin(kListTitleHeight, proxySide),
+					proxySide, proxySide);
+			[self.listProxyButton setImage:[TGIcons glyphNamed:@"wifi"
+					colour:[[TGTheme shared] barTitleColour] side:proxySide]
+					forState:UIControlStateNormal];
 		}
 	}
 
@@ -395,6 +444,26 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 		x += kListStorySide + kListStoryGap;
 	}
 	self.listTitleLabel.frame = CGRectMake(x, top, text.width, TGMetricLineRow);
+}
+
+- (void)refreshProxyMark {
+	__weak typeof(self) weakSelf = self;
+	[[TGSettingsStore shared] proxiesWithCompletion:^(NSArray *proxies){
+		TGChatListViewController *me = weakSelf;
+		if (!me) return;
+		BOOL enabled = TGChatListHasEnabledProxy(proxies);
+		if (me.proxyEnabled != enabled){
+			me.proxyEnabled = enabled;
+			[me refreshListTitleView];
+		}
+	}];
+}
+
+- (void)proxyMarkTapped {
+	TGSettingsViewController *settings = [[TGSettingsViewController alloc] init];
+	settings.page = TGSettingsPageProxy;
+	settings.hidesBottomBarWhenPushed = YES;
+	[self.navigationController pushViewController:settings animated:YES];
 }
 
 /// The peer whose story collapses into the title when the strip is off

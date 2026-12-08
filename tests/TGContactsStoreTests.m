@@ -7,6 +7,7 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGContactsStore.h"
+#import "TGContactSort.h"
 
 @interface TGContactsStoreTests : XCTestCase @end
 
@@ -204,6 +205,32 @@ static NSDictionary *TCSRequest(NSString *type) {
 	NSDictionary *req = TCSRequest(@"importContacts");
 	XCTAssertNotNil(req);
 	XCTAssertEqual([req[@"contacts"] count], (NSUInteger)1);
+}
+
+- (void)testMergeContactSearchResultsDeduplicatesById {
+	NSArray *local = @[@{@"id" : @1, @"first_name" : @"Alice"}];
+	NSArray *server = @[@{@"id" : @1, @"first_name" : @"Alice"},
+			@{@"id" : @2, @"first_name" : @"Bob"}];
+	NSArray *merged = TGContactsMergeSearchResults(local, server);
+	XCTAssertEqual(merged.count, (NSUInteger)2);
+	XCTAssertEqualObjects(merged[0][@"id"], @1);
+	XCTAssertEqualObjects(merged[1][@"id"], @2);
+}
+
+- (void)testContactFormattedNoteTrimsAndDropsBlank {
+	XCTAssertNil(TGContactFormattedNote(nil));
+	XCTAssertNil(TGContactFormattedNote(@"   \n "));
+	NSDictionary *note = TGContactFormattedNote(@"  Met at conference  ");
+	XCTAssertEqualObjects(note[@"@type"], @"formattedText");
+	XCTAssertEqualObjects(note[@"text"], @"Met at conference");
+}
+
+- (void)testNewChannelSanitizedInputRequiresNonEmptyTitle {
+	XCTAssertNil(TGNewChannelSanitizedInput(nil, @"desc"));
+	XCTAssertNil(TGNewChannelSanitizedInput(@"   ", @"desc"));
+	NSDictionary *clean = TGNewChannelSanitizedInput(@"  News  ", @"  Daily updates ");
+	XCTAssertEqualObjects(clean[@"title"], @"News");
+	XCTAssertEqualObjects(clean[@"description"], @"Daily updates");
 }
 
 @end

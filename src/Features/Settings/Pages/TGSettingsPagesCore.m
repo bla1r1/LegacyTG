@@ -155,19 +155,24 @@ static BOOL TGNotificationsWarning(void) {
 		[accountRows addObject:TGIconOpenRow(@"My Profile", @"contacts", TGIconTileSky(), ^{
 			[weakSelf openMyProfile];
 		})];
+		[accountRows addObject:TGIconOpenRow(TGLocalized(@"Change Profile Photo"), @"camera", TGIconTileAzure(), ^{
+			[weakSelf openEditProfile];
+		})];
 		if (!username.length)
 			[accountRows addObject:TGIconOpenRow(@"Set Username", @"mention", TGIconTileAzure(), ^{
 				[weakSelf openUsername];
 			})];
-		[accountRows addObject:TGIconOpenRow(TGLocalized(@"Emoji Status"), @"react", TGIconTileGold(), ^{
-			TGEmojiStatusViewController *status =
-					[[TGEmojiStatusViewController alloc] init];
-			status.target = TGEmojiStatusTargetSelf;
-			status.userId = [[TGProfileStore shared].me[@"id"] longLongValue];
-			status.subjectTitle = TGLocalized(@"Emoji Status");
-			status.hidesBottomBarWhenPushed = YES;
-			[weakSelf.navigationController pushViewController:status animated:YES];
-		})];
+		if (TGSettingsShowsEmojiStatusRow(me)){
+			[accountRows addObject:TGIconOpenRow(TGLocalized(@"Emoji Status"), @"react", TGIconTileGold(), ^{
+				TGEmojiStatusViewController *status =
+						[[TGEmojiStatusViewController alloc] init];
+				status.target = TGEmojiStatusTargetSelf;
+				status.userId = [[TGProfileStore shared].me[@"id"] longLongValue];
+				status.subjectTitle = TGLocalized(@"Emoji Status");
+				status.hidesBottomBarWhenPushed = YES;
+				[weakSelf.navigationController pushViewController:status animated:YES];
+			})];
+		}
 		[sections addObject:TGSection(nil, nil, accountRows)];
 	}
 

@@ -5,9 +5,11 @@
 // what adds them.
 //
 #import <UIKit/UIKit.h>
+#import <AddressBook/AddressBook.h>
 #import "TGNewContactViewController.h"
 
 #import "TGContactsStore.h"
+#import "TGContactSort.h"
 #import "TGAccountStore.h"
 #import "TGSettingsStore.h"
 #import "TGQRViewController.h"
@@ -24,6 +26,8 @@
 @property (nonatomic, copy) NSString *firstText;
 @property (nonatomic, copy) NSString *lastText;
 @property (nonatomic, copy) NSString *phoneText;
+@property (nonatomic, copy) NSString *noteText;
+@property (nonatomic, assign) BOOL saveToPhone;
 @property (nonatomic, strong) UIBarButtonItem *doneItem;
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @property (nonatomic, assign) BOOL saving;
@@ -132,6 +136,20 @@
 			[weakSelf.navigationController pushViewController:qr animated:YES];
 		});
 		[sections addObject:TGSection(nil, nil, @[qrRow])];
+	}
+	NSMutableDictionary *noteRow = TGFieldRow(TGLocalized(@"Notes"),
+			self.noteText ?: @"", ^(NSString *text){
+		weakSelf.noteText = text;
+	});
+	noteRow[TGRowFieldIdentifier] = @"note";
+	noteRow[TGRowFieldClear] = @YES;
+	[sections addObject:TGSection(nil, TGLocalized(@"Only visible to you."), @[noteRow])];
+
+	if (!self.userId){
+		NSDictionary *syncRow = TGSwitchRow(TGLocalized(@"Save to Phone"), self.saveToPhone, ^(BOOL on){
+			weakSelf.saveToPhone = on;
+		});
+		[sections addObject:TGSection(nil, nil, @[syncRow])];
 	}
 	if (self.offersPhoneShare){
 		self.sharePhone = YES;
@@ -307,12 +325,16 @@
 	};
 
 	// Importing by phone would need a number, and could make a second contact.
+	NSDictionary *formattedNote = TGContactFormattedNote(self.noteText);
+	if (self.saveToPhone && phone.length)
+		[self saveContactToAddressBookFirst:first last:last phone:phone];
+
 	if (self.userId){
 		[[TGContactsStore shared] addContactWithUserId:self.userId
 									  firstName:first
 									   lastName:last
 										  phone:phone
-									 note:nil
+									 note:formattedNote
 									 sharePhone:self.sharePhone
 									 completion:^(BOOL ok){
 			finish(ok, self.userId);
@@ -338,12 +360,36 @@
 									  firstName:first
 									   lastName:last
 										  phone:phone
-									 note:nil
+									 note:formattedNote
 									 sharePhone:me.sharePhone
 									 completion:^(BOOL ok){
 			finish(ok, userId);
 		}];
 	}];
+}
+
+- (void)saveContactToAddressBookFirst:(NSString *)first last:(NSString *)last phone:(NSString *)phone {
+	if (ABAddressBookGetAuthorizationStatus() != kABAuthorizationStatusAuthorized)
+		return;
+	CFErrorRef err = NULL;
+	ABAddressBookRef book = ABAddressBookCreateWithOptions(NULL, &err);
+	if (!book){
+		if (err) CFRelease(err);
+		return;
+	}
+	ABRecordRef person = ABPersonCreate();
+	if (first.length)
+		ABRecordSetValue(person, kABPersonFirstNameProperty, (__bridge CFStringRef)first, NULL);
+	if (last.length)
+		ABRecordSetValue(person, kABPersonLastNameProperty, (__bridge CFStringRef)last, NULL);
+	ABMutableMultiValueRef phones = ABMultiValueCreateMutable(kABMultiStringPropertyType);
+	ABMultiValueAddValueAndLabel(phones, (__bridge CFStringRef)phone, kABPersonPhoneMobileLabel, NULL);
+	ABRecordSetValue(person, kABPersonPhoneProperty, phones, NULL);
+	CFRelease(phones);
+	ABAddressBookAddRecord(book, person, NULL);
+	ABAddressBookSave(book, NULL);
+	CFRelease(person);
+	CFRelease(book);
 }
 
 @end

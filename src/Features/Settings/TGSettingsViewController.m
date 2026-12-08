@@ -707,12 +707,19 @@
 			weakSelf.autoDeleteDefault = seconds;
 			[weakSelf rebuild];
 		}];
-		[[TGAccountStore shared] hasPasswordWithCompletion:^(BOOL has, NSString *email){
-			weakSelf.hasPassword = has;
+		[[TGAccountStore shared] passwordStateWithCompletion:^(NSDictionary *state){
+			weakSelf.passwordState = state ?: @{};
+			weakSelf.hasPassword = [state[@"hasPassword"] boolValue];
 			weakSelf.passwordKnown = YES;
 			[weakSelf rebuild];
 			[weakSelf updatePrivacySpinner];
 		}];
+		[[TGSettingsStore shared] newChatPrivacySettingsWithCompletion:^(NSDictionary *settings){
+			weakSelf.incomingChatPrivacy = settings ?: @{};
+			weakSelf.newChatPrivacyLoaded = YES;
+			[weakSelf rebuild];
+		}];
+		weakSelf.closeBirthdayRows = [[TGProfileStore shared] contactCloseBirthdayUsers] ?: @[];
 		NSNumber *savedPersonal =
 				[NSUserDefaults.standardUserDefaults objectForKey:
 						TGAccountStoreDefaultsKey(@"TGPersonalChatId")];
@@ -844,7 +851,7 @@
 	static NSArray *settings = nil;
 	if (!settings)
 		settings = @[@"ShowStatus", @"ShowProfilePhoto", @"ShowPhoneNumber",
-					 @"ShowBio", @"ShowBirthdate", @"AllowCalls",
+					 @"ShowBio", @"ShowBirthdate", @"ShowProfileAudio", @"AllowCalls",
 					 @"AllowPrivateVoiceAndVideoNoteMessages", @"AllowChatInvites",
 					 @"AllowFindingByPhoneNumber", @"ShowLinkInForwardedMessages",
 					 @"AutosaveGifts"];
@@ -855,7 +862,7 @@
 	static NSArray *titles = nil;
 	if (!titles)
 		titles = @[@"Last Seen & Online", @"Profile Photos", @"Phone Number",
-				   @"Bio", @"Birthday", @"Calls",
+				   @"Bio", @"Birthday", @"Saved Music", @"Calls",
 				   @"Voice Messages", @"Groups & Channels",
 				   @"Finding by Phone Number", @"Forwarded Messages",
 				   @"Gifts"];

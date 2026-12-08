@@ -108,11 +108,46 @@ BOOL TGChatListIsTouchInsideActionButton(UIView *view, UIView *cellContentView);
 NSString *TGChatListSafeEmojiFallback(NSString *emoji);
 
 /// Where the folder strip scrolls after it is rebuilt for a switch. The new
-/// strip started at 0, so a folder chosen past the screen's edge threw every
+/// strip started at 0, so a folder chosen past the edge threw every
 /// pill sideways: the old offset is kept, moved only as far as it takes to
 /// show the chosen pill, and kept inside the strip's content.
 CGFloat TGFolderStripOffset(CGFloat previousOffset, CGFloat activeMinX,
 		CGFloat activeMaxX, CGFloat stripWidth, CGFloat contentWidth);
+
+/// The archive row's story ring state: 2 when any archived chat has an unseen
+/// story, 1 when any has a seen story, 0 otherwise.
+NSInteger TGChatListArchiveStoryRing(NSArray *archivedChats);
+
+/// Official Archive screen More menu items: Select Chats, optional Mark All
+/// as Read, and Archive Settings.
+NSArray *TGChatListArchiveMoreMenuItems(BOOL hasUnread);
+
+/// YES when the My Story tile has active own stories and should draw a story
+/// ring instead of the plus badge.
+BOOL TGStoryTileShowsRing(NSDictionary *ownStory);
+
+/// Official hold menu items for a chat row: optional Add to Contacts, Pin /
+/// Unpin (with Move Up / Move Down when pinned), Mute / Unmute, Mark as Read
+/// / Unread, optional Add to Folder / Remove from Folder, Select, Archive /
+/// Unarchive, and destructive Delete Chat / Delete and Leave.
+NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
+		BOOL isContact, BOOL hasFolders, NSInteger currentFolderId,
+		NSArray *pinnedIds);
+
+/// YES when the title view should animate an activity spinner beside the
+/// connection subtitle (any non-empty state line).
+BOOL TGChatListShouldShowSpinner(NSString *connectionLine);
+
+/// YES when any configured proxy is currently enabled.
+BOOL TGChatListHasEnabledProxy(NSArray *proxies);
+
+/// Unread chat count for a folder pill (0 = All non-archived chats, >0 =
+/// chats whose folderIds contain folderId).
+NSInteger TGChatListFolderUnreadCount(NSInteger folderId, NSArray *chats);
+
+/// Folder pill label with compact unread count ("Title · N", capped at 99+),
+/// or plain "Title" when unreadCount <= 0.
+NSString *TGChatListFolderPillTitle(NSString *title, NSInteger unreadCount);
 
 #ifdef __cplusplus
 }

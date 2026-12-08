@@ -475,11 +475,39 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 
 - (NSArray *)powerSavingSections {
 	__weak typeof(self) weakSelf = self;
+	BOOL vintage = ([TGDevice tier] == TGDeviceTierVintage);
+	BOOL allOff = ![TGCapabilities gifAutoplayWanted] &&
+			(vintage || (![TGCapabilities animatedStickersWanted] && ![TGCapabilities wallpaperWanted]));
+	NSInteger threshold = [[NSUserDefaults standardUserDefaults] integerForKey:@"TGPowerSavingThreshold"];
+	NSDictionary *masterSection = TGSection(TGLocalized(@"POWER SAVING MODE"),
+			TGLocalized(@"Automatically enable power saving when battery drops below the chosen level."),
+			@[
+		TGSwitchRow(TGLocalized(@"Power Saving Mode"), allOff, ^(BOOL on){
+			[TGCapabilities setGifAutoplayWanted:!on];
+			if (!vintage){
+				[TGCapabilities setAnimatedStickersWanted:!on];
+				[TGCapabilities setWallpaperWanted:!on];
+			}
+			[weakSelf rebuild];
+		}),
+		TGTapRow(TGLocalized(@"Auto-Enable Below"), TGPowerSavingThresholdLabel(threshold), ^{
+			NSArray *labels = @[TGLocalized(@"Off"), @"10%", @"20%", @"30%", @"50%"];
+			static const NSInteger values[5] = {0, 10, 20, 30, 50};
+			[TGAlertSheet showChoices:labels title:TGLocalized(@"Auto-Enable Below")
+					destructiveIndex:-1 inView:weakSelf.view onChoice:^(NSInteger idx){
+				if (idx < 0 || idx >= 5) return;
+				[[NSUserDefaults standardUserDefaults] setInteger:values[idx] forKey:@"TGPowerSavingThreshold"];
+				[[NSUserDefaults standardUserDefaults] synchronize];
+				[weakSelf rebuild];
+			}];
+		}),
+	]);
+
 	NSArray *model = TGPowerSavingPageModel(
 			[TGCapabilities animatedStickersWanted],
 			[TGCapabilities gifAutoplayWanted],
 			[TGCapabilities wallpaperWanted],
-			[TGDevice tier] == TGDeviceTierVintage);
+			vintage);
 	NSMutableArray *sectionRows = [NSMutableArray array];
 	for (NSDictionary *section in model){
 		NSMutableArray *rows = [NSMutableArray array];
@@ -506,7 +534,9 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 		}
 		[sectionRows addObject:rows];
 	}
-	return TGPageSectionsFromModel(model, sectionRows);
+	NSMutableArray *out = [NSMutableArray arrayWithObject:masterSection];
+	[out addObjectsFromArray:TGPageSectionsFromModel(model, sectionRows)];
+	return out;
 }
 
 - (NSArray *)folderSections {
@@ -598,10 +628,11 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 		return;
 
 	NSArray *choices = @[@"Edit Folder", @"Add to Folder", @"Remove from Folder",
+						 @"Exclude Muted / Read / Archived", @"Tag Color",
 						 @"Share Folder", @"New Chats",
-						 @"Default Icon", @"Chat Count", @"Delete Folder"];
+						 @"Default Icon", @"Delete Folder"];
 	__weak typeof(self) weakSelf = self;
-	[TGPresent showMenuTitles:choices destructiveIndex:7
+	[TGPresent showMenuTitles:choices destructiveIndex:8
 			fromView:nil onController:self onChoice:^(NSInteger index){
 		TGSettingsViewController *me = weakSelf;
 		if (index == 0){
@@ -619,13 +650,43 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 		} else if (index == 2){
 			[me removeChatFromFolder:folderId named:title];
 		} else if (index == 3){
-			[me showInviteLinksForFolder:folderId named:title];
+			[[TGSettingsStore shared] folderDetails:folderId completion:^(NSDictionary *detail){
+				BOOL exMuted = [detail[@"exclude_muted"] boolValue];
+				BOOL exRead = [detail[@"exclude_read"] boolValue];
+				BOOL exArchived = [detail[@"exclude_archived"] boolValue];
+				NSArray *opts = @[
+					[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Exclude Muted"), exMuted ? TGLocalized(@"On") : TGLocalized(@"Off")],
+					[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Exclude Read"), exRead ? TGLocalized(@"On") : TGLocalized(@"Off")],
+					[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Exclude Archived"), exArchived ? TGLocalized(@"On") : TGLocalized(@"Off")],
+				];
+				[TGAlertSheet showChoices:opts title:title destructiveIndex:-1 inView:me.view onChoice:^(NSInteger pick){
+					NSNumber *m = (pick == 0) ? @(!exMuted) : nil;
+					NSNumber *r = (pick == 1) ? @(!exRead) : nil;
+					NSNumber *a = (pick == 2) ? @(!exArchived) : nil;
+					[[TGSettingsStore shared] editFolder:folderId excludeMuted:m excludeRead:r
+										 excludeArchived:a colorId:nil completion:^(BOOL ok){
+						[me toast:ok ? @"Done" : @"An error occurred."];
+					}];
+				}];
+			}];
 		} else if (index == 4){
-			[me showNewChatsForFolder:folderId named:title];
+			NSMutableArray *colors = [NSMutableArray arrayWithObject:TGFolderColorName(-1)];
+			for (NSInteger c = 0; c < 7; c++)
+				[colors addObject:TGFolderColorName(c)];
+			[TGAlertSheet showChoices:colors title:TGLocalized(@"Tag Color")
+					destructiveIndex:-1 inView:me.view onChoice:^(NSInteger pick){
+				NSInteger colorId = pick == 0 ? -1 : (pick - 1);
+				[[TGSettingsStore shared] editFolder:folderId excludeMuted:nil excludeRead:nil
+									 excludeArchived:nil colorId:@(colorId) completion:^(BOOL ok){
+					[me toast:ok ? @"Done" : @"An error occurred."];
+				}];
+			}];
 		} else if (index == 5){
-			[me showDefaultIconForFolder:folder];
+			[me showInviteLinksForFolder:folderId named:title];
 		} else if (index == 6){
-			[me showChatCountForFolder:folder];
+			[me showNewChatsForFolder:folderId named:title];
+		} else if (index == 7){
+			[me showDefaultIconForFolder:folder];
 		} else {
 			[me confirmDeleteFolder:folderId named:title];
 		}
@@ -1345,6 +1406,28 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 
 	NSArray *exceptions = settings[@"exceptions"] ?: @[];
 	NSMutableArray *rows = [NSMutableArray array];
+	[rows addObject:TGAddRow(TGLocalized(@"Add an Exception"), ^{
+		NSArray *chats = [TGChatListStore shared].chats ?: @[];
+		if (!chats.count) return;
+		NSMutableArray *titles = [NSMutableArray array];
+		for (NSDictionary *c in chats)
+			[titles addObject:(c[@"title"] ?: TGLocalized(@"Chat"))];
+		[TGPresent showList:titles title:TGLocalized(@"Add an Exception")
+				destructiveIndex:-1 from:weakSelf onPick:^(NSInteger idx){
+			if (idx < 0 || idx >= (NSInteger)chats.count) return;
+			int64_t cid = [chats[(NSUInteger)idx][@"id"] longLongValue];
+			[[TGSettingsStore shared] setAutosaveSettingsForChat:cid photos:YES videos:YES
+													maxVideoSize:(10 * 1024 * 1024)
+													  completion:^(BOOL ok){
+				if (ok){
+					[[TGSettingsStore shared] autosaveSettingsWithCompletion:^(NSDictionary *fresh){
+						weakSelf.autosaveSettings = fresh;
+						[weakSelf rebuild];
+					}];
+				}
+			}];
+		}];
+	})];
 	for (NSDictionary *exception in exceptions){
 		NSString *detail = [NSString stringWithFormat:@"%@ - %@",
 				[exception[@"photos"] boolValue] ? @"On" : @"Off",
@@ -1352,15 +1435,28 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 		int64_t chatId = [exception[@"chatId"] longLongValue];
 		NSString *title = TGChatNameForId(exception[@"chatId"]);
 		[rows addObject:TGTapRow(title, detail, ^{
-			[weakSelf openChat:chatId title:title];
+			[TGPresent showMenuTitles:@[@"Open Chat", @"Remove"] destructiveIndex:1
+					fromView:nil onController:weakSelf onChoice:^(NSInteger pick){
+				if (pick == 0){
+					[weakSelf openChat:chatId title:title];
+				} else {
+					[[TGSettingsStore shared] removeAutosaveExceptionForChat:chatId completion:^(BOOL ok){
+						if (ok){
+							[[TGSettingsStore shared] autosaveSettingsWithCompletion:^(NSDictionary *fresh){
+								weakSelf.autosaveSettings = fresh;
+								[weakSelf rebuild];
+							}];
+						}
+					}];
+				}
+			}];
 		})];
 	}
-	if (rows.count)
+	if (exceptions.count)
 		[rows addObject:TGRedRow(@"Clear", ^{
 			[weakSelf clearAutosaveExceptions];
 		})];
-	[sections addObject:TGSection(@"Exceptions",
-			rows.count ? nil : @"Empty", rows)];
+	[sections addObject:TGSection(@"Exceptions", nil, rows)];
 
 	return sections;
 }

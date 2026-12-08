@@ -6,6 +6,9 @@
 #import "TGStickerPacksViewController.h"
 #import "TGAlertSheet.h"
 #import "TGStickerStore.h"
+#import "TGMediaStore.h"
+#import "TGIcons.h"
+#import "TGSettingsPageModels.h"
 #import "TGStickerEditorViewController.h"
 #import "TGStickerGalleryViewController.h"
 #import "TGPresent.h"
@@ -22,13 +25,15 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 	NSArray *_archivedSets;
 	NSArray *_recentStickers;
 	NSArray *_favoriteStickers;
+	NSMutableDictionary *_packThumbs;
+	NSMutableSet *_thumbsRequested;
 	double _loadedAt;
 }
 
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.pageKind = TGPageKindGallery;
-	self.title = TGLocalized(@"Stickers");
+	self.title = TGLocalized(@"Stickers and Emoji");
 	// Edit reorders and archives the installed packs, as the official list.
 	self.navigationItem.rightBarButtonItem = self.editButtonItem;
 	_ownedSets = @[];
@@ -36,7 +41,40 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 	_archivedSets = @[];
 	_recentStickers = @[];
 	_favoriteStickers = @[];
+	_packThumbs = [NSMutableDictionary dictionary];
+	_thumbsRequested = [NSMutableSet set];
 	[self rebuildSections];
+}
+
+- (UIImage *)thumbForStickerSet:(NSDictionary *)set {
+	NSInteger fid = TGStickerPackThumbFileId(set);
+	if (fid <= 0)
+		return nil;
+	NSNumber *key = @(fid);
+	UIImage *cached = _packThumbs[key];
+	if (cached)
+		return cached;
+	if ([_thumbsRequested containsObject:key])
+		return nil;
+	[_thumbsRequested addObject:key];
+	__weak typeof(self) weakSelf = self;
+	[[TGMediaStore shared] downloadFile:fid priority:TGDownloadPriorityOnScreen
+							 completion:^(NSString *path){
+		if (!path.length)
+			return;
+		UIImage *img = [TGIcons decodedImageAtPath:path
+				fittingSize:CGSizeMake(TGMetricRowIconSide, TGMetricRowIconSide)
+					   fill:NO scale:[UIScreen mainScreen].scale];
+		if (!img)
+			return;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGStickerPacksViewController *me = weakSelf;
+			if (!me) return;
+			me->_packThumbs[key] = img;
+			[me rebuildSections];
+		});
+	}];
+	return nil;
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -135,10 +173,13 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		for (NSUInteger index = 0; index < _ownedSets.count; index++){
 			NSDictionary *set = _ownedSets[index];
 			NSString *title = TGStripUndrawableScalars(titles[1][index]);
-			[ownedRows addObject:TGButtonRow(title,
+			NSMutableDictionary *row = [TGButtonRow(title,
 					TGStickerPackOwnedDetail(set), TGLocalized(@"Archive"),
 					^{ [weakSelf archivePack:set]; },
-					^{ [weakSelf openPack:set]; })];
+					^{ [weakSelf openPack:set]; }) mutableCopy];
+			UIImage *art = [self thumbForStickerSet:set];
+			if (art) row[TGRowTrailingImage] = art;
+			[ownedRows addObject:row];
 		}
 	}
 
@@ -149,9 +190,12 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		for (NSUInteger index = 0; index < _trendingSets.count; index++){
 			NSDictionary *set = _trendingSets[index];
 			NSString *title = TGStripUndrawableScalars(titles[2][index]);
-			[trendingRows addObject:TGSubtitleRow(title,
+			NSMutableDictionary *row = [TGSubtitleRow(title,
 					TGStickerPackTrendingDetail(set),
-					^{ [weakSelf offerPack:set]; })];
+					^{ [weakSelf offerPack:set]; }) mutableCopy];
+			UIImage *art = [self thumbForStickerSet:set];
+			if (art) row[TGRowTrailingImage] = art;
+			[trendingRows addObject:row];
 		}
 	}
 
@@ -185,10 +229,13 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		for (NSUInteger index = 0; index < _archivedSets.count; index++){
 			NSDictionary *set = _archivedSets[index];
 			NSString *title = TGStripUndrawableScalars(titles[6][index]);
-			[archivedRows addObject:TGButtonRow(title,
+			NSMutableDictionary *row = [TGButtonRow(title,
 					TGStickerPackArchivedDetail(set), TGLocalized(@"Restore"),
 					^{ [weakSelf restorePack:set]; },
-					^{ [weakSelf openPack:set]; })];
+					^{ [weakSelf openPack:set]; }) mutableCopy];
+			UIImage *art = [self thumbForStickerSet:set];
+			if (art) row[TGRowTrailingImage] = art;
+			[archivedRows addObject:row];
 		}
 	}
 

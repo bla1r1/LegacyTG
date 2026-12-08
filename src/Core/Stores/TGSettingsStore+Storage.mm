@@ -124,16 +124,23 @@ static NSTimeInterval TGNetworkStatsSince;
 
 /// Computes storage breakdown by file category and returns total bytes.
 - (void)storageBreakdownWithCompletion:(void (^)(NSArray *, long long))completion {
-	// The categories their page shows, and the TDLib file types under each.
+	// Official storage split: Photos alone (not profile photos or thumbnails),
+	// Videos, Documents, Music, Voice, Stickers, and explicit Other types so
+	// Clear Selected actually removes thumbnails, profile photos and wallpapers.
 	static NSArray *groups = nil;
 	if (!groups)
 		groups = @[
-			@[@"Photos",   @[@"fileTypePhoto", @"fileTypeProfilePhoto", @"fileTypeThumbnail"]],
-			@[@"Video",    @[@"fileTypeVideo", @"fileTypeVideoNote", @"fileTypeAnimation"]],
-			@[@"Stickers", @[@"fileTypeSticker"]],
-			@[@"Music",    @[@"fileTypeAudio", @"fileTypeVoiceNote"]],
+			@[@"Photos",   @[@"fileTypePhoto"]],
+			@[@"Videos",   @[@"fileTypeVideo", @"fileTypeVideoNote", @"fileTypeAnimation"]],
 			@[@"Files",    @[@"fileTypeDocument"]],
+			@[@"Music",    @[@"fileTypeAudio"]],
+			@[@"Voice",    @[@"fileTypeVoiceNote"]],
+			@[@"Stickers", @[@"fileTypeSticker"]],
 		];
+	static NSArray *otherTypes = nil;
+	if (!otherTypes)
+		otherTypes = @[@"fileTypeProfilePhoto", @"fileTypeThumbnail",
+				@"fileTypeWallpaper", @"fileTypeUnknown"];
 
 	[[TGClient shared] request:@{@"@type" : @"getStorageStatistics", @"chat_limit" : @(256)}
 	   completion:^(NSDictionary *stats){
@@ -160,12 +167,10 @@ static NSTimeInterval TGNetworkStatsSince;
 								 @"kinds" : group[1]}];
 		}
 
-		// Whatever the walk did not attribute is still on the disk, and a chart
-		// that silently drops it does not add up to the number above it.
 		if (total > accounted)
 			[out addObject:@{@"name"  : @"Other",
 							 @"bytes" : @(total - accounted),
-							 @"kinds" : @[]}];
+							 @"kinds" : otherTypes}];
 
 		[out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b){
 			long long x = [a[@"bytes"] longLongValue], y = [b[@"bytes"] longLongValue];

@@ -140,17 +140,35 @@
 	[self setNeedsLayout];
 }
 
-/// The own tile is not a story bubble: it is the account's face with a plus
-/// badge, and the badge is the way in even when there is nothing to watch.
+/// The own tile: when own stories exist it draws a story ring around the
+/// avatar (accent for unseen, grey for seen); otherwise the avatar keeps the
+/// plus badge so posting is one tap away.
 - (void)addMyStoryAt:(CGFloat)x image:(UIImage *)image {
 	UIView *bubble = [[UIView alloc] initWithFrame:CGRectMake(
 			x, TGMetricStoryStripTop, TGMetricStoryBubble, TGMetricStoryBubble)];
 
-	UIImageView *picture = [[UIImageView alloc] initWithFrame:bubble.bounds];
+	id ownStories = self.ownStory[@"stories"];
+	BOOL hasOwnStories = [ownStories isKindOfClass:NSArray.class] && [(NSArray *)ownStories count] > 0;
+	BOOL ownUnread = [self.ownStory[@"unread"] boolValue];
+
+	if (hasOwnStories){
+		UIView *ring = [[UIView alloc] initWithFrame:bubble.bounds];
+		ring.backgroundColor = [UIColor clearColor];
+		ring.layer.cornerRadius = TGHalf(TGMetricStoryBubble);
+		ring.layer.borderWidth = TGMetricStoryRing;
+		ring.layer.borderColor = (ownUnread
+				? [[TGTheme shared] accentColour]
+				: [[TGTheme shared] separatorColour]).CGColor;
+		[bubble addSubview:ring];
+	}
+
+	CGFloat inset = hasOwnStories ? TGHalf(TGMetricStoryBubble - TGMetricStoryAvatar) : TGMetricZero;
+	CGFloat side = hasOwnStories ? TGMetricStoryAvatar : TGMetricStoryBubble;
+	UIImageView *picture = [[UIImageView alloc] initWithFrame:CGRectMake(inset, inset, side, side)];
 	picture.image = image;
 	picture.contentMode = UIViewContentModeScaleAspectFill;
 	picture.clipsToBounds = YES;
-	picture.layer.cornerRadius = TGHalf(TGMetricStoryBubble);
+	picture.layer.cornerRadius = TGHalf(side);
 	picture.backgroundColor = [[TGTheme shared] fileTileColour];
 	[bubble addSubview:picture];
 	int64_t userId = [self.ownStory[@"userId"] longLongValue];
@@ -163,22 +181,24 @@
 		}];
 	}
 
-	CGFloat badge = TGMetricStoryBubble * 0.34f;
-	UIView *plate = [[UIView alloc] initWithFrame:CGRectMake(
-			CGRectGetMaxX(bubble.bounds) - badge - 1,
-			CGRectGetMaxY(bubble.bounds) - badge - 1, badge, badge)];
-	plate.backgroundColor = [[TGTheme shared] accentColour];
-	plate.layer.cornerRadius = TGHalf(badge);
-	plate.layer.borderWidth = TGMetricBorderThick;
-	plate.layer.borderColor = [[TGTheme shared] listBackgroundColour].CGColor;
-	[bubble addSubview:plate];
+	if (!hasOwnStories){
+		CGFloat badge = TGMetricStoryBubble * 0.34f;
+		UIView *plate = [[UIView alloc] initWithFrame:CGRectMake(
+				CGRectGetMaxX(bubble.bounds) - badge - 1,
+				CGRectGetMaxY(bubble.bounds) - badge - 1, badge, badge)];
+		plate.backgroundColor = [[TGTheme shared] accentColour];
+		plate.layer.cornerRadius = TGHalf(badge);
+		plate.layer.borderWidth = TGMetricBorderThick;
+		plate.layer.borderColor = [[TGTheme shared] listBackgroundColour].CGColor;
+		[bubble addSubview:plate];
 
-	UIImageView *plus = [[UIImageView alloc] initWithFrame:plate.bounds];
-	plus.image = [TGIcons glyphNamed:@"plus"
-							  colour:[[TGTheme shared] onAccentColour]
-								side:badge * 0.52f];
-	plus.contentMode = UIViewContentModeCenter;
-	[plate addSubview:plus];
+		UIImageView *plus = [[UIImageView alloc] initWithFrame:plate.bounds];
+		plus.image = [TGIcons glyphNamed:@"plus"
+								  colour:[[TGTheme shared] onAccentColour]
+									side:badge * 0.52f];
+		plus.contentMode = UIViewContentModeCenter;
+		[plate addSubview:plus];
+	}
 
 	UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(
 			x, TGMetricStoryStripTop + TGMetricStoryBubble +

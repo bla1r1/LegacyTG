@@ -168,6 +168,33 @@ static NSDictionary *TGFolderObject(NSString *name, NSString *icon,
 	}];
 }
 
+- (void)editFolder:(NSInteger)folderId
+	  excludeMuted:(NSNumber *)excludeMuted
+	   excludeRead:(NSNumber *)excludeRead
+   excludeArchived:(NSNumber *)excludeArchived
+		   colorId:(NSNumber *)colorId
+		completion:(void (^)(BOOL ok))completion {
+	[self folderDetails:folderId completion:^(NSDictionary *current){
+		TGClient *me = [TGClient shared];
+		if (!me || !current){
+			if (completion) completion(NO);
+			return;
+		}
+		NSMutableDictionary *folder = [TGFolderObject(nil, nil, nil, current) mutableCopy];
+		if (excludeMuted) folder[@"exclude_muted"] = @([excludeMuted boolValue]);
+		if (excludeRead) folder[@"exclude_read"] = @([excludeRead boolValue]);
+		if (excludeArchived) folder[@"exclude_archived"] = @([excludeArchived boolValue]);
+		if (colorId) folder[@"color_id"] = colorId;
+		[me request:@{@"@type"          : @"editChatFolder",
+					  @"chat_folder_id" : @(folderId),
+					  @"folder"         : folder}
+		completion:^(NSDictionary *result){
+			if (completion)
+				completion([result[@"@type"] isEqualToString:@"chatFolderInfo"]);
+		}];
+	}];
+}
+
 /// Deleting a folder does not leave the chats in it; `leaveChatIds` is for
 /// the ones you also want out of, and is usually empty.
 - (void)deleteFolder:(NSInteger)folderId leavingChats:(NSArray *)leaveChatIds {

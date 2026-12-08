@@ -8,6 +8,7 @@
 #import "TGSendStore.h"
 #import "TGTheme.h"
 #import "TGAlertSheet.h"
+#import "TGSettingsPageModels.h"
 
 @interface TGQuickRepliesViewController ()
 @property (nonatomic, strong) NSMutableArray *shortcuts;
@@ -77,6 +78,7 @@
 	for (NSDictionary *shortcut in self.shortcuts){
 		NSInteger shortcutId = [shortcut[@"id"] integerValue];
 		NSString *name = shortcut[@"name"] ?: @"Shortcut";
+		NSString *shownName = TGQuickReplyDisplayTitle(name);
 		NSInteger count = [shortcut[@"messageCount"] integerValue];
 		NSString *preview = shortcut[@"preview"];
 		NSString *detail = count
@@ -85,11 +87,11 @@
 						preview.length ? [@" · " stringByAppendingString:preview] : @""]
 				: @"Empty";
 		if (self.sendChatId){
-			[rows addObject:TGFeatureRow(name, detail, ^{
+			[rows addObject:TGFeatureRow(shownName, detail, ^{
 				[weakSelf sendShortcut:shortcutId name:name];
 			})];
 		} else {
-			[rows addObject:TGFeatureOpenRow(name, detail, ^{
+			[rows addObject:TGFeatureOpenRow(shownName, detail, ^{
 				TGQuickReplyMessagesViewController *screen =
 						[[TGQuickReplyMessagesViewController alloc]
 								initWithShortcutId:shortcutId name:name];
@@ -107,13 +109,11 @@
 
 	NSMutableArray *actions = [NSMutableArray array];
 	if (!self.sendChatId){
-		[actions addObject:TGFeatureAction(@"New Quick Reply", ^{ [weakSelf createShortcut]; })];
+		[actions addObject:TGFeatureAction(@"+ New Quick Reply", ^{ [weakSelf createShortcut]; })];
 	}
-	self.sections = @[
-		TGFeatureSection(nil, nil, rows),
-		self.sendChatId ? TGFeatureSection(nil, nil, @[])
-						: TGFeatureSection(nil, nil, actions),
-	];
+	self.sections = self.sendChatId
+			? @[TGFeatureSection(nil, nil, rows)]
+			: @[TGFeatureSection(nil, nil, actions), TGFeatureSection(nil, nil, rows)];
 	[self reloadRows];
 }
 

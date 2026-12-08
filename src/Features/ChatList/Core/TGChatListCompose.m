@@ -16,6 +16,11 @@
 #import "TGChatListRowGeometry.h"
 #import "TGiPadSplitViewController.h"
 #import "TGiPadSimulator.h"
+#import "TGPageViewController.h"
+#import "TGPresent.h"
+#import "TGRows.h"
+#import "TGGroupStore.h"
+#import "TGContactSort.h"
 
 
 // Height of the folder pill strip above the chat list (official-style tabs).
@@ -60,34 +65,97 @@
 	TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
 	contacts.title = @"New Message";
 	contacts.hidesBottomBarWhenPushed = YES;
+	__weak typeof(contacts) weakContacts = contacts;
 	contacts.onNewChannel = ^{
 		TGChatListViewController *me = weakSelf;
-		{
-			// A channel is a supergroup with one voice: TDLib names both with
-			// one request, and the is_channel flag is the whole difference.
-			[TGAlertSheet showInput:@"New Channel"
-							message:nil
-						placeholder:@"Channel Name"
-							   text:nil
-							 action:@"Create"
-							 inView:me.view
-						 onSubmit:^(NSString *title){
-				[[TGChatListStore shared] createSupergroupNamed:title
-											description:@""
-											  isChannel:YES
-											 completion:^(int64_t chatId){
-					if (!chatId)
-						return;
-					TGChatViewController *vc = [[TGChatViewController alloc] init];
-					vc.chatId = chatId;
-					vc.chatTitle = title;
-					vc.hidesBottomBarWhenPushed = YES;
-					[me.navigationController pushViewController:vc animated:YES];
-				}];
-			}];
-		}
+		if (!me) return;
+		[me openNewChannelFormFrom:weakContacts];
 	};
 	[self.navigationController pushViewController:contacts animated:YES];
+}
+
+/// Official New Channel form: Channel Name, optional Description, optional
+/// Channel Photo, and Create in the navigation bar.
+- (void)openNewChannelFormFrom:(UIViewController *)origin {
+	__weak typeof(self) weakSelf = self;
+	__block NSString *channelName = @"";
+	__block NSString *channelDesc = @"";
+	__block NSString *photoPath = nil;
+
+	TGPageTemplate *template = [TGPageTemplate templateWithKind:TGPageKindForm];
+	template.title = TGLocalized(@"New Channel");
+	template.barActionTitle = TGLocalized(@"Create");
+	TGPageViewController *form = [[TGPageViewController alloc] initWithTemplate:template];
+	form.hidesBottomBarWhenPushed = YES;
+	__weak TGPageViewController *weakForm = form;
+
+	NSMutableDictionary *nameField = TGFieldRow(TGLocalized(@"Channel Name"), @"", ^(NSString *text){
+		channelName = text ?: @"";
+	});
+	NSMutableDictionary *descField = TGFieldRow(TGLocalized(@"Description"), @"", ^(NSString *text){
+		channelDesc = text ?: @"";
+	});
+	__block NSMutableDictionary *photoRow = nil;
+	photoRow = [TGAddGlyphRow(TGLocalized(@"Set Channel Photo"), @"camera", ^{
+		TGPageViewController *shown = weakForm;
+		if (!shown) return;
+		[TGPresent pickMediaFrom:shown source:TGMediaSourceLibrary videos:NO
+					  sourceView:shown.view onPick:^(NSDictionary *info){
+			UIImage *img = info[UIImagePickerControllerEditedImage]
+					?: info[UIImagePickerControllerOriginalImage];
+			if (!img) return;
+			NSData *jpeg = UIImageJPEGRepresentation(img, 0.85f);
+			if (!jpeg.length) return;
+			NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
+					[NSString stringWithFormat:@"tg_chan_%lld.jpg", (long long)[[NSDate date] timeIntervalSince1970]]];
+			if ([jpeg writeToFile:tmp atomically:YES]){
+				photoPath = tmp;
+				photoRow[TGRowDetail] = TGLocalized(@"Selected");
+				[weakForm.tableView reloadData];
+			}
+		}];
+	}) mutableCopy];
+
+	form.sections = @[
+		TGSection(nil, nil, @[nameField, photoRow]),
+		TGSection(nil, TGLocalized(@"You can provide an optional description for your channel."), @[descField]),
+	];
+	form.onBarAction = ^{
+		NSDictionary *input = TGNewChannelSanitizedInput(channelName, channelDesc);
+		TGPageViewController *shown = weakForm;
+		if (!input){
+			[TGAlertSheet showMessage:TGLocalized(@"Channel Name")
+								title:TGLocalized(@"New Channel")
+							   inView:shown.view ?: weakSelf.view];
+			return;
+		}
+		NSString *title = input[@"title"];
+		NSString *desc = input[@"description"];
+		[[TGChatListStore shared] createSupergroupNamed:title
+											description:desc
+											  isChannel:YES
+											 completion:^(int64_t chatId){
+			TGChatListViewController *me = weakSelf;
+			if (!me || !chatId){
+				[TGAlertSheet showMessage:TGLocalized(@"An error occurred.")
+									title:TGLocalized(@"New Channel")
+								   inView:shown.view ?: me.view];
+				return;
+			}
+			if (photoPath.length)
+				[[TGGroupStore shared] setCommunityPhoto:chatId path:photoPath completion:nil];
+			TGChatViewController *vc = [[TGChatViewController alloc] init];
+			vc.chatId = chatId;
+			vc.chatTitle = title;
+			vc.hidesBottomBarWhenPushed = YES;
+			NSMutableArray *stack = [me.navigationController.viewControllers mutableCopy];
+			if (shown) [stack removeObject:shown];
+			if (origin) [stack removeObject:origin];
+			[stack addObject:vc];
+			[me.navigationController setViewControllers:stack animated:YES];
+		}];
+	};
+	[TGPresent openController:form from:origin ?: self];
 }
 
 /// A pill switch arms this before asking the folder for its chats; the answer

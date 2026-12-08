@@ -280,3 +280,127 @@ CGFloat TGFolderStripOffset(CGFloat previousOffset, CGFloat activeMinX,
 	CGFloat maxOffset = MAX(0, contentWidth - stripWidth);
 	return MAX(0, MIN(offset, maxOffset));
 }
+
+NSInteger TGChatListArchiveStoryRing(NSArray *archivedChats) {
+	NSInteger best = 0;
+	for (NSDictionary *chat in archivedChats){
+		if (![chat isKindOfClass:NSDictionary.class])
+			continue;
+		NSInteger ring = [chat[@"storyRing"] integerValue];
+		if (ring > best)
+			best = ring;
+		if (best >= 2)
+			return 2;
+	}
+	return best;
+}
+
+NSArray *TGChatListArchiveMoreMenuItems(BOOL hasUnread) {
+	NSMutableArray *items = [NSMutableArray array];
+	[items addObject:@{@"title" : @"Select Chats", @"icon" : @"select"}];
+	if (hasUnread)
+		[items addObject:@{@"title" : @"Mark All as Read", @"icon" : @"check"}];
+	[items addObject:@{@"title" : @"Archive Settings", @"icon" : @"settings"}];
+	return items;
+}
+
+BOOL TGStoryTileShowsRing(NSDictionary *ownStory) {
+	if (![ownStory isKindOfClass:NSDictionary.class])
+		return NO;
+	id stories = ownStory[@"stories"];
+	return [stories isKindOfClass:NSArray.class] && [(NSArray *)stories count] > 0;
+}
+
+NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
+		BOOL isContact, BOOL hasFolders, NSInteger currentFolderId,
+		NSArray *pinnedIds) {
+	if (![chat isKindOfClass:NSDictionary.class])
+		return @[];
+	BOOL pinned = [chat[@"isPinned"] boolValue];
+	BOOL muted = [chat[@"isMuted"] boolValue];
+	BOOL isGroup = [chat[@"isGroup"] boolValue];
+	BOOL isSaved = [chat[@"isSaved"] boolValue];
+	int64_t userId = [chat[@"userId"] longLongValue];
+	BOOL unread = [chat[@"markedUnread"] boolValue] ||
+			[chat[@"unread"] integerValue] > 0;
+
+	NSMutableArray *items = [NSMutableArray array];
+	if (!isGroup && !isSaved && userId > 0 && !isContact)
+		[items addObject:@{@"title" : @"Add to Contacts", @"icon" : @"add"}];
+
+	[items addObject:@{@"title" : (pinned ? @"Unpin" : @"Pin"),
+			@"icon" : (pinned ? @"unpin" : @"pin")}];
+
+	NSUInteger at = pinnedIds ? [pinnedIds indexOfObject:chat[@"id"]] : NSNotFound;
+	if (pinned && !showsArchive && at != NSNotFound){
+		if (at > 0)
+			[items addObject:@{@"title" : @"Move Up", @"icon" : @"chevronUp"}];
+		if (at + 1 < pinnedIds.count)
+			[items addObject:@{@"title" : @"Move Down", @"icon" : @"chevronDown"}];
+	}
+
+	[items addObject:@{@"title" : (muted ? @"Unmute" : @"Mute"),
+			@"icon" : (muted ? @"unmute" : @"mute")}];
+	[items addObject:@{@"title" : (unread ? @"Mark as Read" : @"Mark as Unread"),
+			@"icon" : @"select"}];
+
+	if (currentFolderId != 0)
+		[items addObject:@{@"title" : @"Remove from Folder", @"icon" : @"folder"}];
+	else if (hasFolders)
+		[items addObject:@{@"title" : @"Add to Folder", @"icon" : @"folder"}];
+
+	[items addObject:@{@"title" : @"Select", @"icon" : @"select"}];
+	[items addObject:@{@"title" : (showsArchive ? @"Unarchive" : @"Archive"),
+			@"icon" : (showsArchive ? @"unarchive" : @"archive")}];
+	[items addObject:@{@"title" : (isGroup ? @"Delete and Leave" : @"Delete Chat"),
+			@"icon" : @"delete", @"destructive" : @YES}];
+	return items;
+}
+
+BOOL TGChatListShouldShowSpinner(NSString *connectionLine) {
+	return [connectionLine isKindOfClass:NSString.class] && connectionLine.length > 0;
+}
+
+BOOL TGChatListHasEnabledProxy(NSArray *proxies) {
+	if (![proxies isKindOfClass:NSArray.class])
+		return NO;
+	for (NSDictionary *p in proxies){
+		if (![p isKindOfClass:NSDictionary.class])
+			continue;
+		if ([p[@"enabled"] boolValue] || [p[@"is_enabled"] boolValue])
+			return YES;
+	}
+	return NO;
+}
+
+NSInteger TGChatListFolderUnreadCount(NSInteger folderId, NSArray *chats) {
+	if (![chats isKindOfClass:NSArray.class])
+		return 0;
+	NSInteger count = 0;
+	for (NSDictionary *chat in chats){
+		if (![chat isKindOfClass:NSDictionary.class])
+			continue;
+		if ([chat[@"archiveOrder"] longLongValue] > 0)
+			continue;
+		BOOL unread = [chat[@"unread"] integerValue] > 0 ||
+				[chat[@"markedUnread"] boolValue];
+		if (!unread)
+			continue;
+		if (folderId == 0){
+			count++;
+		} else {
+			NSArray *fids = chat[@"folderIds"];
+			if ([fids isKindOfClass:NSArray.class] && [fids containsObject:@(folderId)])
+				count++;
+		}
+	}
+	return count;
+}
+
+NSString *TGChatListFolderPillTitle(NSString *title, NSInteger unreadCount) {
+	NSString *base = title ?: @"";
+	if (unreadCount <= 0)
+		return base;
+	NSString *badge = unreadCount > 99 ? @"99+" : [NSString stringWithFormat:@"%ld", (long)unreadCount];
+	return [NSString stringWithFormat:@"%@ · %@", base, badge];
+}

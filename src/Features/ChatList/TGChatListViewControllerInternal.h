@@ -34,6 +34,9 @@
 // grabbed it, and the frame it lifted from.
 @property (nonatomic, assign) CGFloat folderDragOffset;
 @property (nonatomic, assign) CGRect folderDragFrame;
+@property (nonatomic, assign) CGPoint folderDragStart;
+@property (nonatomic, assign) BOOL folderDragMoved;
+@property (nonatomic, strong) UIView *folderHeaderView;
 @property (nonatomic, strong) TGImageLruCache *avatars;   // fileId -> UIImage (cap 120)
 @property (nonatomic, strong) NSMutableSet *avatarsRequested;
 @property (nonatomic, strong) UISearchBar *searchBar;
@@ -43,6 +46,9 @@
 @property (nonatomic, strong) UIView *listTitleView;
 @property (nonatomic, strong) UILabel *listTitleLabel;
 @property (nonatomic, strong) UIButton *listLockButton;
+@property (nonatomic, strong) UIButton *listProxyButton;
+@property (nonatomic, assign) BOOL proxyEnabled;
+@property (nonatomic, strong) UIActivityIndicatorView *listSpinner;
 @property (nonatomic, strong) UIButton *listStoryAvatar;
 /// The story strip is a pull-down sheet: collapsed into the title avatar,
 /// expanded above the search field only while somebody else has a story.
@@ -133,6 +139,7 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour);
 - (NSDictionary *)collapsedStoryRow;
 - (void)openChatInfo:(NSDictionary *)c;
 - (void)buildHeaderButtons;
+- (void)toggleChatListEditing;
 - (void)buildListTitleView;
 - (void)refreshListTitleView;
 - (void)reload;

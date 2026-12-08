@@ -64,6 +64,8 @@
 
 	- (void)autosaveSettingsWithCompletion:(void (^)(NSDictionary *settings))completion;
 	- (void)setAutosaveSettingsForScope:(NSString *)scope photos:(BOOL)photos videos:(BOOL)videos maxVideoSize:(long long)maxVideoSize completion:(void (^)(BOOL ok))completion;
+	- (void)setAutosaveSettingsForChat:(int64_t)chatId photos:(BOOL)photos videos:(BOOL)videos maxVideoSize:(long long)maxVideoSize completion:(void (^)(BOOL ok))completion;
+	- (void)removeAutosaveExceptionForChat:(int64_t)chatId completion:(void (^)(BOOL ok))completion;
 	- (void)clearAutosaveSettingsExceptionsWithCompletion:(void (^)(BOOL ok))completion;
 @end
 
@@ -247,6 +249,7 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 	- (void)createFolderNamed:(NSString *)name icon:(NSString *)icon withChats:(NSArray *)chatIds completion:(void (^)(NSInteger folderId))completion;
 	- (void)folderDetails:(NSInteger)folderId completion:(void (^)(NSDictionary *folder))completion;
 	- (void)editFolder:(NSInteger)folderId name:(NSString *)name chats:(NSArray *)chatIds completion:(void (^)(BOOL ok))completion;
+	- (void)editFolder:(NSInteger)folderId excludeMuted:(NSNumber *)excludeMuted excludeRead:(NSNumber *)excludeRead excludeArchived:(NSNumber *)excludeArchived colorId:(NSNumber *)colorId completion:(void (^)(BOOL ok))completion;
 	- (void)deleteFolder:(NSInteger)folderId leavingChats:(NSArray *)leaveChatIds;
 	- (void)reorderFolderIds:(NSArray *)folderIds mainListAt:(NSInteger)position;
 	- (void)reorderFoldersToLocalIds:(NSArray *)folderIds mainListAt:(NSInteger)position;
@@ -301,6 +304,8 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 	- (void)checkCreatedPublicChatsLimitForType:(NSString *)type completion:(void (^)(BOOL ok, NSString *reason))completion;
 	- (void)checkUsername:(NSString *)username forChat:(int64_t)chatId completion:(void (^)(NSString *result))completion;
 	- (void)newChatPrivacySettingsWithCompletion: (void (^)(NSDictionary *settings))completion;
+	- (void)setNewChatPrivacyAllowUnknown:(BOOL)allowUnknown paidMessageStars:(int64_t)stars completion:(void (^)(BOOL ok, NSString *error))completion;
+	- (void)setGiftSettingsShowGiftButton:(BOOL)showButton acceptedTypes:(NSDictionary *)acceptedTypes completion:(void (^)(BOOL ok, NSString *error))completion;
 	- (void)setNewChatPrivacyAllowUnknown:(BOOL)allowUnknown completion:(void (^)(BOOL ok))completion;
 	- (void)notificationExceptionsWithCompletion: (void (^)(NSArray *chats))completion;
 	- (void)chatRecordForChat:(int64_t)chatId completion:(void (^)(NSDictionary *chat))completion;
