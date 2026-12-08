@@ -12,6 +12,8 @@
 #import "TGMessageStore.h"
 #import "TGStatChart.h"
 #import "TGUIFormat.h"
+#import "TGStarsStore.h"
+#import "TGPresent.h"
 
 static const CGFloat kChartHeight = 150.0f;
 
@@ -20,6 +22,11 @@ static const CGFloat kChartHeight = 150.0f;
 @property (nonatomic, copy) NSArray *statRows;
 /// Section title -> chart JSON, or an NSString error, once known.
 @property (nonatomic, strong) NSMutableDictionary *charts;
+/// The Boosts tab: nil until asked, then the status and the boosters.
+@property (nonatomic, strong) NSDictionary *boostStatus;
+@property (nonatomic, strong) NSArray *boosters;
+@property (nonatomic, copy) NSString *boostError;
+@property (nonatomic, assign) BOOL boostsShown;
 @end
 
 @implementation TGStatisticsViewController
@@ -37,7 +44,7 @@ static const CGFloat kChartHeight = 150.0f;
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.pageKind = TGPageKindDetail;
-	self.title = TGLocalized(@"Statistics");
+	self.title = TGLocalized(self.boostsShown ? @"Boosts" : @"Statistics");
 	__weak typeof(self) weakSelf = self;
 	for (NSDictionary *row in self.statRows){
 		NSDictionary *graph = row[@"graph"];
@@ -120,7 +127,94 @@ static const CGFloat kChartHeight = 150.0f;
 	return picture;
 }
 
+- (void)showBoostsTab {
+	self.boostsShown = YES;
+	self.title = TGLocalized(@"Boosts");
+	__weak typeof(self) weakSelf = self;
+	[[TGStarsStore shared] chatBoostStatusForChat:self.chatId completion:^(NSDictionary *status, NSString *error){
+		TGStatisticsViewController *me = weakSelf;
+		me.boostStatus = status;
+		me.boostError = status ? nil : (error ?: TGLocalized(@"An error occurred."));
+		[me rebuild];
+	}];
+	[[TGStarsStore shared] chatBoostsForChat:self.chatId offset:@"" limit:50
+			completion:^(NSDictionary *page, NSString *error){
+		(void)error;
+		weakSelf.boosters = page[@"boosts"] ?: @[];
+		[weakSelf rebuild];
+	}];
+	if (self.isViewLoaded)
+		[self rebuild];
+}
+
+/// Opens the Boosts page for this chat. ponytail: official shows it as a
+/// second tab; the shared scope strip is not drawn for a light page yet, so
+/// it is one row away.
+- (void)openBoosts {
+	TGStatisticsViewController *boosts = [[TGStatisticsViewController alloc] initWithChatId:self.chatId rows:@[]];
+	boosts.channel = self.channel;
+	boosts.hidesBottomBarWhenPushed = YES;
+	[boosts showBoostsTab];
+	[TGPresent openController:boosts from:self];
+}
+
+/// Official ChannelStatsController's Boosts tab: OVERVIEW, the boosters,
+/// LINK FOR BOOSTING. ponytail: no Get Boosts via Gifts; giveaways are
+/// paid Premium and stay on official.
+- (NSArray *)boostSections {
+	if (self.boostError)
+		return @[TGSection(nil, nil, @[TGRow(TGKindPlain, self.boostError)])];
+	if (!self.boostStatus)
+		return @[TGSection(nil, nil, @[TGRow(TGKindPlain, TGLocalized(@"Loading..."))])];
+	NSMutableArray *overview = [NSMutableArray array];
+	for (NSArray *item in TGBoostOverview(self.boostStatus, self.channel)) {
+		NSMutableDictionary *row = TGRow(TGKindPlain, TGLocalized(item[0]));
+		row[TGRowDetail] = item[1];
+		[overview addObject:row];
+	}
+	NSMutableArray *people = [NSMutableArray array];
+	for (NSDictionary *boost in self.boosters) {
+		int64_t userId = [boost[@"userId"] longLongValue];
+		if (!userId)
+			continue;
+		double until = [boost[@"expirationDate"] doubleValue];
+		NSMutableDictionary *row = TGPeerRow(@(userId), [[TGMessageStore shared] nameForUserId:userId],
+				until > 0 ? TGLocalizedFormat(@"expires on %@",
+						TGAppDate(until, NSDateFormatterMediumStyle, NSDateFormatterNoStyle)) : nil, nil);
+		row[TGRowAvatarUser] = @YES;
+		[people addObject:row];
+	}
+	NSMutableArray *sections = [NSMutableArray arrayWithObject:TGSection(TGLocalized(@"OVERVIEW"), nil, overview)];
+	NSString *boostersInfo = self.channel ? TGLocalized(@"Your channel is currently boosted by these users.")
+			: TGLocalized(@"Your group is currently boosted by these members.");
+	if (people.count)
+		[sections addObject:TGSection(TGLocalizedPlural(@"%d BOOSTER", @"%d BOOSTERS", (NSInteger)people.count),
+				boostersInfo, people)];
+	else
+		[sections addObject:TGSection(TGLocalized(@"BOOSTERS"), nil, @[TGRow(TGKindPlain, self.channel
+				? TGLocalized(@"No users currently boost your channel")
+				: TGLocalized(@"No users currently boost your group"))])];
+	NSString *url = self.boostStatus[@"boostUrl"];
+	if (url.length) {
+		__weak typeof(self) weakSelf = self;
+		[sections addObject:TGSection(TGLocalized(@"LINK FOR BOOSTING"), self.channel
+				? TGLocalized(@"Share this link with your subscribers to get more boosts.")
+				: TGLocalized(@"Share this link with your members to get more boosts."), @[
+			TGTapRow([url stringByReplacingOccurrencesOfString:@"https://" withString:@""], nil, ^{
+				[UIPasteboard generalPasteboard].string = url;
+				[weakSelf toast:TGLocalized(@"Link copied to clipboard.")];
+			}),
+		])];
+	}
+	return sections;
+}
+
 - (void)rebuild {
+	if (self.boostsShown) {
+		self.sections = [self boostSections];
+		[self reloadRows];
+		return;
+	}
 	NSMutableArray *overview = [NSMutableArray array];
 	NSMutableArray *sections = [NSMutableArray array];
 	CGFloat width = self.view.bounds.size.width - TGDoubled(TGMetricPadLarge + TGMetricPad);
@@ -165,6 +259,10 @@ static const CGFloat kChartHeight = 150.0f;
 	for (NSString *heading in listTitles)
 		[sections addObject:TGSection(TGLocalized(heading), nil, lists[heading])];
 	[sections insertObject:TGSection(TGLocalized(@"OVERVIEW"), nil, overview) atIndex:0];
+	__weak typeof(self) weakSelf = self;
+	[sections insertObject:TGSection(nil, nil, @[TGOpenRow(TGLocalized(@"Boosts"), nil, ^{
+		[weakSelf openBoosts];
+	})]) atIndex:0];
 	self.sections = sections;
 	[self reloadRows];
 }

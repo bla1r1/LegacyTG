@@ -129,16 +129,6 @@ static NSNumber *TGBackgroundStorePatternFileId(NSDictionary *background) {
 	}];
 }
 
-- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
-							 completion:(void (^)(NSArray *,
-												  NSString *))completion {
-	[[TGClient shared] officialBackgroundsForDarkTheme:darkTheme
-			completion:^(NSArray *backgrounds, NSString *error){
-		if (completion)
-			completion(backgrounds ?: @[], error);
-	}];
-}
-
 - (void)setDefaultBackground:(NSDictionary *)background
 				forDarkTheme:(BOOL)darkTheme
 				  completion:(void (^)(NSDictionary *,
@@ -148,6 +138,13 @@ static NSNumber *TGBackgroundStorePatternFileId(NSDictionary *background) {
 		if (completion)
 			completion(installed, error);
 	}];
+}
+
+- (void)setDefaultBackgroundImage:(NSString *)path blurred:(BOOL)blurred moving:(BOOL)moving
+					 forDarkTheme:(BOOL)darkTheme
+					   completion:(void (^)(NSDictionary *, NSString *))completion {
+	[[TGClient shared] setDefaultBackgroundImage:path blurred:blurred moving:moving
+			forDarkTheme:darkTheme completion:completion];
 }
 
 - (void)removeInstalledBackground:(int64_t)backgroundId

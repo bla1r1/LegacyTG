@@ -36,6 +36,15 @@ static inline NSDictionary *TGChatThemeSettingsForMode(NSDictionary *entry,
 	return [light isKindOfClass:NSDictionary.class] ? light : nil;
 }
 
+/// The dark-theme dimming of a `chat.background` record, 0-100; 0 in the
+/// light theme.
+FOUNDATION_EXPORT NSInteger TGChatBackgroundDimming(NSDictionary *chatBackground, BOOL dark);
+/// Whether the background asks for the Motion parallax.
+FOUNDATION_EXPORT BOOL TGChatBackgroundIsMoving(NSDictionary *chatBackground);
+/// The chat's own blur and dimming applied to a UIImage, for a preview that
+/// must match what the chat will draw.
+FOUNDATION_EXPORT id TGWallpaperWithEffects(id image, BOOL blurred, NSInteger dimPercent);
+
 @interface TGChatThemeStore : NSObject
 
 /// Renders a .tgs pattern to a still image. The UI layer installs this; when

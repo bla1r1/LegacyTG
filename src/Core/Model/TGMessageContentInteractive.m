@@ -395,6 +395,13 @@ NSDictionary *TGFlattenInteractiveContent(NSDictionary *content) {
 			@"thumbFileId" : TGInteractiveInt64(thumb[@"file"][@"id"]),
 			@"colour" : colour ? TGInteractiveInt64(colour) : @(-1),
 			@"onlyForSelf" : @([content[@"only_for_self"] boolValue]),
+			// The installed background and the sender's own choices, which
+			// the preview starts from (official WallpaperGalleryController).
+			@"backgroundId" : TGInteractiveInt64(background[@"id"]),
+			@"type" : bgType,
+			@"blurred" : @([bgType[@"is_blurred"] boolValue]),
+			@"moving" : @([bgType[@"is_moving"] boolValue]),
+			@"dimming" : @([chatBackground[@"dark_theme_dimming"] integerValue]),
 		}};
 	}
 

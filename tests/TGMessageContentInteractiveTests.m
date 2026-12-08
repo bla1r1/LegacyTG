@@ -883,6 +883,20 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 	XCTAssertEqualObjects(out[@"wallpaper"][@"onlyForSelf"], @YES);
 }
 
+// View Wallpaper opens the preview on the installed background with the
+// sender's blur, motion and dimming.
+- (void)testSetBackground_CarriesBackgroundAndSendersChoices {
+	NSDictionary *out = TGFlattenInteractiveContent(@{
+		@"@type" : @"messageChatSetBackground", @"old_background_message_id" : @0,
+		@"background" : @{@"dark_theme_dimming" : @30, @"background" : @{@"id" : @9001,
+			@"type" : @{@"@type" : @"backgroundTypeWallpaper", @"is_blurred" : @YES, @"is_moving" : @YES}}}});
+	XCTAssertEqualObjects(out[@"wallpaper"][@"backgroundId"], @9001);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"blurred"], @YES);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"moving"], @YES);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"dimming"], @30);
+	XCTAssertEqualObjects(out[@"wallpaper"][@"type"][@"@type"], @"backgroundTypeWallpaper");
+}
+
 #pragma mark - everything else
 
 - (void)testPlainContent_ReturnsNil {

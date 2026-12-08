@@ -875,6 +875,7 @@ def run_tests(ninja_path, jobs=0):
         ("iOS 6 hazard lint", "scripts/lint_ios6.sh"),
         ("Unread TDLib field lint", "scripts/lint_fields.sh"),
         ("Pre-authentication request lint", "scripts/lint_preauth.sh"),
+        ("TDLib type lint", "scripts/lint_tdtypes.sh"),
     ]
     for title, script in lints:
         print(f"\n════════ {title} ════════")

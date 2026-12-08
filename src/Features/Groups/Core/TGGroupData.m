@@ -274,7 +274,7 @@ static NSDictionary *TGSection(NSString *header, NSString *footer, NSArray *rows
 
 - (void)showRefusal:(NSString *)error title:(NSString *)title {
 	[TGAlertSheet showMessage:(error.length ? error : @"An error occurred.")
-						title:title inView:self.view];
+						title:title inView:[self alertHost]];
 }
 
 

@@ -16,6 +16,8 @@
 #import "TGGroupSwitch.h"
 #import "TGGroupSettingsViewControllerInternal.h"
 #import "TGGroupLogic.h"
+#import "TGRows.h"
+#import "TGGroupLogic.h"
 #import "TGLocalization.h"
 #import "TGGroupStore.h"
 #import "TGProfileStore.h"
@@ -73,18 +75,18 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		NSString *primary = preferred[@"link"];
 		if (!primary.length){
 			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Invite Link" inView:me.view];
+								title:@"Invite Link" inView:[me alertHost]];
 			return;
 		}
 		[TGAlertSheet showChoices:@[@"Copy Link", @"Create a New Link",
 									@"Create Subscription Link",
 									@"Manage Invite Links", @"Invite Links"]
 							title:primary
-				 destructiveIndex:-1 inView:me.view
+				 destructiveIndex:-1 inView:[me alertHost]
 						 onChoice:^(NSInteger index){
 			if (index == 0){
 				[UIPasteboard generalPasteboard].string = primary;
-				[TGAlertSheet showMessage:@"Link copied." title:nil inView:me.view];
+				[TGAlertSheet showMessage:@"Link copied." title:nil inView:[me alertHost]];
 				return;
 			}
 			if (index == 1){
@@ -93,7 +95,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 												completion:^(NSString *link){
 					[TGAlertSheet showMessage:(link.length ? link
 							: @"An error occurred while creating the invite link")
-										title:@"New Link" inView:me.view];
+										title:@"New Link" inView:[me alertHost]];
 				}];
 				return;
 			}
@@ -110,65 +112,78 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	}];
 }
 
+/// Official InviteLinkListController: the permanent link, Additional Links
+/// with Create a New Link, then Revoked Links with Delete All.
 - (void)showAllInviteLinks {
 	int64_t chatId = self.chatId;
 	__weak typeof(self) weakSelf = self;
-	void (^presentLinks)(NSArray *) = ^(NSArray *links){
+	__block NSArray *links = nil;
+	[self openPage:TGLocalized(@"Invite Links") build:^NSArray *{
 		TGGroupSettingsViewController *me = weakSelf;
-		if (!me || !links.count){
-			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Invite Links" inView:me.view];
-			return;
-		}
-		NSMutableArray *activeLinks = [NSMutableArray array];
-		NSMutableArray *revokedLinks = [NSMutableArray array];
+		double now = [[NSDate date] timeIntervalSince1970];
+		NSDictionary *primary = nil;
+		NSMutableArray *extra = [NSMutableArray array], *revoked = [NSMutableArray array];
 		for (NSDictionary *link in links) {
 			if ([link[@"revoked"] boolValue])
-				[revokedLinks addObject:link];
+				[revoked addObject:link];
+			else if ([link[@"primary"] boolValue] && !primary)
+				primary = link;
 			else
-				[activeLinks addObject:link];
+				[extra addObject:link];
 		}
-		NSArray *ordered = [activeLinks arrayByAddingObjectsFromArray:revokedLinks];
-		NSMutableArray *rows = [NSMutableArray array];
-		for (NSDictionary *link in ordered) {
-			NSString *name = [link[@"name"] length] ? link[@"name"] : link[@"link"];
-			NSInteger members = [link[@"members"] integerValue];
-			NSInteger limit = [link[@"memberLimit"] integerValue];
-			NSString *usage = limit > 0
-					? [NSString stringWithFormat:@"%ld/%ld", (long)members, (long)limit]
-					: [NSString stringWithFormat:@"%ld joined", (long)members];
-			double exp = [link[@"expireDate"] doubleValue];
-			NSString *expStr = exp > 0
-					? [NSString stringWithFormat:@" · exp %@",
-						TGAppDate(exp, NSDateFormatterShortStyle, NSDateFormatterNoStyle)]
-					: @"";
-			[rows addObject:[NSString stringWithFormat:@"%@%@ · %@%@",
-					[link[@"revoked"] boolValue] ? @"(revoked) " : @"",
-					name, usage, expStr]];
+		NSDictionary *(^row)(NSDictionary *) = ^NSDictionary *(NSDictionary *link){
+			NSString *title = [link[@"name"] length] ? link[@"name"]
+					: [link[@"link"] stringByReplacingOccurrencesOfString:@"https://" withString:@""];
+			return TGSubtitleOpenRow(title, TGInviteLinkSubtitle(link, now), ^{
+				[weakSelf showActionsForInviteLink:link inChat:chatId];
+			});
+		};
+		NSMutableArray *sections = [NSMutableArray array];
+		if (primary)
+			[sections addObject:TGSection(TGLocalized(@"Invite Link"),
+					TGLocalized(@"Anyone who has Telegram installed will be able to join your group by following this link."),
+					@[row(primary)])];
+		NSMutableArray *more = [NSMutableArray array];
+		if (me.canInvite || me.isOwner)
+			[more addObject:TGAddRow(TGLocalized(@"Create a New Link"), ^{
+				[[TGGroupStore shared] createInviteLinkForChat:chatId name:nil memberLimit:0
+						completion:^(NSString *link){ (void)link; [weakSelf reloadInviteLinks]; }];
+			})];
+		for (NSDictionary *link in extra)
+			[more addObject:row(link)];
+		[sections addObject:TGSection(TGLocalized(@"Additional Links"),
+				TGLocalized(@"You can create additional invite links that have limited time or number of usages."), more)];
+		if (revoked.count) {
+			NSMutableArray *gone = [NSMutableArray arrayWithObject:TGRedRow(TGLocalized(@"Delete All Revoked Links"), ^{
+				[weakSelf deleteAllRevokedLinks];
+			})];
+			for (NSDictionary *link in revoked)
+				[gone addObject:row(link)];
+			[sections addObject:TGSection(TGLocalized(@"Revoked Links"), nil, gone)];
 		}
-		[rows addObject:@"Invite Links"];
-		[rows addObject:@"Delete All Revoked Links"];
-
-		[TGPresent showList:rows title:@"Invite Links" destructiveIndex:(NSInteger)rows.count - 1
-			from:me onPick:^(NSInteger index){
-			if (index == (NSInteger)ordered.count){
-				[me showInviteLinkCounts];
-				return;
-			}
-			if (index == (NSInteger)ordered.count + 1){
-				[me deleteAllRevokedLinks];
-				return;
-			}
-			[me showActionsForInviteLink:ordered[(NSUInteger)index] inChat:chatId];
-		}];
+		return sections;
+	}];
+	self.linksRefresh = ^(NSArray *fresh){
+		links = fresh ?: @[];
+		if (weakSelf.pageRefresh)
+			weakSelf.pageRefresh();
 	};
+	[self reloadInviteLinks];
+}
+
+- (void)reloadInviteLinks {
+	__weak typeof(self) weakSelf = self;
 #if TG_DEV
-	if (TGIsDevChat(chatId)) {
-		presentLinks([TGDevShowcase devInviteLinks]);
+	if (TGIsDevChat(self.chatId)) {
+		if (self.linksRefresh)
+			self.linksRefresh([TGDevShowcase devInviteLinks]);
 		return;
 	}
 #endif
-	[[TGGroupStore shared] inviteLinksForChat:chatId completion:presentLinks];
+	[[TGGroupStore shared] inviteLinksForChat:self.chatId completion:^(NSArray *links){
+		if (weakSelf.linksRefresh)
+			weakSelf.linksRefresh(links);
+	}];
 }
 
 - (void)showActionsForInviteLink:(NSDictionary *)link inChat:(int64_t)chatId {
@@ -198,7 +213,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			NSString *action = choices[(NSUInteger)index];
 			if ([action isEqualToString:@"Copy Link"]){
 				[UIPasteboard generalPasteboard].string = url;
-				[TGAlertSheet showMessage:@"Link copied." title:nil inView:me.view];
+				[TGAlertSheet showMessage:@"Link copied." title:nil inView:[me alertHost]];
 				return;
 			}
 			if ([action isEqualToString:@"Show QR Code"]){
@@ -229,7 +244,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 					[lines addObject:[NSString stringWithFormat:@"Pending Requests: %ld",
 							(long)[fresh[@"pendingJoinRequests"] integerValue]]];
 				[TGAlertSheet showMessage:[lines componentsJoinedByString:@"\n"]
-									title:TGLocalized(@"Invite Link") inView:me.view];
+									title:TGLocalized(@"Invite Link") inView:[me alertHost]];
 				return;
 			}
 			if ([action isEqualToString:@"Members"]){
@@ -239,13 +254,13 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			if ([action isEqualToString:@"Rename Link"]){
 				[TGAlertSheet showInput:@"Name This Link" message:nil
 							placeholder:@"Name" text:fresh[@"name"] ?: @""
-								 action:@"Save" inView:me.view
+								 action:@"Save" inView:[me alertHost]
 							 onSubmit:^(NSString *name){
 					[[TGGroupStore shared] editSubscriptionInviteLink:url inChat:chatId
 							name:name completion:^(BOOL ok){
 						[TGAlertSheet showMessage:(ok ? @"Link updated"
 											   : @"An error occurred while updating the link")
-											title:@"Invite Link" inView:me.view];
+											title:@"Invite Link" inView:[me alertHost]];
 					}];
 				}];
 				return;
@@ -254,17 +269,17 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				[TGAlertSheet showInput:@"Edit Link"
 								message:nil
 							placeholder:@"Name" text:fresh[@"name"] ?: @""
-								 action:@"Next" inView:me.view
+								 action:@"Next" inView:[me alertHost]
 							 onSubmit:^(NSString *name){
 					[TGAlertSheet showConfirm:@"Set a member limit?"
 										title:@"Member Limit"
 									   action:@"Set Limit"
 								  destructive:NO
-									   inView:me.view
+									   inView:[me alertHost]
 									onConfirm:^{
 						[TGAlertSheet showInput:@"Member Limit" message:nil
 									placeholder:@"No Limit" text:@"0"
-										 action:@"Save" inView:me.view
+										 action:@"Save" inView:[me alertHost]
 									 onSubmit:^(NSString *limitText){
 							[[TGGroupStore shared] editInviteLink:url inChat:chatId
 									name:name expiration:0
@@ -272,7 +287,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 									joinRequest:NO completion:^(BOOL ok){
 								[TGAlertSheet showMessage:(ok ? @"Link updated"
 															   : @"An error occurred while updating the link")
-														title:@"Invite Link" inView:me.view];
+														title:@"Invite Link" inView:[me alertHost]];
 							}];
 						}];
 					}];
@@ -284,7 +299,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 											 completion:^(BOOL ok){
 					[TGAlertSheet showMessage:(ok ? @"The invite link has been revoked."
 												   : @"An error occurred.")
-											title:@"Invite Link" inView:me.view];
+											title:@"Invite Link" inView:[me alertHost]];
 					[me showAllInviteLinks];
 				}];
 				return;
@@ -294,13 +309,13 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 					: @"The link above stops working at once, and it does not come back.";
 			[TGAlertSheet showConfirm:warn title:url
 							   action:(primary ? @"Replace" : @"Revoke")
-						  destructive:YES inView:me.view onConfirm:^{
+						  destructive:YES inView:[me alertHost] onConfirm:^{
 				if (primary){
 					[[TGGroupStore shared] replacePrimaryInviteLinkForChat:chatId
 														 completion:^(NSString *made){
 						[TGAlertSheet showMessage:(made.length ? made
 								: @"An error occurred.")
-												title:@"Invite Link" inView:me.view];
+												title:@"Invite Link" inView:[me alertHost]];
 					}];
 					return;
 				}
@@ -308,7 +323,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 										 completion:^(BOOL ok){
 					if (!ok)
 						[TGAlertSheet showMessage:@"An error occurred."
-											title:@"Revoke" inView:me.view];
+											title:@"Revoke" inView:[me alertHost]];
 					else
 						[me showAllInviteLinks];
 				}];
@@ -331,7 +346,7 @@ static NSString *TGInviteLinkDateText(NSDate *date) {
 		TGGroupSettingsViewController *me = weakSelf;
 		if (!members.count){
 			[TGAlertSheet showMessage:@"No one joined yet"
-								title:@"Members" inView:me.view];
+								title:@"Members" inView:[me alertHost]];
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
@@ -359,7 +374,7 @@ static NSString *TGInviteLinkDateText(NSDate *date) {
 		TGGroupSettingsViewController *me = weakSelf;
 		if (!counts.count){
 			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Invite Links" inView:me.view];
+								title:@"Invite Links" inView:[me alertHost]];
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
@@ -382,16 +397,16 @@ static NSString *TGInviteLinkDateText(NSDate *date) {
 	[TGAlertSheet showInput:@"Subscription"
 					message:nil
 				placeholder:@"Link Name (Optional)" text:nil action:@"Create"
-					 inView:self.view onSubmit:^(NSString *name){
+					 inView:[self alertHost] onSubmit:^(NSString *name){
 		[TGAlertSheet showInput:@"Subscription Fee" message:nil
 					placeholder:@"1" text:@"1" action:@"Create"
-					 inView:weakSelf.view onSubmit:^(NSString *stars){
+					 inView:[weakSelf alertHost] onSubmit:^(NSString *stars){
 			[[TGGroupStore shared] createSubscriptionInviteLink:chatId name:name
 					stars:MAX(stars.integerValue, 1) period:2592000
 					completion:^(NSString *link){
 				[TGAlertSheet showMessage:(link.length ? link
 						: @"An error occurred.")
-									title:@"Subscription" inView:weakSelf.view];
+									title:@"Subscription" inView:[weakSelf alertHost]];
 			}];
 		}];
 	}];
@@ -402,13 +417,13 @@ static NSString *TGInviteLinkDateText(NSDate *date) {
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showConfirm:@"This will delete all revoked links."
 						title:@"Delete All Revoked Links"
-					   action:@"Delete" destructive:YES inView:self.view
+					   action:@"Delete" destructive:YES inView:[self alertHost]
 					onConfirm:^{
 		[[TGGroupStore shared] deleteAllRevokedInviteLinks:weakSelf.chatId creator:myId
 				completion:^(BOOL ok){
 			[TGAlertSheet showMessage:(ok ? @"The invite link has been revoked."
 										   : @"An error occurred.")
-								title:@"Invite Links" inView:weakSelf.view];
+								title:@"Invite Links" inView:[weakSelf alertHost]];
 		}];
 	}];
 }

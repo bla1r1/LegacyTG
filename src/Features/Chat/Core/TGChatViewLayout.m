@@ -422,6 +422,31 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 		[self applyChatWallpaper];
 }
 
+/// Official's Motion: the picture follows the phone's tilt by 16 pt, so it
+/// reaches that far past every edge. UIKit's parallax exists from iOS 7.
+- (void)applyWallpaperMotion:(BOOL)moving {
+	UIView *view = self.wallpaperView;
+	Class effectClass = NSClassFromString(@"UIInterpolatingMotionEffect");
+	if (!effectClass || ![view respondsToSelector:@selector(addMotionEffect:)])
+		return;
+	for (id effect in [view.motionEffects copy])
+		[view removeMotionEffect:effect];
+	CGFloat reach = moving ? TGMetricWallpaperMotion : 0;
+	view.frame = CGRectInset(self.view.bounds, -reach, -reach);
+	if (!moving)
+		return;
+	UIInterpolatingMotionEffect *x = [[effectClass alloc] initWithKeyPath:@"center.x"
+			type:UIInterpolatingMotionEffectTypeTiltAlongHorizontalAxis];
+	x.minimumRelativeValue = @(-reach);
+	x.maximumRelativeValue = @(reach);
+	UIInterpolatingMotionEffect *y = [[effectClass alloc] initWithKeyPath:@"center.y"
+			type:UIInterpolatingMotionEffectTypeTiltAlongVerticalAxis];
+	y.minimumRelativeValue = @(-reach);
+	y.maximumRelativeValue = @(reach);
+	[view addMotionEffect:x];
+	[view addMotionEffect:y];
+}
+
 - (void)applyChatWallpaper {
 	TGTheme *theme = [TGTheme shared];
 	NSDictionary *chatBg = [[TGChatListStore shared] chatBackgroundForChat:self.chatId];
@@ -441,6 +466,7 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 			BOOL dark = [theme isDark];
 			UIImage *image = [[TGChatThemeStore shared] wallpaperForChatBackground:chatBg dark:dark size:size];
 			self.wallpaperView.image = image;
+			[self applyWallpaperMotion:TGChatBackgroundIsMoving(chatBg)];
 		} else {
 			self.wallpaperView.image = nil;
 		}

@@ -76,46 +76,15 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	// subscribers are added through invite links, not this list.
 	list.canAddMembers = self.canInvite && !self.isChannelChat;
 	list.pagesMembers = YES;
+	list.canRemoveMembers = self.canRestrict && !self.isChannelChat;
+	if (!self.isChannelChat && ![self isBasicGroupChat] && (self.isOwner || self.canRestrict)) {
+		__weak typeof(self) weakSelf = self;
+		list.hideMembersOn = [self.settings[@"hiddenMembers"] boolValue];
+		list.onHideMembers = ^(BOOL on){ [weakSelf setBehaviour:@"hidden" on:on]; };
+	}
 	list.listTitle = self.isChannelChat ? @"Subscribers" : @"Members";
 	list.hidesBottomBarWhenPushed = YES;
 	[TGPresent openController:list from:self];
-}
-
-- (void)showAdministratorsList {
-	TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
-	list.chatId = self.chatId;
-	list.members = self.admins ?: @[];
-	list.canAddMembers = NO;
-	list.listTitle = TGLocalized(@"Administrators");
-	list.hidesBottomBarWhenPushed = YES;
-	[TGPresent openController:list from:self];
-}
-
-- (void)showRemovedUsersList {
-#if TG_DEV
-	if (TGIsDevChat(self.chatId)) {
-		TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
-		list.chatId = self.chatId;
-		list.members = [TGDevShowcase devBannedMembers];
-		list.canAddMembers = NO;
-		list.listTitle = TGLocalized(@"Removed Users");
-		list.hidesBottomBarWhenPushed = YES;
-		[TGPresent openController:list from:self];
-		return;
-	}
-#endif
-	__weak typeof(self) weakSelf = self;
-	[[TGGroupStore shared] bannedMembersOfChat:self.chatId completion:^(NSArray *members){
-		TGGroupSettingsViewController *me = weakSelf;
-		if (!me) return;
-		TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
-		list.chatId = me.chatId;
-		list.members = members ?: @[];
-		list.canAddMembers = NO;
-		list.listTitle = TGLocalized(@"Removed Users");
-		list.hidesBottomBarWhenPushed = YES;
-		[TGPresent openController:list from:me];
-	}];
 }
 
 - (void)openLinkedChannel {
@@ -134,13 +103,13 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showInput:@"Search Members" message:nil
 				placeholder:@"Username" text:nil action:@"Search"
-					 inView:self.view onSubmit:^(NSString *query){
+					 inView:[self alertHost] onSubmit:^(NSString *query){
 		[[TGGroupStore shared] searchMembersInChat:weakSelf.chatId query:query
 									completion:^(NSArray *members){
 			TGGroupSettingsViewController *me = weakSelf;
 			if (!members.count){
 				[TGAlertSheet showMessage:@"No Results"
-									  title:@"Search Members" inView:me.view];
+									  title:@"Search Members" inView:[me alertHost]];
 				return;
 			}
 			NSMutableArray *names = [NSMutableArray array];

@@ -275,10 +275,11 @@ static NSDictionary *TGAFFPage(NSDictionary *result) {
 	[[TGClient shared] request:@{
 		@"@type" : @"setChatAffiliateProgram",
 		@"chat_id" : @(chatId),
-		@"parameters" : TGAFFParameters(@{
+		// No parameters ends the program; TDLib has no other "off".
+		@"parameters" : commissionPerMille > 0 ? TGAFFParameters(@{
 			@"commission_per_mille" : @(commissionPerMille),
 			@"month_count" : @(monthCount),
-		}),
+		}) : [NSNull null],
 	} completion:^(NSDictionary *result){
 		BOOL ok = !TGAFFFailed(result);
 		if (completion) completion(ok, ok ? nil : TGAFFErrorText(result));

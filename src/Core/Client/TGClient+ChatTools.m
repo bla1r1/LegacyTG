@@ -8,6 +8,7 @@
 //
 #import "TGClientInternal.h"
 #import "TGChatStatistics.h"
+#import "TGErrorText.h"
 #include <math.h>
 
 #pragma mark - flatteners
@@ -392,30 +393,40 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 				   colour:(NSInteger)colour
 			  onlyForSelf:(BOOL)onlyForSelf
 			   completion:(void (^)(BOOL ok))completion {
-	if (!imagePath.length){
-		if (completion) completion(NO);
+	(void)colour;
+	[self setChatBackground:chatId wallpaper:(imagePath.length ? @{@"path" : imagePath} : @{})
+				onlyForSelf:onlyForSelf completion:^(BOOL ok, NSString *error){
+		if (completion) completion(ok);
+	}];
+}
+
+- (void)setChatBackground:(int64_t)chatId
+				wallpaper:(NSDictionary *)wallpaper
+			  onlyForSelf:(BOOL)onlyForSelf
+			   completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSString *path = [wallpaper[@"path"] isKindOfClass:NSString.class] ? wallpaper[@"path"] : nil;
+	int64_t backgroundId = [wallpaper[@"backgroundId"] longLongValue];
+	if (!path.length && !backgroundId){
+		if (completion) completion(NO, @"No background to set.");
 		return;
 	}
+	NSDictionary *input = path.length
+			? @{@"@type" : @"inputBackgroundLocal",
+				@"background" : @{@"@type" : @"inputFileLocal", @"path" : path}}
+			: @{@"@type" : @"inputBackgroundRemote", @"background_id" : @(backgroundId)};
 	[self request:@{
 		@"@type" : @"setChatBackground",
 		@"chat_id" : @(chatId),
-		@"background" : @{
-			@"@type" : @"inputBackgroundLocal",
-			@"background" : @{@"@type" : @"inputFileLocal", @"path" : imagePath},
-		},
-		@"type" : @{
-			@"@type" : @"backgroundTypeWallpaper",
-			@"is_blurred" : @NO,
-			@"is_moving" : @NO,
-		},
-		@"dark_theme_dimming" : @(0),
-		// A boosted group applies its background to everyone, so only a
-		// private chat may keep one to itself.
+		@"background" : input,
+		@"type" : TGBackgroundTypeWithEffects(wallpaper[@"type"], [wallpaper[@"blurred"] boolValue],
+				[wallpaper[@"moving"] boolValue]),
+		@"dark_theme_dimming" : @(MAX(0, MIN(100, [wallpaper[@"dimming"] integerValue]))),
+		// False sets it for both sides of a private chat; a boosted group
+		// applies its background to everyone.
 		@"only_for_self" : @(onlyForSelf),
 	} completion:^(NSDictionary *result){
-		(void)colour;
-		if (completion)
-			completion(![result[@"@type"] isEqualToString:@"error"]);
+		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+		if (completion) completion(ok, ok ? nil : TGErrorTextFromTDError(result));
 	}];
 }
 

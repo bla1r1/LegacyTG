@@ -41,3 +41,14 @@ double TGStatChartMax(NSDictionary *chart) {
 				top = MAX(top, v.doubleValue);
 	return top;
 }
+
+NSArray *TGBoostOverview(NSDictionary *status, BOOL channel) {
+	NSInteger count = [status[@"boostCount"] integerValue], next = [status[@"nextLevelBoostCount"] integerValue];
+	NSString *(^number)(NSInteger) = ^NSString *(NSInteger n){ return [NSString stringWithFormat:@"%ld", (long)n]; };
+	return @[
+		@[@"Level", number([status[@"level"] integerValue])],
+		@[channel ? @"Premium Subscribers" : @"Premium Members", number([status[@"premiumMemberCount"] integerValue])],
+		@[@"Existing Boosts", number(count)],
+		@[@"Boosts to Level Up", number(MAX(0, next - count))],
+	];
+}

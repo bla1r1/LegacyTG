@@ -9,10 +9,13 @@
 #import "TGGroupStore.h"
 #import "TGStyle.h"
 #import "TGMessageStore.h"
+#import "TGPeerStore.h"
 
 @interface TGMemberListViewController ()
 @property (nonatomic, assign) BOOL loadingMore;
 @property (nonatomic, assign) BOOL ended;
+@property (nonatomic, copy) NSString *query;
+@property (nonatomic, strong) NSArray *found;
 - (void)loadMembers;
 - (void)rebuildSections;
 - (void)openAddMember;
@@ -22,12 +25,41 @@
 @implementation TGMemberListViewController
 
 - (instancetype)init {
-	return [super init];
+	TGPageTemplate *page = [TGPageTemplate templateWithKind:TGPageKindList];
+	page.search = TGPageSearchInList;
+	page.searchPlaceholder = TGLocalized(@"Search");
+	self = [super initWithTemplate:page];
+	if (self) {
+		__weak typeof(self) weakSelf = self;
+		self.onSearch = ^(NSString *query){ [weakSelf search:query]; };
+	}
+	return self;
+}
+
+/// Official ChannelMembersSearchController asks the server: a group of a
+/// few thousand is not in memory.
+- (void)search:(NSString *)query {
+	NSString *trimmed = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+	self.query = trimmed;
+	if (!trimmed.length) {
+		self.found = nil;
+		[self rebuildSections];
+		[self reloadRows];
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] searchMembersInChat:self.chatId query:trimmed completion:^(NSArray *members){
+		TGMemberListViewController *me = weakSelf;
+		if (!me || ![me.query isEqualToString:trimmed])
+			return;
+		me.found = members ?: @[];
+		[me rebuildSections];
+		[me reloadRows];
+	}];
 }
 
 - (void)viewDidLoad {
 	[super viewDidLoad];
-	self.pageKind = TGPageKindList;
 	if (!self.listTitle.length)
 		self.listTitle = TGLocalized(@"Members");
 	self.title = self.listTitle;
@@ -97,33 +129,85 @@
 	return name;
 }
 
-- (void)rebuildSections {
-	NSMutableArray *rows = [NSMutableArray array];
+/// One person: presence under the name (official's "online" in the accent
+/// colour), the member's tag at the trailing edge, a swipe to remove.
+- (NSMutableDictionary *)rowForMember:(NSDictionary *)member {
 	__weak typeof(self) weakSelf = self;
+	int64_t userId = [member[@"id"] longLongValue];
+	TGPeer *peer = [[TGPeerStore shared] peerForId:userId];
+	NSMutableDictionary *row = TGPeerRow(@(userId), [self nameForMember:member],
+			peer.online ? TGLocalized(@"online") : peer.lastSeenText, nil);
+	row[TGRowAvatarUser] = @YES;
+	row[TGRowOnline] = @(peer.online);
+	int64_t statusEmojiId = [[TGMessageStore shared] emojiStatusIdForUser:userId];
+	if (statusEmojiId > 0)
+		row[TGRowStatusEmojiId] = @(statusEmojiId);
+	TGApplyMemberTag(row, member);
+	NSDictionary *captured = member;
+	row[TGRowTap] = ^{ [weakSelf openProfileForMember:captured]; };
+	NSString *role = [member[@"status"] isKindOfClass:NSString.class] ? member[@"status"] : @"";
+	if (self.canRemoveMembers && ![role isEqualToString:@"owner"] && ![role isEqualToString:@"admin"]) {
+		row[TGRowSwipeTitle] = TGLocalized(@"Remove");
+		row[TGRowSwipe] = ^{ [weakSelf removeMember:captured]; };
+	}
+	return row;
+}
 
-	if (self.canAddMembers){
-		[rows addObject:TGTapRow(TGLocalized(@"Add Member"), nil, ^{
+- (void)rebuildSections {
+	__weak typeof(self) weakSelf = self;
+	if (self.found) {
+		NSMutableArray *rows = [NSMutableArray array];
+		for (NSDictionary *member in self.found)
+			[rows addObject:[self rowForMember:member]];
+		self.sections = rows.count ? @[TGSection(TGLocalized(@"Group Members"), nil, rows)] : @[];
+		return;
+	}
+	NSMutableArray *sections = [NSMutableArray array];
+	if (self.canAddMembers)
+		[sections addObject:TGSection(nil, nil, @[TGAddRow(TGLocalized(@"Add Members"), ^{
 			[weakSelf openAddMember];
-		})];
+		})])];
+	// Official splits the people you know from the rest once there are both.
+	NSMutableArray *contacts = [NSMutableArray array], *others = [NSMutableArray array];
+	for (NSDictionary *member in self.members) {
+		BOOL known = !self.administratorsOnly && [[TGPeerStore shared] peerForId:[member[@"id"] longLongValue]].isContact;
+		[(known ? contacts : others) addObject:[self rowForMember:member]];
 	}
-
-	for (NSDictionary *member in self.members){
-		int64_t userId = [member[@"id"] longLongValue];
-		NSMutableDictionary *row = TGPeerRow(@(userId),
-				[self nameForMember:member], nil, nil);
-		row[TGRowAvatarUser] = @YES;
-		row[TGRowAccessory] = TGRowAccessoryDisclosure;
-		int64_t statusEmojiId = [[TGMessageStore shared] emojiStatusIdForUser:userId];
-		if (statusEmojiId > 0)
-			row[TGRowStatusEmojiId] = @(statusEmojiId);
-
-		TGApplyMemberTag(row, member);
-
-		NSDictionary *captured = member;
-		row[TGRowTap] = ^{ [weakSelf openProfileForMember:captured]; };
-		[rows addObject:row];
+	if (contacts.count && others.count) {
+		[sections addObject:TGSection(TGLocalized(@"CONTACTS IN THIS GROUP"), nil, contacts)];
+		[sections addObject:TGSection(TGLocalized(@"OTHERS MEMBERS"), nil, others)];
+	} else if (contacts.count || others.count) {
+		[sections addObject:TGSection(nil, nil, contacts.count ? contacts : others)];
 	}
-	self.sections = @[TGSection(nil, nil, rows)];
+	if (self.onHideMembers)
+		[sections addObject:TGSection(nil, self.hideMembersOn
+				? TGLocalized(@"Switch this off to show the list of members in this group.")
+				: TGLocalized(@"Switch this on to hide the list of members in this group. Admins will remain visible."), @[
+			TGSwitchRow(TGLocalized(@"Hide Members"), self.hideMembersOn, ^(BOOL on){
+				TGMemberListViewController *me = weakSelf;
+				me.hideMembersOn = on;
+				if (me.onHideMembers)
+					me.onHideMembers(on);
+				[me rebuildSections];
+				[me reloadRows];
+			}),
+		])];
+	self.sections = sections;
+}
+
+- (void)removeMember:(NSDictionary *)member {
+	int64_t userId = [member[@"id"] longLongValue];
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] setMember:userId inChat:self.chatId status:@"left" completion:^(BOOL ok){
+		TGMemberListViewController *me = weakSelf;
+		if (!me || !ok)
+			return;
+		NSMutableArray *left = [me.members mutableCopy];
+		[left removeObject:member];
+		me.members = left;
+		[me rebuildSections];
+		[me reloadRows];
+	}];
 }
 
 - (void)openAddMember {

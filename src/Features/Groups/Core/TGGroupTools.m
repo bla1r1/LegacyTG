@@ -78,7 +78,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		TGGroupSettingsViewController *me = weakSelf;
 		if (!senders.count){
 			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Send Message As..." inView:me.view];
+								title:@"Send Message As..." inView:[me alertHost]];
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
@@ -96,14 +96,14 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		}
 		[TGAlertSheet showChoices:rows title:@"Send Message As..."
 							message:nil
-				 destructiveIndex:-1 inView:me.view
+				 destructiveIndex:-1 inView:[me alertHost]
 						 onChoice:^(NSInteger index){
 			NSDictionary *sender = senders[(NSUInteger)index];
 			[[TGGroupStore shared] setMessageSender:sender inChat:me.chatId
 									 completion:^(BOOL ok){
 				if (!ok)
 					[TGAlertSheet showMessage:@"An error occurred."
-										title:@"Send Message As..." inView:me.view];
+										title:@"Send Message As..." inView:[me alertHost]];
 			}];
 		}];
 	}];
@@ -129,7 +129,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		if (![info[@"hasDirectMessages"] boolValue] &&
 				![info[@"canManageDirectMessages"] boolValue]){
 			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Direct Messages" inView:me.view];
+								title:@"Direct Messages" inView:[me alertHost]];
 			return;
 		}
 		[[TGGroupStore shared] setDirectMessagesEnabled:YES paidStars:0
@@ -155,7 +155,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 								@"Today"]
 						title:@"Clear History"
 			 destructiveIndex:-1
-					   inView:self.view
+					   inView:[self alertHost]
 					 onChoice:^(NSInteger index){
 		TGGroupSettingsViewController *me = weakSelf;
 		NSInteger minDate = 0;
@@ -165,7 +165,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 							title:@"Clear History"
 						   action:@"Clear"
 					  destructive:YES
-						   inView:me.view
+						   inView:[me alertHost]
 						onConfirm:^{
 			[[TGGroupStore shared] deleteChatMessagesByDate:weakSelf.chatId
 												 minDate:minDate
@@ -201,19 +201,19 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			[TGAlertSheet showMessage:(customEmoji
 					? @"No Stickers Found"
 					: @"No Stickers Found")
-								  title:title inView:me.view];
+								  title:title inView:[me alertHost]];
 			return;
 		}
 		[TGAlertSheet showChoices:titles title:title
 							message:nil
-				 destructiveIndex:-1 inView:me.view
+				 destructiveIndex:-1 inView:[me alertHost]
 						 onChoice:^(NSInteger index){
 			int64_t setId = [ids[(NSUInteger)index] longLongValue];
 			void (^done)(BOOL) = ^(BOOL ok){
 				[TGAlertSheet showMessage:(ok ? (customEmoji
 												? @"Group emoji pack updated." : @"Done")
 											  : @"An error occurred.")
-								  title:title inView:me.view];
+								  title:title inView:[me alertHost]];
 			};
 			if (customEmoji)
 				[[TGGroupStore shared] setSupergroupCustomEmojiStickerSet:setId
@@ -236,7 +236,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				placeholder:@"export.json"
 					   text:nil
 					 action:@"Next"
-					 inView:self.view
+					 inView:[self alertHost]
 				   onSubmit:^(NSString *name){
 		[weakSelf beginImportFromPath:name inChat:chatId];
 	}];
@@ -255,7 +255,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	}
 	if (![[NSFileManager defaultManager] fileExistsAtPath:path]){
 		[TGAlertSheet showMessage:@"An error occurred."
-							title:@"Import Messages" inView:self.view];
+							title:@"Import Messages" inView:[self alertHost]];
 		return;
 	}
 	NSStringEncoding encoding = NSUTF8StringEncoding;
@@ -267,7 +267,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				encoding:NSUTF8StringEncoding error:nil];
 	if (!contents.length){
 		[TGAlertSheet showMessage:@"An error occurred."
-							title:@"Import Messages" inView:self.view];
+							title:@"Import Messages" inView:[self alertHost]];
 		return;
 	}
 	NSArray *lines = [contents componentsSeparatedByString:@"\n"];

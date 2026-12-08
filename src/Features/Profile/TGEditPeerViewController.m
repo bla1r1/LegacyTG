@@ -1,4 +1,5 @@
 #import "TGEditPeerViewController.h"
+#import "TGAffiliateSetupViewController.h"
 #import "TGAlertSheet.h"
 #import "TGAvatarPicker.h"
 #import "TGBarItem.h"
@@ -219,9 +220,8 @@ typedef void (^TGEditAnswer)(BOOL ok, NSString *error);
 	return sections;
 }
 
-/// Official's own Edit for a bot: the name and description, then the @name
-/// and everything else handed to @BotFather. The affiliate program and the
-/// program stays on the profile, where official has it.
+/// Official's own Edit for a bot: the name and description, the affiliate
+/// program, then the @name and everything else handed to @BotFather.
 - (NSArray *)botSections {
 	__weak typeof(self) weakSelf = self;
 	NSMutableDictionary *username = [TGOpenRow(@"Username",
@@ -235,9 +235,19 @@ typedef void (^TGEditAnswer)(BOOL ok, NSString *error);
 	// Only a verifier bot has verification_parameters; ordinary bots never see it.
 	NSDictionary *rules = [self part:@"verification_parameters" of:[self part:@"bot_info" of:self.full]];
 	NSArray *verify = rules ? @[TGSection(nil, nil, @[TGActionRow(@"Verify Accounts", ^{ [weakSelf verifyAccount]; })])] : @[];
+	NSDictionary *program = [self part:@"affiliate_program" of:[self part:@"bot_info" of:self.full]];
+	NSInteger permille = (program && [program[@"end_date"] longLongValue] == 0)
+			? [[self part:@"parameters" of:program][@"commission_per_mille"] integerValue] : 0;
 	return [@[
 		TGSection(nil, nil, @[[self field:@"first" placeholder:@"Bot Name" lines:NO],
 							  [self field:@"about" placeholder:@"Description" lines:YES]]),
+		TGSection(nil, nil, @[TGOpenRow(TGLocalized(@"Affiliate Program"), permille > 0
+				? [TGProfilePermilleText(permille) stringByAppendingString:@"%"] : TGLocalized(@"Off"), ^{
+			TGAffiliateSetupViewController *setup = [[TGAffiliateSetupViewController alloc] init];
+			setup.botUserId = weakSelf.userId;
+			setup.program = program;
+			[TGPresent openController:setup from:weakSelf];
+		})]),
 		TGSectionWithFooterLink(nil, @"Use [@BotFather]() to manage this bot.", @[
 			username,
 			TGActionRow(@"Edit Intro", ^{ [weakSelf openBotFather:[bot stringByAppendingString:@"-intro"]]; }),

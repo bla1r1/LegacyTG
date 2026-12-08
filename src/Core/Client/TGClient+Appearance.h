@@ -4,6 +4,11 @@
 //
 #import "TGClient+Base.h"
 
+/// A background type with the preview's Blurred and Motion applied: a
+/// picture takes both, a pattern only Motion, a fill neither. Nil `type`
+/// means a picture.
+FOUNDATION_EXPORT NSDictionary *TGBackgroundTypeWithEffects(NSDictionary *type, BOOL blurred, BOOL moving);
+
 @interface TGClient (Appearance)
 
 /// The backgrounds this account has installed. Each dictionary carries "id",
@@ -15,9 +20,6 @@
 - (void)installedBackgroundsForDarkTheme:(BOOL)darkTheme
 							  completion:(void (^)(NSArray *backgrounds,
 												   NSString *error))completion;
-- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
-							 completion:(void (^)(NSArray *backgrounds,
-												  NSString *error))completion;
 
 /// Telegram's catalogue by name. One background, or nil and the server's
 /// sentence.
@@ -26,12 +28,19 @@
 										NSString *error))completion;
 
 /// Makes `background` the default for chats and adds it to the installed
-/// list. The returned dictionary is TDLib's background record, flattened the
+/// list. An "effects" entry ({blurred, moving}) applies the preview's choice. The returned dictionary is TDLib's background record, flattened the
 /// same way as the installed list. Nil and the refusal otherwise.
 - (void)setDefaultBackground:(NSDictionary *)background
 				forDarkTheme:(BOOL)darkTheme
 				  completion:(void (^)(NSDictionary *installed,
 									   NSString *error))completion;
+
+/// Uploads a picture from the library as the default background.
+- (void)setDefaultBackgroundImage:(NSString *)path
+						  blurred:(BOOL)blurred
+						   moving:(BOOL)moving
+					 forDarkTheme:(BOOL)darkTheme
+					   completion:(void (^)(NSDictionary *installed, NSString *error))completion;
 
 /// Drops one id from the installed list. A background that is the default
 /// stays the default for chats until deleteDefaultBackground is sent.

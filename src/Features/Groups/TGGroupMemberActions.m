@@ -16,6 +16,8 @@
 #import "TGMessageStore.h"
 #import "TGUIFormat.h"
 #import "TGPresent.h"
+#import "TGRowsViewController.h"
+#import "TGGroupLogic.h"
 
 @interface TGGroupMemberActions ()
 + (void)runAction:(NSString *)action
@@ -93,6 +95,8 @@
 				if (theyAreAdmin)
 					[choices addObject:@"Dismiss Admin"];
 			}
+			if (!theyAreAdmin)
+				[choices addObject:@"Restrict"];
 			[choices addObject:@"Remove"];
 		}
 
@@ -169,6 +173,15 @@
 			   [action isEqualToString:@"Promote"] ||
 			   [action isEqualToString:@"Edit Admin Rights"]){
 		[self showAdminRightsEditorForUser:userId named:name inChat:chatId from:host onChanged:onChanged];
+
+	} else if ([action isEqualToString:@"Restrict"]){
+		[[TGProfileStore shared] chatMember:userId inChat:chatId completion:^(NSDictionary *record){
+			NSDictionary *status = [record[@"status"] isKindOfClass:NSDictionary.class] ? record[@"status"] : @{};
+			[[TGGroupStore shared] permissionsOfChat:chatId completion:^(NSDictionary *permissions, BOOL forum){
+				[self showRestrictEditorForMember:@{@"id" : @(userId), @"name" : name ?: @"", @"status" : status}
+						inChat:chatId defaults:permissions forum:forum from:weakHost onChanged:onChanged];
+			}];
+		}];
 
 	} else if ([action isEqualToString:@"Dismiss Admin"]){
 		[[TGGroupStore shared] setMember:userId inChat:chatId status:@"member"
@@ -345,80 +358,198 @@
 							  inChat:(int64_t)chatId
 								from:(UIViewController *)host
 						   onChanged:(void (^)(void))onChanged {
-	TGRowsViewController *editor = [[TGRowsViewController alloc] init];
-	editor.title = name.length ? name : TGLocalized(@"Admin Rights");
-	NSMutableDictionary *rights = [@{
-		@"can_manage_chat" : @YES,
-		@"can_change_info" : @YES,
-		@"can_post_messages" : @YES,
-		@"can_edit_messages" : @YES,
-		@"can_delete_messages" : @YES,
-		@"can_invite_users" : @YES,
-		@"can_restrict_members" : @YES,
-		@"can_pin_messages" : @YES,
-		@"can_manage_topics" : @NO,
-		@"can_promote_members" : @NO,
-		@"can_manage_video_chats" : @YES,
-		@"is_anonymous" : @NO,
-	} mutableCopy];
-	__block NSString *customTitle = @"";
-	NSArray *specs = @[
-		@[@"can_change_info", @"Change Info"],
-		@[@"can_delete_messages", @"Delete Messages"],
-		@[@"can_restrict_members", @"Ban Users"],
-		@[@"can_invite_users", @"Invite Users"],
-		@[@"can_pin_messages", @"Pin Messages"],
-		@[@"can_manage_topics", @"Manage Topics"],
-		@[@"can_manage_video_chats", @"Manage Video Chats"],
-		@[@"can_post_messages", @"Post Messages"],
-		@[@"can_edit_messages", @"Edit Messages"],
-		@[@"can_promote_members", @"Add New Admins"],
-		@[@"is_anonymous", @"Remain Anonymous"],
-	];
-	__weak TGRowsViewController *weakEditor = editor;
 	__weak UIViewController *weakHost = host;
-	void (^rebuild)(void) = ^{
+	[[TGMessageStore shared] canSendInChat:chatId completion:^(BOOL canSend, BOOL isChannel){
+		(void)canSend;
+		[self showAdminRightsEditorForUser:userId named:name inChat:chatId channel:isChannel forum:NO
+				from:weakHost onChanged:onChanged];
+	}];
+}
+
+/// Official ChannelAdminController: the admin's rights as they stand, in
+/// official order, then the title, Dismiss Admin and, for the owner, the
+/// handover. Rights are read from getChatMember so an edit starts from what
+/// Telegram holds, not from a preset.
++ (void)showAdminRightsEditorForUser:(int64_t)userId
+							   named:(NSString *)name
+							  inChat:(int64_t)chatId
+							 channel:(BOOL)channel
+							   forum:(BOOL)forum
+								from:(UIViewController *)host
+						   onChanged:(void (^)(void))onChanged {
+	if (!host)
+		return;
+	__weak UIViewController *weakHost = host;
+	[[TGGroupStore shared] administratorsOfChat:chatId completion:^(NSArray *admins){
+		int64_t myId = [[TGProfileStore shared].me[@"id"] longLongValue];
+		BOOL iAmOwner = NO, theyAreAdmin = NO;
+		for (NSDictionary *admin in admins) {
+			int64_t adminId = [admin[@"id"] longLongValue];
+			if (adminId == myId)
+				iAmOwner = [admin[@"owner"] boolValue];
+			if (adminId == userId)
+				theyAreAdmin = YES;
+		}
+		[[TGProfileStore shared] chatMember:userId inChat:chatId completion:^(NSDictionary *member){
+			UIViewController *me = weakHost;
+			if (!me)
+				return;
+			NSDictionary *status = [member[@"status"] isKindOfClass:NSDictionary.class] ? member[@"status"] : @{};
+			NSDictionary *held = [status[@"rights"] isKindOfClass:NSDictionary.class] ? status[@"rights"] : nil;
+			[self openRightsEditor:userId named:name inChat:chatId channel:channel forum:forum
+					rights:TGGroupAdminRightsStart(held, channel)
+					title:[status[@"custom_title"] isKindOfClass:NSString.class] ? status[@"custom_title"] : @""
+					isAdmin:theyAreAdmin owner:iAmOwner from:me onChanged:onChanged];
+		}];
+	}];
+}
+
++ (void)openRightsEditor:(int64_t)userId named:(NSString *)name inChat:(int64_t)chatId
+				 channel:(BOOL)channel forum:(BOOL)forum rights:(NSDictionary *)start
+				   title:(NSString *)title isAdmin:(BOOL)isAdmin owner:(BOOL)owner
+					from:(UIViewController *)host onChanged:(void (^)(void))onChanged {
+	TGRowsViewController *editor = [[TGRowsViewController alloc] init];
+	editor.title = TGLocalized(isAdmin ? @"Admin Rights" : @"Add Admin");
+	NSMutableDictionary *rights = [start mutableCopy];
+	__block NSString *customTitle = title ?: @"";
+	NSArray *specs = channel ? @[
+		@[@"can_change_info", @"Change Channel Info"],
+		@[@"can_post_messages", @"Post Messages"],
+		@[@"can_edit_messages", @"Edit Messages of Others"],
+		@[@"can_delete_messages", @"Delete Messages of Others"],
+		@[@"can_invite_users", @"Add Subscribers"],
+		@[@"can_manage_video_chats", @"Manage Live Streams"],
+		@[@"can_promote_members", @"Add New Admins"],
+	] : TGGroupAdminRightSpecs(forum);
+	__weak TGRowsViewController *weakEditor = editor;
+	__block void (^rebuild)(void) = nil;
+	rebuild = ^{
+		TGRowsViewController *page = weakEditor;
 		NSMutableArray *rows = [NSMutableArray array];
 		for (NSArray *spec in specs) {
 			NSString *key = spec[0];
-			NSString *label = TGLocalized(spec[1]);
-			[rows addObject:TGSwitchRow(label, [rights[key] boolValue], ^(BOOL on){
+			[rows addObject:TGSwitchRow(TGLocalized(spec[1]), [rights[key] boolValue], ^(BOOL on){
 				rights[key] = @(on);
 			})];
 		}
-		NSArray *titleRows = @[
-			TGTapRow(TGLocalized(@"Custom Title"), customTitle.length ? customTitle : TGLocalized(@"Admin"), ^{
-				[TGAlertSheet showInput:TGLocalized(@"Custom Title") message:nil placeholder:TGLocalized(@"Admin")
-								   text:customTitle action:TGLocalized(@"Done") inView:weakEditor.view
-							   onSubmit:^(NSString *text){
-					customTitle = text ?: @"";
-					[weakEditor reloadRows];
-				}];
-			}),
-		];
-		NSArray *saveRows = @[
-			TGActionRow(TGLocalized(@"Save"), ^{
-				[[TGGroupStore shared] setAdminRights:rights customTitle:customTitle forUser:userId inChat:chatId completion:^(BOOL ok, NSString *error){
+		NSMutableArray *sections = [NSMutableArray arrayWithObject:
+				TGSection(TGLocalized(@"WHAT CAN THIS ADMIN DO?"), nil, rows)];
+		if (!channel)
+			[sections addObject:TGSection(TGLocalized(@"CUSTOM TITLE"),
+					TGLocalized(@"A title that members will see instead of 'admin'."), @[
+				TGTapRow(TGLocalized(@"Custom Title"), customTitle.length ? customTitle : TGLocalized(@"admin"), ^{
+					[TGAlertSheet showInput:TGLocalized(@"Custom Title") message:nil placeholder:TGLocalized(@"admin")
+							text:customTitle action:TGLocalized(@"Done") inView:weakEditor.view
+							onSubmit:^(NSString *text){
+						customTitle = text ?: @"";
+						rebuild();
+					}];
+				}),
+			])];
+		NSMutableArray *more = [NSMutableArray array];
+		if (owner && isAdmin && !channel)
+			[more addObject:TGActionRow(TGLocalized(@"Transfer Group Ownership"), ^{
+				[self runAction:@"Transfer Group Ownership" onUser:userId named:name inChat:chatId
+						from:weakEditor onChanged:onChanged];
+			})];
+		if (isAdmin)
+			[more addObject:TGRedRow(TGLocalized(@"Dismiss Admin"), ^{
+				[[TGGroupStore shared] setMember:userId inChat:chatId status:@"member" completion:^(BOOL ok){
 					if (!ok) {
-						[TGAlertSheet showMessage:(error ?: @"Telegram refused that.")
-											title:TGLocalized(@"Admin Rights") inView:weakEditor.view];
+						[TGAlertSheet showMessage:TGLocalized(@"An error occurred.")
+								title:TGLocalized(@"Dismiss Admin") inView:weakEditor.view];
+						return;
+					}
+					if (onChanged) onChanged();
+					[weakEditor.navigationController popViewControllerAnimated:YES];
+				}];
+			})];
+		if (more.count)
+			[sections addObject:TGSection(nil, nil, more)];
+		[sections addObject:TGSection(nil, nil, @[
+			TGActionRow(TGLocalized(@"Save"), ^{
+				[[TGGroupStore shared] setAdminRights:rights customTitle:customTitle forUser:userId inChat:chatId
+						completion:^(BOOL ok, NSString *error){
+					if (!ok) {
+						[TGAlertSheet showMessage:(error ?: TGLocalized(@"An error occurred."))
+								title:TGLocalized(@"Admin Rights") inView:weakEditor.view];
 						return;
 					}
 					if (onChanged) onChanged();
 					[weakEditor.navigationController popViewControllerAnimated:YES];
 				}];
 			}),
-		];
-		weakEditor.sections = @[
-			TGSection(TGLocalized(@"WHAT CAN THIS ADMIN DO?"), nil, rows),
-			TGSection(nil, nil, titleRows),
-			TGSection(nil, nil, saveRows),
-		];
-		[weakEditor reloadRows];
+		])];
+		page.sections = sections;
+		[page reloadRows];
 	};
-	rebuild();
 	editor.hidesBottomBarWhenPushed = YES;
-	[TGPresent openController:editor from:weakHost];
+	[TGPresent openController:editor from:host];
+	rebuild();
+}
+
+/// Official ChannelBannedMemberController: what this member may still do and
+/// for how long. `defaults` is the group's own permissions, where a member
+/// with no restriction yet starts.
++ (void)showRestrictEditorForMember:(NSDictionary *)member
+							 inChat:(int64_t)chatId
+						   defaults:(NSDictionary *)defaults
+							  forum:(BOOL)forum
+							   from:(UIViewController *)host
+						  onChanged:(void (^)(void))onChanged {
+	if (!host)
+		return;
+	int64_t userId = [member[@"id"] longLongValue];
+	NSDictionary *status = [member[@"status"] isKindOfClass:NSDictionary.class] ? member[@"status"] : @{};
+	NSDictionary *own = [status[@"permissions"] isKindOfClass:NSDictionary.class] ? status[@"permissions"]
+			: ([defaults isKindOfClass:NSDictionary.class] ? defaults : @{});
+	NSMutableDictionary *permissions = [own mutableCopy];
+	__block NSInteger duration = 0;
+	__block __weak TGRowsViewController *weakPage = nil;
+	__block NSArray *(^build)(void) = nil;
+	build = ^NSArray *{
+		NSMutableArray *rows = [NSMutableArray array];
+		for (NSArray *spec in TGGroupPermissionSpecs(forum)) {
+			NSString *key = spec[0];
+			[rows addObject:TGSwitchRow(TGLocalized(spec[1]), [permissions[key] boolValue], ^(BOOL on){
+				permissions[key] = @(on);
+			})];
+		}
+		NSArray *durations = TGRestrictDurations();
+		return @[
+			TGSection(TGLocalized(@"WHAT CAN THIS MEMBER DO?"), nil, rows),
+			TGSection(nil, nil, @[TGOpenRow(TGLocalized(@"Duration"), TGLocalized(TGRestrictDurationLabel(duration)), ^{
+				NSMutableArray *titles = [NSMutableArray array];
+				for (NSNumber *d in durations)
+					[titles addObject:TGLocalized(TGRestrictDurationLabel(d.integerValue))];
+				[TGPresent showMenuTitles:titles destructiveIndex:-1 fromView:nil onController:weakPage
+						onChoice:^(NSInteger index){
+					duration = [durations[(NSUInteger)index] integerValue];
+					weakPage.sections = build();
+					[weakPage reloadRows];
+				}];
+			})]),
+			TGSection(nil, nil, @[TGActionRow(TGLocalized(@"Save Changes"), ^{
+				int32_t until = duration ? (int32_t)([[NSDate date] timeIntervalSince1970] + duration) : 0;
+				[[TGGroupStore shared] restrictMember:userId inChat:chatId permissions:permissions until:until
+						completion:^(BOOL ok, NSString *error){
+					if (!ok) {
+						[TGAlertSheet showMessage:error.length ? error : TGLocalized(@"An error occurred.")
+								title:TGLocalized(@"Exception") inView:weakPage.view];
+						return;
+					}
+					[weakPage.navigationController popViewControllerAnimated:YES];
+					if (onChanged) onChanged();
+				}];
+			})]),
+		];
+	};
+	TGRowsViewController *page = [[TGRowsViewController alloc] init];
+	page.title = TGLocalized(@"Exception");
+	page.hidesBottomBarWhenPushed = YES;
+	page.sections = build();
+	weakPage = page;
+	[TGPresent openController:page from:host];
 }
 
 @end

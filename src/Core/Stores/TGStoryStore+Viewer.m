@@ -3,6 +3,7 @@
 //
 #import "TGStoryStore.h"
 #import "TGClient.h"
+#import "TGPeerStore.h"
 #import "TGClientInternal.h"
 #import "TGClient+StoriesSupport.h"
 
@@ -92,13 +93,18 @@
 
 - (void)storyLinkForStory:(int32_t)storyId inChat:(int64_t)chatId
 			   completion:(void (^)(NSString *link))completion {
-	[[TGClient shared] request:@{@"@type" : @"getStoryLink",
-			@"chat_id" : @(chatId), @"story_id" : @(storyId)}
-			   completion:^(NSDictionary *result){
-		NSString *link = result[@"link"] ?: result[@"url"];
-		if (completion)
-			completion([link isKindOfClass:NSString.class] ? link : nil);
-	}];
+	// TDLib has no story-link call; the link is t.me/<username>/s/<id>, so a
+	// poster without a public username has none, as in the official app.
+	NSString *username = [[TGPeerStore shared] peerForId:chatId].username;
+	if (!username.length){
+		if (completion) completion(nil);
+		return;
+	}
+	[[TGClient shared] internalLinkForType:@{
+			@"@type" : @"internalLinkTypeStory",
+			@"story_poster_username" : username,
+			@"story_id" : @(storyId)}
+			http:YES completion:completion];
 }
 
 @end

@@ -1062,6 +1062,38 @@ NSString *TGProfileFixedStatus(NSDictionary *user) {
 	return TGLocalized(@"bot");
 }
 
+NSArray *TGAffiliateCommissionChoices(NSInteger active) {
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSNumber *stop in @[@10, @50, @100, @150, @200, @250, @300, @400, @500, @600, @700, @800, @900]){
+		if (active > 0 && active < stop.integerValue && ![out containsObject:@(active)])
+			[out addObject:@(active)];
+		if (stop.integerValue >= active)
+			[out addObject:stop];
+	}
+	if (!out.count && active > 0)
+		[out addObject:@(active)];
+	return out;
+}
+
+NSArray *TGAffiliateDurationChoices(NSInteger active, BOOL running) {
+	if (running && active == 0)
+		return @[@0];
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSNumber *stop in @[@1, @3, @6, @12, @24, @36])
+		if (!running || stop.integerValue >= active)
+			[out addObject:stop];
+	[out addObject:@0];
+	return out;
+}
+
+NSString *TGAffiliateDurationText(NSInteger months) {
+	if (months <= 0)
+		return TGLocalized(@"Lifetime");
+	if (months % 12 == 0)
+		return TGLocalizedPlural(@"%d year", @"%d years", months / 12);
+	return TGLocalizedPlural(@"%d month", @"%d months", months);
+}
+
 NSString *TGProfilePermilleText(NSInteger permille) {
 	if (permille % 10 == 0)
 		return [NSString stringWithFormat:@"%ld", (long)(permille / 10)];

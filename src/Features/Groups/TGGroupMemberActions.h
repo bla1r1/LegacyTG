@@ -29,4 +29,22 @@
 								from:(UIViewController *)host
 						   onChanged:(void (^)(void))onChanged;
 
+/// The same editor when the caller knows the chat kind.
++ (void)showAdminRightsEditorForUser:(int64_t)userId
+							   named:(NSString *)name
+							  inChat:(int64_t)chatId
+							 channel:(BOOL)channel
+							   forum:(BOOL)forum
+								from:(UIViewController *)host
+						   onChanged:(void (^)(void))onChanged;
+
+/// Official ChannelBannedMemberController. `member` carries id, name and the
+/// TDLib status; `defaults` is the group's permissions.
++ (void)showRestrictEditorForMember:(NSDictionary *)member
+							 inChat:(int64_t)chatId
+						   defaults:(NSDictionary *)defaults
+							  forum:(BOOL)forum
+							   from:(UIViewController *)host
+						  onChanged:(void (^)(void))onChanged;
+
 @end

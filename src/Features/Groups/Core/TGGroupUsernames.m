@@ -62,7 +62,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				placeholder:@"username"
 					   text:self.editable
 					 action:@"Save"
-					 inView:self.view
+					 inView:[self alertHost]
 				 onSubmit:^(NSString *text){
 		NSString *username = [text stringByReplacingOccurrencesOfString:@"@"
 															withString:@""];
@@ -83,7 +83,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						title:@"Deactivate Username"
 					   action:@"Deactivate Username"
 				  destructive:YES
-					   inView:self.view
+					   inView:[self alertHost]
 					onConfirm:^{
 		[[TGGroupStore shared] setSupergroupUsername:@"" inChat:weakSelf.chatId
 				completion:^(BOOL ok, NSString *error){
@@ -102,7 +102,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						title:@"Deactivate Username"
 					   action:@"Deactivate Username"
 				  destructive:YES
-					   inView:self.view
+					   inView:[self alertHost]
 					onConfirm:^{
 		[[TGGroupStore shared] disableAllSupergroupUsernamesInChat:weakSelf.chatId
 				completion:^(BOOL ok, NSString *error){

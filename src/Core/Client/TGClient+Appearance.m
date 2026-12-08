@@ -59,6 +59,19 @@ static NSNumber *TGBackgroundFileId(NSDictionary *background) {
 	return [fileId isKindOfClass:NSNumber.class] ? fileId : @0;
 }
 
+NSDictionary *TGBackgroundTypeWithEffects(NSDictionary *type, BOOL blurred, BOOL moving) {
+	NSMutableDictionary *out = [type isKindOfClass:NSDictionary.class] && [type[@"@type"] isKindOfClass:NSString.class]
+			? [type mutableCopy] : [@{@"@type" : @"backgroundTypeWallpaper"} mutableCopy];
+	NSString *name = out[@"@type"];
+	if ([name isEqualToString:@"backgroundTypeWallpaper"]){
+		out[@"is_blurred"] = @(blurred);
+		out[@"is_moving"] = @(moving);
+	} else if ([name isEqualToString:@"backgroundTypePattern"]){
+		out[@"is_moving"] = @(moving);
+	}
+	return out;
+}
+
 /// One background record as the list draws it. Nil for anything that is not
 /// a background, so an error never reaches the table as a half-built row.
 static NSDictionary *TGFlattenBackground(NSDictionary *background) {
@@ -90,35 +103,14 @@ static NSDictionary *TGFlattenBackground(NSDictionary *background) {
 		@"typeName"   : TGBackgroundTypeName(type),
 		@"type"       : type,
 		@"fileId"     : TGBackgroundFileId(background),
+		// The picture itself, for the full-screen preview; fileId is its thumbnail.
+		@"documentId" : [background[@"document"][@"document"][@"id"] isKindOfClass:NSNumber.class]
+				? background[@"document"][@"document"][@"id"] : @0,
 		@"fillColour" : TGBackgroundFillColour(type),
 	};
 }
 
 @implementation TGClient (Appearance)
-
-- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
-							 completion:(void (^)(NSArray *backgrounds,
-												  NSString *error))completion {
-	[self request:@{@"@type" : @"getBackgrounds",
-					@"for_dark_theme" : @(darkTheme)}
-	   completion:^(NSDictionary *result){
-		if ([result[@"@type"] isEqualToString:@"error"]){
-			if (completion)
-				completion(@[], TGAppearanceError(result));
-			return;
-		}
-		NSArray *records = result[@"backgrounds"];
-		if (![records isKindOfClass:NSArray.class])
-			records = @[];
-		NSMutableArray *rows = [NSMutableArray arrayWithCapacity:records.count];
-		for (NSDictionary *record in records){
-			if ([record isKindOfClass:NSDictionary.class])
-				[rows addObject:record];
-		}
-		if (completion)
-			completion(rows, nil);
-	}];
-}
 
 - (void)installedBackgroundsForDarkTheme:(BOOL)darkTheme
 							  completion:(void (^)(NSArray *backgrounds,
@@ -167,6 +159,30 @@ static NSDictionary *TGFlattenBackground(NSDictionary *background) {
 	}];
 }
 
+- (void)setDefaultBackgroundImage:(NSString *)path
+						  blurred:(BOOL)blurred
+						   moving:(BOOL)moving
+					 forDarkTheme:(BOOL)darkTheme
+					   completion:(void (^)(NSDictionary *installed, NSString *error))completion {
+	if (!path.length){
+		if (completion) completion(nil, @"No picture to upload.");
+		return;
+	}
+	[self request:@{
+		@"@type" : @"setDefaultBackground",
+		@"background" : @{@"@type" : @"inputBackgroundLocal",
+						  @"background" : @{@"@type" : @"inputFileLocal", @"path" : path}},
+		@"type" : TGBackgroundTypeWithEffects(nil, blurred, moving),
+		@"for_dark_theme" : @(darkTheme),
+	} completion:^(NSDictionary *result){
+		if ([result[@"@type"] isEqualToString:@"error"]){
+			if (completion) completion(nil, TGAppearanceError(result));
+			return;
+		}
+		if (completion) completion(TGFlattenBackground(result), nil);
+	}];
+}
+
 - (void)setDefaultBackground:(NSDictionary *)background
 				forDarkTheme:(BOOL)darkTheme
 				  completion:(void (^)(NSDictionary *installed,
@@ -193,7 +209,10 @@ static NSDictionary *TGFlattenBackground(NSDictionary *background) {
 			? background[@"type"] : nil;
 	NSString *typeName = background[@"typeName"];
 	if (type && ![typeName isEqualToString:@"chatTheme"])
-		request[@"type"] = type;
+		request[@"type"] = background[@"effects"]
+				? TGBackgroundTypeWithEffects(type, [background[@"effects"][@"blurred"] boolValue],
+						[background[@"effects"][@"moving"] boolValue])
+				: type;
 
 	[self request:request completion:^(NSDictionary *result){
 		if ([result[@"@type"] isEqualToString:@"error"]){

@@ -415,6 +415,8 @@ static const CGFloat TGMetricRecordHaloSide     = 60.0f;
 /// 43 keeps the badge centred where the 20 pt one sat at 42.
 static const CGFloat TGMetricChatBadgeTop       = 43.0f;
 static const CGFloat TGMetricFolderPillInset    = TGMetricPadSmall;
+/// How far a Motion wallpaper follows the tilt (official WallpaperGalleryItem).
+static const CGFloat TGMetricWallpaperMotion    = 16.0f;
 static const CGFloat TGMetricHistoryPageAroundPinned = 40.0f;
 static const CGFloat TGMetricHistoryTopGate          = 100.0f;
 /// A body taller than this is drawn ahead even while the table moves: on

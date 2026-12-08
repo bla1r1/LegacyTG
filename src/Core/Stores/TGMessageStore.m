@@ -1294,8 +1294,8 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] secretChatIdForChat:chatId completion:completion];
 }
 
-- (void)sendScreenshotTakenInChat:(int64_t)chatId {
-	[[TGClient shared] sendScreenshotTakenInChat:chatId];
+- (void)sendScreenshotTakenInChat:(int64_t)chatId messageIds:(NSArray *)messageIds {
+	[[TGClient shared] sendScreenshotTakenInChat:chatId messageIds:messageIds];
 }
 
 - (void)secretChatState:(NSInteger)secretChatId completion:(void (^)(NSString *state, BOOL outgoing))completion {
@@ -1357,6 +1357,11 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (void)setChatBackground:(int64_t)chatId imagePath:(NSString *)imagePath colour:(NSInteger)colour onlyForSelf:(BOOL)onlyForSelf completion:(void (^)(BOOL ok))completion {
 	[[TGClient shared] setChatBackground:chatId imagePath:imagePath colour:colour onlyForSelf:onlyForSelf completion:completion];
+}
+
+- (void)setChatBackground:(int64_t)chatId wallpaper:(NSDictionary *)wallpaper onlyForSelf:(BOOL)onlyForSelf
+			   completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] setChatBackground:chatId wallpaper:wallpaper onlyForSelf:onlyForSelf completion:completion];
 }
 
 - (void)setChatProfileAccentColour:(int64_t)chatId colourId:(NSInteger)colourId {

@@ -1204,8 +1204,14 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 }
 
 - (void)secretScreenshotTaken:(NSNotification *)note {
-	if (self.secretChatId && self.isViewLoaded && self.view.window)
-		[[TGMessageStore shared] sendScreenshotTakenInChat:self.chatId];
+	if (!self.secretChatId || !self.isViewLoaded || !self.view.window)
+		return;
+	NSMutableArray *ids = [NSMutableArray array];
+	for (NSIndexPath *ip in self.table.indexPathsForVisibleRows) {
+		if (ip.row < (NSInteger)self.messages.count && self.messages[(NSUInteger)ip.row][@"id"])
+			[ids addObject:self.messages[(NSUInteger)ip.row][@"id"]];
+	}
+	[[TGMessageStore shared] sendScreenshotTakenInChat:self.chatId messageIds:ids];
 }
 
 - (void)titleHeld:(UILongPressGestureRecognizer *)hold {
@@ -1302,6 +1308,7 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 	if (TGIsDevChat(self.chatId)){
 		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc]
 				initWithChatId:self.chatId rows:[TGDevShowcase statisticsRows]];
+		stats.channel = self.isChannel;
 		stats.hidesBottomBarWhenPushed = YES;
 		[self.navigationController pushViewController:stats animated:YES];
 		return;
@@ -1318,6 +1325,7 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 		}
 		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc]
 				initWithChatId:me.chatId rows:rows];
+		stats.channel = me.isChannel;
 		stats.hidesBottomBarWhenPushed = YES;
 		[me.navigationController pushViewController:stats animated:YES];
 	}];

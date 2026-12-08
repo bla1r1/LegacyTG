@@ -7,6 +7,9 @@
 // instead of promising money.
 //
 #import "TGAffiliateProgramsViewController.h"
+
+// The raw TDLib console for the dev hub; users get TGAffiliateSetupViewController.
+#if TG_DEV
 #import "TGAlertSheet.h"
 #import "TGStarsStore.h"
 
@@ -427,5 +430,7 @@
 }
 
 @end
+
+#endif
 
 // vim:ft=objc

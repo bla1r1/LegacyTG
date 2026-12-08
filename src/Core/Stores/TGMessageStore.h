@@ -157,7 +157,7 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (void)closeSecretChat:(NSInteger)secretChatId;
 /// A secret chat's "took a screenshot" line for the other side (iOS 7+).
-- (void)sendScreenshotTakenInChat:(int64_t)chatId;
+- (void)sendScreenshotTakenInChat:(int64_t)chatId messageIds:(NSArray *)messageIds;
 
 - (void)commentThreadForChat:(int64_t)chatId
 				   messageId:(int64_t)messageId
@@ -780,6 +780,13 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 				   colour:(NSInteger)colour
 			  onlyForSelf:(BOOL)onlyForSelf
 			   completion:(void (^)(BOOL ok))completion;
+
+/// The preview's choice: "path" or "backgroundId", "type", "blurred",
+/// "moving", "dimming". `onlyForSelf` NO applies it for both sides.
+- (void)setChatBackground:(int64_t)chatId
+				wallpaper:(NSDictionary *)wallpaper
+			  onlyForSelf:(BOOL)onlyForSelf
+			   completion:(void (^)(BOOL ok, NSString *error))completion;
 
 - (void)setChatProfileAccentColour:(int64_t)chatId colourId:(NSInteger)colourId;
 

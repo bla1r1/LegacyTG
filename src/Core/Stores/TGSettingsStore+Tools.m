@@ -154,15 +154,15 @@ static NSDictionary *TGEventFilterAll(void) {
 /// One page of 100, newest first, then the next from the oldest id seen.
 /// ponytail: stops at 500 events; official pages on scroll instead.
 static void TGEventLogPage(int64_t chatId, BOOL isChannel, int64_t fromId, NSMutableArray *raw,
-		void (^completion)(NSArray *)) {
+		NSDictionary *filter, void (^completion)(NSArray *)) {
 	[[TGClient shared] request:@{
 		@"@type" : @"getChatEventLog",
 		@"chat_id" : @(chatId),
-		@"query" : @"",
+		@"query" : filter[@"query"] ?: @"",
 		@"from_event_id" : @(fromId),
 		@"limit" : @(100),
-		@"filters" : TGEventFilterAll(),
-		@"user_ids" : @[],
+		@"filters" : filter[@"filters"] ?: TGEventFilterAll(),
+		@"user_ids" : filter[@"user_ids"] ?: @[],
 	} completion:^(NSDictionary *result){
 		NSArray *events = [result[@"events"] isKindOfClass:NSArray.class] ? result[@"events"] : @[];
 		for (NSDictionary *event in events)
@@ -170,7 +170,7 @@ static void TGEventLogPage(int64_t chatId, BOOL isChannel, int64_t fromId, NSMut
 				[raw addObject:event];
 		int64_t last = [[raw.lastObject objectForKey:@"id"] longLongValue];
 		if (events.count == 100 && raw.count < 500 && last && last != fromId){
-			TGEventLogPage(chatId, isChannel, last, raw, completion);
+			TGEventLogPage(chatId, isChannel, last, raw, filter, completion);
 			return;
 		}
 		TGEventLogLines(raw, isChannel, completion);
@@ -965,7 +965,21 @@ static NSString *TGChatFolderDefaultIconName(NSDictionary *folder) {
 
 - (void)eventLogForChat:(int64_t)chatId isChannel:(BOOL)isChannel
 			 completion:(void (^)(NSArray *events))completion {
-	TGEventLogPage(chatId, isChannel, 0, [NSMutableArray array], completion);
+	TGEventLogPage(chatId, isChannel, 0, [NSMutableArray array], nil, completion);
+}
+
+- (void)eventLogForChat:(int64_t)chatId isChannel:(BOOL)isChannel query:(NSString *)query
+				filters:(NSDictionary *)filters userIds:(NSArray *)userIds
+			 completion:(void (^)(NSArray *events))completion {
+	NSMutableDictionary *filter = [NSMutableDictionary dictionary];
+	filter[@"query"] = query ?: @"";
+	if (filters) {
+		NSMutableDictionary *typed = [filters mutableCopy];
+		typed[@"@type"] = @"chatEventLogFilters";
+		filter[@"filters"] = typed;
+	}
+	filter[@"user_ids"] = userIds ?: @[];
+	TGEventLogPage(chatId, isChannel, 0, [NSMutableArray array], filter, completion);
 }
 
 - (void)reportChatPhotoInChat:(int64_t)chatId

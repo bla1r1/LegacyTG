@@ -16,7 +16,10 @@
 #import "TGGroupSettingsViewController.h"
 #import "TGGroupSwitch.h"
 #import "TGGroupSettingsViewControllerInternal.h"
-#import "TGListViewController.h"
+#import "TGPageViewController.h"
+#import "TGPresent.h"
+#import "TGGroupLogic.h"
+#import "TGRows.h"
 #import "TGSettingsStore.h"
 #import "TGMessageStore.h"
 #import "TGStarsStore.h"
@@ -73,8 +76,8 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	if ([action isEqualToString:@"addMembers"])   { [self addMembers]; return; }
 	if ([action isEqualToString:@"findMember"])   { [self findMember]; return; }
 	if ([action isEqualToString:@"members"])      { [self showMembersList]; return; }
-	if ([action isEqualToString:@"administrators"]){ [self showAdministratorsList]; return; }
-	if ([action isEqualToString:@"removedUsers"]) { [self showRemovedUsersList]; return; }
+	if ([action isEqualToString:@"administrators"]){ [self openAdministratorsPage]; return; }
+	if ([action isEqualToString:@"removedUsers"]) { [self openRemovedUsersPage]; return; }
 	if ([action isEqualToString:@"linkedChannel"]){ [self openLinkedChannel]; return; }
 	if ([action isEqualToString:@"recentActions"]){ [self showRecentActions]; return; }
 	if ([action isEqualToString:@"statistics"])   { [self showStatistics]; return; }
@@ -94,6 +97,16 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	if ([action isEqualToString:@"groupStickers"]){ [self chooseStickerSet:NO]; return; }
 	if ([action isEqualToString:@"customEmojiStickers"]){ [self chooseStickerSet:YES]; return; }
 	if ([action isEqualToString:@"groupType"])    { [self chooseGroupType]; return; }
+	if ([action isEqualToString:@"groupTypePage"]) { [self openGroupTypePage]; return; }
+	if ([action isEqualToString:@"historyPage"])  { [self openHistoryPage]; return; }
+	if ([action isEqualToString:@"reactionsPage"]){ [self openReactionsPage]; return; }
+	if ([action isEqualToString:@"topicsPage"])   { [self openTopicsPage]; return; }
+	if ([action isEqualToString:@"appearancePage"]){ [self openAppearancePage]; return; }
+	if ([action isEqualToString:@"permissionsPage"]){ [self openPermissionsPage]; return; }
+	if ([action isEqualToString:@"inviteLinks"])  { [self showAllInviteLinks]; return; }
+	if ([action isEqualToString:@"community"])    { [self openCommunity]; return; }
+	if ([action isEqualToString:@"viewCommunity"]){ [self viewCommunity]; return; }
+	if ([action isEqualToString:@"removeFromCommunity"]){ [self removeFromCommunity]; return; }
 	if ([action isEqualToString:@"antispamFalsePositive"]){
 		TGAntiSpamViewController *antiSpam = [[TGAntiSpamViewController alloc] init];
 		antiSpam.chatId = self.chatId;
@@ -111,38 +124,124 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 
 
 /// Official's Recent Actions: the last 48 hours of service actions, one row
-/// each - the sentence, then when and what changed.
+/// each, searched by text and filtered by kind and admin (official
+/// ChatRecentActionsFilterController behind the Filter button).
 - (void)showRecentActions {
 	__weak typeof(self) weakSelf = self;
 	BOOL channel = [self isChannelChat];
-	[[TGSettingsStore shared] eventLogForChat:self.chatId isChannel:channel completion:^(NSArray *events){
-		TGGroupSettingsViewController *me = weakSelf;
-		if (!me)
-			return;
-		NSMutableArray *rows = [NSMutableArray arrayWithCapacity:events.count];
-		for (NSDictionary *event in events){
-			NSString *when = TGAppDate([event[@"date"] doubleValue], NSDateFormatterShortStyle,
-					NSDateFormatterShortStyle) ?: @"";
-			NSString *detail = [event[@"detail"] length]
-					? [NSString stringWithFormat:@"%@ · %@", when, event[@"detail"]] : when;
-			NSMutableDictionary *row = [@{@"title" : event[@"title"] ?: @"", @"detail" : detail}
-					mutableCopy];
-			if (event[@"swatchColour"]){
-				row[TGRowTitleSwatchLocation] = event[@"swatchLocation"];
-				row[TGRowTitleSwatchColour] = event[@"swatchColour"];
+	TGPageTemplate *template = [TGPageTemplate templateWithKind:TGPageKindList];
+	template.title = TGLocalized(@"Recent Actions");
+	template.search = TGPageSearchInList;
+	template.searchPlaceholder = TGLocalized(@"Search");
+	template.barActionTitle = TGLocalized(@"Filter");
+	template.emptyTitle = channel
+			? TGLocalized(@"No service actions were taken by the channel's subscribers and admins in the last 48 hours.")
+			: TGLocalized(@"No service actions were taken by the group's members and admins in the last 48 hours.");
+	TGPageViewController *page = [[TGPageViewController alloc] initWithTemplate:template];
+	page.hidesBottomBarWhenPushed = YES;
+	__weak TGPageViewController *weakPage = page;
+	__block NSString *query = @"";
+	__block NSSet *off = [NSSet set];
+	__block NSArray *adminIds = @[];
+	int64_t chatId = self.chatId;
+	void (^reload)(void) = ^{
+		NSString *asked = query;
+		[[TGSettingsStore shared] eventLogForChat:chatId isChannel:channel query:asked
+				filters:TGEventLogFilters(off, channel) userIds:adminIds completion:^(NSArray *events){
+			TGPageViewController *shown = weakPage;
+			if (!shown || ![asked isEqualToString:query])
+				return;
+			NSMutableArray *rows = [NSMutableArray arrayWithCapacity:events.count];
+			for (NSDictionary *event in events) {
+				NSString *when = TGAppDate([event[@"date"] doubleValue], NSDateFormatterShortStyle,
+						NSDateFormatterShortStyle) ?: @"";
+				NSString *detail = [event[@"detail"] length]
+						? [NSString stringWithFormat:@"%@ · %@", when, event[@"detail"]] : when;
+				NSMutableDictionary *row = [TGSubtitleRow(event[@"title"] ?: @"", detail, nil) mutableCopy];
+				if (event[@"swatchColour"]) {
+					row[TGRowTitleSwatchLocation] = event[@"swatchLocation"];
+					row[TGRowTitleSwatchColour] = event[@"swatchColour"];
+				}
+				[rows addObject:row];
 			}
-			[rows addObject:row];
+			shown.sections = rows.count ? @[TGSection(nil, nil, rows)] : @[];
+			[shown reloadRows];
+		}];
+	};
+	page.onSearch = ^(NSString *text){
+		query = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] ?: @"";
+		reload();
+	};
+	page.onBarAction = ^{
+		[weakSelf openEventLogFilterOff:off admins:adminIds channel:channel onApply:^(NSSet *newOff, NSArray *ids){
+			off = newOff;
+			adminIds = ids;
+			reload();
+		}];
+	};
+	[TGPresent openController:page from:self];
+	reload();
+}
+
+/// Official ChatRecentActionsFilterController: kinds by section, then the
+/// admins, then Apply Filter.
+- (void)openEventLogFilterOff:(NSSet *)startOff admins:(NSArray *)startAdmins channel:(BOOL)channel
+		onApply:(void (^)(NSSet *off, NSArray *adminIds))onApply {
+	NSMutableSet *off = [startOff mutableCopy];
+	NSMutableSet *picked = [NSMutableSet setWithArray:startAdmins];
+	NSArray *admins = self.admins ?: @[];
+	__block __weak TGRowsViewController *weakPage = nil;
+	__block NSArray *(^build)(void) = nil;
+	void (^refresh)(void) = ^{
+		weakPage.sections = build();
+		[weakPage reloadRows];
+	};
+	build = ^NSArray *{
+		NSMutableArray *rows = [NSMutableArray array];
+		NSString *section = nil;
+		NSMutableArray *sections = [NSMutableArray array];
+		for (NSArray *spec in TGEventLogFilterSpecs(channel)) {
+			if (section && ![section isEqualToString:spec[0]]) {
+				[sections addObject:TGSection(sections.count ? nil : TGLocalized(@"FILTER ACTIONS BY TYPE"), nil, rows)];
+				rows = [NSMutableArray array];
+			}
+			section = spec[0];
+			NSString *title = spec[1];
+			[rows addObject:TGCheckRow(TGLocalized(title), nil, ![off containsObject:title], ^{
+				if ([off containsObject:title]) [off removeObject:title]; else [off addObject:title];
+				refresh();
+			})];
 		}
-		TGListViewController *list = [[TGListViewController alloc] init];
-		list.listTitle = TGLocalized(@"Recent Actions");
-		list.rows = rows;
-		list.emptyText = channel
-				? TGLocalized(@"No service actions were taken by the channel's subscribers and admins in the last 48 hours.")
-				: TGLocalized(@"No service actions were taken by the group's members and admins in the last 48 hours.");
-		list.offersCopy = YES;
-		list.hidesBottomBarWhenPushed = YES;
-		[me.navigationController pushViewController:list animated:YES];
-	}];
+		[sections addObject:TGSection(nil, nil, rows)];
+		NSMutableArray *people = [NSMutableArray arrayWithObject:
+				TGCheckRow(TGLocalized(@"Show Actions by All Admins"), nil, picked.count == 0, ^{
+			[picked removeAllObjects];
+			refresh();
+		})];
+		for (NSDictionary *admin in admins) {
+			NSNumber *adminId = admin[@"id"];
+			NSMutableDictionary *row = TGPeerRow(adminId, admin[@"name"], nil, ^{
+				if ([picked containsObject:adminId]) [picked removeObject:adminId]; else [picked addObject:adminId];
+				refresh();
+			});
+			row[TGRowAvatarUser] = @YES;
+			if ([picked containsObject:adminId])
+				row[TGRowAccessory] = TGRowAccessoryCheck;
+			[people addObject:row];
+		}
+		[sections addObject:TGSection(TGLocalized(@"FILTER ACTIONS BY ADMINS"), nil, people)];
+		[sections addObject:TGSection(nil, nil, @[TGActionRow(TGLocalized(@"Apply Filter"), ^{
+			onApply(off, picked.allObjects);
+			[weakPage.navigationController popViewControllerAnimated:YES];
+		})])];
+		return sections;
+	};
+	TGRowsViewController *page = [[TGRowsViewController alloc] initWithPageKind:TGPageKindPicker];
+	page.title = TGLocalized(@"Filter");
+	page.hidesBottomBarWhenPushed = YES;
+	page.sections = build();
+	weakPage = page;
+	[TGPresent openController:page from:self.navigationController.topViewController];
 }
 
 - (void)showStatistics {
@@ -162,7 +261,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		if (!me)
 			return;
 		if (!rows.count){
-			[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:nil inView:me.view];
+			[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:nil inView:[me alertHost]];
 			return;
 		}
 		TGStatisticsViewController *stats = [[TGStatisticsViewController alloc]
@@ -172,36 +271,13 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	}];
 }
 
+/// Boosts live on the Statistics screen's second tab, as official.
 - (void)showBoosts {
-	__weak typeof(self) weakSelf = self;
-	[[TGStarsStore shared] chatBoostStatusForChat:self.chatId completion:^(NSDictionary *status, NSString *error){
-		TGGroupSettingsViewController *me = weakSelf;
-		if (!me)
-			return;
-		if (!status){
-			[me showRefusal:error title:TGLocalized(@"Boosts")];
-			return;
-		}
-		NSMutableArray *rows = [NSMutableArray array];
-		[rows addObject:@{@"title" : TGLocalized(@"Level"),
-						  @"detail" : [NSString stringWithFormat:@"%@", status[@"level"] ?: @0]}];
-		[rows addObject:@{@"title" : TGLocalized(@"Boosts"),
-						  @"detail" : [NSString stringWithFormat:@"%@ / %@",
-								  status[@"boostCount"] ?: @0,
-								  status[@"nextLevelBoostCount"] ?: @0]}];
-		[rows addObject:@{@"title" : TGLocalized(@"Premium Members"),
-						  @"detail" : [NSString stringWithFormat:@"%@", status[@"premiumMemberCount"] ?: @0]}];
-		NSString *boostUrl = status[@"boostUrl"];
-		if (boostUrl.length)
-			[rows addObject:@{@"title" : TGLocalized(@"Boost Link"),
-							  @"detail" : boostUrl}];
-		TGListViewController *list = [[TGListViewController alloc] init];
-		list.listTitle = TGLocalized(@"Boosts");
-		list.rows = rows;
-		list.offersCopy = YES;
-		list.hidesBottomBarWhenPushed = YES;
-		[me.navigationController pushViewController:list animated:YES];
-	}];
+	TGStatisticsViewController *stats = [[TGStatisticsViewController alloc] initWithChatId:self.chatId rows:@[]];
+	stats.channel = [self isChannelChat];
+	stats.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:stats from:self];
+	[stats showBoostsTab];
 }
 
 @end

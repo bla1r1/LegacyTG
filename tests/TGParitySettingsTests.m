@@ -613,6 +613,21 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects([light valueForKey:@"id"], (@[@1, @4]));
 }
 
+- (void)testBackgrounds_OneCheckAndNotEveryStockBackground {
+	NSDictionary *theme = @{@"themeWallpaper" : @YES};
+	NSDictionary *felt = @{@"localWallpaperType" : @(TGWallpaperTypeFelt)};
+	NSDictionary *stock = @{@"id" : @7, @"isDefault" : @YES};
+	NSDictionary *chosen = @{@"id" : @9, @"isDefault" : @YES};
+	XCTAssertFalse(TGSettingsBackgroundIsCurrent(stock, 9, TGWallpaperTypeNone));
+	XCTAssertTrue(TGSettingsBackgroundIsCurrent(chosen, 9, TGWallpaperTypeNone));
+	XCTAssertFalse(TGSettingsBackgroundIsCurrent(theme, 9, TGWallpaperTypeNone));
+	// A texture hides Telegram's default in the chat, so it takes the check.
+	XCTAssertFalse(TGSettingsBackgroundIsCurrent(chosen, 9, TGWallpaperTypeFelt));
+	XCTAssertTrue(TGSettingsBackgroundIsCurrent(felt, 9, TGWallpaperTypeFelt));
+	XCTAssertTrue(TGSettingsBackgroundIsCurrent(theme, 0, TGWallpaperTypeNone));
+	XCTAssertFalse(TGSettingsBackgroundIsCurrent(stock, 0, TGWallpaperTypeNone));
+}
+
 - (void)testLocalTextures_AreInTheWallpaperGridModel {
 	NSArray *local = TGSettingsLocalWallpaperItems();
 	XCTAssertEqual(local.count, (NSUInteger)5);

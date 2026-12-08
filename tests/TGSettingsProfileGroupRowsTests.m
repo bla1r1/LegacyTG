@@ -227,4 +227,128 @@
 			@"never below one row's worth");
 }
 
+// Official's edit page for a private supergroup's owner, in its order.
+- (void)testGroupEdit_OwnerOfPrivateSupergroupInOfficialOrder {
+	NSArray *s = TGGroupEditSections(@{@"owner": @YES, @"requests": @2});
+	XCTAssertEqualObjects(s[0][@"rows"], (@[@"groupType", @"history"]));
+	XCTAssertEqualObjects(s[1][@"rows"], (@[@"inviteLinks", @"reactions", @"welcome", @"appearance", @"topics"]));
+	XCTAssertEqualObjects(s[1][@"footer"], @"PeerInfo.OptionTopicsText");
+	XCTAssertEqualObjects(s[2][@"rows"], (@[@"members", @"permissions", @"administrators", @"requests",
+			@"removed", @"recentActions"]));
+	XCTAssertEqualObjects(s[3][@"rows"], (@[@"community"]));
+	XCTAssertEqualObjects(s[4][@"rows"], (@[@"deleteGroup"]));
+}
+
+// A public or linked group has no Chat History row and no invite links for
+// its owner; an admin without rights sees only the people section.
+- (void)testGroupEdit_PublicLinkedAndPlainAdmin {
+	NSArray *s = TGGroupEditSections(@{@"owner": @YES, @"isPublic": @YES, @"linked": @YES});
+	XCTAssertEqualObjects(s[0][@"rows"], (@[@"groupType"]));
+	XCTAssertEqualObjects(s[1][@"rows"], (@[@"linkedChannel", @"reactions", @"welcome", @"appearance", @"topics"]));
+	NSArray *admin = TGGroupEditSections(@{@"manager": @YES});
+	XCTAssertEqualObjects(admin[0][@"rows"], (@[@"members", @"permissions", @"administrators", @"removed",
+			@"recentActions"]));
+	XCTAssertEqualObjects([admin lastObject][@"rows"], (@[@"leaveGroup"]));
+	NSArray *member = TGGroupEditSections(@{});
+	XCTAssertEqualObjects(member[0][@"rows"], (@[@"members"]));
+}
+
+- (void)testGroupEdit_BasicGroupOwner {
+	NSArray *s = TGGroupEditSections(@{@"basic": @YES, @"owner": @YES});
+	XCTAssertEqualObjects(s[0][@"rows"], (@[@"groupType", @"inviteLinks", @"history", @"topics"]));
+	XCTAssertEqualObjects(s[1][@"rows"], (@[@"reactions", @"welcome", @"permissions", @"administrators"]));
+}
+
+- (void)testGroupPermissions_OfficialListAndCount {
+	NSArray *specs = TGGroupPermissionSpecs(NO);
+	XCTAssertEqual(specs.count, (NSUInteger)15);
+	XCTAssertEqualObjects(specs[0][0], @"can_send_basic_messages");
+	XCTAssertEqualObjects([specs lastObject][0], @"can_change_info");
+	XCTAssertEqual(TGGroupPermissionSpecs(YES).count, (NSUInteger)16);
+	XCTAssertEqualObjects(TGGroupPermissionCountLabel(@{@"can_send_basic_messages": @YES,
+			@"can_send_photos": @YES, @"can_invite_users": @YES}, NO), @"3/15");
+	XCTAssertNil(TGGroupPermissionCountLabel(nil, NO));
+}
+
+- (void)testGroupAdminRights_OfficialOrder {
+	NSArray *specs = TGGroupAdminRightSpecs(NO);
+	XCTAssertEqualObjects(specs[0][0], @"can_change_info");
+	XCTAssertEqualObjects(specs[3][1], @"Invite Users via Link");
+	XCTAssertEqualObjects([specs lastObject][0], @"can_promote_members");
+	XCTAssertEqual(TGGroupAdminRightSpecs(YES).count, specs.count + 1);
+}
+
+- (void)testGroupLabels_ReactionsSlowModeDuration {
+	XCTAssertEqualObjects(TGGroupReactionsLabel(@{@"@type": @"chatAvailableReactionsAll"}), @"All Reactions");
+	XCTAssertEqualObjects(TGGroupReactionsLabel(@{@"@type": @"chatAvailableReactionsSome", @"reactions": @[]}), @"Disabled");
+	XCTAssertEqualObjects(TGGroupReactionsLabel(@{@"@type": @"chatAvailableReactionsSome",
+			@"reactions": @[@{}, @{}]}), @"2");
+	XCTAssertEqualObjects(TGSlowModeLabel(0), @"Off");
+	XCTAssertEqualObjects(TGSlowModeLabel(30), @"30s");
+	XCTAssertEqualObjects(TGSlowModeLabel(900), @"15m");
+	XCTAssertEqualObjects(TGSlowModeLabel(3600), @"1h");
+	XCTAssertEqualObjects(TGRestrictDurationLabel(0), @"Forever");
+	XCTAssertEqualObjects(TGRestrictDurationLabel(604800), @"1 week");
+}
+
+/// An admin's editor starts from what Telegram holds; a new admin from
+/// official's preset, which never grants anonymity or adding admins.
+- (void)testGroupAdminRights_StartFromHeldElsePreset {
+	NSDictionary *held = @{@"can_change_info": @NO, @"can_pin_messages": @YES};
+	XCTAssertEqualObjects(TGGroupAdminRightsStart(held, NO), held);
+	NSDictionary *fresh = TGGroupAdminRightsStart(nil, NO);
+	XCTAssertEqualObjects(fresh[@"can_delete_messages"], @YES);
+	XCTAssertEqualObjects(fresh[@"can_promote_members"], @NO);
+	XCTAssertEqualObjects(fresh[@"is_anonymous"], @NO);
+	XCTAssertEqualObjects(fresh[@"can_post_messages"], @NO);
+	XCTAssertEqualObjects(TGGroupAdminRightsStart(@{}, YES)[@"can_post_messages"], @YES);
+}
+
+- (void)testInviteLinkSubtitle_JoinedLimitAndState {
+	XCTAssertEqualObjects(TGInviteLinkSubtitle(@{}, 1000), @"no one joined yet");
+	XCTAssertEqualObjects(TGInviteLinkSubtitle(@{@"memberLimit": @20}, 1000), @"20 can join");
+	XCTAssertEqualObjects(TGInviteLinkSubtitle(@{@"members": @7, @"revoked": @YES}, 1000), @"7 people joined • revoked");
+	XCTAssertEqualObjects(TGInviteLinkSubtitle(@{@"members": @1, @"expireDate": @900}, 1000), @"1 people joined • expired");
+	XCTAssertEqualObjects(TGInviteLinkSubtitle(@{@"members": @2, @"expireDate": @(1000 + 2 * 86400 + 5)}, 1000),
+			@"2 people joined • expires in 2 days");
+}
+
+- (void)testEventLogFilters_OfficialKindsAndFlags {
+	NSArray *specs = TGEventLogFilterSpecs(NO);
+	XCTAssertEqual(specs.count, 10u);
+	XCTAssertEqualObjects(specs[0][1], @"New Restrictions");
+	XCTAssertEqualObjects(specs[3][1], @"Members Left the Group");
+	XCTAssertEqualObjects(TGEventLogFilterSpecs(YES)[2][1], @"New Subscribers");
+	XCTAssertNil(TGEventLogFilters([NSSet set], NO));
+	NSDictionary *f = TGEventLogFilters([NSSet setWithObject:@"New Members"], NO);
+	XCTAssertEqualObjects(f[@"member_joins"], @NO);
+	XCTAssertEqualObjects(f[@"member_invites"], @NO);
+	XCTAssertEqualObjects(f[@"message_pins"], @YES);
+	XCTAssertEqual(f.count, 15u);
+}
+
+- (void)testAffiliateSetup_ChoicesOnlyGrow {
+	NSArray *fresh = TGAffiliateCommissionChoices(0);
+	XCTAssertEqualObjects(fresh.firstObject, @10);
+	XCTAssertEqualObjects(fresh.lastObject, @900);
+	NSArray *running = TGAffiliateCommissionChoices(120);
+	XCTAssertEqualObjects(running.firstObject, @120);
+	XCTAssertEqualObjects(running[1], @150);
+	XCTAssertEqualObjects(TGAffiliateDurationChoices(0, NO), (@[@1, @3, @6, @12, @24, @36, @0]));
+	XCTAssertEqualObjects(TGAffiliateDurationChoices(6, YES), (@[@6, @12, @24, @36, @0]));
+	XCTAssertEqualObjects(TGAffiliateDurationChoices(0, YES), (@[@0]));
+	XCTAssertEqualObjects(TGAffiliateDurationText(0), @"Lifetime");
+	XCTAssertEqualObjects(TGAffiliateDurationText(24), @"2 years");
+	XCTAssertEqualObjects(TGAffiliateDurationText(3), @"3 months");
+}
+
+- (void)testGroupCounts_AdminCountAndCommunityRights {
+	XCTAssertEqual(TGGroupAdminCount(@{@"administrator_count": @7}, 3), 7);
+	XCTAssertEqual(TGGroupAdminCount(@{}, 3), 3);
+	XCTAssertTrue(TGCommunityCanAddChat(@{@"status": @"Owner"}));
+	XCTAssertFalse(TGCommunityCanAddChat(@{@"status": @"Administrator"}));
+	XCTAssertTrue(TGCommunityCanAddChat(@{@"status": @"Administrator", @"canEditChatList": @YES}));
+	XCTAssertFalse(TGCommunityCanAddChat(@{@"status": @"Member", @"canEditChatList": @YES}));
+}
+
 @end

@@ -2,6 +2,7 @@
 // TGChatToolsViewController.m
 //
 #import "TGChatToolsViewController.h"
+#import "TGBackgroundsViewController.h"
 #import "TGLocalization.h"
 #import "TGMessageStore.h"
 #import "TGTheme.h"
@@ -19,22 +20,6 @@ static NSInteger TGRGB(UIColor *colour) {
 	return ((NSInteger)lround(r * 255) << 16) |
 		   ((NSInteger)lround(g * 255) << 8) |
 			(NSInteger)lround(b * 255);
-}
-
-/// A solid JPEG for the background request, which wants a file rather than a
-/// colour. 64x64 is enough because the fill repeats.
-static NSString *TGWriteBackground(UIColor *colour) {
-	UIGraphicsBeginImageContextWithOptions(CGSizeMake(TGMetricListAvatar, TGMetricListAvatar), YES, 1);
-	[colour setFill];
-	UIRectFill(CGRectMake(0, 0, TGMetricListAvatar, TGMetricListAvatar));
-	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-	UIGraphicsEndImageContext();
-	NSData *jpeg = UIImageJPEGRepresentation(image, 0.9);
-	if (!jpeg.length)
-		return nil;
-	NSString *path = [NSTemporaryDirectory()
-			stringByAppendingPathComponent:@"tg-chat-background.jpg"];
-	return [jpeg writeToFile:path atomically:YES] ? path : nil;
 }
 
 @interface TGChatToolsViewController ()
@@ -344,32 +329,13 @@ static NSString *TGWriteBackground(UIColor *colour) {
 	}];
 }
 
+/// Official's channel and group wallpaper: the same Choose Wallpaper page
+/// and preview as a private chat, applied for every member.
 - (void)chooseBackground {
-	NSArray *titles = @[@"Accent", @"Secondary", @"Destructive", @"Grouped"];
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:titles title:@"Wallpaper" destructiveIndex:-1
-			inView:self.view onChoice:^(NSInteger index){
-		UIColor *colour = [[TGTheme shared] accentColour];
-		if (index == 1)
-			colour = [[TGTheme shared] secondaryTextColour];
-		else if (index == 2)
-			colour = [[TGTheme shared] destructiveColour];
-		else if (index == 3)
-			colour = [[TGTheme shared] groupedBackgroundColour];
-		NSString *path = TGWriteBackground(colour);
-		if (!path){
-			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Wallpaper" inView:weakSelf.view];
-			return;
-		}
-		[[TGMessageStore shared] setChatBackground:weakSelf.chatId imagePath:path
-				colour:TGRGB(colour) onlyForSelf:!weakSelf.isGroup
-				completion:^(BOOL ok){
-			[TGAlertSheet showMessage:(ok ? @"Done"
-										   : @"An error occurred.")
-								title:@"Wallpaper" inView:weakSelf.view];
-		}];
-	}];
+	TGBackgroundsViewController *choose = [[TGBackgroundsViewController alloc] init];
+	choose.chatId = self.chatId;
+	choose.forEveryone = YES;
+	[TGPresent openController:choose from:self];
 }
 
 - (void)resetBackground {

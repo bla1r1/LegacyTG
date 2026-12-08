@@ -176,7 +176,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						title:([self isChannelChat] ? @"Channel Type" : @"Group Type")
 						message:nil
 			 destructiveIndex:1
-						 inView:self.view
+						 inView:[self alertHost]
 					   onChoice:^(NSInteger index){
 		if (index == 0){
 			[weakSelf editUsername];
@@ -199,7 +199,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 														: @"Leave Group")
 						   action:@"Leave"
 					  destructive:YES
-						   inView:self.view
+						   inView:[self alertHost]
 						onConfirm:^{
 		TGGroupSettingsViewController *me = weakSelf;
 		if (!me)
@@ -221,7 +221,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 							title:[NSString stringWithFormat:@"Delete %@", what]
 						   action:@"Delete"
 					  destructive:YES
-						   inView:self.view
+						   inView:[self alertHost]
 						onConfirm:^{
 		TGGroupSettingsViewController *me = weakSelf;
 		if (!me)

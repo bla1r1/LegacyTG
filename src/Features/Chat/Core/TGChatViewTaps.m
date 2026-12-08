@@ -28,6 +28,7 @@
 #import "UIImage+WebP.h"
 #import "TGLottieView.h"
 #import "TGDevShowcase.h"
+#import "TGWallpaperPreviewController.h"
 #import "TGCallViewController.h"
 #import "TGPopupMenu.h"
 #import "TGSnackbar.h"
@@ -220,38 +221,49 @@
 
 /// Official's answers to a suggested profile photo or birthdate: set it on
 /// your own profile after one question. NO for any other message.
-/// View Wallpaper: official opens its Background Preview with Apply for
-/// Me; here the same question as an alert, then the wallpaper in this chat.
+/// View Wallpaper: official's Background Preview, starting from the
+/// sender's blur, motion and dimming, with Apply for Me.
 - (void)applyWallpaperOfMessage:(NSDictionary *)m {
 	NSDictionary *wallpaper = [m[@"wallpaper"] isKindOfClass:NSDictionary.class] ? m[@"wallpaper"] : nil;
-	int32_t fileId = [wallpaper[@"fileId"] intValue];
-	NSInteger colour = [wallpaper[@"colour"] integerValue];
-	if (fileId <= 0 && colour < 0)
+	int64_t backgroundId = [wallpaper[@"backgroundId"] longLongValue];
+	if (!backgroundId)
 		return;
+	NSDictionary *type = [wallpaper[@"type"] isKindOfClass:NSDictionary.class] ? wallpaper[@"type"] : @{};
+	BOOL picture = [type[@"@type"] isEqualToString:@"backgroundTypeWallpaper"];
+	TGWallpaperPreviewController *preview = [[TGWallpaperPreviewController alloc] initWithImage:nil];
+	preview.offersBlur = picture;
+	preview.blurred = [wallpaper[@"blurred"] boolValue];
+	preview.moving = [wallpaper[@"moving"] boolValue];
+	preview.showsDimming = [[TGTheme shared] isDark];
+	preview.dimming = [wallpaper[@"dimming"] integerValue];
+	preview.topText = TGLocalized(@"Apply the wallpaper in this chat.");
+	preview.bottomText = TGLocalized(@"Enjoy the view.");
+	preview.actionTitles = @[TGLocalized(@"Apply for Me")];
+	__weak TGWallpaperPreviewController *weakPreview = preview;
+	NSInteger fileId = [wallpaper[@"fileId"] integerValue] ?: [wallpaper[@"thumbFileId"] integerValue];
+	if (fileId > 0)
+		[[TGMediaStore shared] downloadFile:fileId priority:16 completion:^(NSString *path){
+			UIImage *image = path.length ? [UIImage imageWithContentsOfFile:path] : nil;
+			if (image)
+				dispatch_async(dispatch_get_main_queue(), ^{ weakPreview.image = image; });
+		}];
 	int64_t chatId = self.chatId;
-	__weak typeof(self) weakSelf = self;
-	void (^apply)(NSString *) = ^(NSString *path){
-		[[TGMessageStore shared] setChatBackground:chatId imagePath:path colour:colour onlyForSelf:YES
-										completion:^(BOOL ok){
-			if (!ok)
-				[TGSnackbar showInView:weakSelf.view text:@"Telegram refused that." seconds:2 onCommit:nil];
+	preview.onAction = ^(TGWallpaperPreviewController *p, NSInteger index){
+		(void)index;
+		[p setBusy:YES];
+		[[TGMessageStore shared] setChatBackground:chatId wallpaper:@{
+			@"backgroundId" : @(backgroundId), @"type" : type,
+			@"blurred" : @(p.blurred), @"moving" : @(p.moving),
+			@"dimming" : @(p.showsDimming ? p.dimming : 0),
+		} onlyForSelf:YES completion:^(BOOL ok, NSString *error){
+			[p setBusy:NO];
+			if (ok)
+				[TGPresent dismissModal:p];
+			else
+				[TGAlertSheet showMessage:error ?: TGLocalized(@"An error occurred.") title:nil inView:p.view];
 		}];
 	};
-	[TGAlertSheet showConfirm:TGLocalized(@"Apply the wallpaper in this chat.")
-						title:TGLocalized(@"Background Preview")
-					   action:TGLocalized(@"Apply for Me")
-				  destructive:NO
-					   inView:self.view
-					onConfirm:^{
-		if (fileId <= 0){
-			apply(nil);
-			return;
-		}
-		[[TGMediaStore shared] downloadFile:fileId priority:16 completion:^(NSString *path){
-			if (path.length)
-				apply(path);
-		}];
-	}];
+	[TGPresent presentModal:preview kind:TGModalBare from:self];
 }
 
 - (BOOL)acceptSuggestionOfMessage:(NSDictionary *)m {

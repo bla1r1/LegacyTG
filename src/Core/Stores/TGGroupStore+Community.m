@@ -52,6 +52,34 @@
 	}];
 }
 
+- (void)addChat:(int64_t)chatId toCommunity:(int64_t)communityId
+		 hidden:(BOOL)hidden completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{@"@type" : @"addCommunityChat", @"community_id" : @(communityId),
+			@"chat_id" : @(chatId), @"is_hidden" : @(hidden)} completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion)
+			completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)removeChat:(int64_t)chatId fromCommunity:(int64_t)communityId
+		completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{@"@type" : @"removeCommunityChat", @"community_id" : @(communityId),
+			@"chat_id" : @(chatId)} completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion)
+			completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)joinedCommunitiesWithCompletion:(void (^)(NSArray *communityIds))completion {
+	[[TGClient shared] request:@{@"@type" : @"getJoinedCommunities"} completion:^(NSDictionary *result){
+		NSArray *ids = [result[@"community_ids"] isKindOfClass:NSArray.class] ? result[@"community_ids"] : @[];
+		if (completion)
+			completion(ids);
+	}];
+}
+
 - (void)communityFullInfo:(int64_t)communityId
                completion:(void (^)(NSDictionary *, NSString *))completion {
 	if (!communityId){

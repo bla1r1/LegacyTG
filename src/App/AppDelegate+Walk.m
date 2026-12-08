@@ -29,6 +29,7 @@
 #import "TGGroupSettingsViewController.h"
 #import "TGGroupSettingsViewControllerInternal.h"
 #import "TGMemberListViewController.h"
+#import "TGContactsViewController.h"
 #import "TGGroupMemberActions.h"
 #import "TGQRCode.h"
 #import "TGStyle.h"
@@ -292,6 +293,16 @@
 		[top rebuildSections];
 		return YES;
 	}
+	// wallpick: the photo library cannot be driven from a route, so hand the
+	// background page a bundled picture as if the picker had returned it.
+	if ([host isEqualToString:@"wallpick"]){
+		UIViewController *top = [(UINavigationController *)[self activeTabBarController].selectedViewController topViewController];
+		UIImage *image = [UIImage imageNamed:@"builtin-wallpaper-0.jpg"];
+		SEL pick = NSSelectorFromString(@"didPickMedia:");
+		if (image && [top respondsToSelector:pick])
+			[top performSelector:pick withObject:@{UIImagePickerControllerOriginalImage : image}];
+		return YES;
+	}
 	if ([host isEqualToString:@"webapp"]){
 		NSString *address = [url.absoluteString substringFromIndex:@"itglegacy://webapp/".length];
 		address = [address stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
@@ -376,7 +387,7 @@
 		}];
 		return YES;
 	}
-	// itglegacy://devadmin/<settings|admins|banned|rights|invites|joinrequests|qr>
+	// itglegacy://devadmin/<settings|admins|banned|members|permissions|reactions|type|history|appearance|recent|rights|invites|joinrequests|qr>
 	if ([host isEqualToString:@"devadmin"]) {
 		NSString *sub = [[url.path substringFromIndex:MIN(url.path.length, 1)] lowercaseString];
 		dispatch_async(dispatch_get_main_queue(), ^{
@@ -394,28 +405,18 @@
 				[tabs dismissViewControllerAnimated:NO completion:nil];
 			UINavigationController *nc = tabs.viewControllers[tabs.selectedIndex];
 			[nc popToRootViewControllerAnimated:NO];
-			if ([sub isEqualToString:@"admins"]) {
-				TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
-				list.chatId = kDevChatId;
-				list.members = [TGDevShowcase devGroupAdmins];
-				list.canAddMembers = NO;
-				list.listTitle = @"Administrators";
-				list.hidesBottomBarWhenPushed = YES;
-				[nc pushViewController:list animated:NO];
-			} else if ([sub isEqualToString:@"banned"]) {
-				TGMemberListViewController *list = [[TGMemberListViewController alloc] init];
-				list.chatId = kDevChatId;
-				list.members = [TGDevShowcase devBannedMembers];
-				list.canAddMembers = NO;
-				list.listTitle = @"Removed Users";
-				list.hidesBottomBarWhenPushed = YES;
-				[nc pushViewController:list animated:NO];
+			if (NO) {
 			} else if ([sub isEqualToString:@"rights"]) {
 				[TGGroupMemberActions showAdminRightsEditorForUser:20002
 															 named:@"Alice"
 															inChat:kDevChatId
 															  from:nc.topViewController
 														 onChanged:nil];
+			} else if ([sub isEqualToString:@"newgroup"]) {
+				TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
+				contacts.hidesBottomBarWhenPushed = YES;
+				[nc pushViewController:contacts animated:NO];
+				[contacts performSelector:@selector(openNewGroupFormWithUsers:) withObject:@[@20002, @30003]];
 			} else if ([sub isEqualToString:@"qr"]) {
 				NSString *inviteUrl = @"https://t.me/+DevShowcasePrimary";
 				UIImage *qr = TGQRCodeImage(inviteUrl, TGMetricLoginQRSize);
@@ -430,7 +431,18 @@
 				settings.chatTitle = @"LegacyTG Dev Group";
 				settings.hidesBottomBarWhenPushed = YES;
 				[nc pushViewController:settings animated:NO];
-				if ([sub isEqualToString:@"invites"]) {
+				// A page of the edit screen opens the way its row does.
+				NSString *action = @{@"admins" : @"administrators", @"banned" : @"removedUsers",
+						@"members" : @"members", @"permissions" : @"permissionsPage",
+						@"reactions" : @"reactionsPage", @"type" : @"groupTypePage",
+						@"history" : @"historyPage", @"appearance" : @"appearancePage",
+						@"recent" : @"recentActions", @"welcome" : @"welcome", @"boosts" : @"boosts",
+						@"stats" : @"statistics", @"requests" : @"joinRequests"}[sub];
+				if (action) {
+					dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+						[settings performSelector:@selector(runAction:) withObject:action];
+					});
+				} else if ([sub isEqualToString:@"invites"]) {
 					dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 						[settings showAllInviteLinks];
 					});

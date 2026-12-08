@@ -42,8 +42,16 @@ static NSString *TGSecretStateName(NSString *type) {
 /// Closing one is final: the key is gone and the chat cannot be reopened.
 /// iOS 7 tells the app about a screenshot; the other side sees "took a
 /// screenshot". iOS 6 has no such notice, so a secret chat there cannot.
-- (void)sendScreenshotTakenInChat:(int64_t)chatId {
-	[self send:@{@"@type" : @"sendChatScreenshotTakenNotification", @"chat_id" : @(chatId)}];
+- (void)sendScreenshotTakenInChat:(int64_t)chatId messageIds:(NSArray *)messageIds {
+	// TDLib sends the notice when the messages on screen are viewed with the
+	// screenshot source; there is no separate call.
+	if (!messageIds.count)
+		return;
+	[self send:@{@"@type" : @"viewMessages",
+				 @"chat_id" : @(chatId),
+				 @"message_ids" : messageIds,
+				 @"source" : @{@"@type" : @"messageSourceScreenshot"},
+				 @"force_read" : @NO}];
 }
 
 - (void)closeSecretChat:(NSInteger)secretChatId {

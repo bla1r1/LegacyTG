@@ -11,7 +11,7 @@
 - (void)secretChatState:(NSInteger)secretChatId
 			 completion:(void (^)(NSString *state, BOOL outgoing))completion;
 
-- (void)sendScreenshotTakenInChat:(int64_t)chatId;
+- (void)sendScreenshotTakenInChat:(int64_t)chatId messageIds:(NSArray *)messageIds;
 
 /// Final: the key is gone and the chat cannot be reopened.
 - (void)closeSecretChat:(NSInteger)secretChatId;

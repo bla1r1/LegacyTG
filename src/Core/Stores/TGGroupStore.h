@@ -110,6 +110,30 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 			completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)bannedMembersOfChat:(int64_t)chatId
 				 completion:(void (^)(NSArray *members))completion;
+/// The group's own chatPermissions and whether it is a forum, from getChat.
+- (void)permissionsOfChat:(int64_t)chatId
+			   completion:(void (^)(NSDictionary *permissions, BOOL forum))completion;
+/// Official's exceptions: members restricted below the group's permissions.
+- (void)restrictedMembersOfChat:(int64_t)chatId
+					 completion:(void (^)(NSArray *members))completion;
+/// The group's own chatPermissions, every flag as given.
+- (void)setChatPermissions:(NSDictionary *)permissions
+					inChat:(int64_t)chatId
+				completion:(void (^)(BOOL ok, NSString *error))completion;
+/// chatMemberStatusRestricted: what this member may still do, until a unix
+/// time (0 is forever).
+- (void)restrictMember:(int64_t)userId
+				inChat:(int64_t)chatId
+		   permissions:(NSDictionary *)permissions
+				 until:(int32_t)until
+			completion:(void (^)(BOOL ok, NSString *error))completion;
+/// nil allows every reaction, an empty list none, else exactly these emoji.
+- (void)setAvailableReactions:(NSArray *)emojis
+					   inChat:(int64_t)chatId
+				   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setSlowModeDelay:(NSInteger)seconds
+				  inChat:(int64_t)chatId
+			  completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)deleteChatMessagesBySender:(NSDictionary *)sender
 							inChat:(int64_t)chatId
 							revoke:(BOOL)revoke;
@@ -125,6 +149,13 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 						 toUser:(int64_t)userId
 					   password:(NSString *)password
 					 completion:(void (^)(BOOL ok))completion;
+/// addCommunityChat / removeCommunityChat; the error is the server's.
+- (void)addChat:(int64_t)chatId toCommunity:(int64_t)communityId
+		 hidden:(BOOL)hidden completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)removeChat:(int64_t)chatId fromCommunity:(int64_t)communityId
+		completion:(void (^)(BOOL ok, NSString *error))completion;
+/// getJoinedCommunities: the ids; each community arrives as updateCommunity.
+- (void)joinedCommunitiesWithCompletion:(void (^)(NSArray *communityIds))completion;
 - (void)createCommunity:(NSString *)name
                  chatId:(int64_t)chatId
                  hidden:(BOOL)hidden

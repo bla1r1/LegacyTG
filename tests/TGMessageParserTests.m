@@ -1340,6 +1340,16 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 
 #pragma mark - statistics graphs
 
+- (void)testBoostOverview_OfficialOrderAndLevelUp {
+	NSArray *rows = TGBoostOverview(@{@"level" : @2, @"boostCount" : @7, @"nextLevelBoostCount" : @10,
+			@"premiumMemberCount" : @3}, NO);
+	XCTAssertEqual(rows.count, 4u);
+	XCTAssertEqualObjects(rows[0], (@[@"Level", @"2"]));
+	XCTAssertEqualObjects(rows[1], (@[@"Premium Members", @"3"]));
+	XCTAssertEqualObjects(rows[3], (@[@"Boosts to Level Up", @"3"]));
+	XCTAssertEqualObjects(TGBoostOverview(@{}, YES)[1][0], @"Premium Subscribers");
+}
+
 - (void)testStatChart_ParsesTelegramChartJson {
 	NSString *json = @"{\"columns\":[[\"x\",1,2,3],[\"y0\",5,9,7],[\"y1\",1,2,30]],"
 		"\"types\":{\"x\":\"x\",\"y0\":\"line\",\"y1\":\"bar\"},"

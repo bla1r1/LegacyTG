@@ -133,6 +133,14 @@
 			  onlyForSelf:(BOOL)onlyForSelf
 			   completion:(void (^)(BOOL ok))completion;
 
+/// `wallpaper` is "path" (a picture to upload) or "backgroundId" (an
+/// installed one), with "type" (TDLib's backgroundType; nil for a picture),
+/// "blurred", "moving" and "dimming" (0-100, dark theme only).
+- (void)setChatBackground:(int64_t)chatId
+				wallpaper:(NSDictionary *)wallpaper
+			  onlyForSelf:(BOOL)onlyForSelf
+			   completion:(void (^)(BOOL ok, NSString *error))completion;
+
 - (void)deleteChatBackground:(int64_t)chatId restorePrevious:(BOOL)restore;
 
 /// "all", "none" or "some"; some leaves the default emoji set active.

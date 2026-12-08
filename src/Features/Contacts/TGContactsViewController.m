@@ -20,6 +20,7 @@
 #import "TGRows.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGPageViewController.h"
 #import "TGLabel.h"
 
 @interface TGContactsViewController () <UISearchBarDelegate>
@@ -633,38 +634,64 @@ static NSString *TGContactName(NSDictionary *u) {
 		return;
 	}
 
-	[TGAlertSheet showInput:@"New Group"
-					message:TGLocalizedPlural(@"%d Selected", @"%d Selected",
-							(NSInteger)userIds.count)
-				placeholder:@"Group Name"
-					   text:nil
-					 action:@"Create"
-					 inView:self.view
-				   onSubmit:^(NSString *title){
+	[self openNewGroupFormWithUsers:userIds];
+}
+
+/// Official CreateGroupController: the name, then the people picked, and
+/// Create in the bar. ponytail: no photo at creation; Set Group Photo is one
+/// tap away on the new group's edit page.
+- (void)openNewGroupFormWithUsers:(NSArray *)userIds {
+	__weak typeof(self) weakSelf = self;
+	__block NSString *name = @"";
+	TGPageTemplate *template = [TGPageTemplate templateWithKind:TGPageKindForm];
+	template.title = TGLocalized(@"New Group");
+	template.barActionTitle = TGLocalized(@"Create");
+	TGPageViewController *form = [[TGPageViewController alloc] initWithTemplate:template];
+	form.hidesBottomBarWhenPushed = YES;
+	__weak TGPageViewController *weakForm = form;
+	NSMutableArray *people = [NSMutableArray array];
+	for (NSNumber *userId in userIds) {
+		NSMutableDictionary *row = TGPeerRow(userId, [[TGMessageStore shared] nameForUserId:userId.longLongValue], nil, nil);
+		row[TGRowAvatarUser] = @YES;
+		[people addObject:row];
+	}
+	NSMutableDictionary *field = TGFieldRow(TGLocalized(@"Group Name"), @"", ^(NSString *text){
+		name = text ?: @"";
+	});
+	form.sections = @[
+		TGSection(nil, nil, @[field]),
+		TGSection(TGLocalizedPlural(@"%d member", @"%d members", (NSInteger)userIds.count), nil, people),
+	];
+	form.onBarAction = ^{
+		NSString *title = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+		if (!title.length)
+			return;
 		[[TGContactsStore shared] createGroupNamed:title withUsers:userIds
-								 completion:^(int64_t chatId, NSArray *failed){
+				completion:^(int64_t chatId, NSArray *failed){
 			TGContactsViewController *me = weakSelf;
+			TGPageViewController *shown = weakForm;
 			if (!chatId){
-				[TGAlertSheet showMessage:@"An error occurred."
-									title:@"New Group" inView:me.view];
+				[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:TGLocalized(@"New Group")
+						inView:shown.view ?: me.view];
 				return;
 			}
 			TGChatViewController *chat = [[TGChatViewController alloc] init];
 			chat.chatId = chatId;
 			chat.chatTitle = title;
 			chat.hidesBottomBarWhenPushed = YES;
-			// Replaces this screen rather than stacking on it: going back
-			// from the new group belongs in the chat list.
+			// The new group replaces the picker and the form: going back from
+			// it belongs in the chat list.
 			NSMutableArray *stack = [me.navigationController.viewControllers mutableCopy];
-			[stack removeLastObject];
+			[stack removeObject:shown];
+			[stack removeObject:me];
 			[stack addObject:chat];
 			[me.navigationController setViewControllers:stack animated:YES];
-
 			if (failed.count)
-				[TGAlertSheet showMessage:@"An error occurred."
-									title:@"New Group" inView:chat.view];
+				[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:TGLocalized(@"New Group")
+						inView:chat.view];
 		}];
-	}];
+	};
+	[TGPresent openController:form from:self];
 }
 
 - (void)dealloc {

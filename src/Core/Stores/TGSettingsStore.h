@@ -312,6 +312,11 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 	/// rows of date, title (official's sentence) and detail.
 	- (void)eventLogForChat:(int64_t)chatId isChannel:(BOOL)isChannel
 				 completion:(void (^)(NSArray *events))completion;
+	/// The same, searched and filtered: `filters` is chatEventLogFilters'
+	/// flags (nil for every kind), `userIds` the admins (empty for all).
+	- (void)eventLogForChat:(int64_t)chatId isChannel:(BOOL)isChannel query:(NSString *)query
+					filters:(NSDictionary *)filters userIds:(NSArray *)userIds
+				 completion:(void (^)(NSArray *events))completion;
 	- (void)reportChatPhotoInChat:(int64_t)chatId reason:(NSString *)reason detail:(NSString *)detail completion:(void (^)(BOOL ok))completion;
 	- (void)defaultChatPhotoEmojiStickersWithCompletion: (void (^)(NSArray *stickers))completion;
 	- (void)setEmojiPhotoForChat:(int64_t)chatId customEmojiId:(int64_t)customEmojiId colour:(NSInteger)colour completion:(void (^)(BOOL ok))completion;

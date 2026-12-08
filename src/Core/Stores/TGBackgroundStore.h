@@ -16,15 +16,19 @@ extern NSString *const TGBackgroundStoreChangedNotification;
 - (void)installedBackgroundsForDarkTheme:(BOOL)darkTheme
 							  completion:(void (^)(NSArray *backgrounds,
 												   NSString *error))completion;
-- (void)officialBackgroundsForDarkTheme:(BOOL)darkTheme
-							 completion:(void (^)(NSArray *backgrounds,
-												  NSString *error))completion;
 
 /// Make an installed background the default for chats.
 - (void)setDefaultBackground:(NSDictionary *)background
 				forDarkTheme:(BOOL)darkTheme
 				  completion:(void (^)(NSDictionary *installed,
 									   NSString *error))completion;
+
+/// A library picture as the default, uploaded with the preview's choice.
+- (void)setDefaultBackgroundImage:(NSString *)path
+						  blurred:(BOOL)blurred
+						   moving:(BOOL)moving
+					 forDarkTheme:(BOOL)darkTheme
+					   completion:(void (^)(NSDictionary *installed, NSString *error))completion;
 
 /// Drop one background from the account's list.
 - (void)removeInstalledBackground:(int64_t)backgroundId

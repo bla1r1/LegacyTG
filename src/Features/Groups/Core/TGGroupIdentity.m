@@ -170,7 +170,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	}
 	self.savingIdentity = NO;
 	[self updateEditButton];
-	[TGAlertSheet showMessage:@"An error occurred." title:nil inView:self.view];
+	[TGAlertSheet showMessage:@"An error occurred." title:nil inView:[self alertHost]];
 }
 
 - (void)editPhoto {
@@ -191,7 +191,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 			[me rebuild];
 			if (!ok){
 				[TGAlertSheet showMessage:@"An error occurred."
-									title:@"Set Group Photo" inView:me.view];
+									title:@"Set Group Photo" inView:[me alertHost]];
 				return;
 			}
 			[TGSnackbar showInView:me.view text:@"Group photo updated"
@@ -207,7 +207,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						@"Voice", @"GIFs"];
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showChoices:titles title:@"Set as Main Tab" destructiveIndex:-1
-					   inView:self.view onChoice:^(NSInteger index){
+					   inView:[self alertHost] onChoice:^(NSInteger index){
 		NSString *tab = names[(NSUInteger)index];
 		[[TGProfileStore shared] setSupergroupMainProfileTab:tab inChat:weakSelf.chatId
 				completion:^(BOOL ok, NSString *error){
@@ -230,14 +230,14 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						 title:@"Upgrade to supergroup"
 						action:@"Upgrade"
 				   destructive:NO
-						inView:self.view
+						inView:[self alertHost]
 					 onConfirm:^{
 		[[TGGroupStore shared] upgradeGroupToSupergroup:weakSelf.chatId
 										 completion:^(int64_t newChatId){
 			TGGroupSettingsViewController *me = weakSelf;
 			if (!newChatId){
 				[TGAlertSheet showMessage:@"An error occurred."
-										  title:@"Upgrade" inView:me.view];
+										  title:@"Upgrade" inView:[me alertHost]];
 				return;
 			}
 			UINavigationController *nav = me.navigationController;

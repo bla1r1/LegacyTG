@@ -1,5 +1,6 @@
 #import "TGGroupSettingsViewController.h"
 #import <UIKit/UIKit.h>
+@class TGRowsViewController;
 
 @interface TGGroupSettingsViewController ()
 /// The chat record: its type says which rows this chat supports.
@@ -55,6 +56,35 @@
 @property (nonatomic, copy) NSString *editedDescription;
 @property (nonatomic, assign) BOOL savingIdentity;
 @property (nonatomic, assign) BOOL editingNames;
+/// The sub-page on screen rebuilds with the settings (TGGroupEditPages).
+@property (nonatomic, copy) void (^pageRefresh)(void);
+/// Restricted members (official's exceptions) for the Permissions page.
+@property (nonatomic, strong) NSArray *exceptions;
+/// Feeds the Removed Users page its list.
+@property (nonatomic, copy) void (^removedRefresh)(NSArray *members);
+@property (nonatomic, copy) void (^linksRefresh)(NSArray *links);
+@property (nonatomic, copy) void (^requestsRefresh)(NSArray *requests);
+- (UIView *)alertHost;
+- (NSMutableDictionary *)valueRow:(NSString *)title detail:(NSString *)detail
+						   action:(NSString *)action opens:(BOOL)opens
+					  destructive:(BOOL)destructive disabled:(BOOL)disabled;
+- (NSMutableDictionary *)switchRow:(NSString *)title detail:(NSString *)detail
+							   key:(NSString *)key on:(BOOL)on enabled:(BOOL)enabled;
+- (NSArray *)groupEditSections;
+- (void)openGroupTypePage;
+- (void)openHistoryPage;
+- (void)openReactionsPage;
+- (void)openTopicsPage;
+- (void)openAppearancePage;
+- (void)openPermissionsPage;
+- (void)openCommunity;
+- (void)viewCommunity;
+- (void)removeFromCommunity;
+- (void)openAdministratorsPage;
+- (void)openRemovedUsersPage;
+- (void)reloadRemoved;
+- (void)reloadInviteLinks;
+- (TGRowsViewController *)openPage:(NSString *)title build:(NSArray *(^)(void))build;
 - (void)runAction:(NSString *)action;
 - (void)chooseMainTab;
 - (void)load;
@@ -73,8 +103,6 @@
 - (void)addMembers;
 - (void)findMember;
 - (void)showMembersList;
-- (void)showAdministratorsList;
-- (void)showRemovedUsersList;
 - (void)openLinkedChannel;
 - (void)showRecentActions;
 - (void)showStatistics;

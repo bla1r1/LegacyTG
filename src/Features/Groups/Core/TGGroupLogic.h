@@ -57,3 +57,61 @@ FOUNDATION_EXPORT NSString *TGTopicIconLine(NSDictionary *info);
 /// A topic's flags joined with a middle dot (General, Pinned, Closed,
 /// Hidden), or "Open" when it has none.
 FOUNDATION_EXPORT NSString *TGTopicStateLine(NSDictionary *info);
+
+/// Official's group edit page (PeerInfoProfileItems, editing): the row ids
+/// of each section in order, for what this account may do. `state` keys:
+/// basic, owner, manager, canChangeInfo, canInvite, canRestrict, canPin,
+/// isPublic, isForum, linked (NSNumber BOOLs) and requests (count).
+/// Each section is @{@"rows": ids, @"footer": key or absent}. Ids:
+/// groupType history inviteLinks linkedChannel reactions welcome appearance
+/// topics members permissions administrators requests removed recentActions
+/// community deleteGroup leaveGroup.
+FOUNDATION_EXPORT NSArray *TGGroupEditSections(NSDictionary *state);
+
+/// Official's group permissions with media expanded
+/// (allGroupPermissionList(expandMedia: true)): @[chatPermissions key,
+/// English title] in order. A forum adds Create Topics.
+FOUNDATION_EXPORT NSArray *TGGroupPermissionSpecs(BOOL forum);
+
+/// The Permissions row's value, "allowed/total" over that list.
+FOUNDATION_EXPORT NSString *TGGroupPermissionCountLabel(NSDictionary *permissions, BOOL forum);
+
+/// Official's group admin rights (ChannelAdminController, .group):
+/// @[chatAdministratorRights key, English title] in order.
+FOUNDATION_EXPORT NSArray *TGGroupAdminRightSpecs(BOOL forum);
+
+/// The Reactions row's value from chat.available_reactions: "All
+/// Reactions", "Disabled", or how many are allowed.
+FOUNDATION_EXPORT NSString *TGGroupReactionsLabel(NSDictionary *available);
+
+/// Slow mode steps official offers, in seconds, and the label of one.
+FOUNDATION_EXPORT NSArray *TGSlowModeSteps(void);
+FOUNDATION_EXPORT NSString *TGSlowModeLabel(NSInteger seconds);
+
+/// Restriction lengths official offers (seconds; 0 is forever) and the
+/// label of one.
+FOUNDATION_EXPORT NSArray *TGRestrictDurations(void);
+FOUNDATION_EXPORT NSString *TGRestrictDurationLabel(NSInteger seconds);
+
+/// The rights an admin editor opens with: what Telegram holds for an admin,
+/// else official's preset for a new one (everything but anonymity and
+/// adding admins; a channel admin posts and edits too).
+FOUNDATION_EXPORT NSDictionary *TGGroupAdminRightsStart(NSDictionary *held, BOOL channel);
+
+/// Official InviteLinkListController's line under a link: who joined (or how
+/// many still can), then revoked, expired or when it expires.
+FOUNDATION_EXPORT NSString *TGInviteLinkSubtitle(NSDictionary *link, double now);
+
+/// Official ChatRecentActionsFilterController's kinds, in its order: section,
+/// title, and the chatEventLogFilters flags the row stands for.
+FOUNDATION_EXPORT NSArray *TGEventLogFilterSpecs(BOOL channel);
+/// chatEventLogFilters with every flag on except the titles in `off`; nil when
+/// nothing is off (TDLib's "all").
+FOUNDATION_EXPORT NSDictionary *TGEventLogFilters(NSSet *off, BOOL channel);
+
+/// The Administrators row's number: supergroupFullInfo's administrator_count,
+/// else the admins already loaded (a basic group has no count).
+FOUNDATION_EXPORT NSInteger TGGroupAdminCount(NSDictionary *fullInfo, NSInteger loaded);
+/// A chat can be added to this community by its owner, or by an admin who
+/// may edit the chat list (addCommunityChat's rule).
+FOUNDATION_EXPORT BOOL TGCommunityCanAddChat(NSDictionary *community);

@@ -231,9 +231,9 @@ static NSArray *TGSFlattenStickerSets(NSArray *sets) {
 		return;
 	}
 	[[TGClient shared] request:@{
-		@"@type"  : @"getStickerSet",
-		@"set_id" : @{@"@type" : @"inputStickerSetShortName",
-					  @"short_name" : shortName},
+		@"@type"        : @"searchStickerSet",
+		@"name"         : shortName,
+		@"ignore_cache" : @NO,
 	} completion:^(NSDictionary *result){
 		if (!completion)
 			return;

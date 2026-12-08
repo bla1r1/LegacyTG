@@ -6,9 +6,9 @@
 // second tap. This is the pane the official client opens from the same row.
 //
 #import <UIKit/UIKit.h>
-#import "TGRowsViewController.h"
+#import "TGPageViewController.h"
 
-@interface TGMemberListViewController : TGRowsViewController
+@interface TGMemberListViewController : TGPageViewController
 
 @property (nonatomic, assign) int64_t chatId;
 /// The rows Group Settings already loaded, so the first paint is immediate.
@@ -21,5 +21,10 @@
 @property (nonatomic, assign) BOOL administratorsOnly;
 /// `members` is the start of everyone in the chat: scrolling asks for the rest.
 @property (nonatomic, assign) BOOL pagesMembers;
+/// A swipe removes a plain member (the viewer may ban).
+@property (nonatomic, assign) BOOL canRemoveMembers;
+/// Official's Hide Members switch under the list; shown when the block is set.
+@property (nonatomic, assign) BOOL hideMembersOn;
+@property (nonatomic, copy) void (^onHideMembers)(BOOL on);
 
 @end

@@ -437,10 +437,10 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 
 - (void)testSecretChat_ScreenshotNoticeGoesToTheChat {
 	TGClient *c = G();
-	[c sendScreenshotTakenInChat:-900];
+	[c sendScreenshotTakenInChat:-900 messageIds:@[@5]];
 	NSData *last = c.outbox.lastObject;
 	NSString *json = [[NSString alloc] initWithData:last encoding:NSUTF8StringEncoding];
-	XCTAssertTrue([json rangeOfString:@"sendChatScreenshotTakenNotification"].location != NSNotFound);
+	XCTAssertTrue([json rangeOfString:@"messageSourceScreenshot"].location != NSNotFound);
 	XCTAssertTrue([json rangeOfString:@"-900"].location != NSNotFound);
 }
 
@@ -564,17 +564,16 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 }
 
 /// A pack met through a t.me/addstickers link is looked up by its short
-/// name, and the lookup sends the short-name input, not a bare id.
-- (void)testStickerSets_LookupByShortNameSendsTheShortNameInputAndFlags {
+/// name; getStickerSet takes only an id, so the name goes to searchStickerSet.
+- (void)testStickerSets_LookupByShortNameSearchesByName {
 	TGClient *c = G();
 	[c stickerSetByShortName:@"" completion:^(NSDictionary *set){
 			XCTAssertNil(set); }];
-	XCTAssertEqual(countG(c, @"getStickerSet"), (NSUInteger)0);
+	XCTAssertEqual(countG(c, @"searchStickerSet"), (NSUInteger)0);
 
 	[c stickerSetByShortName:@"ducks" completion:^(NSDictionary *set){; }];
-	NSDictionary *asked = lastG(c, @"getStickerSet");
-	XCTAssertEqualObjects(asked[@"set_id"][@"@type"], @"inputStickerSetShortName");
-	XCTAssertEqualObjects(asked[@"set_id"][@"short_name"], @"ducks");
+	NSDictionary *asked = lastG(c, @"searchStickerSet");
+	XCTAssertEqualObjects(asked[@"name"], @"ducks");
 }
 
 #pragma mark - favourites, the archive shelf and the order

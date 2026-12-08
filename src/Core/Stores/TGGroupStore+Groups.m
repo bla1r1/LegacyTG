@@ -533,10 +533,103 @@ static NSCache *TGRankCache(void) {
 			int64_t uid = [sender[@"user_id"] longLongValue];
 			if (!uid) continue;
 			NSString *name = [[TGClient shared] nameForUserId:uid] ?: @"User";
-			[out addObject:@{@"id": @(uid), @"name": name, @"status": m[@"status"] ?: @{}}];
+			// A banned member's inviter is the admin who removed them.
+			int64_t byId = [m[@"inviter_user_id"] longLongValue];
+			NSString *by = byId ? [[TGClient shared] nameForUserId:byId] : nil;
+			[out addObject:@{@"id": @(uid), @"name": name, @"status": m[@"status"] ?: @{}, @"by": by ?: @""}];
 		}
 		if (completion) completion(out);
 	}];
+}
+
+- (void)permissionsOfChat:(int64_t)chatId
+			   completion:(void (^)(NSDictionary *permissions, BOOL forum))completion {
+	[[TGClient shared] request:@{@"@type" : @"getChat", @"chat_id" : @(chatId)} completion:^(NSDictionary *chat){
+		NSDictionary *permissions = [chat[@"permissions"] isKindOfClass:NSDictionary.class] ? chat[@"permissions"] : nil;
+		BOOL forum = [chat[@"view_as_topics"] boolValue] || [chat[@"is_forum"] boolValue];
+		if (completion)
+			completion(permissions, forum);
+	}];
+}
+
+- (void)restrictedMembersOfChat:(int64_t)chatId
+					 completion:(void (^)(NSArray *members))completion {
+	[[TGClient shared] request:@{
+		@"@type" : @"searchChatMembers",
+		@"chat_id" : @(chatId),
+		@"query" : @"",
+		@"limit" : @(100),
+		@"filter" : @{@"@type" : @"chatMembersFilterRestricted"},
+	} completion:^(NSDictionary *result){
+		NSMutableArray *out = [NSMutableArray array];
+		for (NSDictionary *m in result[@"members"]) {
+			if (![m isKindOfClass:NSDictionary.class]) continue;
+			int64_t uid = [m[@"member_id"][@"user_id"] longLongValue];
+			if (!uid) continue;
+			NSString *name = [[TGClient shared] nameForUserId:uid] ?: @"User";
+			// A banned member's inviter is the admin who removed them.
+			int64_t byId = [m[@"inviter_user_id"] longLongValue];
+			NSString *by = byId ? [[TGClient shared] nameForUserId:byId] : nil;
+			[out addObject:@{@"id": @(uid), @"name": name, @"status": m[@"status"] ?: @{}, @"by": by ?: @""}];
+		}
+		if (completion) completion(out);
+	}];
+}
+
+static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *)) {
+	if (!completion)
+		return;
+	BOOL error = [result[@"@type"] isEqualToString:@"error"];
+	completion(!error, error ? result[@"message"] : nil);
+}
+
+- (void)setChatPermissions:(NSDictionary *)permissions
+					inChat:(int64_t)chatId
+				completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSMutableDictionary *p = [permissions mutableCopy] ?: [NSMutableDictionary dictionary];
+	p[@"@type"] = @"chatPermissions";
+	[[TGClient shared] request:@{@"@type" : @"setChatPermissions", @"chat_id" : @(chatId),
+			@"permissions" : p} completion:^(NSDictionary *result){ TGGReply(result, completion); }];
+}
+
+- (void)restrictMember:(int64_t)userId
+				inChat:(int64_t)chatId
+		   permissions:(NSDictionary *)permissions
+				 until:(int32_t)until
+			completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSMutableDictionary *p = [permissions mutableCopy] ?: [NSMutableDictionary dictionary];
+	p[@"@type"] = @"chatPermissions";
+	[[TGClient shared] request:@{
+		@"@type"     : @"setChatMemberStatus",
+		@"chat_id"   : @(chatId),
+		@"member_id" : TGGMemberSender(userId),
+		@"status"    : @{@"@type" : @"chatMemberStatusRestricted", @"is_member" : @YES,
+						 @"restricted_until_date" : @(until), @"permissions" : p},
+	} completion:^(NSDictionary *result){ TGGReply(result, completion); }];
+}
+
+- (void)setAvailableReactions:(NSArray *)emojis
+					   inChat:(int64_t)chatId
+				   completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSDictionary *reactions;
+	if (!emojis) {
+		reactions = @{@"@type" : @"chatAvailableReactionsAll", @"max_reaction_count" : @(11)};
+	} else {
+		NSMutableArray *list = [NSMutableArray array];
+		for (NSString *emoji in emojis)
+			[list addObject:@{@"@type" : @"reactionTypeEmoji", @"emoji" : emoji}];
+		reactions = @{@"@type" : @"chatAvailableReactionsSome", @"reactions" : list,
+					  @"max_reaction_count" : @(MAX((NSUInteger)1, MIN(list.count, (NSUInteger)11)))};
+	}
+	[[TGClient shared] request:@{@"@type" : @"setChatAvailableReactions", @"chat_id" : @(chatId),
+			@"available_reactions" : reactions} completion:^(NSDictionary *result){ TGGReply(result, completion); }];
+}
+
+- (void)setSlowModeDelay:(NSInteger)seconds
+				  inChat:(int64_t)chatId
+			  completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] request:@{@"@type" : @"setChatSlowModeDelay", @"chat_id" : @(chatId),
+			@"slow_mode_delay" : @(seconds)} completion:^(NSDictionary *result){ TGGReply(result, completion); }];
 }
 
 /// Banning is not the same as removing: a banned member cannot come back on

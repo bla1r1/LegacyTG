@@ -191,6 +191,7 @@
 				@"startDate" : TGAuditNumber(boost, @"start_date"),
 				@"expirationDate" : TGAuditNumber(boost, @"expiration_date"),
 				@"source" : TGAuditShortType(boost[@"source"][@"@type"]),
+				@"userId" : @([boost[@"source"][@"user_id"] longLongValue]),
 			}];
 		}
 		if (completion)

@@ -18,6 +18,9 @@
 #import "TGGridRowCell.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGMediaStore.h"
+#import "TGMessageStore.h"
+#import "TGWallpaperPreviewController.h"
 #import <QuartzCore/QuartzCore.h>
 
 /// The current theme's wallpaper is the first cell in the gallery, the way
@@ -92,19 +95,6 @@ static UIImage *TGBackgroundThumbnail(NSDictionary *background, UIImage *source)
 	return image;
 }
 
-/// Which cell carries the check: the theme default when no local choice is
-/// in force, a texture when its type is selected, or the server's default.
-static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) {
-	TGTheme *theme = [TGTheme shared];
-	if ([background[@"themeWallpaper"] boolValue])
-		return [theme wallpaperType] == TGWallpaperTypeNone;
-	NSNumber *localType = background[@"localWallpaperType"];
-	if ([localType isKindOfClass:NSNumber.class])
-		return [theme wallpaperType] == (TGWallpaperType)localType.integerValue;
-	int64_t identifier = [background[@"id"] longLongValue];
-	return identifier == currentId || [background[@"isDefault"] boolValue];
-}
-
 @interface TGBackgroundsViewController ()
 @property (nonatomic, strong) NSArray *installed;
 @property (nonatomic, strong) NSMutableDictionary *previews;
@@ -120,12 +110,13 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.pageKind = TGPageKindGallery;
-	self.title = TGLocalized(@"Chat Wallpaper");
+	self.title = self.chatId ? TGLocalized(@"Choose Wallpaper") : TGLocalized(@"Chat Wallpaper");
 	self.installed = @[];
 	self.previews = [NSMutableDictionary dictionary];
 	self.requested = [NSMutableSet set];
-	self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleEdit
-			target:self action:@selector(toggleEditing)];
+	if (!self.chatId)
+		self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleEdit
+				target:self action:@selector(toggleEditing)];
 	[[NSNotificationCenter defaultCenter] addObserver:self
 			selector:@selector(patternThumbnailReady:)
 				name:TGBackgroundStoreChangedNotification object:nil];
@@ -168,23 +159,10 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 	__weak typeof(self) weakSelf = self;
 	[[TGBackgroundStore shared] installedBackgroundsForDarkTheme:dark
 			completion:^(NSArray *backgrounds, NSString *error){
-		NSMutableArray *merged = [NSMutableArray arrayWithArray:backgrounds ?: @[]];
-		NSMutableSet *seenIds = [NSMutableSet set];
-		for (NSDictionary *bg in merged) {
-			if (bg[@"id"]) [seenIds addObject:bg[@"id"]];
-		}
-		[[TGBackgroundStore shared] officialBackgroundsForDarkTheme:dark
-				completion:^(NSArray *official, NSString *officialErr){
-			for (NSDictionary *bg in official ?: @[]) {
-				if (bg[@"id"] && ![seenIds containsObject:bg[@"id"]]) {
-					[seenIds addObject:bg[@"id"]];
-					[merged addObject:bg];
-				}
-			}
-			weakSelf.installed = TGSettingsBackgroundsForDarkTheme(merged, dark);
-			weakSelf.errorText = error ?: officialErr;
-			[weakSelf rebuild];
-		}];
+		// getInstalledBackgrounds already carries Telegram's own set.
+		weakSelf.installed = TGSettingsBackgroundsForDarkTheme(backgrounds ?: @[], dark);
+		weakSelf.errorText = error;
+		[weakSelf rebuild];
 	}];
 }
 
@@ -206,23 +184,33 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 - (NSArray *)buildSections {
 	__weak typeof(self) weakSelf = self;
 	NSMutableArray *sections = [NSMutableArray array];
-	[sections addObject:TGSection(nil,
-			TGLocalized(@"You can set a custom background image and share it with your friends."),
-			@[
-		TGTapRow(TGLocalized(@"Set a Color"), nil,
-				^{ [weakSelf openEditor]; }),
-		TGTapRow(TGLocalized(@"Choose from Photos"), nil,
-				^{ [weakSelf presentPicker]; }),
-	])];
+	if (self.chatId){
+		NSMutableArray *actions = [NSMutableArray arrayWithObject:
+				TGTapRow(TGLocalized(@"Choose Wallpaper from Photos"), nil, ^{ [weakSelf presentPicker]; })];
+		if (self.chatHasWallpaper)
+			[actions addObject:TGRedRow(TGLocalized(@"Remove Wallpaper"), ^{ [weakSelf removeChatWallpaper]; })];
+		[sections addObject:TGSection(nil, nil, actions)];
+	} else
+		[sections addObject:TGSection(nil,
+				TGLocalized(@"You can set a custom background image and share it with your friends."),
+				@[
+			TGTapRow(TGLocalized(@"Set a Color"), nil,
+					^{ [weakSelf openEditor]; }),
+			TGTapRow(TGLocalized(@"Choose from Photos"), nil,
+					^{ [weakSelf presentPicker]; }),
+		])];
 
 	if (self.errorText.length)
 		[sections addObject:TGSection(nil, nil,
 				@[TGRow(TGKindPlain, self.errorText)])];
 
+	// A chat takes only Telegram's backgrounds: the theme picture and the
+	// bundled textures exist on this device alone.
 	NSMutableArray *items = [NSMutableArray array];
-	[items addObject:TGBThemeWallpaperItem()];
+	if (!self.chatId)
+		[items addObject:TGBThemeWallpaperItem()];
 	[items addObjectsFromArray:TGSettingsWallpaperGridItems(
-			TGSettingsLocalWallpaperItems(), self.installed)];
+			self.chatId ? @[] : TGSettingsLocalWallpaperItems(), self.installed)];
 
 	int64_t current = [[TGBackgroundStore shared]
 			defaultBackgroundIdForDarkTheme:[[TGTheme shared] isDark]];
@@ -234,7 +222,7 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 			tile[TGGridItemImage] = image;
 		tile[TGGridItemInitials] = [TGIcons initialsForTitle:
 				background[@"title"] ?: @""] ?: @"";
-		tile[TGGridItemChecked] = @(TGBBackgroundIsCurrent(background, current));
+		tile[TGGridItemChecked] = @(TGSettingsBackgroundIsCurrent(background, current, [[TGTheme shared] wallpaperType]));
 		[tiles addObject:tile];
 	}
 
@@ -317,30 +305,13 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 
 - (void)tappedBackground:(NSDictionary *)background {
 	if (!self.editingBackgrounds){
-		if ([background[@"themeWallpaper"] boolValue]){
-			[[TGTheme shared] setWallpaperType:TGWallpaperTypeNone];
-			[self rebuild];
-			return;
-		}
 		NSNumber *localType = background[@"localWallpaperType"];
-		if ([localType isKindOfClass:NSNumber.class]){
-			[[TGTheme shared] setWallpaperType:
-					(TGWallpaperType)localType.integerValue];
-			[self rebuild];
+		if ([background[@"themeWallpaper"] boolValue] || [localType isKindOfClass:NSNumber.class]){
+			[self previewLocal:[localType isKindOfClass:NSNumber.class]
+					? (TGWallpaperType)localType.integerValue : TGWallpaperTypeNone];
 			return;
 		}
-		__weak typeof(self) weakSelf = self;
-		[[TGBackgroundStore shared] setDefaultBackground:background
-				forDarkTheme:[[TGTheme shared] isDark]
-				completion:^(NSDictionary *installed, NSString *error){
-			if (!installed){
-				[TGAlertSheet showMessage:(error ?: TGLocalized(@"An error occurred."))
-									 title:TGLocalized(@"Chat Wallpaper")
-									inView:weakSelf.view];
-				return;
-			}
-			[weakSelf loadInstalled];
-		}];
+		[self previewBackground:background];
 		return;
 	}
 
@@ -378,13 +349,145 @@ static BOOL TGBBackgroundIsCurrent(NSDictionary *background, int64_t currentId) 
 					  onPick:^(NSDictionary *info){ [weakSelf didPickMedia:info]; }];
 }
 
-/// What the library handed back, once the picker has gone.
+/// What the library handed back, once the picker has gone: official's
+/// preview, then Telegram uploads it with the chosen blur and motion.
 - (void)didPickMedia:(NSDictionary *)info {
 	UIImage *image = info[UIImagePickerControllerOriginalImage];
 	if (!image)
 		return;
-	[[TGTheme shared] setWallpaperImage:image];
-	[self loadInstalled];
+	TGWallpaperPreviewController *preview = [self previewWithImage:image blur:YES];
+	__weak typeof(self) weakSelf = self;
+	preview.onAction = ^(TGWallpaperPreviewController *p, NSInteger index){
+		NSString *path = [weakSelf writePicture:image];
+		if (!path)
+			return;
+		[weakSelf apply:@{@"path" : path} preview:p index:index];
+	};
+	[TGPresent presentModal:preview kind:TGModalBare from:self];
+}
+
+#pragma mark - preview
+
+- (TGWallpaperPreviewController *)previewWithImage:(UIImage *)image blur:(BOOL)blur {
+	TGWallpaperPreviewController *preview = [[TGWallpaperPreviewController alloc] initWithImage:image];
+	preview.offersBlur = blur;
+	// TDLib keeps a dimming only on a chat's own background.
+	preview.showsDimming = self.chatId && [[TGTheme shared] isDark];
+	if (self.chatId){
+		preview.topText = TGLocalized(@"Apply the wallpaper in this chat.");
+		preview.bottomText = TGLocalized(@"Enjoy the view.");
+		NSMutableArray *titles = [NSMutableArray arrayWithObject:self.forEveryone
+				? TGLocalized(@"Apply Wallpaper") : TGLocalized(@"Apply for Me")];
+		if (self.peerName.length && !self.forEveryone)
+			[titles addObject:[TGLocalized(@"Apply for Me and %@")
+					stringByReplacingOccurrencesOfString:@"%@" withString:self.peerName]];
+		preview.actionTitles = titles;
+	}
+	return preview;
+}
+
+/// The theme picture or a bundled texture: Set only, they have no effects.
+- (void)previewLocal:(TGWallpaperType)type {
+	UIImage *image = type == TGWallpaperTypeNone ? [[TGTheme shared] wallpaper]
+			: [TGTheme textureImageForType:type];
+	TGWallpaperPreviewController *preview = [self previewWithImage:image blur:NO];
+	preview.offersMotion = NO;
+	__weak typeof(self) weakSelf = self;
+	preview.onAction = ^(TGWallpaperPreviewController *p, NSInteger index){
+		[[TGTheme shared] setWallpaperType:type];
+		[TGPresent dismissModal:p];
+		[weakSelf rebuild];
+	};
+	[TGPresent presentModal:preview kind:TGModalBare from:self];
+}
+
+- (void)previewBackground:(NSDictionary *)background {
+	BOOL picture = [background[@"typeName"] isEqualToString:@"wallpaper"];
+	UIImage *start = self.previews[background[@"id"]];
+	if (!picture){
+		id pattern = [[TGBackgroundStore shared] patternThumbnailForBackground:background
+				size:self.view.bounds.size dark:[[TGTheme shared] isDark]];
+		if ([pattern isKindOfClass:UIImage.class])
+			start = pattern;
+	}
+	TGWallpaperPreviewController *preview = [self previewWithImage:start blur:picture];
+	__weak TGWallpaperPreviewController *weakPreview = preview;
+	NSInteger documentId = [background[@"documentId"] integerValue];
+	if (picture && documentId > 0)
+		[[TGMediaStore shared] downloadFile:documentId priority:16 completion:^(NSString *path){
+			UIImage *full = path.length ? [UIImage imageWithContentsOfFile:path] : nil;
+			if (full)
+				dispatch_async(dispatch_get_main_queue(), ^{ weakPreview.image = full; });
+		}];
+	__weak typeof(self) weakSelf = self;
+	preview.onAction = ^(TGWallpaperPreviewController *p, NSInteger index){
+		[weakSelf apply:@{@"backgroundId" : background[@"id"] ?: @0,
+						  @"type" : background[@"type"] ?: @{},
+						  @"background" : background} preview:p index:index];
+	};
+	[TGPresent presentModal:preview kind:TGModalBare from:self];
+}
+
+- (NSString *)writePicture:(UIImage *)image {
+	NSData *jpeg = UIImageJPEGRepresentation(image, 0.85f);
+	NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+			[NSString stringWithFormat:@"wallpaper-%.0f.jpg", [NSDate timeIntervalSinceReferenceDate]]];
+	return [jpeg writeToFile:path atomically:YES] ? path : nil;
+}
+
+/// Set (the default for chats) or Apply for Me / for both (this chat).
+- (void)apply:(NSDictionary *)wallpaper preview:(TGWallpaperPreviewController *)preview index:(NSInteger)index {
+	[preview setBusy:YES];
+	__weak typeof(self) weakSelf = self;
+	__weak TGWallpaperPreviewController *weakPreview = preview;
+	void (^finish)(NSString *) = ^(NSString *error){
+		[weakPreview setBusy:NO];
+		if (error){
+			[TGAlertSheet showMessage:error title:nil inView:weakPreview.view];
+			return;
+		}
+		[TGPresent dismissModal:weakPreview];
+		if (weakSelf.chatId)
+			[weakSelf.navigationController popViewControllerAnimated:YES];
+		else
+			[weakSelf loadInstalled];
+	};
+	if (self.chatId){
+		NSMutableDictionary *request = [wallpaper mutableCopy];
+		[request removeObjectForKey:@"background"];
+		request[@"blurred"] = @(preview.blurred);
+		request[@"moving"] = @(preview.moving);
+		request[@"dimming"] = @(preview.showsDimming ? preview.dimming : 0);
+		[[TGMessageStore shared] setChatBackground:self.chatId wallpaper:request onlyForSelf:(!self.forEveryone && index == 0)
+				completion:^(BOOL ok, NSString *error){
+			finish(ok ? nil : (error ?: TGLocalized(@"An error occurred.")));
+		}];
+		return;
+	}
+	BOOL dark = [[TGTheme shared] isDark];
+	void (^installed)(NSDictionary *, NSString *) = ^(NSDictionary *record, NSString *error){
+		// Telegram's default only draws while no bundled texture is chosen.
+		if (record)
+			[[TGTheme shared] setWallpaperType:TGWallpaperTypeNone];
+		finish(record ? nil : (error ?: TGLocalized(@"An error occurred.")));
+	};
+	if (wallpaper[@"path"]){
+		[[TGBackgroundStore shared] setDefaultBackgroundImage:wallpaper[@"path"] blurred:preview.blurred
+				moving:preview.moving forDarkTheme:dark completion:installed];
+		return;
+	}
+	NSMutableDictionary *background = [wallpaper[@"background"] mutableCopy];
+	background[@"effects"] = @{@"blurred" : @(preview.blurred), @"moving" : @(preview.moving)};
+	[[TGBackgroundStore shared] setDefaultBackground:background forDarkTheme:dark completion:installed];
+}
+
+- (void)removeChatWallpaper {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showConfirm:nil title:TGLocalized(@"Remove Wallpaper") action:TGLocalized(@"Remove")
+			destructive:YES inView:self.view onConfirm:^{
+		[[TGMessageStore shared] deleteChatBackground:weakSelf.chatId restorePrevious:NO];
+		[weakSelf.navigationController popViewControllerAnimated:YES];
+	}];
 }
 
 @end

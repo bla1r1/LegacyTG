@@ -492,6 +492,23 @@ static NSNumber *TGStoreFileIdFromDocument(NSDictionary *document) {
 	return nil;
 }
 
+NSInteger TGChatBackgroundDimming(NSDictionary *chatBackground, BOOL dark) {
+	// TDLib keeps the dimming on chatBackground, beside the background, not
+	// inside its type; a default background has none.
+	if (!dark || ![chatBackground isKindOfClass:NSDictionary.class])
+		return 0;
+	return MAX(0, MIN(100, [chatBackground[@"dark_theme_dimming"] integerValue]));
+}
+
+BOOL TGChatBackgroundIsMoving(NSDictionary *chatBackground) {
+	if (![chatBackground isKindOfClass:NSDictionary.class])
+		return NO;
+	NSDictionary *bg = [chatBackground[@"background"] isKindOfClass:NSDictionary.class]
+			? chatBackground[@"background"] : chatBackground;
+	NSDictionary *type = [bg[@"type"] isKindOfClass:NSDictionary.class] ? bg[@"type"] : nil;
+	return [type[@"is_moving"] boolValue];
+}
+
 #if TARGET_OS_IPHONE
 
 /// FNV-1a over the whole document: NSData's own hash reads only the first
@@ -794,6 +811,14 @@ static UIImage *TGApplyWallpaperEffects(UIImage *source, BOOL blurred, NSInteger
 }
 #endif
 
+id TGWallpaperWithEffects(id image, BOOL blurred, NSInteger dimPercent) {
+#if TARGET_OS_IPHONE
+	return TGApplyWallpaperEffects(image, blurred, dimPercent, [(UIImage *)image scale]);
+#else
+	return image;
+#endif
+}
+
 - (id)wallpaperForChatBackground:(NSDictionary *)chatBackground
 							dark:(BOOL)dark
 							size:(CGSize)size {
@@ -816,7 +841,7 @@ static UIImage *TGApplyWallpaperEffects(UIImage *source, BOOL blurred, NSInteger
 		if (!fileId)
 			return nil;
 		BOOL blurred = [type[@"is_blurred"] boolValue];
-		NSInteger dimPercent = dark ? MAX(0, MIN(100, [type[@"dark_theme_dimming"] integerValue])) : 0;
+		NSInteger dimPercent = TGChatBackgroundDimming(chatBackground, dark);
 		CGFloat screenScale = [UIScreen mainScreen].scale;
 		CGSize pixels = CGSizeMake(size.width * screenScale, size.height * screenScale);
 		NSString *cacheKey = [NSString stringWithFormat:@"wallfile|%@|%.0fx%.0f|%d|%ld",

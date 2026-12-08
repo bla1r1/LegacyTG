@@ -203,6 +203,18 @@
 		[info addObject:[self valueRow:nameTitle detail:nameDetail
 				action:nil opens:NO destructive:NO disabled:NO]];
 	}
+	// A group is official's edit page; a channel keeps its own screen.
+	if (!channel){
+		if (![self editsIdentity] && info.count)
+			[sections addObject:TGSection(nil, nil, info)];
+		[sections addObjectsFromArray:[self groupEditSections]];
+		self.sections = sections;
+		[self updateEditButton];
+		[self reloadTableDebounced];
+		if (self.pageRefresh)
+			self.pageRefresh();
+		return;
+	}
 	if (supergroup){
 		if (![self editsIdentity])
 			[info addObject:[self valueRow:TGLocalized(@"Description")
@@ -463,6 +475,8 @@
 	self.sections = sections;
 	[self updateEditButton];
 	[self reloadTableDebounced];
+	if (self.pageRefresh)
+		self.pageRefresh();
 }
 
 @end

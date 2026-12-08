@@ -639,4 +639,18 @@ static inline NSArray *TGSettingsBackgroundsForDarkTheme(NSArray *backgrounds,
 	return kept;
 }
 
+/// The one grid cell with the check, by the rule the chat draws with: a chosen
+/// texture or photo first, then Telegram's default, then the theme picture.
+/// "isDefault" is not it: TDLib sets it on every stock background.
+static inline BOOL TGSettingsBackgroundIsCurrent(NSDictionary *background,
+		int64_t currentId, TGWallpaperType chosen) {
+	if ([background[@"themeWallpaper"] boolValue])
+		return chosen == TGWallpaperTypeNone && currentId == 0;
+	NSNumber *localType = background[@"localWallpaperType"];
+	if ([localType isKindOfClass:NSNumber.class])
+		return chosen == (TGWallpaperType)localType.integerValue;
+	return chosen == TGWallpaperTypeNone && currentId != 0
+			&& [background[@"id"] longLongValue] == currentId;
+}
+
 #endif // TGSETTINGSFORMATTING_H

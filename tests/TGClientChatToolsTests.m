@@ -14,6 +14,7 @@
 #import "TGProfileStore.h"
 #import "TGSearchStore.h"
 #import "TGSessionsStore.h"
+#import "TGChatThemeStore.h"
 
 @interface TGClientChatToolsTests : XCTestCase @end
 
@@ -655,6 +656,49 @@ static NSDictionary *ctPlain(NSDictionary *d) {
 
 	[c deleteChatBackground:77 restorePrevious:YES];
 	XCTAssertEqualObjects(ctLast(c, @"deleteChatBackground")[@"restore_previous"], @YES);
+}
+
+// The preview's Blurred and Motion reach Telegram: a picture takes both,
+// a pattern only Motion, a fill neither.
+- (void)testBackgroundEffects_ByType {
+	NSDictionary *picture = TGBackgroundTypeWithEffects(nil, YES, YES);
+	XCTAssertEqualObjects(picture[@"@type"], @"backgroundTypeWallpaper");
+	XCTAssertEqualObjects(picture[@"is_blurred"], @YES);
+	XCTAssertEqualObjects(picture[@"is_moving"], @YES);
+	NSDictionary *pattern = TGBackgroundTypeWithEffects(@{@"@type" : @"backgroundTypePattern", @"intensity" : @50}, YES, YES);
+	XCTAssertNil(pattern[@"is_blurred"]);
+	XCTAssertEqualObjects(pattern[@"is_moving"], @YES);
+	XCTAssertEqualObjects(pattern[@"intensity"], @50);
+	NSDictionary *fill = TGBackgroundTypeWithEffects(@{@"@type" : @"backgroundTypeFill"}, YES, YES);
+	XCTAssertNil(fill[@"is_moving"]);
+}
+
+// An installed background for both sides, with the preview's choices.
+- (void)testChatBackground_RemoteForBothWithDimming {
+	TGClient *c = CT();
+	__block BOOL done = NO;
+	[c setChatBackground:77 wallpaper:@{@"backgroundId" : @9001,
+			@"type" : @{@"@type" : @"backgroundTypeWallpaper"}, @"blurred" : @YES, @"dimming" : @140}
+			onlyForSelf:NO completion:^(BOOL ok, NSString *error){ done = ok; }];
+	NSDictionary *r = ctLast(c, @"setChatBackground");
+	XCTAssertEqualObjects(r[@"background"][@"@type"], @"inputBackgroundRemote");
+	XCTAssertEqualObjects(r[@"background"][@"background_id"], @9001);
+	XCTAssertEqualObjects(r[@"type"][@"is_blurred"], @YES);
+	XCTAssertEqualObjects(r[@"type"][@"is_moving"], @NO);
+	XCTAssertEqualObjects(r[@"dark_theme_dimming"], @100);
+	XCTAssertEqualObjects(r[@"only_for_self"], @NO);
+	ctAnswer(c, @{@"@type" : @"ok"});
+	XCTAssertTrue(done);
+}
+
+// TDLib keeps the dimming on chatBackground; reading it from the type left
+// every dark chat undimmed.
+- (void)testChatBackgroundDimming_ReadsTheRecordNotTheType {
+	NSDictionary *chatBackground = @{@"dark_theme_dimming" : @40,
+		@"background" : @{@"type" : @{@"@type" : @"backgroundTypeWallpaper", @"is_moving" : @YES}}};
+	XCTAssertEqual(TGChatBackgroundDimming(chatBackground, YES), 40);
+	XCTAssertEqual(TGChatBackgroundDimming(chatBackground, NO), 0);
+	XCTAssertTrue(TGChatBackgroundIsMoving(chatBackground));
 }
 
 - (void)testChatFlags_ReactionsSlowModeTranslatableProtectedSilent {

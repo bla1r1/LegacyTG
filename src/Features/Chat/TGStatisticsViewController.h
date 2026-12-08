@@ -10,4 +10,9 @@
 /// rows ("title" is the section, "graph" TDLib's StatisticalGraph).
 - (instancetype)initWithChatId:(int64_t)chatId rows:(NSArray *)rows;
 
+/// A channel or a group: picks the Boosts wording.
+@property (nonatomic, assign) BOOL channel;
+/// Shows the chat's boosts instead of its statistics.
+- (void)showBoostsTab;
+
 @end

@@ -164,6 +164,14 @@ FOUNDATION_EXPORT NSString *TGProfileFixedStatus(NSDictionary *user);
 /// A per-mille commission as official writes it: 100 -> "10", 125 -> "12.5".
 FOUNDATION_EXPORT NSString *TGProfilePermilleText(NSInteger permille);
 
+/// Official AffiliateProgramSetupScreen's commission stops, in permille. A
+/// running program can only raise it, so stops under `active` are left out.
+FOUNDATION_EXPORT NSArray *TGAffiliateCommissionChoices(NSInteger active);
+/// Its duration stops in months, 0 for Lifetime. A running program can only
+/// lengthen: `active` 0 with `running` leaves Lifetime alone.
+FOUNDATION_EXPORT NSArray *TGAffiliateDurationChoices(NSInteger active, BOOL running);
+FOUNDATION_EXPORT NSString *TGAffiliateDurationText(NSInteger months);
+
 /// The profile photos as TGMediaViewer items, so a tap opens the picture
 /// full screen and a swipe goes through the rest: a photo message each, the
 /// small file as its placeholder and the big one as what it opens.

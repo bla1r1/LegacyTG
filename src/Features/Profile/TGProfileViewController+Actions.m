@@ -23,7 +23,8 @@
 #import "TGStoryComposerViewController.h"
 #import "TGURLSafety.h"
 #import "TGProfileLogic.h"
-#import "TGAffiliateProgramsViewController.h"
+#import "TGAffiliateSetupViewController.h"
+#import "TGBackgroundsViewController.h"
 #import "TGGroupLogic.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
@@ -257,9 +258,10 @@
 	// Notes, the photo only this account sees and what can be suggested to a
 	// person are in Edit, where official has them.
 	if (self.userId && self.userId != [[TGProfileStore shared].me[@"id"] longLongValue]){
-		if (self.hasPerChatBackground && self.chatId)
-			[items addObject:@{@"title" : @"Reset Wallpaper", @"icon" : @"brush",
-							   @"destructive" : @YES}];
+		// Official's UserInfo.ChangeWallpaper: a person, not a bot; removing it
+		// is a row on the Choose Wallpaper page.
+		if (!self.isBot && self.chatId)
+			[items addObject:@{@"title" : @"Change Wallpaper", @"icon" : @"brush"}];
 		if (self.canSendGift)
 			[items addObject:@{@"title" : @"Send a Gift", @"icon" : @"gift"}];
 		[items addObject:@{@"title" : @"Share", @"icon" : @"share"}];
@@ -276,7 +278,7 @@
 				[items addObject:@{@"title" : @"Telegram Ads",
 								   @"icon" : @"megaphone"}];
 			if (self.isChannel)
-				[items addObject:@{@"title" : @"Affiliate Program",
+				[items addObject:@{@"title" : @"Affiliate Programs",
 								   @"icon" : @"percent"}];
 		}
 		if (!self.isChannel) {
@@ -419,10 +421,13 @@
 		return;
 	}
 
-	if ([title isEqualToString:@"Reset Wallpaper"]){
-		[[TGMessageStore shared] deleteChatBackground:self.chatId restorePrevious:YES];
-		self.hasPerChatBackground = NO;
-		[TGSnackbar showInView:self.view text:TGLocalized(@"Wallpaper reset.") seconds:2 onCommit:nil];
+	if ([title isEqualToString:@"Change Wallpaper"]){
+		TGBackgroundsViewController *choose = [[TGBackgroundsViewController alloc] init];
+		choose.chatId = self.chatId;
+		choose.peerName = [[self.name componentsSeparatedByString:@" "] firstObject];
+		choose.chatHasWallpaper = self.hasPerChatBackground;
+		choose.hidesBottomBarWhenPushed = YES;
+		[TGPresent openController:choose from:self];
 		return;
 	}
 
@@ -513,16 +518,12 @@
 		[TGPresent openController:ads from:self];
 		return;
 	}
-	if ([title isEqualToString:@"Affiliate Program"]){
-		TGAffiliateProgramsViewController *affiliate =
-				[[TGAffiliateProgramsViewController alloc] init];
-		if (self.userId){
-			affiliate.kind = @"bot";
-			affiliate.botUserId = self.userId;
-		} else {
-			affiliate.kind = @"channel";
-			affiliate.chatId = self.chatId;
-		}
+	// A channel joins programs as an affiliate; the bot row a visitor taps
+	// shows the programs this account can join, the bot's among them.
+	if ([title isEqualToString:@"Affiliate Programs"] || [title isEqualToString:@"Affiliate Program"]){
+		TGAffiliateJoinViewController *affiliate = [[TGAffiliateJoinViewController alloc] init];
+		affiliate.kind = self.userId ? @"user" : @"channel";
+		affiliate.chatId = self.userId ? 0 : self.chatId;
 		affiliate.hidesBottomBarWhenPushed = YES;
 		[TGPresent openController:affiliate from:self];
 		return;
