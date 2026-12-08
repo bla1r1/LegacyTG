@@ -135,6 +135,9 @@ FOUNDATION_EXPORT CGFloat TGMessageStampWidth(NSDictionary *m);
 /// own gap clear of the words themselves, not of the label's slack
 /// (ChatMessageDateAndStatusNode puts the date 3 pt after the icon).
 FOUNDATION_EXPORT CGFloat TGStampEyeX(CGFloat textRight, NSString *stampText);
+/// Where the vector forward icon sits between view count and forward count,
+/// or CGRectZero when the message has no forward count.
+FOUNDATION_EXPORT CGRect TGStampForwardFrame(NSDictionary *m, CGRect textFrame, NSString *stampText);
 
 /// Room the boost badge takes at the end of a group sender's name line:
 /// the bolt alone for one boost, the bolt and the count for more, nothing

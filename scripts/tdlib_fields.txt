@@ -282,10 +282,8 @@ skip  -         botInfo.edit_description_link  Edit starts BotFather with the sa
 skip  -         botInfo.edit_description_media_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
 skip  -         botInfo.edit_settings_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
 skip  -         botVerificationParameters.organization_name  official never shows it to the verifier itself
-skip  -         paymentFormTypeRegular.additional_payment_options  card invoices are refused (TGStarsCheckout); only Stars forms are paid
 skip  -         paymentFormTypeRegular.can_save_credentials  card invoices are refused (TGStarsCheckout); only Stars forms are paid
 skip  -         paymentFormTypeRegular.need_password  card invoices are refused (TGStarsCheckout); only Stars forms are paid
-skip  -         paymentFormTypeRegular.payment_provider  card invoices are refused (TGStarsCheckout); only Stars forms are paid
 skip  -         paymentFormTypeRegular.saved_credentials  card invoices are refused (TGStarsCheckout); only Stars forms are paid
 skip  -         paymentFormTypeRegular.saved_order_info  card invoices are refused (TGStarsCheckout); only Stars forms are paid
 skip  -         paymentProviderSmartGlocal.public_token  card invoices are refused (TGStarsCheckout); only Stars forms are paid

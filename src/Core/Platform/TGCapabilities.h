@@ -62,6 +62,23 @@
 /// get the chat list's own swipe.
 + (BOOL)canSwipeRowActions;
 
+/// iOS 6-8 lack TLS 1.2 AES-GCM and ISRG Root X1, so in-app web views route
+/// HTTP/HTTPS through our bundled OpenSSL 1.1.1w NSURLProtocol. iOS 9+ uses
+/// the system TLS stack directly.
++ (BOOL)usesCustomWebTLS;
+
+/// Rewrites modern CSS (@layer, var(), flex/grid) and ES6+ JS for legacy WebKit.
+/// Defaults to YES on iOS 6-8, optional on iOS 9+.
++ (BOOL)webCompatEnabled;
++ (void)setWebCompatEnabled:(BOOL)enabled;
+
+/// YES when our scoped NSURLProtocol should handle in-app web view requests
+/// (always on iOS 6-8 for TLS; on iOS 9+ only when Modern JS & CSS is enabled).
++ (BOOL)usesWebProtocol;
+
+/// YES on iOS 6-9 where WebKit lacks native WOFF2 font decoding.
++ (BOOL)needsWoff2Transcode;
+
 /// Emoji the system font can draw. Each iOS knows a later Unicode, and one
 /// it does not know renders as nothing at all, so lists are filtered by it.
 + (BOOL)canDrawEmoji:(NSString *)emoji;

@@ -187,6 +187,9 @@ def generate_ninja(dev=False):
         "-Ithird_party/opusenc",
         "-Ithird_party/opusfile",
         "-Ithird_party/qrcodegen",
+        "-Ithird_party/brotli/c/include",
+        "-Ithird_party/woff2/include",
+        "-Ithird_party/woff2/src",
         "-Itdlib/td",
         "-Itdlib/include",
         "-Ibuild/deps/armv7/tdlib/include",
@@ -237,7 +240,7 @@ def generate_ninja(dev=False):
             f"{' '.join(includes)} {extra_inc} {' '.join(defines)} -fPIC "
             f"-MMD -MP {common_warn}"
         )
-        cxxflags = f"{cflags} {cxx_stdlib} -std=c++11 -fno-use-cxa-atexit -fno-threadsafe-statics -Wno-error"
+        cxxflags = f"{cflags} {cxx_stdlib} -std=c++17 -fno-use-cxa-atexit -fno-threadsafe-statics -Wno-error"
         voip_cxxflags = f"{cflags} {cxx_stdlib} -std=c++14 -fno-use-cxa-atexit -fno-threadsafe-statics -Wno-error {voip_flags}"
 
         lines += [
@@ -407,11 +410,13 @@ def generate_ninja(dev=False):
         test_cflags = " ".join([
             f"-arch {host_arch}",
             f"-isysroot {mac_sdk}" if mac_sdk else "",
+            f"-I{openssl}/include",
             "-Itests/shim", "-Ivendor/include", "-Isrc/Compat",
             *src_dirs,
             "-Ithird_party", "-Ithird_party/qrcodegen", "-Ithird_party/nanosvg",
+            "-Ithird_party/brotli/c/include", "-Ithird_party/woff2/include", "-Ithird_party/woff2/src",
             "-Ithird_party/tlottie/include", "-Ivendor/libs", "-Ithird_party/libtgvoip",
-            "-Itests", f"-I{openssl}/include", "-Ithird_party/libvpx/include",
+            "-Itests", "-Ithird_party/libvpx/include",
             "-fobjc-arc", "-fmodules",
             "-Wno-objc-protocol-method-implementation", "-Wno-incomplete-implementation",
             "-Wno-objc-property-implementation", "-Wno-deprecated-declarations",
@@ -435,6 +440,15 @@ def generate_ninja(dev=False):
             "  depfile = $out.d",
             "  deps = gcc",
             "  description = TEST CC $in",
+            "rule test_cxx",
+            f"  command = {tc['cxx']} -std=c++17 -fno-exceptions -fno-rtti -arch {host_arch} "
+            + (f"-isysroot {mac_sdk} " if mac_sdk else "")
+            + " ".join(src_dirs)
+            + " -Ithird_party -Ithird_party/brotli/c/include -Ithird_party/woff2/include -Ithird_party/woff2/src"
+            + " -O0 -g -DDEBUG=1 -DTG_DEV=1 -MMD -MP -MF $out.d -c $in -o $out",
+            "  depfile = $out.d",
+            "  deps = gcc",
+            "  description = TEST CXX $in",
             "rule test_link",
             "  command = $test_clang $test_cflags $in $test_ldflags -o $out",
             "  description = TEST LINK $out",
@@ -459,7 +473,8 @@ def generate_ninja(dev=False):
             out = f"{test_obj_dir}/{os.path.splitext(src)[0]}.o"
             if out not in emitted_test_objs:
                 order_only = f" | {api_key_h}" if (has_tg_config and src == "src/Core/Client/TGClient.m") else ""
-                lines.append(f"build {out}: test_cc {src}{order_only}")
+                rule = "test_cxx" if src.endswith((".cc", ".cpp")) else "test_cc"
+                lines.append(f"build {out}: {rule} {src}{order_only}")
                 emitted_test_objs[out] = True
             return out
 
@@ -524,6 +539,7 @@ def copy_bundle_resources(app_dir, dev=False):
     copy_glob("sounds", ".mp3")
     copy_glob("sounds", ".wav")
     copy_glob("strings", ".plist")
+    copy_glob("certs", ".pem")
     copy_glob("", ".tgios-theme")
 
     img_dir = os.path.join(res_dir, "images")

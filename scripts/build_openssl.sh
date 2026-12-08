@@ -41,6 +41,11 @@ perl -pi -e 's/\bOPENSSL_armcap_P\b/LOPENSSL_armcap_P/g' crypto/*.S crypto/*/*.S
 perl -pi -e 's/defined\(__thumb2__\) && !defined\(__APPLE__\)/defined(__thumb2__)/g' crypto/*.S crypto/*/*.S
 # The same Apple-only branch spells movw as mov, which only ARM mode accepts.
 perl -pi -e 's/\bmov(\s+r\d+,\s*#:lower16:)/movw$1/' crypto/*.S crypto/*/*.S
+# ecp_nistz256-armv4.S miscomputes P-256 ECDSA verification when assembled as
+# Thumb-2 on Apple armv7 (TLS 1.3 CertificateVerify fails with bad signature on
+# letsencrypt.org / wikipedia.org). Drop ECP_NISTZ256_ASM so P-256 falls back
+# to EC_GFp_mont_method (which still uses armv4-mont.S) while keeping AES/SHA/GHASH.
+perl -pi -e 's/-DECP_NISTZ256_ASM\s*//g' Makefile
 make -j"$(sysctl -n hw.logicalcpu)" build_libs
 cp -f libcrypto.a libssl.a "${OUT}/"
 rm -rf "${OUT}/include"

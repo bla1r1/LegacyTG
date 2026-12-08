@@ -469,7 +469,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)showExternalLink:(NSString *)link browser:(NSString *)browser info:(NSDictionary *)info;
 - (void)openInstantViewForLink:(NSString *)link;
 - (void)openInstantViewForLink:(NSString *)link view:(NSDictionary *)view;
-- (void)showLinkChoices:(NSString *)link host:(NSString *)host
+- (void)showLinkChoices:(NSString *)link host:(NSString *)host browser:(NSString *)browser
 				message:(NSMutableString *)message write:(BOOL)write;
 - (void)resolveInternalLinkKind:(NSString *)kind value:(NSString *)value
 					   original:(NSString *)original

@@ -34,6 +34,8 @@
 #import "TGQRCode.h"
 #import "TGStyle.h"
 #import "TGRows.h"
+#import "TGBrowserViewController.h"
+#import "TGWebAppViewController.h"
 
 /// AppDelegate+URL's: the tab bar the routes act on, dev mode's when it is up.
 @interface AppDelegate (WalkTabs)
@@ -45,6 +47,32 @@
 - (BOOL)tg_handleWalkURL:(NSURL *)url {
 #if TG_DEV
 	NSString *host = url.host;
+	if ([host isEqualToString:@"browser"] || [host isEqualToString:@"webapp"]){
+		NSString *raw = url.path ?: @"";
+		if ([raw hasPrefix:@"/"])
+			raw = [raw substringFromIndex:1];
+		if (url.query.length)
+			raw = [NSString stringWithFormat:@"%@?%@", raw, url.query];
+		raw = [raw stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding] ?: raw;
+		if (raw.length && ![raw hasPrefix:@"http://"] && ![raw hasPrefix:@"https://"])
+			raw = [@"https://" stringByAppendingString:raw];
+		NSURL *target = [NSURL URLWithString:raw];
+		BOOL isWebApp = [host isEqualToString:@"webapp"];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			UIViewController *root = self.rootViewController ?: self.window.rootViewController;
+			if (!target || !root)
+				return;
+			if (isWebApp){
+				TGWebAppViewController *app = [[TGWebAppViewController alloc] initWithTitle:target.host ?: @"Mini App"
+				                                                                        URL:target.absoluteString];
+				[TGPresent presentModal:app kind:TGModalInfo from:root];
+			} else {
+				[TGBrowserViewController openURLInApp:target title:nil from:root];
+			}
+		});
+		return YES;
+	}
+
 	// itglegacy://reset - nothing open over the tabs: no menu, sheet or modal,
 	// so a walk step starts from the same place whatever the one before left.
 	if ([host isEqualToString:@"reset"]){

@@ -846,6 +846,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 		cell.time.textAlignment = NSTextAlignmentRight;
 		cell.time.frame = layout.timeFrame;
 		cell.viewsEye.hidden = YES;
+		cell.forwardsIcon.hidden = YES;
 		cell.ticks.hidden = !mine;
 		if (mine) {
 			cell.ticks.image = [self ticksForMessage:m white:NO];

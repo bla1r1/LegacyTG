@@ -635,6 +635,14 @@ static char kTGReactionChipsShownKey;
 			[cell.bubble bringSubviewToFront:cell.viewsEye];
 		}
 
+		CGRect fwdFrame = hideStamp ? CGRectZero : TGStampForwardFrame(m, layout.timeFrame, stampText);
+		cell.forwardsIcon.hidden = CGRectIsEmpty(fwdFrame);
+		if (!cell.forwardsIcon.hidden){
+			cell.forwardsIcon.image = [TGIcons glyphNamed:@"forward" colour:stampColour side:fwdFrame.size.width];
+			cell.forwardsIcon.frame = fwdFrame;
+			[cell.bubble bringSubviewToFront:cell.forwardsIcon];
+		}
+
 		cell.time.hidden = hideStamp;
 		cell.time.text = stampText;
 		cell.time.textColor = stampColour;
@@ -730,6 +738,11 @@ static char kTGReactionChipsShownKey;
 			UIImage *eye = [TGIcons glyphNamed:@"eye" colour:ink side:kStampEyeSide];
 			[eye drawInRect:CGRectOffset(eyeFrame, -plate.origin.x, -plate.origin.y)];
 		}
+		CGRect fwdFrame = TGStampForwardFrame(m, textFrame, stamp);
+		if (!CGRectIsEmpty(fwdFrame)) {
+			UIImage *fwd = [TGIcons glyphNamed:@"forward" colour:ink side:fwdFrame.size.width];
+			[fwd drawInRect:CGRectOffset(fwdFrame, -plate.origin.x, -plate.origin.y)];
+		}
 		if (stamp.length) {
 			CGRect localText = CGRectOffset(textFrame, -plate.origin.x, -plate.origin.y);
 			UIFont *font = TGFontMicro();
@@ -756,6 +769,7 @@ static char kTGReactionChipsShownKey;
 	[cell.bubble bringSubviewToFront:cell.stampPlate];
 	cell.time.hidden = YES;
 	cell.viewsEye.hidden = YES;
+	cell.forwardsIcon.hidden = YES;
 	cell.ticks.hidden = YES;
 }
 

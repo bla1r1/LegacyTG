@@ -7,6 +7,9 @@
 #import "TGTheme.h"
 #import "TGLocalization.h"
 #import "TGURLSafety.h"
+#import "TGCapabilities.h"
+#import "TGWebCompat.h"
+#import "TGWebTLSProtocol.h"
 
 static const NSTimeInterval kInjectInterval = 0.1;
 /// A page that says nothing is shown once this has passed.
@@ -21,7 +24,7 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	NSTimer *_inject;
 	UIView *_bottomBar;
 	UIButton *_mainButton, *_secondaryButton;
-	BOOL _backShown, _settingsShown, _asksBeforeClosing, _loaded, _closed, _fullscreen;
+	BOOL _backShown, _settingsShown, _asksBeforeClosing, _loaded, _closed, _fullscreen, _tlsSession;
 	/// Official's full screen keeps Close and More as pills over the page.
 	UIButton *_floatClose, *_floatMore;
 	CGSize _toldSize;
@@ -37,6 +40,11 @@ static const NSTimeInterval kRevealAfter = 10.0;
 
 - (void)viewDidLoad {
 	[super viewDidLoad];
+	if ([TGCapabilities usesWebProtocol]){
+		[TGWebTLSProtocol registerIfNeeded];
+		[TGWebTLSProtocol beginWebViewSession];
+		_tlsSession = YES;
+	}
 	_web = [[UIWebView alloc] initWithFrame:self.view.bounds];
 	_web.delegate = self;
 	_web.scalesPageToFit = NO;
@@ -63,6 +71,10 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	[_inject invalidate];
 	_web.delegate = nil;
 	[_web stopLoading];
+	if (_tlsSession){
+		_tlsSession = NO;
+		[TGWebTLSProtocol endWebViewSession];
+	}
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
@@ -88,6 +100,7 @@ static const NSTimeInterval kRevealAfter = 10.0;
 
 - (void)applyTheme {
 	[super applyTheme];
+	tg_web_compat_set_dark_mode([[TGTheme shared] isDark] ? 1 : 0);
 	_bottomBar.backgroundColor = [[TGTheme shared] listBackgroundColour];
 }
 
@@ -204,7 +217,7 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	_loaded = NO;
 	_web.alpha = TGAlphaTransparent;
 	[self setLoading:YES];
-	[_web loadRequest:[NSURLRequest requestWithURL:url]];
+	[_web loadRequest:[TGWebTLSProtocol markedRequestForURL:url]];
 	[_inject invalidate];
 	_inject = [NSTimer scheduledTimerWithTimeInterval:kInjectInterval target:self
 			selector:@selector(injectBridge) userInfo:nil repeats:YES];
@@ -240,7 +253,10 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	}
 	if ([self openTelegramLink:url])
 		return NO;
-	return [@[@"http", @"https", @"about", @"data", @"blob"] containsObject:scheme ?: @""];
+	BOOL allow = [@[@"http", @"https", @"about", @"data", @"blob"] containsObject:scheme ?: @""];
+	if (allow && _tlsSession && ([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]))
+		[TGWebTLSProtocol registerActiveDocumentURL:url];
+	return allow;
 }
 
 - (void)webViewDidStartLoad:(UIWebView *)webView {
@@ -255,6 +271,16 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	_inject = nil;
 	[self reveal];
 	[self sendViewport];
+#if TG_DEV
+	__weak TGWebAppViewController *wself = self;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		TGWebAppViewController *s = wself;
+		if (!s || !s->_web) return;
+		NSString *stat = [s->_web stringByEvaluatingJavaScriptFromString:@"window.__tgMod?window.__tgMod.stat():'no-mod'"];
+		NSString *errs = [s->_web stringByEvaluatingJavaScriptFromString:@"(window.__tgErrs||[]).join(' | ')"];
+		NSLog(@"TGWebApp JS [%@] %@ errs=%@", s->_url ?: @"", stat ?: @"", errs.length ? errs : @"none");
+	});
+#endif
 }
 
 - (void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error {

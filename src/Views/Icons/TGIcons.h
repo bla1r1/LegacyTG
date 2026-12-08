@@ -23,6 +23,8 @@ typedef NS_ENUM(NSInteger, TGFileDiscState) {
 + (UIImage *)settings;
 /// The optional Calls tab. One filled handset for both states, as Chats has.
 + (UIImage *)calls;
+/// The optional Browser tab (compass icon).
++ (UIImage *)browser;
 /// The same three as outlines, for the tabs that are not selected (iOS 7+).
 + (UIImage *)chatsOutline;
 + (UIImage *)contactsOutline;

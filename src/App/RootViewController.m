@@ -16,6 +16,7 @@
 #import "TGPlayerView.h"
 #import "TGChatViewController.h"
 #import "TGChatListStore.h"
+#import "TGBrowserViewController.h"
 #if TG_DEV
 #import "TGDevModeViewController.h"
 #endif
@@ -23,12 +24,15 @@
 
 static NSString *const TGShowsCallsTabKey = @"TGShowsCallsTab";
 static NSString *const TGCallsTabChangedNotification = @"TGCallsTabChangedNotification";
+static NSString *const TGShowsBrowserTabKey = @"TGShowsBrowserTab";
+static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNotification";
 
 @interface RootViewController () <UINavigationControllerDelegate, UITabBarControllerDelegate>
 @property (nonatomic, strong) TGPlayerMiniBar *playerMiniBar;
 @property (nonatomic, strong) UINavigationController *contactsNC;
 @property (nonatomic, strong) UINavigationController *callsNC;
 @property (nonatomic, strong) UINavigationController *chatsNC;
+@property (nonatomic, strong) UINavigationController *browserNC;
 @property (nonatomic, strong) UINavigationController *settingsNC;
 @end
 
@@ -41,6 +45,16 @@ static NSString *const TGCallsTabChangedNotification = @"TGCallsTabChangedNotifi
 + (void)setShowsCallsTab:(BOOL)shows {
 	[[NSUserDefaults standardUserDefaults] setBool:shows forKey:TGShowsCallsTabKey];
 	[[NSNotificationCenter defaultCenter] postNotificationName:TGCallsTabChangedNotification
+														object:nil];
+}
+
++ (BOOL)showsBrowserTab {
+	return [[NSUserDefaults standardUserDefaults] boolForKey:TGShowsBrowserTabKey];
+}
+
++ (void)setShowsBrowserTab:(BOOL)shows {
+	[[NSUserDefaults standardUserDefaults] setBool:shows forKey:TGShowsBrowserTabKey];
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGBrowserTabChangedNotification
 														object:nil];
 }
 
@@ -68,6 +82,7 @@ static NSString *const TGCallsTabChangedNotification = @"TGCallsTabChangedNotifi
 /// and on again does not drop the list it had loaded.
 - (void)applyTabs {
 	BOOL calls = [RootViewController showsCallsTab];
+	BOOL browser = [RootViewController showsBrowserTab];
 	if (calls && !self.callsNC){
 		TGSettingsViewController *list = [[TGSettingsViewController alloc] init];
 		list.page = TGSettingsPageRecentCalls;
@@ -75,11 +90,22 @@ static NSString *const TGCallsTabChangedNotification = @"TGCallsTabChangedNotifi
 		self.callsNC.delegate = self;
 		self.callsNC.tabBarItem = [[UITabBarItem alloc] initWithTitle:TGLocalized(@"Calls")
 																 image:[TGIcons calls] tag:3];
+		[[TGTheme shared] styleNavigationBar:self.callsNC.navigationBar];
+	}
+	if (browser && !self.browserNC){
+		TGBrowserViewController *vc = [[TGBrowserViewController alloc] initForTab];
+		self.browserNC = [[TGNavController alloc] initWithRootViewController:vc];
+		self.browserNC.delegate = self;
+		self.browserNC.tabBarItem = [[UITabBarItem alloc] initWithTitle:TGLocalized(@"Web Browser")
+		                                                          image:[TGIcons browser] tag:4];
+		[[TGTheme shared] styleNavigationBar:self.browserNC.navigationBar];
 	}
 	UIViewController *selected = self.selectedViewController ?: self.chatsNC;
-	NSArray *tabs = calls
-			? @[self.contactsNC, self.callsNC, self.chatsNC, self.settingsNC]
-			: @[self.contactsNC, self.chatsNC, self.settingsNC];
+	NSMutableArray *tabs = [NSMutableArray arrayWithObject:self.contactsNC];
+	if (calls)   [tabs addObject:self.callsNC];
+	[tabs addObject:self.chatsNC];
+	if (browser) [tabs addObject:self.browserNC];
+	[tabs addObject:self.settingsNC];
 	[self setViewControllers:tabs animated:NO];
 	// styleTabBar paints the items the bar has now; one added later keeps the
 	// system's grey glyph unless the bar is painted again.
@@ -178,6 +204,13 @@ static NSString *const TGCallsTabChangedNotification = @"TGCallsTabChangedNotifi
 		[weakSelf applyTabs];
 	}];
 
+	[[NSNotificationCenter defaultCenter] addObserverForName:TGBrowserTabChangedNotification
+													  object:nil
+													   queue:[NSOperationQueue mainQueue]
+												  usingBlock:^(NSNotification *note) {
+		[weakSelf applyTabs];
+	}];
+
 	[[NSNotificationCenter defaultCenter] addObserverForName:TGThemeChangedNotification
 													  object:nil
 													   queue:[NSOperationQueue mainQueue]
@@ -187,6 +220,8 @@ static NSString *const TGCallsTabChangedNotification = @"TGCallsTabChangedNotifi
 		[[TGTheme shared] styleNavigationBar:weakSelf.contactsNC.navigationBar];
 		[[TGTheme shared] styleNavigationBar:weakSelf.callsNC.navigationBar];
 		[[TGTheme shared] styleNavigationBar:weakSelf.chatsNC.navigationBar];
+		if (weakSelf.browserNC)
+			[[TGTheme shared] styleNavigationBar:weakSelf.browserNC.navigationBar];
 		[[TGTheme shared] styleNavigationBar:weakSelf.settingsNC.navigationBar];
 		if ([weakSelf respondsToSelector:@selector(setNeedsStatusBarAppearanceUpdate)]) {
 			[weakSelf setNeedsStatusBarAppearanceUpdate];

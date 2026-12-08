@@ -177,12 +177,31 @@ NSDictionary *TGNamedInvoice(NSString *slug) {
 		}
 		NSDictionary *type = [result[@"type"] isKindOfClass:NSDictionary.class] ? result[@"type"] : @{};
 		BOOL stars = [type[@"@type"] isEqualToString:@"paymentFormTypeStars"];
+		NSString *providerUrl = @"";
+		if ([type[@"@type"] isEqualToString:@"paymentFormTypeRegular"]){
+			NSDictionary *provider = [type[@"payment_provider"] isKindOfClass:NSDictionary.class]
+					? type[@"payment_provider"] : nil;
+			if ([provider[@"@type"] isEqualToString:@"paymentProviderOther"])
+				providerUrl = TGPaymentString(provider, @"url");
+			if (!providerUrl.length){
+				NSArray *opts = [type[@"additional_payment_options"] isKindOfClass:NSArray.class]
+						? type[@"additional_payment_options"] : nil;
+				for (NSDictionary *opt in opts){
+					NSString *u = TGPaymentString(opt, @"url");
+					if (u.length){
+						providerUrl = u;
+						break;
+					}
+				}
+			}
+		}
 		NSDictionary *product = [result[@"product_info"] isKindOfClass:NSDictionary.class] ? result[@"product_info"] : @{};
 		if (completion) completion(@{
 			@"formId"          : result[@"id"] ?: @0,
 			@"starCount"       : stars ? (type[@"star_count"] ?: @0) : @0,
 			@"sellerBotUserId" : result[@"seller_bot_user_id"] ?: @0,
 			@"title"           : TGPaymentString(product, @"title"),
+			@"providerUrl"     : providerUrl,
 		}, nil);
 	}];
 }

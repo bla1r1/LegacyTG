@@ -30,7 +30,18 @@
       "third_party/libtgvoip/os/darwin/DarwinSpecific.mm"
     ],
     "LIBTG_SRC_C": [],
-    "LIBTG_SRC_CXX": [],
+    "LIBTG_SRC_CXX": [
+      "third_party/woff2/src/table_tags.cc",
+      "third_party/woff2/src/variable_length.cc",
+      "third_party/woff2/src/woff2_common.cc",
+      "third_party/woff2/src/woff2_dec.cc",
+      "third_party/woff2/src/woff2_out.cc",
+      "src/Core/Network/WebCompat/TGWebJSLexer.cpp",
+      "src/Core/Network/WebCompat/TGWebJSParser.cpp",
+      "src/Core/Network/WebCompat/TGWebJSEmit.cpp",
+      "src/Core/Network/WebCompat/TGWebJSAsync.cpp",
+      "src/Core/Network/WebCompat/TGWebCompatJS.cpp"
+    ],
     "VENDOR_SRC_M": [
       "third_party/opusenc/opusenc.m"
     ],
@@ -47,7 +58,17 @@
       "third_party/opusenc/opus_header.c",
       "third_party/opusenc/picture.c",
       "third_party/opusenc/diag_range.c",
-      "third_party/qrcodegen/qrcodegen.c"
+      "third_party/qrcodegen/qrcodegen.c",
+      "third_party/brotli/c/common/constants.c",
+      "third_party/brotli/c/common/context.c",
+      "third_party/brotli/c/common/dictionary.c",
+      "third_party/brotli/c/common/platform.c",
+      "third_party/brotli/c/common/shared_dictionary.c",
+      "third_party/brotli/c/common/transform.c",
+      "third_party/brotli/c/dec/bit_reader.c",
+      "third_party/brotli/c/dec/decode.c",
+      "third_party/brotli/c/dec/huffman.c",
+      "third_party/brotli/c/dec/state.c"
     ],
     "APP_SRC_M": [
       "src/App/AppDelegate.m",
@@ -158,6 +179,8 @@
       "src/Core/Client/TGClient+Diagnostics.m",
       "src/Core/Support/TGDatabaseKey.m",
       "src/Core/Support/TGURLSafety.m",
+      "src/Core/Network/TGWebTLSClient.m",
+      "src/Core/Network/TGWebTLSProtocol.m",
       "src/Core/Client/TGClient+Profile.m",
       "src/Core/Client/TGClient+ProfileAudio.m",
       "src/Core/Client/TGClient+EmojiStatus.m",
@@ -341,6 +364,7 @@
       "src/UI/Controls/TGBadge.m",
       "src/UI/Controls/TGFileRow.m",
       "src/UI/Controllers/TGWebAppViewController.m",
+      "src/UI/Controllers/TGBrowserViewController.m",
       "src/UI/Controllers/TGWallpaperPreviewController.m",
       "src/Features/BotsPayments/TGWebAppDevice.m",
       "src/Features/BotsPayments/TGWebAppLauncher.m",
@@ -692,10 +716,16 @@
       "src/Features/Chat/Views/TGMessageLayout.mm",
       "src/Features/Chat/Views/TGTextRender.mm",
       "src/Media/TGLottieRender.mm",
-      "src/Features/Media/TGLottieView.mm"
+      "src/Features/Media/TGLottieView.mm",
+      "src/Core/Network/WebCompat/TGWebCompatFont.mm"
     ],
     "APP_SRC_C": [
       "src/Core/Support/TGUpdateType.c",
+      "src/Core/Network/TGHTTPParser.c",
+      "src/Core/Network/WebCompat/TGWebCompatCSSParser.c",
+      "src/Core/Network/WebCompat/TGWebCompatCSSSelectors.c",
+      "src/Core/Network/WebCompat/TGWebCompatCSSValues.c",
+      "src/Core/Network/WebCompat/TGWebCompatHTML.c",
       "src/Core/Model/TGMimeTable.c",
       "src/Media/TGSoftVideoClock.c",
       "src/Views/Icons/TGSVGPath.c",
@@ -713,7 +743,8 @@
       "src/CallEngine/Media/TGCallH264Config.c",
       "src/CallEngine/Media/TGCallPlayout.c",
       "src/CallEngine/Media/TGCallVP8Rtp.c",
-      "src/CallEngine/Media/TGCallVP8Codec.c"
+      "src/CallEngine/Media/TGCallVP8Codec.c",
+      "src/Core/Network/WebCompat/TGWebCompatPolyfill.c"
     ],
     "DEV_SRC_M": [
       "src/Features/Stories/TGStoriesMenuViewController.m",
@@ -805,6 +836,11 @@
       "src/Features/Dev/TGiPadSimulator.m",
       "src/Features/Dev/TGDevScreenRoute.m",
       "src/Core/Support/TGUpdateType.c",
+      "src/Core/Network/TGHTTPParser.c",
+      "src/Core/Network/WebCompat/TGWebCompatCSSParser.c",
+      "src/Core/Network/WebCompat/TGWebCompatCSSSelectors.c",
+      "src/Core/Network/WebCompat/TGWebCompatCSSValues.c",
+      "src/Core/Network/WebCompat/TGWebCompatHTML.c",
       "src/Core/Model/TGMimeTable.c",
       "src/Core/Support/TGQRCode.m",
       "third_party/qrcodegen/qrcodegen.c",
@@ -1006,6 +1042,8 @@
       "src/Core/Client/TGClient+Diagnostics.m",
       "src/Core/Support/TGDatabaseKey.m",
       "src/Core/Support/TGURLSafety.m",
+      "src/Core/Network/TGWebTLSClient.m",
+      "src/Core/Network/TGWebTLSProtocol.m",
       "src/Core/Client/TGClient+Profile.m",
       "src/Core/Client/TGClient+ProfileAudio.m",
       "src/Core/Client/TGClient+EmojiStatus.m",
@@ -1092,7 +1130,29 @@
     "CLIENT_HELPER_SRCS": [
       "tests/TGAudioSessionShim.m",
       "tests/shim/UIKit/UIKitShim.m",
-      "tests/TGClientTestSupport.m"
+      "tests/TGClientTestSupport.m",
+      "third_party/brotli/c/common/constants.c",
+      "third_party/brotli/c/common/context.c",
+      "third_party/brotli/c/common/dictionary.c",
+      "third_party/brotli/c/common/platform.c",
+      "third_party/brotli/c/common/shared_dictionary.c",
+      "third_party/brotli/c/common/transform.c",
+      "third_party/brotli/c/dec/bit_reader.c",
+      "third_party/brotli/c/dec/decode.c",
+      "third_party/brotli/c/dec/huffman.c",
+      "third_party/brotli/c/dec/state.c",
+      "third_party/woff2/src/table_tags.cc",
+      "third_party/woff2/src/variable_length.cc",
+      "third_party/woff2/src/woff2_common.cc",
+      "third_party/woff2/src/woff2_dec.cc",
+      "third_party/woff2/src/woff2_out.cc",
+      "src/Core/Network/WebCompat/TGWebCompatFont.mm",
+      "src/Core/Network/WebCompat/TGWebCompatPolyfill.c",
+      "src/Core/Network/WebCompat/TGWebJSLexer.cpp",
+      "src/Core/Network/WebCompat/TGWebJSParser.cpp",
+      "src/Core/Network/WebCompat/TGWebJSEmit.cpp",
+      "src/Core/Network/WebCompat/TGWebJSAsync.cpp",
+      "src/Core/Network/WebCompat/TGWebCompatJS.cpp"
     ],
     "TEST_SRCS": [
       "tests/TGCallCryptoTests.m",
@@ -1241,7 +1301,8 @@
       "tests/TGChatToolsStickerRowsTests.m",
       "tests/TGBotsChatMediaRowsTests.m",
       "tests/TGMessageCellFactoryTests.m",
-      "tests/TGThemeIOS6Tests.m"
+      "tests/TGThemeIOS6Tests.m",
+      "tests/TGWebTLSTests.m"
     ],
     "LIBTGVOIP_SRCS": [
       "third_party/libtgvoip/BlockingQueue.cpp",

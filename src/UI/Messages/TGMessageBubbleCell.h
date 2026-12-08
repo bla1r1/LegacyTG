@@ -44,6 +44,7 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 @property (nonatomic, strong) UILabel *time;
 /// Eye glyph beside a channel post's view count.
 @property (nonatomic, strong) UIImageView *viewsEye;
+@property (nonatomic, strong) UIImageView *forwardsIcon;
 @property (nonatomic, strong) TGLottieView *lottie;
 /// Overlay animation views for animated custom emoji in message body text.
 @property (nonatomic, strong) NSMutableArray *customEmojiViews;

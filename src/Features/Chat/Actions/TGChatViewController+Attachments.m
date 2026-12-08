@@ -1,4 +1,5 @@
 #import "TGChatViewControllerInternal.h"
+#import "TGBrowserViewController.h"
 #import "TGDevice.h"
 #import "TGForwardPicker.h"
 #import "TGPopupMenu.h"
@@ -857,10 +858,10 @@
 	[self openPlainLink:u];
 }
 
-/// Anything that is not a Telegram link: Safari, which is the whole of what
-/// this app does with the web.
+/// Anything that is not a Telegram link: opens in the in-app browser or Safari
+/// according to Settings > Data and Storage > Web Browser.
 - (void)openPlainLink:(NSURL *)url {
-	TGOpenSafeExternalURL(url);
+	[TGBrowserViewController openURL:url from:self];
 }
 
 /// An external link gets one sheet before it leaves the app. Telegram is
@@ -901,15 +902,16 @@
 				[me openInstantViewForLink:link view:view];
 				return;
 			}
-			[me showLinkChoices:link host:host message:message write:write];
+			[me showLinkChoices:link host:host browser:browser message:message write:write];
 		}];
 		return;
 	}
-	[self showLinkChoices:link host:host message:message write:write];
+	[self showLinkChoices:link host:host browser:browser message:message write:write];
 }
 
 - (void)showLinkChoices:(NSString *)link
 				   host:(NSString *)host
+				browser:(NSString *)browser
 				message:(NSMutableString *)message
 				  write:(BOOL)write {
 	__weak typeof(self) weakSelf = self;
@@ -927,7 +929,13 @@
 								 allowWriteAccess:write
 									  completion:^(NSString *resolved){
 				NSString *target = resolved.length ? resolved : link;
-				[me openPlainLink:[NSURL URLWithString:target]];
+				NSURL *targetURL = [NSURL URLWithString:target];
+				if ([browser isEqualToString:@"inApp"])
+					[TGBrowserViewController openURLInApp:targetURL title:host from:me];
+				else if ([browser isEqualToString:@"external"])
+					TGOpenSafeExternalURL(targetURL);
+				else
+					[me openPlainLink:targetURL];
 			}];
 		} else if (index == 1){
 			[me openInstantViewForLink:link];

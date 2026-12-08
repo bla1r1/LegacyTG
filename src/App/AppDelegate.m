@@ -40,6 +40,7 @@
 #import "TGiPadSimulator.h"
 #import "TGiPadSplitViewController.h"
 #import "TGUpdateStore.h"
+#import "TGWebTLSClient.h"
 #import "TGUpdateInfoViewController.h"
 #import "TGAccountStore.h"
 #import "TGAccountSession.h"
@@ -547,6 +548,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	[[TGChatListStore shared] clearMemoryCaches];
 	[[TGCustomEmojiStore shared] clearMemoryCaches];
 	[[TGMediaStore shared] clearMemoryCaches];
+	[TGWebTLSClient clearConnectionPool];
 	[TGIcons flush];
 
 	UIWindow *window = [UIApplication sharedApplication].keyWindow;

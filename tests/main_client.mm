@@ -141,6 +141,7 @@
 #import "TGBotsChatMediaRowsTests.m"
 #import "TGMessageCellFactoryTests.m"
 #import "TGThemeIOS6Tests.m"
+#import "TGWebTLSTests.m"
 
 int main(int argc, char *argv[]) {
 	@autoreleasepool {

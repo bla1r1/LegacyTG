@@ -213,7 +213,10 @@
 - (void)testStamp_ForwardCountShownWithViewCount {
 	NSDictionary *m = @{@"date": @1700000000, @"viewCount": @1200, @"forwardCount": @45};
 	NSString *stamp = TGMessageStampText(m);
-	XCTAssertTrue([stamp rangeOfString:@"\u219745"].location != NSNotFound);
+	XCTAssertTrue([stamp rangeOfString:@"45"].location != NSNotFound);
+	XCTAssertTrue([stamp rangeOfString:@"\u2197"].location == NSNotFound);
+	CGRect fwd = TGStampForwardFrame(m, CGRectMake(0, 0, 200, 14), stamp);
+	XCTAssertFalse(CGRectIsEmpty(fwd));
 }
 
 - (void)testStamp_DeleteAtPrependsTimerCountdown {

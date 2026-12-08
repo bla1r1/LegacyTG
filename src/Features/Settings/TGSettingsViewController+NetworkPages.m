@@ -22,6 +22,9 @@
 #import "TGSettingsStore.h"
 #import "TGPresent.h"
 #import "TGProxySetupViewController.h"
+#import "TGBrowserViewController.h"
+#import "RootViewController.h"
+#import "TGCapabilities.h"
 
 
 static char TGAutoDownloadBaselineKey;
@@ -230,6 +233,70 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 
 @end
 
+/// Settings > Data and Storage > Web Browser (official WebBrowserSettingsController).
+@interface TGWebBrowserSettingsViewController : TGRowsViewController
+@end
+
+@implementation TGWebBrowserSettingsViewController
+
+- (instancetype)init {
+	return [super initWithStyle:UITableViewStyleGrouped];
+}
+
+- (void)viewDidLoad {
+	[super viewDidLoad];
+	self.pageKind = TGPageKindSettings;
+	self.title = TGLocalized(@"Web Browser");
+	[self rebuildSections];
+}
+
+- (void)rebuildSections {
+	BOOL inApp = [TGBrowserViewController useInAppBrowser];
+	__weak typeof(self) weakSelf = self;
+	self.sections = @[
+		TGSection(TGLocalized(@"OPEN LINKS IN"), nil, @[
+			TGCheckRow(TGLocalized(@"Telegram"), nil, inApp, ^{
+				[TGBrowserViewController setUseInAppBrowser:YES];
+				[weakSelf rebuildSections];
+			}),
+			TGCheckRow(TGLocalized(@"Safari"), nil, !inApp, ^{
+				[TGBrowserViewController setUseInAppBrowser:NO];
+				[weakSelf rebuildSections];
+			}),
+		]),
+		TGSection(nil, nil, @[
+			TGSwitchRow(TGLocalized(@"Show Browser Tab"), [RootViewController showsBrowserTab], ^(BOOL on){
+				[RootViewController setShowsBrowserTab:on];
+				[weakSelf rebuildSections];
+			}),
+			TGSwitchRow(TGLocalized(@"Modern JS & CSS"), [TGCapabilities webCompatEnabled], ^(BOOL on){
+				[TGCapabilities setWebCompatEnabled:on];
+				[weakSelf rebuildSections];
+			}),
+		]),
+		TGSection(nil,
+		          TGLocalized(@"Delete all cookies in the Telegram in-app browser. This action will sign you out of most websites."),
+		          @[
+			TGActionRow(TGLocalized(@"Clear Cookies"), ^{
+				[TGAlertSheet showConfirm:TGLocalized(@"Are you sure you want to clear cookies?")
+				                    title:TGLocalized(@"Clear Cookies")
+				                   action:TGLocalized(@"Clear")
+				              destructive:YES
+				                   inView:weakSelf.view
+				                onConfirm:^{
+					[TGBrowserViewController clearBrowserCookies];
+					[TGAlertSheet showMessage:TGLocalized(@"Cookies cleared.")
+					                    title:nil
+					                   inView:weakSelf.view];
+				}];
+			}),
+		]),
+	];
+	[self reloadRows];
+}
+
+@end
+
 @implementation TGSettingsViewController (NetworkPages)
 
 - (NSArray *)dataSections {
@@ -374,6 +441,17 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 		TGSection(@"Save to Photos",
 			@"Automatically save all new media from private chats to your Photos app.",
 			autosaveRows),
+
+		TGSection(nil, nil, @[
+			TGOpenRow(TGLocalized(@"Web Browser"),
+			          [TGBrowserViewController useInAppBrowser]
+			              ? TGLocalized(@"Telegram") : TGLocalized(@"Safari"), ^{
+				TGWebBrowserSettingsViewController *browserSettings =
+						[[TGWebBrowserSettingsViewController alloc] init];
+				browserSettings.hidesBottomBarWhenPushed = YES;
+				[weakSelf.navigationController pushViewController:browserSettings animated:YES];
+			}),
+		]),
 
 		// Official's connectionProxy is a plain disclosure row: no icon in
 		// this section.

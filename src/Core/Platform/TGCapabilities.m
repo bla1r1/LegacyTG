@@ -228,6 +228,31 @@ static void TGSetWanted(NSString *key, BOOL wanted) {
 	return NSClassFromString(@"UITableViewRowAction") != nil;
 }
 
++ (BOOL)usesCustomWebTLS {
+	return [self systemVersion] < 9.0;
+}
+
++ (BOOL)webCompatEnabled {
+	NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+	if ([ud objectForKey:@"TGWebCompatEnabled"] == nil)
+		return [self systemVersion] < 9.0;
+	return [ud boolForKey:@"TGWebCompatEnabled"];
+}
+
++ (void)setWebCompatEnabled:(BOOL)enabled {
+	NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+	[ud setBool:enabled forKey:@"TGWebCompatEnabled"];
+	[ud synchronize];
+}
+
++ (BOOL)usesWebProtocol {
+	return [self usesCustomWebTLS] || [self webCompatEnabled];
+}
+
++ (BOOL)needsWoff2Transcode {
+	return [self systemVersion] < 10.0;
+}
+
 /// iOS 7's typesetter segfaults outright when it meets a character the emoji
 /// font has no glyph for - 🏳️ (U+1F3F3) is one - so ask the font directly
 /// before handing anything to CTLine. Selectors and joiners carry no glyph of
@@ -327,7 +352,12 @@ static BOOL TGEmojiFontHasGlyphs(CTFontRef font, NSString *s) {
 		@[@"Multiple accounts",       @([self canHoldMultipleAccounts]), @"every device, one active at a time"],
 		@[@"Custom emoji",            @([self canRenderCustomEmoji]),  @"Legacy+ - disabled on Vintage to save CPU & RAM"],
 		@[@"Database encryption",     @([self databaseEncryptionWanted]), @"Legacy+ - disabled on Vintage to avoid software AES overhead"],
-		@[@"Mini apps",               @([self systemVersion] >= 9.0), @"iOS 9 or later - Telegram's web servers speak only AES-GCM, which older iOS has not"],
+		@[@"In-app browser TLS",      @YES, [self usesCustomWebTLS]
+		                                    ? @"OpenSSL 1.1.1w TLS 1.2/1.3 with Mozilla CAs (iOS 6-8)"
+		                                    : @"system TLS (iOS 9+)"],
+		@[@"Mini apps",               @YES, [self usesCustomWebTLS]
+		                                    ? @"in-app OpenSSL TLS 1.2/1.3 (system TLS lacks AES-GCM)"
+		                                    : @"system TLS"],
 		@[@"H.264 High video",        @([TGDevice tier] > TGDeviceTierVintage), @"Legacy - the A4's decoder stops at Main Profile, 720p, 30 fps"],
 		@[@"Video calls",             @([self canEncodeVideoCall]),    @"H.264 in hardware (VideoToolbox); VP8 in software on A5 and later"],
 	];

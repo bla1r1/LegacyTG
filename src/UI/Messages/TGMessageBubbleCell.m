@@ -300,6 +300,10 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.viewsEye.hidden = YES;
 	[self.bubble addSubview:self.viewsEye];
 
+	self.forwardsIcon = [[UIImageView alloc] init];
+	self.forwardsIcon.hidden = YES;
+	[self.bubble addSubview:self.forwardsIcon];
+
 	self.contactSeparatorH = [[UIView alloc] init];
 	self.contactSeparatorH.hidden = YES;
 	[self.bubble addSubview:self.contactSeparatorH];
@@ -735,6 +739,8 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.time.shadowOffset = CGSizeZero;
 	self.viewsEye.hidden = YES;
 	self.viewsEye.image = nil;
+	self.forwardsIcon.hidden = YES;
+	self.forwardsIcon.image = nil;
 	self.ticks.hidden = YES;
 	self.ticks.image = nil;
 	self.contactCallButton.hidden = YES;
@@ -768,6 +774,8 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 		[self.bubble addSubview:self.time];
 	if (self.viewsEye.superview && self.viewsEye.superview != self.bubble)
 		[self.bubble addSubview:self.viewsEye];
+	if (self.forwardsIcon.superview && self.forwardsIcon.superview != self.bubble)
+		[self.bubble addSubview:self.forwardsIcon];
 	if (self.ticks.superview && self.ticks.superview != self.bubble)
 		[self.bubble addSubview:self.ticks];
 	if (self.stampPlate.superview && self.stampPlate.superview != self.bubble) {

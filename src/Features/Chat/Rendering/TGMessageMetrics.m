@@ -72,7 +72,7 @@ NSString *TGMessageStampText(NSDictionary *m) {
 	}
 	NSString *count = TGCompactCount(viewCount);
 	if (forwardCount > 0)
-		count = [NSString stringWithFormat:@"%@ \u2197%@", count, TGCompactCount(forwardCount)];
+		count = [NSString stringWithFormat:@"%@    %@", count, TGCompactCount(forwardCount)];
 	if (sig.length > 0)
 		return [NSString stringWithFormat:@"%@ %@, %@", count, sig, time];
 	return [NSString stringWithFormat:@"%@ %@", count, time];
@@ -335,6 +335,23 @@ NSString *TGMessageServiceLine(NSDictionary *m, NSString *who, NSArray *messages
 CGFloat TGStampEyeX(CGFloat textRight, NSString *stampText) {
 	CGFloat words = TGTextSize(stampText ?: @"", TGFontMicro(), 0).width;
 	return textRight - words - kStampEyePad - kStampEyeSide;
+}
+
+CGRect TGStampForwardFrame(NSDictionary *m, CGRect textFrame, NSString *stampText) {
+	int64_t viewCount = TGMessageViewCount(m);
+	int64_t forwardCount = [m[@"forwardCount"] respondsToSelector:@selector(longLongValue)]
+			? [m[@"forwardCount"] longLongValue] : 0;
+	if (viewCount <= 0 || forwardCount <= 0 || !stampText.length || CGRectIsEmpty(textFrame))
+		return CGRectZero;
+	UIFont *font = TGFontMicro();
+	CGFloat totalW = TGTextSize(stampText, font, 0).width;
+	CGFloat viewsW = TGTextSize(TGCompactCount(viewCount), font, 0).width;
+	CGFloat gapW = TGTextSize(@"    ", font, 0).width;
+	CGFloat textStart = CGRectGetMaxX(textFrame) - totalW;
+	CGFloat side = kStampEyeSide - TGMetricPadTiny;
+	CGFloat x = textStart + viewsW + floorf(TGHalf(gapW - side));
+	CGFloat y = floorf(CGRectGetMidY(textFrame) - TGHalf(side));
+	return CGRectMake(x, y, side, side);
 }
 
 TGMessageStampParts TGMessageStampPlace(NSDictionary *m, CGFloat right, CGFloat midY) {

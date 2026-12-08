@@ -16,6 +16,10 @@
 + (BOOL)showsCallsTab;
 + (void)setShowsCallsTab:(BOOL)shows;
 
+/// Optional bottom tab for the in-app web browser (off by default).
++ (BOOL)showsBrowserTab;
++ (void)setShowsBrowserTab:(BOOL)shows;
+
 /// Chats moves when Calls comes and goes, so nothing may hard-code its index.
 - (UINavigationController *)chatsNavigationController;
 - (NSUInteger)chatsTabIndex;
