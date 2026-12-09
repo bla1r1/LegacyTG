@@ -1,4 +1,5 @@
 #import "TGAttachSheet.h"
+#import "TGObservers.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
@@ -8,7 +9,19 @@
 #import <QuartzCore/QuartzCore.h>
 #import "TGStyle.h"
 #import "TGBarItem.h"
+#import "TGControls.h"
 #import "TGLabel.h"
+
+/// Format a video asset duration in seconds as "0:15" or "1:02:03".
+static NSString *TGAttachDurationText(NSTimeInterval duration) {
+	NSInteger secs = (NSInteger)llround(MAX(0.0, duration));
+	NSInteger h = secs / 3600;
+	NSInteger m = (secs % 3600) / 60;
+	NSInteger s = secs % 60;
+	if (h > 0)
+		return [NSString stringWithFormat:@"%ld:%02ld:%02ld", (long)h, (long)m, (long)s];
+	return [NSString stringWithFormat:@"%ld:%02ld", (long)m, (long)s];
+}
 
 /// The most photos the grid reads. A C array of this size holds the tick
 /// order, so ticking a tile never allocates.
@@ -25,18 +38,21 @@ static const CGFloat kCameraGlyph  = 32.0f;
 /// again, which costs less than the memory on a 256 MB device.
 static const NSUInteger kThumbCacheLimit = 24;
 
+static const CGFloat kCaptionBarH  = 40.0f;
+static const CGFloat kDurBadgeH    = 16.0f;
 static NSString *const kTileIdentifier = @"tile";
 
 #pragma mark - grid tile
 
-/// One square of the grid: a photo, or the camera. Opaque all the way down so
-/// scrolling composites nothing but the small tick.
+/// One square of the grid: a photo/video, or the camera. Opaque all the way down
+/// so scrolling composites nothing but the small tick and optional video duration.
 @interface TGAttachTile : UICollectionViewCell
 @property (nonatomic, strong) UIImageView *photo;
 @property (nonatomic, strong) UIImageView *glyph;
 @property (nonatomic, strong) UIImageView *check;
+@property (nonatomic, strong) UILabel *durationLabel;
 - (void)showGlyph:(UIImage *)glyph;
-- (void)showPhoto:(UIImage *)photo tick:(UIImage *)tick;
+- (void)showPhoto:(UIImage *)photo tick:(UIImage *)tick duration:(NSString *)duration;
 - (void)popCheck;
 @end
 
@@ -61,6 +77,16 @@ static NSString *const kTileIdentifier = @"tile";
 
 	self.check = [[UIImageView alloc] initWithFrame:CGRectZero];
 	[self.contentView addSubview:self.check];
+
+	self.durationLabel = TGLabelWith(TGLabelMicro, CGRectZero, nil);
+	self.durationLabel.font = TGFontMicroStrong();
+	self.durationLabel.textColor = [[TGTheme shared] onMediaColour];
+	self.durationLabel.backgroundColor = [[TGTheme shared] mediaOverlayColour];
+	self.durationLabel.textAlignment = NSTextAlignmentCenter;
+	self.durationLabel.layer.cornerRadius = TGMetricCornerSmall;
+	self.durationLabel.clipsToBounds = YES;
+	self.durationLabel.hidden = YES;
+	[self.contentView addSubview:self.durationLabel];
 	return self;
 }
 
@@ -71,22 +97,36 @@ static NSString *const kTileIdentifier = @"tile";
 	self.glyph.frame = b;
 	self.check.frame = CGRectMake(b.size.width - TGMetricAttachTick - TGMetricPadSmall,
 			TGMetricPadSmall, TGMetricAttachTick, TGMetricAttachTick);
+	if (!self.durationLabel.hidden) {
+		CGSize s = TGLineTextSize(self.durationLabel.text ?: @"", self.durationLabel.font);
+		CGFloat dw = ceilf(s.width) + TGDoubled(TGMetricPadSmall);
+		self.durationLabel.frame = CGRectMake(b.size.width - dw - TGMetricPadSmall,
+				b.size.height - kDurBadgeH - TGMetricPadSmall, dw, kDurBadgeH);
+	}
 }
 
 - (void)showGlyph:(UIImage *)glyph {
 	self.photo.image = nil;
 	self.photo.hidden = YES;
 	self.check.hidden = YES;
+	self.durationLabel.hidden = YES;
 	self.glyph.hidden = NO;
 	self.glyph.image = glyph;
 }
 
-- (void)showPhoto:(UIImage *)photo tick:(UIImage *)tick {
+- (void)showPhoto:(UIImage *)photo tick:(UIImage *)tick duration:(NSString *)duration {
 	self.glyph.hidden = YES;
 	self.photo.hidden = NO;
 	self.photo.image = photo;
 	self.check.hidden = NO;
 	self.check.image = tick;
+	if (duration.length) {
+		self.durationLabel.text = duration;
+		self.durationLabel.hidden = NO;
+		[self setNeedsLayout];
+	} else {
+		self.durationLabel.hidden = YES;
+	}
 }
 
 /// The tick was just added by a tap, so it lands with a small pop. Reused
@@ -101,6 +141,7 @@ static NSString *const kTileIdentifier = @"tile";
 - (void)prepareForReuse {
 	[super prepareForReuse];
 	self.photo.image = nil;
+	self.durationLabel.hidden = YES;
 	// The reused cell must not carry on popping its previous photo's tick.
 	[self.check.layer removeAnimationForKey:@"tickPop"];
 }
@@ -109,18 +150,26 @@ static NSString *const kTileIdentifier = @"tile";
 
 #pragma mark - sheet
 
-@interface TGAttachSheet () <UICollectionViewDataSource, UICollectionViewDelegate>
+@interface TGAttachSheet () <UICollectionViewDataSource, UICollectionViewDelegate, UITextFieldDelegate>
+@property (nonatomic, strong) UIView *sheetCard;
 @property (nonatomic, strong) UICollectionView *grid;
 @property (nonatomic, strong) UINavigationItem *header;
+@property (nonatomic, strong) UIButton *albumButton;
+@property (nonatomic, strong) UIView *captionBar;
+@property (nonatomic, strong) UITextField *captionField;
 @property (nonatomic, strong) UIToolbar *toolbar;
 @property (nonatomic, strong) UIBarButtonItem *timerItem;
+@property (nonatomic, strong) UIBarButtonItem *optionsItem;
 @property (nonatomic, assign) BOOL selectedViewOnce;
 @property (nonatomic, assign) NSInteger selectedTimerSeconds;
+@property (nonatomic, assign) BOOL sendAsFile;
 @property (nonatomic, strong) NSArray *choiceItems;
 @property (nonatomic, strong) UIBarButtonItem *sendItem;
 @property (nonatomic, strong) UILabel *message;
 /// Holds the assets alive: an ALAsset is only valid while its library is.
 @property (nonatomic, strong) ALAssetsLibrary *library;
+@property (nonatomic, strong) NSMutableArray *albums;
+@property (nonatomic, assign) NSUInteger selectedAlbumIndex;
 @property (nonatomic, strong) NSArray *assets;
 /// Keyed by the asset itself. Cleared with the sheet.
 @property (nonatomic, strong) NSCache *thumbs;
@@ -166,6 +215,7 @@ static NSString *const kTileIdentifier = @"tile";
 
 	CGFloat cardH = floorf(self.bounds.size.height * kSheetShare);
 	UIView *card = [self addCardOfHeight:cardH edgeToEdge:YES];
+	self.sheetCard = card;
 	CGFloat w = card.bounds.size.width;
 
 	[self addHeaderToCard:card width:w];
@@ -175,7 +225,23 @@ static NSString *const kTileIdentifier = @"tile";
 	_gridHeight = cardH - TGDoubled(kRow);
 	[self addGridToCard:card width:w];
 
+	[self addCaptionBarToCard:card frame:CGRectMake(0, cardH - kRow - kCaptionBarH, w, kCaptionBarH)];
 	[self addToolbarToCard:card frame:CGRectMake(0, cardH - kRow, w, kRow)];
+
+	__weak typeof(self) weakSelf = self;
+	[TGObservers observe:UIKeyboardWillShowNotification owner:self usingBlock:^(NSNotification *note){
+		TGAttachSheet *me = weakSelf;
+		if (!me || me->_closing) return;
+		CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+		CGRect local = [me convertRect:kb fromView:nil];
+		CGFloat kh = MAX(0.0f, CGRectGetMaxY(me.bounds) - CGRectGetMinY(local));
+		me.bottomInset = kh;
+	}];
+	[TGObservers observe:UIKeyboardWillHideNotification owner:self usingBlock:^(NSNotification *note){
+		TGAttachSheet *me = weakSelf;
+		if (!me || me->_closing) return;
+		me.bottomInset = 0.0f;
+	}];
 	return self;
 }
 
@@ -186,11 +252,47 @@ static NSString *const kTileIdentifier = @"tile";
 - (void)addHeaderToCard:(UIView *)card width:(CGFloat)w {
 	UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, w, kRow)];
 	[[TGTheme shared] styleNavigationBar:bar];
-	self.header = [[UINavigationItem alloc] initWithTitle:@"Recent"];
+	self.header = [[UINavigationItem alloc] initWithTitle:TGLocalized(@"Recent")];
 	self.header.leftBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
 			target:self action:@selector(dismiss)];
+	self.albumButton = TGTextButton(TGLocalized(@"Recent"), TGFontHeader(),
+			self, @selector(albumTitleTapped));
+	self.albumButton.frame = CGRectMake(0, 0, TGMetricShareTitleWidth, kRow);
+	[self.albumButton setTitleColor:[[TGTheme shared] barTitleColour] forState:UIControlStateNormal];
+	self.header.titleView = self.albumButton;
 	bar.items = @[self.header];
 	[card addSubview:bar];
+}
+
+- (void)addCaptionBarToCard:(UIView *)card frame:(CGRect)frame {
+	TGTheme *theme = [TGTheme shared];
+	self.captionBar = [[UIView alloc] initWithFrame:frame];
+	self.captionBar.backgroundColor = [theme inputBarColour];
+	self.captionBar.hidden = YES;
+
+	UIView *hair = [[UIView alloc] initWithFrame:CGRectMake(0, 0, frame.size.width, TGMetricHairline)];
+	hair.backgroundColor = [theme separatorColour];
+	[self.captionBar addSubview:hair];
+
+	UIView *well = [[UIView alloc] initWithFrame:CGRectMake(TGMetricPad, TGMetricPadSmall,
+			frame.size.width - TGDoubled(TGMetricPad), frame.size.height - TGDoubled(TGMetricPadSmall))];
+	well.backgroundColor = [theme cardBackgroundColour];
+	well.layer.cornerRadius = TGMetricCornerMedium;
+	well.layer.borderWidth = TGMetricHairline;
+	well.layer.borderColor = [theme separatorColour].CGColor;
+	[self.captionBar addSubview:well];
+
+	self.captionField = TGKeyCatcher(UIKeyboardTypeDefault, nil, NULL);
+	self.captionField.frame = CGRectInset(well.bounds, TGMetricPad, 0);
+	self.captionField.font = TGFontBody();
+	self.captionField.textColor = [theme primaryTextColour];
+	self.captionField.backgroundColor = [UIColor clearColor];
+	self.captionField.placeholder = TGLocalized(@"Add a caption...");
+	self.captionField.returnKeyType = UIReturnKeySend;
+	self.captionField.delegate = self;
+	[well addSubview:self.captionField];
+
+	[card addSubview:self.captionBar];
 }
 
 - (void)addGridToCard:(UIView *)card width:(CGFloat)w {
@@ -239,14 +341,16 @@ static NSString *const kTileIdentifier = @"tile";
 	UIBarButtonItem *more = [TGBarItem itemWithRole:TGBarRoleMore
 			target:self action:@selector(moreTapped)];
 	self.choiceItems = @[gap(),
-			[self itemWithGlyph:@"gallery" choice:TGAttachChoiceGallery label:@"Gallery"], gap(),
-			[self itemWithGlyph:@"folder" choice:TGAttachChoiceDocument label:@"File"], gap(),
-			[self itemWithGlyph:@"location" choice:TGAttachChoiceLocation label:@"Location"], gap(),
-			[self itemWithGlyph:@"contacts" choice:TGAttachChoiceContact label:@"Contact"], gap(),
+			[self itemWithGlyph:@"gallery" choice:TGAttachChoiceGallery label:TGLocalized(@"Gallery")], gap(),
+			[self itemWithGlyph:@"folder" choice:TGAttachChoiceDocument label:TGLocalized(@"File")], gap(),
+			[self itemWithGlyph:@"location" choice:TGAttachChoiceLocation label:TGLocalized(@"Location")], gap(),
+			[self itemWithGlyph:@"contacts" choice:TGAttachChoiceContact label:TGLocalized(@"Contact")], gap(),
 			more, gap()];
 	self.timerItem = [TGBarItem itemWithTitle:TGLocalized(@"Timer") primary:NO
 			target:self action:@selector(timerTapped)];
-	self.sendItem = [TGBarItem itemWithTitle:@"Send" primary:YES
+	self.optionsItem = [TGBarItem itemWithTitle:TGLocalized(@"Options") primary:NO
+			target:self action:@selector(sendOptionsTapped)];
+	self.sendItem = [TGBarItem itemWithTitle:TGLocalized(@"Send") primary:YES
 			target:self action:@selector(sendSelected)];
 	self.toolbar.items = self.choiceItems;
 	[card addSubview:self.toolbar];
@@ -256,15 +360,28 @@ static NSString *const kTileIdentifier = @"tile";
 - (void)moreTapped {
 	UIView *host = self.superview;
 	void (^onChoice)(TGAttachChoice) = self.onChoice;
-	// Official's order puts Poll before the checklist.
-	NSMutableArray *titles = [@[@"File", @"Music", @"Poll", @"Checklist", @"Article", @"Add Quick Reply",
-			@"Stake", @"Ephemeral Message"] mutableCopy];
-	NSMutableArray *rest = [@[@(TGAttachChoiceDocument), @(TGAttachChoiceAudio),
-			@(TGAttachChoicePoll), @(TGAttachChoiceChecklist), @(TGAttachChoiceArticle), @(TGAttachChoiceQuickReply),
-			@(TGAttachChoiceDice), @(TGAttachChoiceEphemeral)] mutableCopy];
+	// File lives in the main toolbar; More holds the secondary attachment types.
+	NSMutableArray *titles = [@[
+		TGLocalized(@"Music"),
+		TGLocalized(@"Poll"),
+		TGLocalized(@"Checklist"),
+		TGLocalized(@"Article"),
+		TGLocalized(@"Add Quick Reply"),
+		TGLocalized(@"Stake"),
+		TGLocalized(@"Ephemeral Message"),
+	] mutableCopy];
+	NSMutableArray *rest = [@[
+		@(TGAttachChoiceAudio),
+		@(TGAttachChoicePoll),
+		@(TGAttachChoiceChecklist),
+		@(TGAttachChoiceArticle),
+		@(TGAttachChoiceQuickReply),
+		@(TGAttachChoiceDice),
+		@(TGAttachChoiceEphemeral),
+	] mutableCopy];
 	if (self.hidesPoll){
-		[titles removeObjectAtIndex:2];
-		[rest removeObjectAtIndex:2];
+		[titles removeObjectAtIndex:1];
+		[rest removeObjectAtIndex:1];
 	}
 	NSMutableArray *bots = [NSMutableArray array];
 	for (NSDictionary *bot in self.attachmentBots) {
@@ -294,7 +411,11 @@ static NSString *const kTileIdentifier = @"tile";
 - (void)timerTapped {
 	UIView *host = self.superview ?: self;
 	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:@[@"Off", @"View Once", @"10 s", @"30 s", @"1 min"]
+	[TGAlertSheet showChoices:@[
+			TGLocalized(@"Off"),
+			TGLocalized(@"View Once"),
+			@"10 s", @"30 s", @"1 min"
+		]
 						title:nil
 			 destructiveIndex:-1
 					   inView:host
@@ -312,28 +433,94 @@ static NSString *const kTileIdentifier = @"tile";
 	}];
 }
 
-/// What the bars say follows what is ticked: a count for a title, and Send where
-/// the choices were. The toolbar's own animated change crossfades them.
+- (void)sendOptionsTapped {
+	UIView *host = self.superview ?: self;
+	__weak typeof(self) weakSelf = self;
+	NSString *fileChoice = self.sendAsFile
+			? TGLocalized(@"Send as Photo")
+			: TGLocalized(@"Send Without Compression");
+	[TGAlertSheet showChoices:@[fileChoice]
+						title:nil
+			 destructiveIndex:-1
+					   inView:host
+					 onChoice:^(NSInteger index){
+		TGAttachSheet *me = weakSelf;
+		if (!me || index != 0)
+			return;
+		me.sendAsFile = !me.sendAsFile;
+		me.optionsItem.title = me.sendAsFile ? TGLocalized(@"File") : TGLocalized(@"Options");
+	}];
+}
+
+- (void)albumTitleTapped {
+	if (_ticked > 0 || self.albums.count <= 1)
+		return;
+	NSMutableArray *names = [NSMutableArray arrayWithCapacity:self.albums.count];
+	for (ALAssetsGroup *g in self.albums) {
+		NSString *name = [g valueForProperty:ALAssetsGroupPropertyName] ?: TGLocalized(@"Recent");
+		[names addObject:[NSString stringWithFormat:@"%@ (%ld)", name, (long)g.numberOfAssets]];
+	}
+	UIView *host = self.superview ?: self;
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showChoices:names title:nil destructiveIndex:-1 inView:host onChoice:^(NSInteger idx){
+		TGAttachSheet *me = weakSelf;
+		if (!me || idx < 0 || idx >= (NSInteger)me.albums.count)
+			return;
+		me.selectedAlbumIndex = (NSUInteger)idx;
+		[me loadAssetsFromAlbum:me.albums[(NSUInteger)idx]];
+	}];
+}
+
+- (NSString *)currentAlbumTitle {
+	if (self.selectedAlbumIndex < self.albums.count) {
+		ALAssetsGroup *g = self.albums[self.selectedAlbumIndex];
+		NSString *name = [g valueForProperty:ALAssetsGroupPropertyName];
+		if (name.length)
+			return self.albums.count > 1 ? [name stringByAppendingString:@" ▾"] : name;
+	}
+	return TGLocalized(@"Recent");
+}
+
+/// What the bars say follows what is ticked: a count for a title, caption bar
+/// above the toolbar, and Send where the choices were.
 - (void)refreshBarsWithAdded:(BOOL)added {
 	self.sendItem.title = TGLocalizedFormat(@"Send %@", @(_ticked));
-	self.header.title = _ticked ? TGLocalizedFormat(@"%@ Selected", @(_ticked))
-								: @"Recent";
+	NSString *barTitle = _ticked ? TGLocalizedFormat(@"%@ Selected", @(_ticked))
+								 : [self currentAlbumTitle];
+	[self.albumButton setTitle:barTitle forState:UIControlStateNormal];
+	self.albumButton.userInteractionEnabled = (_ticked == 0 && self.albums.count > 1);
+
+	BOOL showCaption = _ticked > 0;
+	self.captionBar.hidden = !showCaption;
+	CGRect gf = self.grid.frame;
+	gf.size.height = _gridHeight - (showCaption ? kCaptionBarH : 0.0f);
+	self.grid.frame = gf;
+
 	if (_ticked == 1) {
-		NSArray *items = self.allowsSelfDestruct
-				? @[[TGBarItem flexibleSpace], self.timerItem, [TGBarItem flexibleSpace],
-						self.sendItem, [TGBarItem flexibleSpace]]
-				: @[[TGBarItem flexibleSpace], self.sendItem, [TGBarItem flexibleSpace]];
+		NSMutableArray *items = [NSMutableArray arrayWithObject:[TGBarItem flexibleSpace]];
+		if (self.allowsSelfDestruct) {
+			[items addObject:self.timerItem];
+			[items addObject:[TGBarItem flexibleSpace]];
+		}
+		[items addObject:self.optionsItem];
+		[items addObject:[TGBarItem flexibleSpace]];
+		[items addObject:self.sendItem];
+		[items addObject:[TGBarItem flexibleSpace]];
 		[self.toolbar setItems:items animated:YES];
 	} else if (_ticked > 1) {
 		self.selectedViewOnce = NO;
 		self.selectedTimerSeconds = 0;
 		self.timerItem.title = TGLocalized(@"Timer");
-		[self.toolbar setItems:@[[TGBarItem flexibleSpace], self.sendItem,
-				[TGBarItem flexibleSpace]] animated:YES];
+		[self.toolbar setItems:@[[TGBarItem flexibleSpace], self.optionsItem,
+				[TGBarItem flexibleSpace], self.sendItem, [TGBarItem flexibleSpace]] animated:YES];
 	} else if (!added && _ticked == 0){
+		[self.captionField resignFirstResponder];
+		self.captionField.text = @"";
 		self.selectedViewOnce = NO;
 		self.selectedTimerSeconds = 0;
+		self.sendAsFile = NO;
 		self.timerItem.title = TGLocalized(@"Timer");
+		self.optionsItem.title = TGLocalized(@"Options");
 		[self.toolbar setItems:self.choiceItems animated:YES];
 	}
 }
@@ -401,37 +588,66 @@ static NSString *const kTileIdentifier = @"tile";
 	if (_closing)
 		return;
 	self.library = [[ALAssetsLibrary alloc] init];
-	NSMutableArray *found = [NSMutableArray array];
+	self.albums = [NSMutableArray array];
+	NSMutableArray *groups = [NSMutableArray array];
 	__block BOOL finished = NO;
 	__weak typeof(self) weakSelf = self;
-	// Whichever of the group block's two calls (the album, then nil) or the
-	// failure block gets here first wins; the main queue gets one answer.
 	void (^finish)(BOOL) = ^(BOOL denied){
 		if (finished)
 			return;
 		finished = YES;
 		dispatch_async(dispatch_get_main_queue(), ^{
-			[weakSelf libraryDidRead:found denied:denied];
+			TGAttachSheet *me = weakSelf;
+			if (!me || me->_closing) return;
+			if (denied) {
+				[me libraryDidRead:@[] denied:YES];
+				return;
+			}
+			// Put Saved Photos / Camera Roll first.
+			NSMutableArray *ordered = [NSMutableArray array];
+			for (ALAssetsGroup *g in groups) {
+				if ([[g valueForProperty:ALAssetsGroupPropertyType] unsignedIntegerValue] == ALAssetsGroupSavedPhotos)
+					[ordered insertObject:g atIndex:0];
+				else
+					[ordered addObject:g];
+			}
+			me.albums = ordered;
+			me.selectedAlbumIndex = 0;
+			if (ordered.count)
+				[me loadAssetsFromAlbum:ordered[0]];
+			else
+				[me libraryDidRead:@[] denied:NO];
 		});
 	};
-	[self.library enumerateGroupsWithTypes:ALAssetsGroupSavedPhotos usingBlock:^(ALAssetsGroup *group, BOOL *stop){
+	[self.library enumerateGroupsWithTypes:ALAssetsGroupAll usingBlock:^(ALAssetsGroup *group, BOOL *stop){
 		if (!group){
 			finish(NO);
 			return;
 		}
 		[group setAssetsFilter:[ALAssetsFilter allAssets]];
-		[group enumerateAssetsWithOptions:NSEnumerationReverse usingBlock:^(ALAsset *asset, NSUInteger index, BOOL *stopAssets){
-			if (!asset)
-				return;
-			[found addObject:asset];
-			if (found.count >= (NSUInteger)kMaxPhotos)
-				*stopAssets = YES;
-		}];
-		*stop = YES;
-		finish(NO);
+		if (group.numberOfAssets > 0)
+			[groups addObject:group];
 	} failureBlock:^(NSError *error){
 		finish(YES);
 	}];
+}
+
+- (void)loadAssetsFromAlbum:(ALAssetsGroup *)group {
+	NSMutableArray *found = [NSMutableArray array];
+	[group setAssetsFilter:[ALAssetsFilter allAssets]];
+	[group enumerateAssetsWithOptions:NSEnumerationReverse usingBlock:^(ALAsset *asset, NSUInteger index, BOOL *stopAssets){
+		if (!asset)
+			return;
+		[found addObject:asset];
+		if (found.count >= (NSUInteger)kMaxPhotos)
+			*stopAssets = YES;
+	}];
+	memset(_order, 0, sizeof(_order));
+	_ticked = 0;
+	[self.thumbs removeAllObjects];
+	[self.albumButton setTitle:[self currentAlbumTitle] forState:UIControlStateNormal];
+	self.albumButton.userInteractionEnabled = (self.albums.count > 1);
+	[self libraryDidRead:found denied:NO];
 }
 
 - (void)libraryDidRead:(NSArray *)found denied:(BOOL)denied {
@@ -440,9 +656,13 @@ static NSString *const kTileIdentifier = @"tile";
 	self.assets = found;
 	[self.grid reloadData];
 	if (denied)
-		[self showMessage:@"Allow Access"];
+		[self showMessage:TGLocalized(@"Allow Access")];
 	else if (!found.count)
-		[self showMessage:@"None"];
+		[self showMessage:TGLocalized(@"None")];
+	else if (self.message) {
+		[self.message removeFromSuperview];
+		self.message = nil;
+	}
 }
 
 /// One line under the camera tile, where the photos would have been.
@@ -485,8 +705,16 @@ static NSString *const kTileIdentifier = @"tile";
 		return tile;
 	}
 	NSInteger index = indexPath.item - 1;
-	[tile showPhoto:[self thumbnailOfAsset:self.assets[index]]
-			   tick:[self tickForPosition:_order[index]]];
+	ALAsset *asset = self.assets[index];
+	NSString *dur = nil;
+	if ([[asset valueForProperty:ALAssetPropertyType] isEqualToString:ALAssetTypeVideo]) {
+		id rawDur = [asset valueForProperty:ALAssetPropertyDuration];
+		if ([rawDur isKindOfClass:NSNumber.class])
+			dur = TGAttachDurationText([rawDur doubleValue]);
+	}
+	[tile showPhoto:[self thumbnailOfAsset:asset]
+			   tick:[self tickForPosition:_order[index]]
+		   duration:dur];
 	return tile;
 }
 
@@ -562,14 +790,25 @@ static NSString *const kTileIdentifier = @"tile";
 			break;
 		}
 	}
+	void (^onSendSelection)(NSArray *, NSString *, BOOL, NSInteger, BOOL) = self.onSendSelection;
 	void (^onPhotos)(NSArray *) = self.onPhotos;
 	void (^onPhoto)(UIImage *) = self.onPhoto;
 	void (^onPhotoWithTimer)(UIImage *, BOOL, NSInteger) = self.onPhotoWithTimer;
+	NSString *caption = [self.captionField.text stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (!caption.length)
+		caption = nil;
 	BOOL viewOnce = self.selectedViewOnce;
 	NSInteger seconds = self.selectedTimerSeconds;
+	BOOL asFile = self.sendAsFile;
+	[self.captionField resignFirstResponder];
 	[self dismiss];
 	if (!images.count)
 		return;
+	if (onSendSelection) {
+		onSendSelection(images, caption, viewOnce, seconds, asFile);
+		return;
+	}
 	// One picture is a picture, not an album of one.
 	if (images.count == 1 && onPhotoWithTimer)
 		onPhotoWithTimer(images[0], viewOnce, seconds);
@@ -577,6 +816,13 @@ static NSString *const kTileIdentifier = @"tile";
 		onPhoto(images[0]);
 	else if (onPhotos)
 		onPhotos(images);
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+	[textField resignFirstResponder];
+	if (_ticked > 0)
+		[self sendSelected];
+	return YES;
 }
 
 @end

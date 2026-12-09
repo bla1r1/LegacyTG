@@ -10,14 +10,10 @@
 #import "TGMusicPlayer.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
+#import "TGPresent.h"
 #import "TGPlayerView.h"
 
 
-static CGPoint sTouchStart;
-static CGFloat sDragDeltaX;
-static BOOL sIsLocked;
-static BOOL sIsCancelled;
-static BOOL sSendInFlight;
 /// The local row a note shows before TDLib knows it. Above every real and
 /// pending id, so it sorts last and cannot collide with one.
 static int64_t sLocalNoteRowCounter;
@@ -108,6 +104,10 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		[self.recordCancelButton addTarget:self action:@selector(recordCancel) forControlEvents:UIControlEventTouchUpInside];
 		self.recordSendButton = self.recordPanel.sendButton;
 		[self.recordSendButton addTarget:self action:@selector(recordFinish) forControlEvents:UIControlEventTouchUpInside];
+		UILongPressGestureRecognizer *sendHold = [[UILongPressGestureRecognizer alloc]
+				initWithTarget:self action:@selector(recordSendHeld:)];
+		sendHold.minimumPressDuration = 0.35;
+		[self.recordSendButton addGestureRecognizer:sendHold];
 		self.recordPauseButton = self.recordPanel.pauseButton;
 		[self.recordPauseButton addTarget:self action:@selector(recordPauseToggled)
 				  forControlEvents:UIControlEventTouchUpInside];
@@ -132,10 +132,10 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		[self.recordPanel addSubview:button];
 	}
 
-	sIsLocked = NO;
-	sIsCancelled = NO;
-	sDragDeltaX = 0;
-	sSendInFlight = NO;
+	self.recordLocked = NO;
+	self.recordCancelled = NO;
+	self.recordDragDeltaX = 0;
+	self.recordSendInFlight = NO;
 	self.recordCancelButton.hidden = YES;
 	self.recordSendButton.hidden = YES;
 	if (self.recordPauseButton){
@@ -220,16 +220,16 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	self.recordLockView = nil;
 	[self.recordOnceButton removeFromSuperview];
 	self.recordOnceButton = nil;
-	sIsLocked = NO;
-	sIsCancelled = NO;
-	sDragDeltaX = 0;
+	self.recordLocked = NO;
+	self.recordCancelled = NO;
+	self.recordDragDeltaX = 0;
 	self.recordCancelSlideLabel.transform = CGAffineTransformIdentity;
 	self.recordCancelSlideLabel.alpha = TGAlphaOpaque;
 }
 
 - (void)lockRecording {
-	if (sIsLocked) return;
-	sIsLocked = YES;
+	if (self.recordLocked) return;
+	self.recordLocked = YES;
 	self.table.scrollEnabled = YES;
 	self.recordPanel.userInteractionEnabled = YES;
 
@@ -322,14 +322,14 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		return;
 	}
 	self.recordBeganAt = [NSDate date];
-	sIsCancelled = NO;
-	sIsLocked = NO;
-	sDragDeltaX = 0;
+	self.recordCancelled = NO;
+	self.recordLocked = NO;
+	self.recordDragDeltaX = 0;
 	UITouch *touch = [[event allTouches] anyObject];
 	if (touch) {
-		sTouchStart = [touch locationInView:self.view];
+		self.recordTouchStart = [touch locationInView:self.view];
 	} else {
-		sTouchStart = CGPointMake(self.view.bounds.size.width - TGMetricVoiceDragDeadzone, CGRectGetMidY(self.inputBar.frame));
+		self.recordTouchStart = CGPointMake(self.view.bounds.size.width - TGMetricVoiceDragDeadzone, CGRectGetMidY(self.inputBar.frame));
 	}
 	// The recorder waits for Telegram's beat; the composer does not. Making
 	// the strip and sweeping any open keyboard away is instant, so the hold
@@ -356,7 +356,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	if (timer != self.recordStartPendingTimer)
 		return;
 	self.recordStartPendingTimer = nil;
-	if (sIsCancelled)
+	if (self.recordCancelled)
 		return;   // the touch was taken away while the beat ran
 	self.table.scrollEnabled = NO;
 	[self recordStart];
@@ -367,9 +367,9 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		return;
 	self.table.scrollEnabled = YES;
 	[self invalidatePendingRecordStart];
-	if (sIsLocked || sIsCancelled)
+	if (self.recordLocked || self.recordCancelled)
 		return;
-	if (sSendInFlight)
+	if (self.recordSendInFlight)
 		return;
 
 	NSTimeInterval held = self.recordBeganAt
@@ -379,7 +379,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	// A tap, not a hold: the recorder was never given the signal, so the
 	// touch is free to mean what Telegram's short tap means - voice note
 	// recording and round video recording trade places.
-	if (held < kRecordToggleTapSeconds && sDragDeltaX < TGMetricVoiceDragDeadzone
+	if (held < kRecordToggleTapSeconds && self.recordDragDeltaX < TGMetricVoiceDragDeadzone
 			&& ![[TGVoiceRecorder shared] recording]){
 		[self hideRecordPanel];
 		[self toggleRecordMode];
@@ -387,7 +387,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	}
 
 	// Released while dragged towards cancel -> cancel
-	if (sDragDeltaX >= TGMetricVoiceDragDeadzone) {
+	if (self.recordDragDeltaX >= TGMetricVoiceDragDeadzone) {
 		[self recordCancel];
 		return;
 	}
@@ -398,20 +398,20 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 - (void)recordTouchCancel {
 	self.table.scrollEnabled = YES;
 	[self invalidatePendingRecordStart];
-	if (sIsLocked) return;
+	if (self.recordLocked) return;
 	[self recordCancel];
 }
 
 - (void)recordDrag:(UIButton *)btn withEvent:(UIEvent *)event {
-	if (self.videoNoteOverlayActive || sIsCancelled || self.voiceRestricted) return;
+	if (self.videoNoteOverlayActive || self.recordCancelled || self.voiceRestricted) return;
 	UITouch *touch = [[event allTouches] anyObject];
 	if (!touch) return;
 	CGPoint pt = [touch locationInView:self.view];
 
-	if (!sIsLocked) {
-		CGFloat deltaX = sTouchStart.x - pt.x;
-		CGFloat deltaY = sTouchStart.y - pt.y;
-		sDragDeltaX = deltaX;
+	if (!self.recordLocked) {
+		CGFloat deltaX = self.recordTouchStart.x - pt.x;
+		CGFloat deltaY = self.recordTouchStart.y - pt.y;
+		self.recordDragDeltaX = deltaX;
 
 		// A long slide left while the recorder is still waiting is a cancel
 		// of the intent.
@@ -433,7 +433,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 
 		// 2. Slide LEFT to cancel
 		if (deltaX >= TGMetricVoiceSlideCancelDistance) {
-			sIsCancelled = YES;
+			self.recordCancelled = YES;
 			[self recordCancel];
 			return;
 		} else if (deltaX > TGMetricZero) {
@@ -531,7 +531,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		NSLog(@"TGVoiceRecorder: clock %.1f s (recording=%d paused=%d)",
 				d, [[TGVoiceRecorder shared] recording], paused);
 
-	if (!sIsLocked && !paused) {
+	if (!self.recordLocked && !paused) {
 		UIView *ring = [self.recordPanel viewWithTag:0x81C1];
 		if (ring) {
 			CGFloat pulse = TGAlphaOpaque + TGAnimationPulseAmplitude * fabsf(sinf((float)d * (float)M_PI));
@@ -540,12 +540,28 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	}
 }
 
+- (void)recordSendHeld:(UILongPressGestureRecognizer *)hold {
+	if (hold.state != UIGestureRecognizerStateBegan || !self.recordLocked)
+		return;
+	NSArray *items = @[
+		@{@"title": TGLocalized(@"Send Without Sound"), @"icon": @"mute"},
+		@{@"title": TGLocalized(@"Send Message"), @"icon": @"forward"},
+	];
+	__weak typeof(self) weakSelf = self;
+	[TGPresent showMenu:items fromView:self.recordSendButton onController:self
+			   onChoice:^(NSInteger index, NSString *title){
+		TGChatViewController *me = weakSelf;
+		if (!me || index < 0) return;
+		[me recordFinish];
+	}];
+}
+
 - (void)recordFinish {
 	// The touch-up path and the send disc can race; the first one in sends,
 	// the second finds the recorder already closed and does nothing.
-	if (sSendInFlight)
+	if (self.recordSendInFlight)
 		return;
-	sSendInFlight = YES;
+	self.recordSendInFlight = YES;
 	self.table.scrollEnabled = YES;
 	[self.recordTimer invalidate];
 	self.recordTimer = nil;
@@ -555,7 +571,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		// The note's own send path stops the recorder: it needs the duration
 		// before the stop to show the row at its real length.
 		[self sendRecordedNoteOnce:self.recordOnce];
-		sSendInFlight = NO;
+		self.recordSendInFlight = NO;
 		return;
 	}
 
@@ -583,7 +599,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		}];
 	};
 	[[TGVoiceRecorder shared] stopWithCompletion:done];
-	sSendInFlight = NO;
+	self.recordSendInFlight = NO;
 }
 
 /// The note is on its way the instant Send is tapped: the row goes in before
@@ -829,7 +845,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		// the recorder did.
 		return;
 	}
-	sIsCancelled = YES;
+	self.recordCancelled = YES;
 	[self.recordTimer invalidate];
 	self.recordTimer = nil;
 	[self hideRecordPanel];

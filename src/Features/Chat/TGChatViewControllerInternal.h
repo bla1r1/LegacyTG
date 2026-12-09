@@ -140,6 +140,11 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// The wait before the touch turns into a recording, so a short tap can stay
 /// a mode switch instead of beginning to write.
 @property (nonatomic, strong) NSTimer *recordStartPendingTimer;
+@property (nonatomic, assign) CGPoint recordTouchStart;
+@property (nonatomic, assign) CGFloat recordDragDeltaX;
+@property (nonatomic, assign) BOOL recordLocked;
+@property (nonatomic, assign) BOOL recordCancelled;
+@property (nonatomic, assign) BOOL recordSendInFlight;
 /// YES while the note being recorded was toggled view-once ("1"): one open
 /// and it is gone, per Telegram's self destruct immediately.
 @property (nonatomic, assign) BOOL recordOnce;
@@ -456,6 +461,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)reportTyping;
 - (void)refreshLinkPreview;
 - (void)sendImageAlbum:(NSArray *)images;
+- (void)sendPickedImages:(NSArray *)images caption:(NSString *)caption
+				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds asFile:(BOOL)asFile;
 - (UIImage *)artworkForTrack:(NSDictionary *)m;
 - (void)layoutPlayerBarForMusic:(BOOL)music;
 - (void)joinChatByInviteLink:(NSString *)link;

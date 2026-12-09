@@ -1390,6 +1390,9 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 	TGAttachSheet *sheet = [TGAttachSheet showInView:host];
 	__weak typeof(self) weakSelf = self;
 	sheet.allowsSelfDestruct = self.chatId > 0;
+	sheet.onSendSelection = ^(NSArray *images, NSString *caption, BOOL viewOnce, NSInteger seconds, BOOL asFile){
+		[weakSelf sendPickedImages:images caption:caption viewOnce:viewOnce seconds:seconds asFile:asFile];
+	};
 	sheet.onPhoto = ^(UIImage *image){
 		[weakSelf confirmSendingImage:image];
 	};

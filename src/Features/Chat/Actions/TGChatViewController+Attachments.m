@@ -327,6 +327,53 @@
 									  thread:self.threadId];
 }
 
+- (void)sendPickedImages:(NSArray *)images caption:(NSString *)caption
+				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds asFile:(BOOL)asFile {
+	if (!images.count)
+		return;
+	if (asFile) {
+		for (NSUInteger i = 0; i < images.count; i++) {
+			UIImage *image = images[i];
+			if (![image isKindOfClass:UIImage.class])
+				continue;
+			CFUUIDRef uuid = CFUUIDCreate(NULL);
+			NSString *name = (__bridge_transfer NSString *)CFUUIDCreateString(NULL, uuid);
+			CFRelease(uuid);
+			NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+					[NSString stringWithFormat:@"photo-%@.jpg", name]];
+			if ([UIImageJPEGRepresentation(image, 0.95f) writeToFile:path atomically:YES]) {
+				[[TGSendStore shared] sendDocumentAtPath:path
+												 caption:(i == 0 ? caption : nil)
+												  toChat:self.chatId
+												  thread:self.threadId];
+			}
+		}
+		return;
+	}
+	if (images.count == 1 && (viewOnce || seconds > 0 || !caption.length)) {
+		[self sendImage:images[0] viewOnce:viewOnce seconds:seconds];
+		return;
+	}
+	NSMutableArray *paths = [NSMutableArray array];
+	for (UIImage *image in images) {
+		if (![image isKindOfClass:UIImage.class])
+			continue;
+		CFUUIDRef uuid = CFUUIDCreate(NULL);
+		NSString *name = (__bridge_transfer NSString *)CFUUIDCreateString(NULL, uuid);
+		CFRelease(uuid);
+		NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+				[NSString stringWithFormat:@"outgoing-%@.jpg", name]];
+		if ([UIImageJPEGRepresentation(image, TGCompressionQualityHigh) writeToFile:path atomically:YES])
+			[paths addObject:path];
+	}
+	if (!paths.count)
+		return;
+	[[TGSendStore shared] sendPhotoAlbumAtPaths:paths
+										caption:caption
+										 toChat:self.chatId
+										 thread:self.threadId];
+}
+
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
 	[TGPresent dismissSystem:picker];
 }
