@@ -12,6 +12,7 @@
 #import "TGStyle.h"
 #import "TGButton.h"
 #import "TGControls.h"
+#import "TGLocalization.h"
 
 @interface TGTermsViewController ()
 @property (nonatomic, strong) UITextView *body;
@@ -25,7 +26,7 @@
 - (void)viewDidLoad {
 	[super viewDidLoad];
 
-	self.title = @"Terms of Service";
+	self.title = TGLocalized(@"Terms of Service");
 
 	CGFloat width = self.view.bounds.size.width;
 	CGFloat height = self.view.bounds.size.height;
@@ -54,7 +55,7 @@
 	[self.view addSubview:body];
 
 	CGFloat buttonWidth = TGHalf(width - TGDoubled(TGMetricGutter) - TGMetricPadSmall);
-	self.declineButton = [TGButton buttonWithTitle:@"Decline"
+	self.declineButton = [TGButton buttonWithTitle:TGLocalized(@"Decline")
 										  variant:TGButtonVariantSecondary
 											 size:TGButtonSizeLarge];
 	self.declineButton.frame = CGRectMake(TGMetricGutter, TGMetricPadSmall,
@@ -63,7 +64,7 @@
 				 forControlEvents:UIControlEventTouchUpInside];
 	[self.bar addSubview:self.declineButton];
 
-	self.acceptButton = [TGButton buttonWithTitle:@"Accept"
+	self.acceptButton = [TGButton buttonWithTitle:TGLocalized(@"Accept")
 										 variant:TGButtonVariantPrimary
 											size:TGButtonSizeLarge];
 	self.acceptButton.frame = CGRectMake(TGMetricGutter + buttonWidth + TGMetricPadSmall,

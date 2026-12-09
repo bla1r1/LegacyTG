@@ -9,6 +9,7 @@
 #import "TGAccountStore.h"
 #import "TGSearchStore.h"
 #import "TGBarItem.h"
+#import "TGLocalization.h"
 
 /// The four corner brackets Telegram draws around the aiming window. A full
 /// border rectangle reads as a frame; the broken one reads as a target.
@@ -65,10 +66,10 @@ static const CGFloat kQRTextInset = 24.0f;
 
 - (void)viewDidLoad {
 	[super viewDidLoad];
-	self.title = @"Scan QR Code";
+	self.title = TGLocalized(@"Scan QR Code");
 	self.view.backgroundColor = [[TGTheme shared] mediaViewerBackdropColour];
 
-	self.torchItem = [TGBarItem itemWithTitle:@"Light" primary:NO
+	self.torchItem = [TGBarItem itemWithTitle:TGLocalized(@"Light") primary:NO
 			target:self action:@selector(toggleTorch)];
 	self.navigationItem.rightBarButtonItem = self.torchItem;
 
@@ -151,7 +152,7 @@ static const CGFloat kQRTextInset = 24.0f;
 
 		self.hint = [[UILabel alloc] initWithFrame:CGRectMake(
 				TGMetricPadWide, CGRectGetMaxY(window) + TGMetricPadWide, b.size.width - TGDoubled(TGMetricPadWide), TGDoubled(TGMetricPadWide))];
-		self.hint.text = @"Scan the QR code to connect your account";
+		self.hint.text = TGLocalized(@"Scan the QR code to connect your account");
 		self.hint.numberOfLines = 2;
 		self.hint.textAlignment = NSTextAlignmentCenter;
 		self.hint.font = TGFontBody();
@@ -164,7 +165,7 @@ static const CGFloat kQRTextInset = 24.0f;
 				TGCenteredOrigin(b.size.width, TGMetricQRManualWidth),
 				CGRectGetMaxY(self.hint.frame) + TGMetricPad,
 				TGMetricQRManualWidth, TGMetricRow);
-		[self.manualButton setTitle:@"QR Code" forState:UIControlStateNormal];
+		[self.manualButton setTitle:TGLocalized(@"QR Code") forState:UIControlStateNormal];
 		[self.manualButton setTitleColor:[[TGTheme shared] onMediaColour] forState:UIControlStateNormal];
 		self.manualButton.titleLabel.font = TGFontBody();
 		self.manualButton.layer.borderColor = [[TGTheme shared] onMediaColour].CGColor;

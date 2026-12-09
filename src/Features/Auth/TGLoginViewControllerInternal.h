@@ -41,8 +41,14 @@ typedef NS_ENUM(NSInteger, TGLoginStep) {
 @property (nonatomic, strong) UILabel *brandLabel;
 /// The screen heading, in the content as official draws it, not in the bar.
 @property (nonatomic, strong) UILabel *headingLabel;
-/// The country row above the number field; its title is the chosen country.
+/// The country row inside the grouped phone card; its title is the chosen country.
 @property (nonatomic, strong) UIButton *countryButton;
+@property (nonatomic, strong) UIImageView *countryFlagView;
+@property (nonatomic, strong) UIImageView *countryChevron;
+@property (nonatomic, strong) UIView *countrySeparator;
+@property (nonatomic, strong) UIButton *passwordEyeButton;
+@property (nonatomic, strong) UILabel *qrStepsLabel;
+@property (nonatomic, copy) NSString *savedCountryFlag;
 @property (nonatomic, strong) UILabel *subtitleLabel;
 /// The country and the number Telegram would write under the instructions.
 /// It is its own line so the instructions do not grow to four lines as a
@@ -103,6 +109,9 @@ typedef NS_ENUM(NSInteger, TGLoginStep) {
 - (void)actionButtonTapped;
 - (void)updateActionEnabled;
 - (BOOL)canSubmitCurrentStep;
+- (void)updateCountryFlag:(NSString *)flag;
+- (void)setInputFieldHidesCaret:(BOOL)hides;
+- (void)togglePasswordVisibility;
 
 @end
 

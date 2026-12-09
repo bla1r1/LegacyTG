@@ -31,6 +31,7 @@
             screen.savedCountryName = country[@"name"];
             [screen.countryButton setTitle:screen.savedCountryName
                                   forState:UIControlStateNormal];
+            [screen updateCountryFlag:country[@"flag"]];
             screen.prefixEdited = YES;
             [screen updateActionEnabled];
             [screen refreshPhoneNumberInfo];
@@ -121,6 +122,8 @@
             me.savedCountryName = name;
             [me.countryButton setTitle:name forState:UIControlStateNormal];
         }
+        if ([info[@"flag"] isKindOfClass:NSString.class])
+            [me updateCountryFlag:info[@"flag"]];
         me.countryLabel.text = nil;
         me.countryLabel.hidden = YES;
     }];

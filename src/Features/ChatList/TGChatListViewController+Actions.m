@@ -117,13 +117,13 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 			isContact, hasFolders, self.folderId, [self pinnedChatIds]);
 	if ([self.actionChat[@"markedAsSpam"] boolValue]){
 		NSMutableArray *m = [items mutableCopy];
-		[m insertObject:@"Not Spam" atIndex:0];
+		[m insertObject:@{@"title" : TGLocalized(@"Not Spam"), @"action" : @"Not Spam", @"icon" : @"check"} atIndex:0];
 		items = m;
 	}
 	if ([self.actionChat[@"isChannel"] boolValue]){
 		NSMutableArray *m = [items mutableCopy];
-		[m addObject:@"Hide from Chat Lists"];
-		[m addObject:@"Channels Feed"];
+		[m addObject:@{@"title" : TGLocalized(@"Hide from Chat Lists"), @"action" : @"Hide from Chat Lists", @"icon" : @"archive"}];
+		[m addObject:@{@"title" : TGLocalized(@"Channels Feed"), @"action" : @"Channels Feed", @"icon" : @"chats"}];
 		items = m;
 	}
 

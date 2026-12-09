@@ -281,8 +281,10 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 				continue;
 			NSString *name = [u[@"name"] isKindOfClass:NSString.class] ? u[@"name"] : @"";
 			if (!name.length) {
-				NSString *fn = [u[@"firstName"] isKindOfClass:NSString.class] ? u[@"firstName"] : @"";
-				NSString *ln = [u[@"lastName"] isKindOfClass:NSString.class] ? u[@"lastName"] : @"";
+				NSString *fn = [u[@"first_name"] isKindOfClass:NSString.class] ? u[@"first_name"]
+						: ([u[@"firstName"] isKindOfClass:NSString.class] ? u[@"firstName"] : @"");
+				NSString *ln = [u[@"last_name"] isKindOfClass:NSString.class] ? u[@"last_name"]
+						: ([u[@"lastName"] isKindOfClass:NSString.class] ? u[@"lastName"] : @"");
 				name = [[NSString stringWithFormat:@"%@ %@", fn, ln]
 						stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
 			}
@@ -290,8 +292,12 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 			entry[@"id"] = u[@"id"];
 			entry[@"title"] = name.length ? name : (u[@"username"] ?: @"");
 			if (u[@"username"]) entry[@"username"] = u[@"username"];
-			if (u[@"statusText"]) entry[@"status"] = u[@"statusText"];
-			else if (u[@"status"]) entry[@"status"] = u[@"status"];
+			if ([u[@"statusText"] isKindOfClass:NSString.class] && [u[@"statusText"] length])
+				entry[@"status"] = u[@"statusText"];
+			else if ([u[@"status"] isKindOfClass:NSString.class] && [u[@"status"] length])
+				entry[@"status"] = u[@"status"];
+			else if ([u[@"username"] isKindOfClass:NSString.class] && [u[@"username"] length] && name.length)
+				entry[@"status"] = [@"@" stringByAppendingString:u[@"username"]];
 			if (u[@"photoFileId"]) entry[@"photoFileId"] = u[@"photoFileId"];
 			if (u[@"isOnline"]) entry[@"isOnline"] = u[@"isOnline"];
 			[normalized addObject:entry];

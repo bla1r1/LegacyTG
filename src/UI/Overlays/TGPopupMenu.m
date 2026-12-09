@@ -483,12 +483,16 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 	// text on the right, clean list with explicit group separators
 	// (`separatorAfter` / `separatorBefore`) and optional `checked` marks.
 	for (NSUInteger i = 0; i < items.count; i++) {
-		NSDictionary *item = items[i];
+		id rawItem = items[i];
+		NSDictionary *item = [rawItem isKindOfClass:NSDictionary.class]
+				? rawItem : @{@"title" : ([rawItem isKindOfClass:NSString.class] ? rawItem : @"")};
 		BOOL destructive = [item[@"destructive"] boolValue];
 		NSString *title = item[@"title"];
 
 		if (i > 0) {
-			NSDictionary *prev = items[i - 1];
+			id rawPrev = items[i - 1];
+			NSDictionary *prev = [rawPrev isKindOfClass:NSDictionary.class]
+					? rawPrev : @{@"title" : ([rawPrev isKindOfClass:NSString.class] ? rawPrev : @"")};
 			NSString *prevTitle = prev[@"title"];
 			BOOL sepAfterPrev = [prev[@"separatorAfter"] boolValue] ||
 					[prevTitle isEqualToString:@"Add to Contacts"] ||
@@ -581,9 +585,11 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 
 - (void)rowTapped:(UIButton *)row {
 	NSInteger index = row.tag;
-	NSDictionary *item = _items[(NSUInteger)index];
+	id raw = _items[(NSUInteger)index];
 	// `action` keeps dispatch stable while `title` is translated.
-	NSString *action = item[@"action"] ?: item[@"title"];
+	NSString *action = [raw isKindOfClass:NSDictionary.class]
+			? (raw[@"action"] ?: raw[@"title"])
+			: ([raw isKindOfClass:NSString.class] ? raw : @"");
 	void (^choice)(NSInteger, NSString *) = _choice;
 	[TGPopupMenu dismiss];
 	if (choice)

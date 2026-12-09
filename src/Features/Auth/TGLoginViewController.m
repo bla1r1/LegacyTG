@@ -9,6 +9,23 @@
 #import "TGProfileStore.h"
 #import "TGBarItem.h"
 
+/// Text field that suppresses the blinking insertion caret when digit boxes
+/// are painted over it (prevents a stray blue bar on iOS 6 where tintColor
+/// does not exist).
+@interface TGLoginTextField : UITextField
+@property (nonatomic, assign) BOOL hidesCaret;
+@end
+
+@implementation TGLoginTextField
+
+- (CGRect)caretRectForPosition:(UITextPosition *)position {
+    if (self.hidesCaret)
+        return CGRectZero;
+    return [super caretRectForPosition:position];
+}
+
+@end
+
 @implementation TGLoginViewController
 
 - (void)viewDidLoad {
@@ -18,7 +35,7 @@
     // in the content, where it can be the 28 pt line the node draws.
     self.title = nil;
 
-    self.nextItem = [TGBarItem itemWithTitle:@"Next" primary:YES
+    self.nextItem = [TGBarItem itemWithTitle:TGLocalized(@"Next") primary:YES
                                        target:self action:@selector(actionButtonTapped)];
 
     [self setupUI];
@@ -85,43 +102,29 @@
     CGFloat y = TGMetricStackTop;
 
     // The heading is the screen's title, in the content rather than the bar,
-    // as the official phone entry node draws it.
+    // centered like official Telegram's AuthorizationUI nodes.
     self.headingLabel = [[UILabel alloc] initWithFrame:
             CGRectMake(TGMetricGutter, y, inner, TGMetricLoginBrandLabel)];
-    self.headingLabel.text = @"Your Phone";
+    self.headingLabel.text = TGLocalized(@"Your Phone");
     self.headingLabel.font = TGFontTitle();
-    self.headingLabel.textAlignment = NSTextAlignmentLeft;
+    self.headingLabel.textAlignment = NSTextAlignmentCenter;
     self.headingLabel.backgroundColor = [UIColor clearColor];
     [self.scrollView addSubview:self.headingLabel];
 
     y += TGMetricLoginBrandLabel + TGMetricPadMedium;
     self.subtitleLabel = [[UILabel alloc] initWithFrame:
             CGRectMake(TGMetricGutter, y, inner, TGMetricLoginSubtitleHeight)];
-    self.subtitleLabel.text = @"Please confirm your country code\nand enter your phone number.";
+    self.subtitleLabel.text = TGLocalized(@"Please confirm your country code\nand enter your phone number.");
     self.subtitleLabel.backgroundColor = [UIColor clearColor];
     self.subtitleLabel.font = TGFontSubhead();
-    self.subtitleLabel.textAlignment = NSTextAlignmentLeft;
+    self.subtitleLabel.textAlignment = NSTextAlignmentCenter;
     self.subtitleLabel.numberOfLines = 0;
     [self.scrollView addSubview:self.subtitleLabel];
-
-    // Country is a row above the number, not an editable prefix and not a
-    // ghost link under the form.
-    y += TGMetricLoginSubtitleHeight + TGMetricStackGroup;
-    self.countryButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    self.countryButton.frame = CGRectMake(TGMetricGutter, y, inner,
-                                          TGMetricLoginLinkHeight);
-    self.countryButton.contentHorizontalAlignment =
-            UIControlContentHorizontalAlignmentLeft;
-    self.countryButton.titleLabel.font = TGFontSubheadStrong();
-    self.countryButton.backgroundColor = [UIColor clearColor];
-    [self.countryButton addTarget:self action:@selector(countryPickerTapped)
-                forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.countryButton];
 
     self.countryLabel = [[UILabel alloc] initWithFrame:
             CGRectMake(TGMetricGutter, y, inner, TGMetricLoginCountryLine)];
     self.countryLabel.font = TGFontSubhead();
-    self.countryLabel.textAlignment = NSTextAlignmentLeft;
+    self.countryLabel.textAlignment = NSTextAlignmentCenter;
     self.countryLabel.backgroundColor = [UIColor clearColor];
     self.countryLabel.numberOfLines = 1;
     self.countryLabel.hidden = YES;
@@ -136,35 +139,72 @@
     self.errorLabel.hidden = YES;
     [self.scrollView addSubview:self.errorLabel];
 
-    // Grouped input container: the calling code is read-only, the country is
-    // chosen from the row above it.
-    y += TGMetricLoginLinkHeight + TGMetricStackStep;
+    // Grouped input container: on the phone step, two stacked rows (Country
+    // picker with flag & disclosure chevron on top, editable +code | number
+    // on bottom), matching official PhoneAndCountryNode in native iOS 6-12 style.
+    y += TGMetricLoginSubtitleHeight + TGMetricStackGroup;
     self.inputContainer = [[UIView alloc] initWithFrame:
-            CGRectMake(TGMetricGutter, y, inner, TGMetricRow)];
+            CGRectMake(TGMetricGutter, y, inner, TGDoubled(TGMetricRow))];
     self.inputContainer.layer.cornerRadius = TGMetricCornerControl;
     self.inputContainer.layer.borderWidth = TGMetricHairline;
     self.inputContainer.clipsToBounds = YES;
     [self.scrollView addSubview:self.inputContainer];
 
+    self.countryButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.countryButton.frame = CGRectMake(0, 0, inner, TGMetricRow);
+    self.countryButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    self.countryButton.contentEdgeInsets = UIEdgeInsetsMake(0, TGMetricPadMedium, 0, TGMetricRow);
+    self.countryButton.titleLabel.font = TGFontRow();
+    self.countryButton.backgroundColor = [UIColor clearColor];
+    [self.countryButton addTarget:self action:@selector(countryPickerTapped)
+                forControlEvents:UIControlEventTouchUpInside];
+    [self.inputContainer addSubview:self.countryButton];
+
+    self.countryFlagView = [[UIImageView alloc] initWithFrame:CGRectMake(
+            TGMetricPadMedium, TGCenteredOrigin(TGMetricRow, TGMetricRowIconSide),
+            TGMetricRowIconSide, TGMetricRowIconSide)];
+    self.countryFlagView.contentMode = UIViewContentModeScaleAspectFit;
+    self.countryFlagView.userInteractionEnabled = NO;
+    self.countryFlagView.hidden = YES;
+    [self.countryButton addSubview:self.countryFlagView];
+
+    self.countryChevron = [[UIImageView alloc] initWithFrame:CGRectMake(
+            inner - TGMetricPadMedium - TGMetricMenuGlyph,
+            TGCenteredOrigin(TGMetricRow, TGMetricMenuGlyph),
+            TGMetricMenuGlyph, TGMetricMenuGlyph)];
+    self.countryChevron.contentMode = UIViewContentModeScaleAspectFit;
+    self.countryChevron.userInteractionEnabled = NO;
+    self.countryChevron.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [self.countryButton addSubview:self.countryChevron];
+
+    self.countrySeparator = [[UIView alloc] initWithFrame:CGRectMake(
+            TGMetricPadMedium, TGMetricRow - TGMetricHairline,
+            inner - TGMetricPadMedium, TGMetricHairline)];
+    self.countrySeparator.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [self.inputContainer addSubview:self.countrySeparator];
+
     self.phonePrefixField = [[UITextField alloc] initWithFrame:
-            CGRectMake(TGMetricPadMedium, 0, TGMetricLoginPrefixWidth, TGMetricRow)];
+            CGRectMake(TGMetricPadMedium, TGMetricRow, TGMetricLoginPrefixWidth, TGMetricRow)];
     self.phonePrefixField.text = @"";
     self.phonePrefixField.font = TGFontHeader();
     self.phonePrefixField.textAlignment = NSTextAlignmentCenter;
-    self.phonePrefixField.userInteractionEnabled = NO;
+    self.phonePrefixField.keyboardType = UIKeyboardTypePhonePad;
+    self.phonePrefixField.delegate = self;
+    [self.phonePrefixField addTarget:self action:@selector(prefixFieldChanged:)
+                    forControlEvents:UIControlEventEditingChanged];
     [self.inputContainer addSubview:self.phonePrefixField];
 
     // Hairline vertical separator between prefix and phone number.
     self.prefixSeparator = [[UIView alloc] initWithFrame:CGRectMake(
             TGMetricPadMedium + TGMetricLoginPrefixWidth + TGMetricPadTiny,
-            TGMetricBubblePadV, TGMetricHairline,
+            TGMetricRow + TGMetricBubblePadV, TGMetricHairline,
             TGMetricRow - TGDoubled(TGMetricBubblePadV))];
     [self.inputContainer addSubview:self.prefixSeparator];
 
     CGFloat fieldX = TGMetricPadMedium + TGMetricLoginPrefixWidth + TGMetricPadMedium;
-    self.inputField = [[UITextField alloc] initWithFrame:
-            CGRectMake(fieldX, 0, inner - fieldX - TGMetricPadMedium, TGMetricRow)];
-    self.inputField.placeholder = @"Phone number";
+    self.inputField = [[TGLoginTextField alloc] initWithFrame:
+            CGRectMake(fieldX, TGMetricRow, inner - fieldX - TGMetricPadMedium, TGMetricRow)];
+    self.inputField.placeholder = TGLocalized(@"Phone number");
     self.inputField.font = TGFontInput();
     // iOS 6 sets a field's text against its top edge unless told otherwise;
     // in a 44 pt row the code and password sat a third of the way down.
@@ -178,10 +218,18 @@
               forControlEvents:UIControlEventEditingChanged];
     [self.inputContainer addSubview:self.inputField];
 
-    self.actionButton = [TGButton buttonWithTitle:@"Continue"
+    self.passwordEyeButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.passwordEyeButton.frame = CGRectMake(inner - TGMetricRow, 0, TGMetricRow, TGMetricRow);
+    self.passwordEyeButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    self.passwordEyeButton.hidden = YES;
+    [self.passwordEyeButton addTarget:self action:@selector(togglePasswordVisibility)
+                     forControlEvents:UIControlEventTouchUpInside];
+    [self.inputContainer addSubview:self.passwordEyeButton];
+
+    self.actionButton = [TGButton buttonWithTitle:TGLocalized(@"Continue")
                                           variant:TGButtonVariantPrimary
                                              size:TGButtonSizeLarge];
-    y += TGMetricRow + TGMetricStackStep;
+    y += TGDoubled(TGMetricRow) + TGMetricStackStep;
     // One control height, not 44 for the field and 42 for the button under it.
     self.actionButton.frame = CGRectMake(TGMetricGutter, y, inner, TGMetricRow);
     [self.actionButton addTarget:self action:@selector(actionButtonTapped)
@@ -228,6 +276,19 @@
     self.inputContainer.backgroundColor = [theme cardBackgroundColour];
     self.inputContainer.layer.borderColor = [theme separatorColour].CGColor;
     self.prefixSeparator.backgroundColor = [theme separatorColour];
+    self.countrySeparator.backgroundColor = [theme separatorColour];
+    self.countryChevron.image = [TGIcons glyphNamed:@"chevronRight"
+                                             colour:[theme secondaryTextColour]
+                                               side:TGMetricMenuGlyph];
+    if (self.passwordEyeButton) {
+        UIColor *eyeCol = self.inputField.secureTextEntry
+                ? [theme secondaryTextColour] : [theme accentColour];
+        [self.passwordEyeButton setImage:[TGIcons glyphNamed:@"eye" colour:eyeCol side:TGMetricMenuGlyph]
+                                forState:UIControlStateNormal];
+    }
+    if (self.qrStepsLabel) {
+        self.qrStepsLabel.textColor = [theme secondaryTextColour];
+    }
 
     self.phonePrefixField.textColor = [theme primaryTextColour];
     self.phonePrefixField.keyboardAppearance = UIKeyboardAppearanceLight;
@@ -265,6 +326,35 @@
     if ([self respondsToSelector:@selector(setNeedsStatusBarAppearanceUpdate)]) {
         [self setNeedsStatusBarAppearanceUpdate];
     }
+}
+
+- (void)setInputFieldHidesCaret:(BOOL)hides {
+    if ([self.inputField isKindOfClass:[TGLoginTextField class]])
+        ((TGLoginTextField *)self.inputField).hidesCaret = hides;
+}
+
+- (void)updateCountryFlag:(NSString *)flag {
+    self.savedCountryFlag = flag;
+    UIImage *img = flag.length ? [TGIcons emojiGlyph:flag side:TGMetricRowIconSide] : nil;
+    self.countryFlagView.image = img;
+    self.countryFlagView.hidden = (img == nil);
+    CGFloat leftPad = img ? (TGMetricPadMedium + TGMetricRowIconSide + TGMetricPadSmall) : TGMetricPadMedium;
+    self.countryButton.contentEdgeInsets = UIEdgeInsetsMake(0, leftPad, 0, TGMetricRow);
+}
+
+- (void)togglePasswordVisibility {
+    BOOL wasFirst = self.inputField.isFirstResponder;
+    NSString *current = self.inputField.text;
+    self.inputField.secureTextEntry = !self.inputField.secureTextEntry;
+    // Re-assigning text forces iOS 6-12 to redraw secure/plain glyphs cleanly.
+    self.inputField.text = @"";
+    self.inputField.text = current;
+    UIColor *eyeCol = self.inputField.secureTextEntry
+            ? [[TGTheme shared] secondaryTextColour] : [[TGTheme shared] accentColour];
+    [self.passwordEyeButton setImage:[TGIcons glyphNamed:@"eye" colour:eyeCol side:TGMetricMenuGlyph]
+                            forState:UIControlStateNormal];
+    if (wasFirst)
+        [self.inputField becomeFirstResponder];
 }
 
 - (void)setBusy:(BOOL)busy {
@@ -374,7 +464,7 @@
             TGLoginViewController *me = weakSelf;
             [me setBusy:NO];
             if (error)    // success moves on by the authorization state
-                [TGAlertSheet showMessage:error title:@"Code" inView:me.view];
+                [TGAlertSheet showMessage:error title:TGLocalized(@"Code") inView:me.view];
         }];
     } else if (self.currentStep == TGLoginStepRegister) {
         __weak typeof(self) weakSelf = self;
@@ -392,8 +482,8 @@
                                                   completion:nil];
                 return;
             }
-            [TGAlertSheet showMessage:(error ?: @"An error occurred.")
-                                title:@"Registration" inView:me.view];
+            [TGAlertSheet showMessage:(error ?: TGLocalized(@"An error occurred."))
+                                title:TGLocalized(@"Registration") inView:me.view];
         }];
     }
 }

@@ -172,18 +172,23 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     y += TGMetricLoginBrandLabel + TGMetricPadMedium;
     y = [self placeSubtitleAtY:y] + TGMetricStackGroup;
 
-    self.countryButton.frame = CGRectMake(TGMetricGutter, y, inner,
-            TGMetricLoginLinkHeight);
-    y += TGMetricLoginLinkHeight + TGMetricStackStep;
+    // Grouped 2-row card: Country picker row on top, editable +code | number below.
+    y = TGStackPlace(self.inputContainer, y, TGDoubled(TGMetricRow), width, TGMetricGutter);
+    self.countryButton.frame = CGRectMake(0, 0, inner, TGMetricRow);
+    self.countrySeparator.frame = CGRectMake(TGMetricPadMedium, TGMetricRow - TGMetricHairline,
+            inner - TGMetricPadMedium, TGMetricHairline);
+    self.phonePrefixField.frame = CGRectMake(TGMetricPadMedium, TGMetricRow,
+            TGMetricLoginPrefixWidth, TGMetricRow);
+    self.prefixSeparator.frame = CGRectMake(
+            TGMetricPadMedium + TGMetricLoginPrefixWidth + TGMetricPadTiny,
+            TGMetricRow + TGMetricBubblePadV, TGMetricHairline,
+            TGMetricRow - TGDoubled(TGMetricBubblePadV));
+    CGFloat fieldX = TGMetricPadMedium + TGMetricLoginPrefixWidth + TGMetricPadMedium;
+    self.inputField.frame = CGRectMake(fieldX, TGMetricRow,
+            inner - fieldX - TGMetricPadMedium, TGMetricRow);
 
-    y = TGStackPlace(self.inputContainer, y, TGMetricRow, width, TGMetricGutter);
     y = [self placeErrorAtY:y width:width];
     y = [self placeActionButtonAtY:y width:width];
-
-    CGFloat fieldX = TGMetricPadMedium + TGMetricLoginPrefixWidth + TGMetricPadMedium;
-    self.inputField.frame = CGRectMake(fieldX, 0,
-            width - TGDoubled(TGMetricGutter) - fieldX - TGMetricPadMedium,
-            TGMetricRow);
 
     y = [self placeStepLinksFromY:y width:width];
     [self updatePrimaryActionForWidth:width];
@@ -299,9 +304,24 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     y = [self placeHeadingAtY:y width:width];
     y = [self placeSubtitleAtY:y] + TGMetricStackGroup;
     y = TGStackPlace(self.inputContainer, y, TGMetricRow, width, TGMetricGutter);
-    self.inputField.frame = CGRectMake(TGMetricPadMedium, 0,
-            width - TGDoubled(TGMetricGutter) - TGDoubled(TGMetricPadMedium),
-            TGMetricRow);
+    BOOL usesBoxes = (self.codeBoxesView && !self.codeBoxesView.hidden);
+    if (usesBoxes) {
+        self.codeBoxesView.frame = self.inputContainer.frame;
+        self.inputField.frame = CGRectMake(0, 0,
+                width - TGDoubled(TGMetricGutter), TGMetricRow);
+        [self updateCodeBoxes];
+    } else {
+        CGFloat rightPad = (self.passwordEyeButton && !self.passwordEyeButton.hidden)
+                ? TGMetricRow : TGMetricPadMedium;
+        self.inputField.frame = CGRectMake(TGMetricPadMedium, 0,
+                width - TGDoubled(TGMetricGutter) - TGMetricPadMedium - rightPad,
+                TGMetricRow);
+        if (self.passwordEyeButton && !self.passwordEyeButton.hidden) {
+            self.passwordEyeButton.frame = CGRectMake(
+                    width - TGDoubled(TGMetricGutter) - TGMetricRow, 0,
+                    TGMetricRow, TGMetricRow);
+        }
+    }
     if (self.currentStep == TGLoginStepRegister) {
         y = TGStackPlace(self.lastNameContainer, y, TGMetricRow, width,
                          TGMetricGutter);
@@ -331,17 +351,24 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
 }
 
 - (void)layoutQRStepInWidth:(CGFloat)width {
-    [self placeSubtitle];
+    CGFloat y = [self placeHeadingAtY:TGMetricStackTop width:width];
+    y = [self placeSubtitleAtY:y] + TGMetricPadMedium;
 
     CGFloat qrSize = MIN(width - 80, TGMetricLoginQRSize);
     self.qrImageView.frame = CGRectMake(
-            TGCenteredOrigin(width, qrSize), TGMetricStackQRTop, qrSize, qrSize);
+            TGCenteredOrigin(width, qrSize), y, qrSize, qrSize);
+    y += qrSize + TGMetricPadLarge;
 
-    CGFloat qrY = TGStackPlaceGroup(nil, TGMetricStackQRTop + qrSize,
-                                    0, width, TGMetricPadWide);
-    qrY = [self placeStepLinksFromY:qrY width:width];
+    if (self.qrStepsLabel && !self.qrStepsLabel.hidden) {
+        CGFloat stepsW = width - TGDoubled(TGMetricPadWide);
+        CGFloat stepsH = TGTextHeight(self.qrStepsLabel.text, self.qrStepsLabel.font, stepsW);
+        self.qrStepsLabel.frame = CGRectMake(TGMetricPadWide, y, stepsW, stepsH);
+        y += stepsH + TGMetricPadMedium;
+    }
+
+    y = [self placeStepLinksFromY:y width:width];
     self.scrollView.contentSize = CGSizeMake(width,
-            qrY - TGMetricStackStep + TGMetricPadLarge);
+            y - TGMetricStackStep + TGMetricPadLarge);
 }
 
 /// One full-width ghost row - the resend, the QR link - framed at `y`; the
@@ -372,8 +399,8 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     self.errorLabel.hidden = YES;
     self.currentStep = TGLoginStepPhone;
     self.title = nil;
-    self.headingLabel.text = @"Your Phone";
-    self.subtitleLabel.text = @"Please confirm your country code\nand enter your phone number.";
+    self.headingLabel.text = TGLocalized(@"Your Phone");
+    self.subtitleLabel.text = TGLocalized(@"Please confirm your country code\nand enter your phone number.");
 
     // The root phone screen offers Proxy setup in the left bar item so users in
     // blocked regions can configure or trigger fallback before signing in.
@@ -390,6 +417,12 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     self.inputField.hidden = NO;
     self.headingLabel.hidden = NO;
     self.countryButton.hidden = NO;
+    self.countrySeparator.hidden = NO;
+    self.countryChevron.hidden = NO;
+    self.passwordEyeButton.hidden = YES;
+    if (self.qrStepsLabel)
+        self.qrStepsLabel.hidden = YES;
+    [self setInputFieldHidesCaret:NO];
     if (self.qrImageView) {
         self.qrImageView.hidden = YES;
     }
@@ -410,18 +443,19 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     self.expectedCodeLength = 0;
     self.inputField.textAlignment = NSTextAlignmentLeft;
     self.inputField.font = TGFontInput();
-    self.inputField.placeholder = @"Phone number";
+    self.inputField.placeholder = TGLocalized(@"Phone number");
     self.inputField.text = self.savedNationalNumber ?: @"";
     self.inputField.secureTextEntry = NO;
     self.inputField.textColor = [[TGTheme shared] primaryTextColour];
     self.inputField.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.inputField.keyboardType = UIKeyboardTypePhonePad;
     self.inputField.returnKeyType = UIReturnKeyGo;
-    [self.actionButton setTitle:@"Continue" forState:UIControlStateNormal];
-    self.nextItem.title = @"Next";
+    [self.actionButton setTitle:TGLocalized(@"Continue") forState:UIControlStateNormal];
+    self.nextItem.title = TGLocalized(@"Next");
     self.countryButton.userInteractionEnabled = YES;
     [self.countryButton setTitle:self.savedCountryName.length
-            ? self.savedCountryName : @"Country" forState:UIControlStateNormal];
+            ? self.savedCountryName : TGLocalized(@"Country") forState:UIControlStateNormal];
+    [self updateCountryFlag:self.savedCountryFlag];
 
     if (self.resendButton) {
         [self.resendButton removeFromSuperview];
@@ -471,6 +505,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
         me.savedCountryName = country[@"name"];
         [me.countryButton setTitle:me.savedCountryName
                           forState:UIControlStateNormal];
+        [me updateCountryFlag:country[@"flag"]];
         [me refreshPhoneNumberInfo];
     }];
     [[TGAccountStore shared] countryCodeWithCompletion:^(NSString *code){
@@ -491,6 +526,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
             screen.savedCountryName = country[@"name"];
             [screen.countryButton setTitle:screen.savedCountryName
                               forState:UIControlStateNormal];
+            [screen updateCountryFlag:country[@"flag"]];
             [screen refreshPhoneNumberInfo];
         }];
     }];
@@ -507,6 +543,12 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     self.inputField.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.phonePrefixField.hidden = YES;
     self.prefixSeparator.hidden = YES;
+    self.countrySeparator.hidden = YES;
+    self.countryChevron.hidden = YES;
+    self.passwordEyeButton.hidden = YES;
+    if (self.qrStepsLabel)
+        self.qrStepsLabel.hidden = YES;
+    [self setInputFieldHidesCaret:NO];
     if (self.qrImageView) {
         self.qrImageView.hidden = YES;
     }
@@ -540,14 +582,23 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     [self setBusy:NO];
     self.errorLabel.text = nil;
     self.errorLabel.hidden = YES;
-    self.title = @"Scan QR Code";
-    self.subtitleLabel.text = @"Scan the QR code to connect your account";
+    self.title = nil;
+    self.headingLabel.text = TGLocalized(@"Log in by QR Code");
+    self.headingLabel.hidden = NO;
+    self.subtitleLabel.text = TGLocalized(@"Scan the QR code to connect your account");
 
     self.inputContainer.hidden = YES;
     self.actionButton.hidden = YES;
     self.phonePrefixField.hidden = YES;
     self.prefixSeparator.hidden = YES;
+    self.countryButton.hidden = YES;
+    self.countrySeparator.hidden = YES;
+    self.countryChevron.hidden = YES;
+    self.passwordEyeButton.hidden = YES;
     self.inputField.hidden = YES;
+    if (self.codeBoxesView)
+        self.codeBoxesView.hidden = YES;
+    [self setInputFieldHidesCaret:NO];
     self.qrCodeButton.hidden = YES;
     if (self.resendButton) {
         [self.resendButton removeFromSuperview];
@@ -593,6 +644,20 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     } else {
         self.qrImageView.alpha = TGAlphaOpaque;
     }
+
+    if (!self.qrStepsLabel) {
+        self.qrStepsLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+        self.qrStepsLabel.font = TGFontCaption();
+        self.qrStepsLabel.textAlignment = NSTextAlignmentLeft;
+        self.qrStepsLabel.numberOfLines = 0;
+        self.qrStepsLabel.backgroundColor = [UIColor clearColor];
+        [self.scrollView addSubview:self.qrStepsLabel];
+    }
+    self.qrStepsLabel.hidden = NO;
+    self.qrStepsLabel.text = [NSString stringWithFormat:@"1. %@\n2. %@\n3. %@",
+            TGLocalized(@"Open Telegram on your phone"),
+            TGLocalized(@"Go to Settings > Devices > Link Desktop Device"),
+            TGLocalized(@"Point your phone at this screen to confirm login")];
 
     [self layoutActiveStep];
     [self applyTheme];
@@ -654,6 +719,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     self.inputField.clearButtonMode = UITextFieldViewModeNever;
     self.inputField.keyboardType = UIKeyboardTypeNumberPad;
     self.inputField.returnKeyType = UIReturnKeyDone;
+    [self setInputFieldHidesCaret:YES];
     self.inputContainer.backgroundColor = [UIColor clearColor];
     self.inputContainer.layer.borderWidth = 0.0f;
     self.actionButton.hidden = YES;
@@ -707,6 +773,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     // AuthorizationSequenceCodeEntryController's word mode).
     if (wordCode) {
         self.codeBoxesView.hidden = YES;
+        [self setInputFieldHidesCaret:NO];
         self.expectedCodeLength = 0;
         BOOL phrase = [codeType isEqualToString:@"authenticationCodeTypeSmsPhrase"];
         self.inputField.placeholder = TGLocalized(phrase ? @"Enter Phrase from SMS" : @"Enter Word from SMS");
@@ -722,16 +789,10 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     [self.inputField becomeFirstResponder];
 }
 
-/// A back chevron, the only left control official gives the code, password
-/// and email steps.
+/// Standard native Back button so it stays legible on iOS 6-12 navigation bars.
 - (UIBarButtonItem *)backItemWithAction:(SEL)action {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-    UIImage *chevron = [TGIcons backChevronWithColour:[[TGTheme shared] accentColour]];
-    [button setImage:chevron forState:UIControlStateNormal];
-    CGFloat side = TGMetricRow;
-    button.frame = CGRectMake(0, 0, side, side);
-    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-    return [TGBarItem itemWithView:button];
+    return [TGBarItem itemWithTitle:TGLocalized(@"Back") primary:NO
+                             target:self action:action];
 }
 
 - (void)confirmStopVerification {
@@ -791,9 +852,9 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     [self setBusy:NO];
     self.currentStep = TGLoginStepRegister;
     self.title = nil;
-    self.headingLabel.text = @"Registration";
+    self.headingLabel.text = TGLocalized(@"Your Info");
     self.headingLabel.hidden = NO;
-    self.subtitleLabel.text = @"First and Last Name";
+    self.subtitleLabel.text = TGLocalized(@"Enter your name and add a profile picture.");
 
     self.navigationItem.leftBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
         target:self action:@selector(showPhoneStep)];
@@ -813,7 +874,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     [self setupAvatarButtonIfNeeded];
     self.avatarButton.hidden = NO;
     self.registrationLastName = nil;
-    self.inputField.placeholder = @"First Name";
+    self.inputField.placeholder = TGLocalized(@"First Name");
     self.inputField.secureTextEntry = NO;
     self.inputField.keyboardType = UIKeyboardTypeDefault;
     self.inputField.autocapitalizationType = UITextAutocapitalizationTypeWords;
@@ -829,7 +890,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
         self.lastNameField.font = TGFontInput();
         self.lastNameField.contentVerticalAlignment =
                 UIControlContentVerticalAlignmentCenter;
-        self.lastNameField.placeholder = @"Last Name";
+        self.lastNameField.placeholder = TGLocalized(@"Last Name");
         self.lastNameField.autocapitalizationType = UITextAutocapitalizationTypeWords;
         self.lastNameField.delegate = self;
         [self.lastNameField addTarget:self action:@selector(lastNameChanged:)
@@ -856,13 +917,31 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
         [self.scrollView addSubview:self.termsButton];
     }
     self.termsButton.hidden = NO;
-    [self.termsButton setTitle:@"By signing up,\nyou agree to the [Terms of Service]."
-                      forState:UIControlStateNormal];
-    [self.termsButton setTitleColor:[[TGTheme shared] secondaryTextColour]
-                           forState:UIControlStateNormal];
+    NSString *termsPrefix = TGLocalized(@"By signing up,\nyou agree to the ");
+    NSString *termsLink = TGLocalized(@"Terms of Service");
+    NSString *fullTerms = [NSString stringWithFormat:@"%@%@.", termsPrefix, termsLink];
+    if ([self.termsButton respondsToSelector:@selector(setAttributedTitle:forState:)]) {
+        NSMutableAttributedString *attr = [[NSMutableAttributedString alloc]
+                initWithString:fullTerms
+                    attributes:@{
+                        NSFontAttributeName : TGFontCaption(),
+                        NSForegroundColorAttributeName : [[TGTheme shared] secondaryTextColour],
+                    }];
+        NSRange linkRange = [fullTerms rangeOfString:termsLink];
+        if (linkRange.location != NSNotFound) {
+            [attr addAttribute:NSForegroundColorAttributeName
+                         value:[[TGTheme shared] accentColour]
+                         range:linkRange];
+        }
+        [self.termsButton setAttributedTitle:attr forState:UIControlStateNormal];
+    } else {
+        [self.termsButton setTitle:fullTerms forState:UIControlStateNormal];
+        [self.termsButton setTitleColor:[[TGTheme shared] secondaryTextColour]
+                               forState:UIControlStateNormal];
+    }
 
-    [self.actionButton setTitle:@"Continue" forState:UIControlStateNormal];
-    self.nextItem.title = @"Next";
+    [self.actionButton setTitle:TGLocalized(@"Continue") forState:UIControlStateNormal];
+    self.nextItem.title = TGLocalized(@"Next");
 
     [self layoutActiveStep];
 
@@ -944,14 +1023,17 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     NSString *hint = info[@"password_hint"];
     // The hint is the field's placeholder, as official uses it; it used to be
     // a second paragraph under the instructions.
-    NSString *placeholder = hint.length ? hint : @"Password";
+    NSString *placeholder = hint.length ? hint : TGLocalized(@"Password");
     [self showFieldStep:TGLoginStepPassword title:nil
                subtitle:TGLocalized(@"Enter your Telegram 2-Step Verification password to continue.")
             placeholder:placeholder secure:YES keyboard:UIKeyboardTypeDefault
-                 button:@"Continue"];
+                 button:TGLocalized(@"Continue")];
     self.headingLabel.text = TGLocalized(@"Your Password");
-    [self addStepLink:@"Forgot password?" action:@selector(forgotPasswordTapped) atY:0];
+    self.headingLabel.hidden = NO;
+    self.passwordEyeButton.hidden = NO;
+    [self addStepLink:TGLocalized(@"Forgot password?") action:@selector(forgotPasswordTapped) atY:0];
     [self layoutActiveStep];
+    [self applyTheme];
 }
 
 /// Asks Telegram to mail a recovery code. An account without a recovery
@@ -964,11 +1046,28 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
         TGLoginViewController *me = weakSelf;
         [me setBusy:NO];
         if (error) {
-            [TGAlertSheet showMessage:error title:@"Forgot Password?" inView:me.view];
+            [TGAlertSheet showMessage:error title:TGLocalized(@"Forgot password?") inView:me.view];
             return;
         }
         [me showRecoveryCodeStep];
     }];
+}
+
+- (void)enableCodeBoxesWithLength:(NSInteger)length {
+    self.expectedCodeLength = length > 0 ? length : 6;
+    self.inputField.placeholder = nil;
+    self.inputField.textColor = [UIColor clearColor];
+    self.inputField.clearButtonMode = UITextFieldViewModeNever;
+    [self setInputFieldHidesCaret:YES];
+    self.inputContainer.backgroundColor = [UIColor clearColor];
+    self.inputContainer.layer.borderWidth = 0.0f;
+    if (!self.codeBoxesView) {
+        self.codeBoxesView = [[TGCodeBoxesView alloc] initWithFrame:CGRectZero];
+        self.codeBoxesView.backgroundColor = [UIColor clearColor];
+        self.codeBoxesView.userInteractionEnabled = NO;
+        [self.scrollView addSubview:self.codeBoxesView];
+    }
+    self.codeBoxesView.hidden = NO;
 }
 
 - (void)showRecoveryCodeStep {
@@ -977,18 +1076,23 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
             ? TGLocalizedFormat(@"Please enter the code we just emailed to %@", pattern)
             : TGLocalized(@"The code has been sent. Please check your email. Be sure to check the spam folder as well.");
     [self showFieldStep:TGLoginStepRecoveryCode title:nil subtitle:subtitle
-            placeholder:@"Code" secure:NO keyboard:UIKeyboardTypeNumberPad
-                 button:@"Continue"];
+            placeholder:TGLocalized(@"Code") secure:NO keyboard:UIKeyboardTypeNumberPad
+                 button:TGLocalized(@"Continue")];
+    self.headingLabel.text = TGLocalized(@"Password Recovery");
+    self.headingLabel.hidden = NO;
+    [self enableCodeBoxesWithLength:6];
+    [self layoutActiveStep];
+    [self applyTheme];
 }
 
 - (void)showEmailStep {
     [self showFieldStep:TGLoginStepEmail title:nil
                subtitle:TGLocalized(@"Setup your email address for Telegram login codes.")
-            placeholder:@"Email Address" secure:NO keyboard:UIKeyboardTypeEmailAddress
-                 button:@"Continue"];
+            placeholder:TGLocalized(@"Email Address") secure:NO keyboard:UIKeyboardTypeEmailAddress
+                 button:TGLocalized(@"Continue")];
     // The heading belongs in the content, not in the bar.
     self.headingLabel.hidden = NO;
-    self.headingLabel.text = @"Login Email";
+    self.headingLabel.text = TGLocalized(@"Login Email");
     [self layoutActiveStep];
 }
 
@@ -999,10 +1103,11 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
             ? TGLocalizedFormat(@"Please enter the code we have sent to your email %@.", pattern)
             : TGLocalized(@"The code has been sent. Please check your email. Be sure to check the spam folder as well.");
     [self showFieldStep:TGLoginStepEmailCode title:nil subtitle:subtitle
-            placeholder:@"Code" secure:NO keyboard:UIKeyboardTypeNumberPad
-                 button:@"Continue"];
+            placeholder:TGLocalized(@"Code") secure:NO keyboard:UIKeyboardTypeNumberPad
+                 button:TGLocalized(@"Continue")];
     self.headingLabel.text = TGLocalized(@"Check Your Email");
-    self.expectedCodeLength = [info[@"code_info"][@"length"] integerValue];
+    self.headingLabel.hidden = NO;
+    [self enableCodeBoxesWithLength:[info[@"code_info"][@"length"] integerValue] ?: 6];
     [self updateActionEnabled];
     // AuthorizationSequenceCodeEntryControllerNode: a reset that can start
     // offers "Can't access this email?"; one already running says when it
@@ -1175,7 +1280,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     self.inputField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.inputField.autocorrectionType = UITextAutocorrectionTypeNo;
     [self.actionButton setTitle:button forState:UIControlStateNormal];
-    self.nextItem.title = @"Next";
+    self.nextItem.title = TGLocalized(@"Next");
     self.countryLabel.hidden = YES;
     self.expectedCodeLength = 0;
 
