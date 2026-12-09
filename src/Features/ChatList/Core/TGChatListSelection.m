@@ -1,6 +1,7 @@
 #import "TGCustomEmojiStore.h"
 #import "TGNameWithStatus.h"
 #import "TGChatListViewControllerInternal.h"
+#import "TGDMTopicsViewController.h"
 #import "TGPerf.h"
 #import "TGStatusText.h"
 #import "TGStyle.h"
@@ -111,6 +112,14 @@
 		topics.chatTitle = title;
 		topics.hidesBottomBarWhenPushed = YES;
 		[self.navigationController pushViewController:topics animated:YES];
+		return;
+	}
+	if ([c[@"isMonoforum"] boolValue] || [c[@"isDirectMessages"] boolValue]) {
+		TGDMTopicsViewController *dm = [[TGDMTopicsViewController alloc] init];
+		dm.chatId = chatId;
+		dm.chatTitle = title;
+		dm.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:dm animated:YES];
 		return;
 	}
 

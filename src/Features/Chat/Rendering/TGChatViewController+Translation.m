@@ -57,8 +57,10 @@
 	NSString *language = [self chatTranslationLanguage];
 	for (NSDictionary *m in grouped){
 		NSNumber *messageId = m[@"id"];
-		NSString *text = m[@"text"];
-		if (![m[@"kind"] isEqualToString:@"messageText"] || ![messageId isKindOfClass:NSNumber.class] ||
+		BOOL isText = [m[@"kind"] isEqualToString:@"messageText"];
+		NSString *caption = [m[@"caption"] isKindOfClass:NSString.class] ? m[@"caption"] : nil;
+		NSString *text = isText ? m[@"text"] : caption;
+		if (![messageId isKindOfClass:NSNumber.class] ||
 			![text isKindOfClass:NSString.class] || !text.length){
 			[out addObject:m];
 			continue;
@@ -66,8 +68,13 @@
 		NSString *translated = self.chatTranslations[messageId];
 		if (translated.length){
 			NSMutableDictionary *copy = [m mutableCopy];
-			copy[@"text"] = translated;
-			copy[@"entities"] = @[];   // ponytail: translateMessage hands back text only
+			if (isText) {
+				copy[@"text"] = translated;
+				copy[@"entities"] = @[];   // translateMessage hands back plain text
+			} else {
+				copy[@"caption"] = translated;
+				copy[@"text"] = translated;
+			}
 			[out addObject:copy];
 			continue;
 		}

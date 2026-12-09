@@ -367,8 +367,6 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 /// Official has no archive pill: the archive is the row at the top of All
 /// chats, and the strip holds the lists the account set up.
 - (void)folderTabTapped:(UIButton *)pill {
-	NSLog(@"TGClient: B3 pill tag=%ld folders=%lu", (long)pill.tag,
-			(unsigned long)[TGChatListStore shared].folders.count);
 	NSInteger choice = pill.tag - 100;
 	NSArray *folders = [TGChatListStore shared].folders;
 	NSInteger target = 0;

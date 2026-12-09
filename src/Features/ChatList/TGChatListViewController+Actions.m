@@ -385,7 +385,8 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		return @[];
 	NSDictionary *chat = chats[index];
 	BOOL muted = [chat[@"isMuted"] boolValue];
-	BOOL pinned = [chat[@"isPinned"] boolValue];
+	BOOL isSaved = [chat[@"isSaved"] boolValue];
+	BOOL isGroup = [chat[@"isGroup"] boolValue];
 
 	__weak typeof(self) weakSelf = self;
 	void (^run)(NSString *) = ^(NSString *choice){
@@ -395,21 +396,23 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		[me runChatAction:choice];
 	};
 	id delete = [rowAction rowActionWithStyle:UITableViewRowActionStyleDestructive
-										title:([chat[@"isGroup"] boolValue] ? @"Leave" : @"Delete")
+										title:(isGroup ? TGLocalized(@"Leave") : TGLocalized(@"Delete"))
 									  handler:^(id action, NSIndexPath *path){ run(@"Delete"); }];
+	if (isSaved)
+		return @[delete];
+
+	id archive = [rowAction rowActionWithStyle:UITableViewRowActionStyleNormal
+										 title:(self.showsArchive ? TGLocalized(@"Unarchive") : TGLocalized(@"Archive"))
+									   handler:^(id action, NSIndexPath *path){ run(@"Archive"); }];
+	[archive setBackgroundColor:[[TGTheme shared] archiveActionColour]];
+
 	id mute = [rowAction rowActionWithStyle:UITableViewRowActionStyleNormal
-									  title:muted ? @"Unmute" : @"Mute"
+									  title:(muted ? TGLocalized(@"Unmute") : TGLocalized(@"Mute"))
 									handler:^(id action, NSIndexPath *path){ run(@"Mute"); }];
 	[mute setBackgroundColor:[[TGTheme shared] muteActionColour]];
-	id pinOrArchive = [rowAction rowActionWithStyle:UITableViewRowActionStyleNormal
-											  title:self.showsArchive ? @"Unarchive" : (pinned ? @"Unpin" : @"Pin")
-											handler:^(id action, NSIndexPath *path){
-		run(self.showsArchive ? @"Archive" : @"Pin");
-	}];
-	[pinOrArchive setBackgroundColor:[[TGTheme shared] archiveActionColour]];
 
-	// Exactly three buttons fit in a 320 pt row without clipping.
-	return @[delete, mute, pinOrArchive];
+	// Official ChatListItem trailing order (outermost -> innermost): Archive, Delete, Mute.
+	return @[archive, delete, mute];
 }
 
 - (id)tableView:(UITableView *)tableView leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -424,16 +427,25 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 	NSDictionary *chat = chats[index];
 	BOOL unread = [chat[@"markedUnread"] boolValue] ||
 				  [chat[@"unread"] integerValue] > 0;
+	BOOL pinned = [chat[@"isPinned"] boolValue];
 	__weak typeof(self) weakSelf = self;
 	id readAction = [actionClass contextualActionWithStyle:0
-													 title:(unread ? @"Read" : @"Unread")
+													 title:(unread ? TGLocalized(@"Read") : TGLocalized(@"Unread"))
 												   handler:^(id action, UIView *sourceView, void (^completionHandler)(BOOL)){
 		weakSelf.actionChat = chat;
 		[weakSelf runChatAction:(unread ? @"Mark as Read" : @"Mark as Unread")];
 		completionHandler(YES);
 	}];
 	[readAction setBackgroundColor:[[TGTheme shared] accentColour]];
-	id config = [configClass configurationWithActions:@[readAction]];
+	id pinAction = [actionClass contextualActionWithStyle:0
+													title:(pinned ? TGLocalized(@"Unpin") : TGLocalized(@"Pin"))
+												  handler:^(id action, UIView *sourceView, void (^completionHandler)(BOOL)){
+		weakSelf.actionChat = chat;
+		[weakSelf runChatAction:@"Pin"];
+		completionHandler(YES);
+	}];
+	[pinAction setBackgroundColor:[[TGTheme shared] onlineColour]];
+	id config = [configClass configurationWithActions:@[readAction, pinAction]];
 	return config;
 }
 

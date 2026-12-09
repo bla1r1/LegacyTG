@@ -671,10 +671,30 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 		return base;
 	NSTimeInterval cutoff = self.tokenDateDays > 0
 			? ([[NSDate date] timeIntervalSince1970] - self.tokenDateDays * 86400.0) : 0;
+	NSMutableSet *allowedChatIds = nil;
+	if (self.tokenArchive || self.tokenFolderId > 0) {
+		allowedChatIds = [NSMutableSet set];
+		NSArray *pool = self.tokenArchive
+				? ([TGChatListStore shared].archivedChats ?: @[])
+				: ([TGChatListStore shared].chats ?: @[]);
+		for (NSDictionary *c in pool) {
+			NSNumber *cid = c[@"id"];
+			if (![cid isKindOfClass:NSNumber.class])
+				continue;
+			if (self.tokenFolderId > 0) {
+				NSArray *fids = c[@"folderIds"];
+				if (![fids isKindOfClass:NSArray.class] || ![fids containsObject:@(self.tokenFolderId)])
+					continue;
+			}
+			[allowedChatIds addObject:cid];
+		}
+	}
 	NSMutableArray *out = [NSMutableArray array];
 	for (NSDictionary *m in base) {
 		int64_t cid = [m[@"chatId"] longLongValue];
 		if (self.tokenPeerId && cid != self.tokenPeerId)
+			continue;
+		if (allowedChatIds && ![allowedChatIds containsObject:@(cid)])
 			continue;
 		if (cutoff > 0 && [m[@"date"] doubleValue] < cutoff)
 			continue;

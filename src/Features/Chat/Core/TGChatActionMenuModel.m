@@ -624,12 +624,14 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	// only our own messages are offered.
 	if (context.hasProperties ? (context.canDeleteForSelf || context.canDeleteForAll) : context.mine){
 		add(TGLocalized(@"Delete"), @"Delete", @"delete", YES);
-		// A timed message says under Delete when it goes by itself
-		// (ChatDeleteMessageContextItem).
-		double left = [message[@"deleteAt"] doubleValue] - [[NSDate date] timeIntervalSince1970];
-		if (left > 0 && rows.count){
+		if (rows.count) {
 			NSMutableDictionary *row = [rows.lastObject mutableCopy];
-			row[@"subtitle"] = TGAutoDeleteText(left);
+			row[@"separatorBefore"] = @YES;
+			// A timed message says under Delete when it goes by itself
+			// (ChatDeleteMessageContextItem).
+			double left = [message[@"deleteAt"] doubleValue] - [[NSDate date] timeIntervalSince1970];
+			if (left > 0)
+				row[@"subtitle"] = TGAutoDeleteText(left);
 			rows[rows.count - 1] = row;
 		}
 	}
