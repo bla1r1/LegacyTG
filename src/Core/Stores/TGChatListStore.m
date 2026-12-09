@@ -193,6 +193,16 @@ NSString *const TGChatListPreviewImageLoadedNotification = @"TGChatListPreviewIm
 	}];
 }
 
+- (void)markChatAsNotSpam:(int64_t)chatId completion:(void (^)(BOOL ok))completion {
+	[[TGClient shared] request:@{
+		@"@type"   : @"markChatAsNotSpam",
+		@"chat_id" : @(chatId),
+	} completion:^(NSDictionary *result){
+		if (completion)
+			completion(![result[@"@type"] isEqualToString:@"error"]);
+	}];
+}
+
 - (void)setChat:(int64_t)chatId muted:(BOOL)muted {
 	// setChatNotificationSettings replaces the whole record, so the client
 	// keeps the merge of what the chat already had.

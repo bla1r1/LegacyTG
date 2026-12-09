@@ -35,6 +35,7 @@
 				@"minResaleStarCount" : TGAuditNumber(available, @"min_resale_star_count"),
 				@"emoji" : TGAuditString(gift[@"sticker"], @"emoji"),
 				@"isPremium" : @([gift[@"is_premium"] boolValue]),
+				@"isNew" : @([gift[@"is_new"] boolValue]),
 				@"defaultSellStarCount" : TGAuditNumber(gift, @"default_sell_star_count"),
 				@"firstSendDate" : TGAuditNumber(gift, @"first_send_date"),
 				@"lastSendDate" : TGAuditNumber(gift, @"last_send_date"),

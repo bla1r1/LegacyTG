@@ -355,6 +355,18 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 	case TGUpdateTextCompositionStyles:
 		[self.client applyTextCompositionStylesUpdate:obj];
 		return YES;
+	case TGUpdateNewsfeedReadPosition: {
+		NSMutableDictionary *info = [NSMutableDictionary dictionary];
+		if (obj[@"chat_folder_id"])
+			info[@"chatFolderId"] = obj[@"chat_folder_id"];
+		if ([obj[@"read_position"] isKindOfClass:NSDictionary.class])
+			info[@"readPosition"] = obj[@"read_position"];
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGNewsfeedChangedNotification
+							  object:self.client
+							userInfo:info];
+		return YES;
+	}
 	case TGUpdateStakeDiceState:
 		[self.client applyStakeDiceStateUpdate:obj];
 		return YES;

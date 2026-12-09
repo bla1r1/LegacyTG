@@ -61,6 +61,7 @@
 	case TGUpdateChatPhoto:
 	case TGUpdateChatDraftMessage:
 	case TGUpdateChatIsMarkedAsUnread:
+	case TGUpdateChatIsMarkedAsSpam:
 	case TGUpdateChatUnreadMentionCount:
 	case TGUpdateChatUnreadReactionCount:
 	case TGUpdateChatReadInbox:
@@ -94,6 +95,7 @@
 	// way the group facts are told: an open profile re-reads.
 	case TGUpdateChatBlockList:
 	case TGUpdateChatHasProtectedContent:
+	case TGUpdateChatTextCompositionParameters:
 	case TGUpdateChatHasScheduledMessages:
 	case TGUpdateChatViewAsTopics:
 	case TGUpdateChatIsTranslatable:
@@ -251,6 +253,14 @@
 		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
 		if (info)
 			info[@"markedUnread"] = @(u->is_marked_as_unread != 0);
+		[self finishChatRowUpdate:u->chat_id];
+		return YES;
+	}
+	case TG_TYPE_updateChatIsMarkedAsSpam: {
+		const TGNative_updateChatIsMarkedAsSpam *u = (const TGNative_updateChatIsMarkedAsSpam *)data;
+		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
+		if (info)
+			info[@"markedAsSpam"] = @(u->is_marked_as_spam != 0);
 		[self finishChatRowUpdate:u->chat_id];
 		return YES;
 	}

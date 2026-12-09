@@ -250,7 +250,6 @@ skip  -         widgetQueryTypeSignData.sign_data  part of a widget query, which
 skip  -         widgetQueryTypeSignData.wallet  part of a widget query, which only bots receive
 skip  -         widgetQueryWallet.public_key  part of a widget query, which only bots receive
 skip  -         widgetQueryWallet.state_init  part of a widget query, which only bots receive
-skip  -         chat.text_composition_parameters  AI text composition is not offered
 skip  -         giftOnChainPurchaseOfferStateCanceled.fine_amount  TON on-chain gift offers are not offered
 skip  -         giftOnChainPurchaseOfferStateCanceled.refund_amount  TON on-chain gift offers are not offered
 skip  -         giftOnChainPurchaseOfferStateDeclined.refund_amount  TON on-chain gift offers are not offered
@@ -261,7 +260,6 @@ skip  -         messageUpgradedGiftOnChainPurchaseOffer.fee_basis_points  TON on
 skip  -         messageUpgradedGiftOnChainPurchaseOffer.is_buyer  TON on-chain gift offers are not offered
 skip  -         messageUpgradedGiftOnChainPurchaseOffer.offer_address  TON on-chain gift offers are not offered
 skip  -         textCompositionParameters.fix_text  AI text composition is not offered
-skip  -         updateChatTextCompositionParameters.text_composition_parameters  AI text composition is not offered
 skip  -         upgradedGift.fee_basis_points  TON on-chain gift resale is not offered
 skip  -         upgradedGift.min_on_chain_purchase_offer_gram_amount  TON on-chain gift resale is not offered
 skip  -         upgradedGift.uses_on_chain_resale  TON on-chain gift resale is not offered
@@ -300,10 +298,19 @@ skip  -         botProfileWidget.can_send_queries  bot HTML widgets are not rend
 skip  -         botProfileWidget.chat_data  bot HTML widgets are not rendered
 skip  -         botProfileWidget.is_bot_started  bot HTML widgets are not rendered
 skip  -         botProfileWidget.public_data  bot HTML widgets are not rendered
-open  -         chat.is_marked_as_spam
-open  -         gift.is_new
-open  -         supergroup.is_hidden_from_chat_lists
-open  -         updateChatIsMarkedAsSpam.is_marked_as_spam
 skip  -         updateNewBotProfileWidgetQuery.query_type  bot-only update
 skip  -         updateNewBotProfileWidgetQuery.wallet_card  bot-only update
-open  -         updateNewsfeedReadPosition.read_position
+open  -  communityBannedMember.ban_date
+open  -  communityBannedMember.banned_by_user_id
+open  -  giftOnChainSaleTransactionFixedPrice.gasless_messages
+open  -  giftOnChainSaleTransactionFixedPrice.sale_address
+open  -  giftOnChainSaleTransactionFragment.is_gasless_transfer_available
+open  -  giftOnChainSaleTransactionFragment.nft_address
+open  -  newsfeedItemMessage.recommendation_rank
+open  -  newsfeedItemMessageAlbum.first_recommendation_rank
+open  -  newsfeedRecommendations.recommendation_id
+open  -  newsfeedSponsoredMessages.messages_before_first
+open  -  newsfeedSponsoredMessages.messages_between
+open  -  tonWalletMessage.destination_address
+open  -  tonWalletMessage.send_mode
+open  -  upgradedGiftDepositInfo.nft_address

@@ -91,6 +91,42 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
                completion:(void (^)(BOOL, NSString *))completion;
 - (void)deleteCommunity:(int64_t)communityId
              completion:(void (^)(BOOL, NSString *))completion;
+- (void)suitableCommunityChatsWithCompletion:(void (^)(NSArray *chatIds, NSString *error))completion;
+- (void)communityAdministrators:(int64_t)communityId
+                     completion:(void (^)(NSArray *admins, NSString *error))completion;
+- (void)communityBannedMembers:(int64_t)communityId
+                         query:(NSString *)query
+                        offset:(int32_t)offset
+                         limit:(int32_t)limit
+                    completion:(void (^)(NSArray *members, NSString *error))completion;
+- (void)communityAddChatRequests:(int64_t)communityId
+                          offset:(NSString *)offset
+                           limit:(int32_t)limit
+                      completion:(void (^)(NSArray *requests, NSString *error))completion;
+- (void)processCommunityAddChatRequest:(int64_t)communityId
+                                chatId:(int64_t)chatId
+                               approve:(BOOL)approve
+                            completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)processCommunityAddChatRequests:(int64_t)communityId
+                                approve:(BOOL)approve
+                             completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setCommunity:(int64_t)communityId
+      chatsCollapsed:(BOOL)collapsed
+          completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setCommunity:(int64_t)communityId
+               muted:(BOOL)muted
+          completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setCommunity:(int64_t)communityId
+              userId:(int64_t)userId
+              banned:(BOOL)banned
+          completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setCommunity:(int64_t)communityId
+              userId:(int64_t)userId
+         adminRights:(NSDictionary *)rights
+          completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)communityMemberChats:(int64_t)communityId
+                      userId:(int64_t)userId
+                  completion:(void (^)(NSArray *chatIds, NSString *error))completion;
 /// What a group calls its people, user id -> {"role", "tag"}: its owner and
 /// administrators, and in a basic group every member with a tag (a
 /// supergroup's plain members carry theirs on the message). nil on an error.

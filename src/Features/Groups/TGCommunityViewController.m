@@ -191,6 +191,42 @@ static const CGFloat kCommunityPhotoBar  = 92.0f;
 	}
 	[sections addObject:TGFeatureSection(@"Chats", nil, chatRows)];
 
+	NSMutableArray *manageRows = [NSMutableArray array];
+	NSInteger adminCount = [info[@"administratorCount"] integerValue];
+	NSInteger bannedCount = [info[@"bannedCount"] integerValue];
+	NSInteger reqCount = [info[@"addChatRequestCount"] integerValue];
+	[manageRows addObject:TGFeatureOpenRow(@"Administrators",
+			adminCount ? [NSString stringWithFormat:@"%ld", (long)adminCount] : nil, ^{
+		[weakSelf showAdministrators];
+	})];
+	[manageRows addObject:TGFeatureOpenRow(@"Banned Members",
+			bannedCount ? [NSString stringWithFormat:@"%ld", (long)bannedCount] : nil, ^{
+		[weakSelf showBannedMembers];
+	})];
+	[manageRows addObject:TGFeatureOpenRow(@"Add Chat Requests",
+			reqCount ? [NSString stringWithFormat:@"%ld", (long)reqCount] : nil, ^{
+		[weakSelf showAddChatRequests];
+	})];
+	[manageRows addObject:TGFeatureOpenRow(@"Add Chat", nil, ^{
+		[weakSelf showSuitableChats];
+	})];
+	[manageRows addObject:TGFeatureRow(@"Member Chats", nil, ^{
+		[weakSelf askMemberChats];
+	})];
+	BOOL collapsed = [self.community[@"areChatsCollapsed"] boolValue];
+	[manageRows addObject:TGFeatureRow(collapsed ? @"Expand Chats" : @"Collapse Chats", nil, ^{
+		[[TGGroupStore shared] setCommunity:weakSelf.communityId chatsCollapsed:!collapsed
+								 completion:^(BOOL ok, NSString *error){
+			if (!ok){ [weakSelf toast:error ?: @"An error occurred."]; return; }
+			weakSelf.community[@"areChatsCollapsed"] = @(!collapsed);
+			[weakSelf rebuild];
+		}];
+	})];
+	[manageRows addObject:TGFeatureRow(@"Notifications", nil, ^{
+		[weakSelf chooseNotifications];
+	})];
+	[sections addObject:TGFeatureSection(@"Manage", nil, manageRows)];
+
 	self.sections = sections;
 	[self reloadRows];
 }
@@ -308,6 +344,155 @@ static const CGFloat kCommunityPhotoBar  = 92.0f;
 	chat.isGroup = YES;
 	chat.hidesBottomBarWhenPushed = YES;
 	[self.navigationController pushViewController:chat animated:YES];
+}
+
+- (void)showAdministrators {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] communityAdministrators:self.communityId
+										completion:^(NSArray *admins, NSString *error){
+		if (error){ [weakSelf toast:error]; return; }
+		NSMutableArray *titles = [NSMutableArray array];
+		for (NSDictionary *a in admins)
+			[titles addObject:[NSString stringWithFormat:@"User %@%@",
+					a[@"user_id"] ?: @0, ([a[@"is_owner"] boolValue] ? @" (Owner)" : @"")]];
+		[titles addObject:@"Set Admin Rights..."];
+		[TGPresent showList:titles title:@"Administrators" destructiveIndex:-1
+					   from:weakSelf onPick:^(NSInteger idx){
+			if (idx == (NSInteger)admins.count){
+				[TGAlertSheet showInput:@"Promote User ID" message:nil placeholder:@"User ID"
+								   text:nil action:@"Promote" inView:weakSelf.view
+							   onSubmit:^(NSString *val){
+					int64_t uid = [val longLongValue];
+					if (!uid) return;
+					[[TGGroupStore shared] setCommunity:weakSelf.communityId userId:uid
+											adminRights:@{@"can_manage_community" : @YES,
+														  @"can_change_info" : @YES,
+														  @"can_edit_chat_list" : @YES,
+														  @"can_ban_members" : @YES}
+											 completion:^(BOOL ok, NSString *err){
+						[weakSelf toast:ok ? @"Updated." : (err ?: @"An error occurred.")];
+					}];
+				}];
+			}
+		}];
+	}];
+}
+
+- (void)showBannedMembers {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] communityBannedMembers:self.communityId query:@"" offset:0 limit:50
+									   completion:^(NSArray *members, NSString *error){
+		if (error){ [weakSelf toast:error]; return; }
+		NSMutableArray *titles = [NSMutableArray array];
+		for (NSDictionary *m in members)
+			[titles addObject:[NSString stringWithFormat:@"Member %@",
+					m[@"member_id"][@"user_id"] ?: m[@"member_id"][@"chat_id"] ?: @0]];
+		[titles addObject:@"Ban User ID..."];
+		[TGPresent showList:titles title:@"Banned Members" destructiveIndex:-1
+					   from:weakSelf onPick:^(NSInteger idx){
+			if (idx < (NSInteger)members.count){
+				int64_t uid = [members[idx][@"member_id"][@"user_id"] longLongValue];
+				if (!uid) return;
+				[[TGGroupStore shared] setCommunity:weakSelf.communityId userId:uid banned:NO
+										 completion:^(BOOL ok, NSString *err){
+					[weakSelf toast:ok ? @"Unbanned." : (err ?: @"An error occurred.")];
+				}];
+			} else {
+				[TGAlertSheet showInput:@"Ban User ID" message:nil placeholder:@"User ID"
+								   text:nil action:@"Ban" inView:weakSelf.view
+							   onSubmit:^(NSString *val){
+					int64_t uid = [val longLongValue];
+					if (!uid) return;
+					[[TGGroupStore shared] setCommunity:weakSelf.communityId userId:uid banned:YES
+											 completion:^(BOOL ok, NSString *err){
+						[weakSelf toast:ok ? @"Banned." : (err ?: @"An error occurred.")];
+					}];
+				}];
+			}
+		}];
+	}];
+}
+
+- (void)showAddChatRequests {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] communityAddChatRequests:self.communityId offset:@"" limit:50
+										 completion:^(NSArray *requests, NSString *error){
+		if (error){ [weakSelf toast:error]; return; }
+		if (!requests.count){ [weakSelf toast:@"No pending requests."]; return; }
+		NSMutableArray *titles = [NSMutableArray array];
+		for (NSDictionary *r in requests)
+			[titles addObject:[NSString stringWithFormat:@"Chat %@", r[@"chat_id"] ?: @0]];
+		[titles addObject:@"Approve All"];
+		[titles addObject:@"Decline All"];
+		[TGPresent showList:titles title:@"Add Chat Requests" destructiveIndex:(NSInteger)titles.count - 1
+					   from:weakSelf onPick:^(NSInteger idx){
+			if (idx < (NSInteger)requests.count){
+				int64_t cid = [requests[idx][@"chat_id"] longLongValue];
+				[[TGGroupStore shared] processCommunityAddChatRequest:weakSelf.communityId
+															   chatId:cid approve:YES
+														   completion:^(BOOL ok, NSString *err){
+					[weakSelf toast:ok ? @"Approved." : (err ?: @"An error occurred.")];
+					if (ok) [weakSelf loadFullInfo];
+				}];
+			} else {
+				BOOL approve = (idx == (NSInteger)requests.count);
+				[[TGGroupStore shared] processCommunityAddChatRequests:weakSelf.communityId
+															   approve:approve
+															completion:^(BOOL ok, NSString *err){
+					[weakSelf toast:ok ? (approve ? @"Approved all." : @"Declined all.") : (err ?: @"An error occurred.")];
+					if (ok) [weakSelf loadFullInfo];
+				}];
+			}
+		}];
+	}];
+}
+
+- (void)showSuitableChats {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] suitableCommunityChatsWithCompletion:^(NSArray *chatIds, NSString *error){
+		if (error){ [weakSelf toast:error]; return; }
+		if (!chatIds.count){ [weakSelf toast:@"No suitable chats."]; return; }
+		NSMutableArray *titles = [NSMutableArray array];
+		for (NSNumber *cid in chatIds){
+			NSString *t = [[TGMessageStore shared] titleForChat:cid.longLongValue];
+			[titles addObject:t.length ? t : [NSString stringWithFormat:@"Chat %@", cid]];
+		}
+		[TGPresent showList:titles title:@"Add Chat" destructiveIndex:-1
+					   from:weakSelf onPick:^(NSInteger idx){
+			if (idx < 0 || idx >= (NSInteger)chatIds.count) return;
+			[[TGGroupStore shared] addChat:[chatIds[idx] longLongValue]
+							   toCommunity:weakSelf.communityId hidden:NO
+								completion:^(BOOL ok, NSString *err){
+				[weakSelf toast:ok ? @"Chat added." : (err ?: @"An error occurred.")];
+				if (ok) [weakSelf loadFullInfo];
+			}];
+		}];
+	}];
+}
+
+- (void)askMemberChats {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showInput:@"Member User ID" message:nil placeholder:@"User ID"
+					   text:nil action:@"View" inView:self.view onSubmit:^(NSString *val){
+		int64_t uid = [val longLongValue];
+		if (!uid) return;
+		[[TGGroupStore shared] communityMemberChats:weakSelf.communityId userId:uid
+										 completion:^(NSArray *chatIds, NSString *error){
+			if (error){ [weakSelf toast:error]; return; }
+			[weakSelf toast:[NSString stringWithFormat:@"%lu chats", (unsigned long)chatIds.count]];
+		}];
+	}];
+}
+
+- (void)chooseNotifications {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showChoices:@[@"Unmute", @"Mute"] title:@"Notifications" message:nil
+			 destructiveIndex:-1 inView:self.view onChoice:^(NSInteger idx){
+		[[TGGroupStore shared] setCommunity:weakSelf.communityId muted:(idx == 1)
+								 completion:^(BOOL ok, NSString *err){
+			[weakSelf toast:ok ? @"Saved." : (err ?: @"An error occurred.")];
+		}];
+	}];
 }
 
 @end

@@ -160,6 +160,10 @@ extern NSString *const TGChatVideoPublishedNotification;
 /// community list and the open detail screen re-read the client's cache.
 extern NSString *const TGCommunitiesChangedNotification;
 
+/// updateNewsfeedReadPosition arrived. userInfo carries "chatFolderId" and
+/// "readPosition".
+extern NSString *const TGNewsfeedChangedNotification;
+
 /// updateChatActiveStories, updateStory or updateStoryDeleted: one chat's
 /// strip row changed, or a story in it did. userInfo carries "chatId" and a
 /// rebuilt "row", "remove", a flattened "story" or a "deletedStoryId"; the

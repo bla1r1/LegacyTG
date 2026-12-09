@@ -265,6 +265,182 @@
 			postNotificationName:TGCommunitiesChangedNotification object:nil];
 }
 
+- (void)suitableCommunityChatsWithCompletion:(void (^)(NSArray *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getSuitableCommunityChats"}
+	   completion:^(NSDictionary *result){
+		if (!TGFeatureOK(result)){
+			if (completion) completion(nil, TGFeatureErrorText(result));
+			return;
+		}
+		if (completion) completion(TGFeatureArray(result[@"chat_ids"]), nil);
+	}];
+}
+
+- (void)communityAdministrators:(int64_t)communityId
+                     completion:(void (^)(NSArray *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getCommunityAdministrators",
+					@"community_id" : @(communityId)}
+	   completion:^(NSDictionary *result){
+		if (!TGFeatureOK(result)){
+			if (completion) completion(nil, TGFeatureErrorText(result));
+			return;
+		}
+		if (completion) completion(TGFeatureArray(result[@"administrators"]), nil);
+	}];
+}
+
+- (void)communityBannedMembers:(int64_t)communityId
+                         query:(NSString *)query
+                        offset:(int32_t)offset
+                         limit:(int32_t)limit
+                    completion:(void (^)(NSArray *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getCommunityBannedMembers",
+					@"community_id" : @(communityId),
+					@"query" : (query ?: @""),
+					@"offset" : @(MAX((int32_t)0, offset)),
+					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
+	   completion:^(NSDictionary *result){
+		if (!TGFeatureOK(result)){
+			if (completion) completion(nil, TGFeatureErrorText(result));
+			return;
+		}
+		if (completion) completion(TGFeatureArray(result[@"members"]), nil);
+	}];
+}
+
+- (void)communityAddChatRequests:(int64_t)communityId
+                          offset:(NSString *)offset
+                           limit:(int32_t)limit
+                      completion:(void (^)(NSArray *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getCommunityAddChatRequests",
+					@"community_id" : @(communityId),
+					@"offset" : (offset ?: @""),
+					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
+	   completion:^(NSDictionary *result){
+		if (!TGFeatureOK(result)){
+			if (completion) completion(nil, TGFeatureErrorText(result));
+			return;
+		}
+		if (completion) completion(TGFeatureArray(result[@"requests"]), nil);
+	}];
+}
+
+- (void)processCommunityAddChatRequest:(int64_t)communityId
+                                chatId:(int64_t)chatId
+                               approve:(BOOL)approve
+                            completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"processCommunityAddChatRequest",
+					@"community_id" : @(communityId),
+					@"chat_id" : @(chatId),
+					@"approve" : @(approve)}
+	   completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion) completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)processCommunityAddChatRequests:(int64_t)communityId
+                                approve:(BOOL)approve
+                             completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"processCommunityAddChatRequests",
+					@"community_id" : @(communityId),
+					@"approve" : @(approve)}
+	   completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion) completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)setCommunity:(int64_t)communityId
+      chatsCollapsed:(BOOL)collapsed
+          completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"toggleCommunityAreChatsCollapsed",
+					@"community_id" : @(communityId),
+					@"are_chats_collapsed" : @(collapsed)}
+	   completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion) completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)setCommunity:(int64_t)communityId
+               muted:(BOOL)muted
+          completion:(void (^)(BOOL, NSString *))completion {
+	NSDictionary *settings = @{
+		@"@type" : @"chatNotificationSettings",
+		@"use_default_mute_for" : @NO,
+		@"mute_for" : @(muted ? 2147483647 : 0),
+		@"use_default_sound" : @YES,
+		@"use_default_show_preview" : @YES,
+		@"use_default_mute_stories" : @YES,
+		@"use_default_story_sound" : @YES,
+		@"use_default_show_story_sender" : @YES,
+		@"use_default_disable_pinned_message_notifications" : @YES,
+		@"use_default_disable_mention_notifications" : @YES,
+	};
+	[[TGClient shared] request:@{@"@type" : @"setCommunityNotificationSettings",
+					@"community_id" : @(communityId),
+					@"notification_settings" : settings}
+	   completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion) completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)setCommunity:(int64_t)communityId
+              userId:(int64_t)userId
+              banned:(BOOL)banned
+          completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"toggleCommunityMemberIsBanned",
+					@"community_id" : @(communityId),
+					@"member_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(userId)},
+					@"is_banned" : @(banned)}
+	   completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion) completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)setCommunity:(int64_t)communityId
+              userId:(int64_t)userId
+         adminRights:(NSDictionary *)rights
+          completion:(void (^)(BOOL, NSString *))completion {
+	NSMutableDictionary *r = [@{
+		@"@type" : @"communityAdministratorRights",
+		@"can_manage_community" : @([rights[@"can_manage_community"] boolValue]),
+		@"can_change_info" : @([rights[@"can_change_info"] boolValue]),
+		@"can_edit_chat_list" : @([rights[@"can_edit_chat_list"] boolValue]),
+		@"can_promote_members" : @([rights[@"can_promote_members"] boolValue]),
+		@"can_ban_members" : @([rights[@"can_ban_members"] boolValue]),
+	} mutableCopy];
+	[[TGClient shared] request:@{@"@type" : @"setCommunityMemberAdministratorRights",
+					@"community_id" : @(communityId),
+					@"user_id" : @(userId),
+					@"rights" : r}
+	   completion:^(NSDictionary *result){
+		BOOL ok = TGFeatureOK(result);
+		if (completion) completion(ok, ok ? nil : TGFeatureErrorText(result));
+	}];
+}
+
+- (void)communityMemberChats:(int64_t)communityId
+                      userId:(int64_t)userId
+                  completion:(void (^)(NSArray *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getCommunityMemberChats",
+					@"community_id" : @(communityId),
+					@"member_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(userId)}}
+	   completion:^(NSDictionary *result){
+		if (!TGFeatureOK(result)){
+			if (completion) completion(nil, TGFeatureErrorText(result));
+			return;
+		}
+		NSMutableArray *all = [NSMutableArray array];
+		[all addObjectsFromArray:TGFeatureArray(result[@"owned_chat_ids"])];
+		[all addObjectsFromArray:TGFeatureArray(result[@"joined_chat_ids"])];
+		if (completion) completion(all, nil);
+	}];
+}
+
 
 @end
 

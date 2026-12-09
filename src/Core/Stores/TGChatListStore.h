@@ -65,6 +65,7 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 - (void)setChat:(int64_t)chatId muted:(BOOL)muted;
 - (void)setChat:(int64_t)chatId archived:(BOOL)archived;
 - (void)setChat:(int64_t)chatId markedUnread:(BOOL)unread;
+- (void)markChatAsNotSpam:(int64_t)chatId completion:(void (^)(BOOL ok))completion;
 - (void)deleteChat:(int64_t)chatId;
 - (void)deleteChatForEveryone:(int64_t)chatId completion:(void (^)(NSString *error))completion;
 - (void)createSupergroupNamed:(NSString *)title description:(NSString *)description
@@ -108,5 +109,48 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 /// Per-chat background object from TDLib (`chat.background`), or nil when the
 /// chat uses the account default wallpaper.
 - (NSDictionary *)chatBackgroundForChat:(int64_t)chatId;
+
+#pragma mark - newsfeed (TDLib 1.8.72)
+
+- (void)newsfeedForFolder:(int32_t)folderId
+             fromPosition:(NSDictionary *)position
+         fromReadPosition:(BOOL)fromRead
+                   offset:(int32_t)offset
+                    limit:(int32_t)limit
+               completion:(void (^)(NSArray *messages, NSString *error))completion;
+- (void)readNewsfeedForFolder:(int32_t)folderId
+                     position:(NSDictionary *)position
+                   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)recommendedNewsfeedWithLimit:(int32_t)limit
+                             refresh:(BOOL)refresh
+                          completion:(void (^)(NSArray *messages, NSString *error))completion;
+- (void)searchRecommendedNewsfeed:(NSString *)query
+                            limit:(int32_t)limit
+                       completion:(void (^)(NSArray *messages, NSString *error))completion;
+- (void)newsfeedInterestCategoriesWithCompletion:(void (^)(NSArray *categories, NSArray *selectedIds, NSString *error))completion;
+- (void)setNewsfeedInterestCategoryIds:(NSArray *)categoryIds
+                            completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setNewsfeedMessageInterest:(BOOL)interesting
+                            chatId:(int64_t)chatId
+                         messageId:(int64_t)messageId
+                        completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)sendNewsfeedEvent:(NSString *)actionType
+                   chatId:(int64_t)chatId
+                messageId:(int64_t)messageId
+               durationMs:(int32_t)durationMs
+               completion:(void (^)(BOOL ok))completion;
+- (void)newsfeedSponsoredMessagesForRecommendations:(BOOL)forRecommendations
+                                         completion:(void (^)(NSArray *messages, NSString *error))completion;
+- (void)viewNewsfeedSponsoredMessage:(int64_t)messageId
+                          completion:(void (^)(BOOL ok))completion;
+- (void)clickNewsfeedSponsoredMessage:(int64_t)messageId
+                         isMediaClick:(BOOL)isMediaClick
+                       fromFullscreen:(BOOL)fromFullscreen
+                           completion:(void (^)(BOOL ok))completion;
+- (void)reportNewsfeedSponsoredMessage:(int64_t)messageId
+                              optionId:(NSString *)optionIdBase64
+                            completion:(void (^)(NSDictionary *result, NSString *error))completion;
+- (void)setChat:(int64_t)chatId hiddenFromChatLists:(BOOL)hidden
+     completion:(void (^)(BOOL ok, NSString *error))completion;
 
 @end

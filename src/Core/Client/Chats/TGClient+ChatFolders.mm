@@ -443,6 +443,10 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	// with nothing unread can still be marked, and the menu has to know.
 	if (chat[@"is_marked_as_unread"])
 		info[@"markedUnread"] = chat[@"is_marked_as_unread"];
+	if (chat[@"is_marked_as_spam"])
+		info[@"markedAsSpam"] = chat[@"is_marked_as_spam"];
+	if ([chat[@"text_composition_parameters"] isKindOfClass:NSDictionary.class])
+		info[@"textCompositionParameters"] = chat[@"text_composition_parameters"];
 	if (chat[@"last_read_outbox_message_id"])
 		info[@"readOutbox"] = chat[@"last_read_outbox_message_id"];
 	if (chat[@"last_read_inbox_message_id"])
@@ -669,6 +673,12 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		info[@"unread"] = update[@"unread_count"];
 	if (update[@"is_marked_as_unread"])
 		info[@"markedUnread"] = update[@"is_marked_as_unread"];
+	if (update[@"is_marked_as_spam"])
+		info[@"markedAsSpam"] = update[@"is_marked_as_spam"];
+	if ([update[@"text_composition_parameters"] isKindOfClass:NSDictionary.class])
+		info[@"textCompositionParameters"] = update[@"text_composition_parameters"];
+	else if ([update[@"@type"] isEqualToString:@"updateChatTextCompositionParameters"])
+		[info removeObjectForKey:@"textCompositionParameters"];
 	// The @ and the reaction badge are counted apart from unread_count: a
 	// mention in a muted group is the one thing that still has to shout.
 	if (update[@"unread_mention_count"])

@@ -552,4 +552,104 @@
 
 @end
 
+@interface TGStarsStore (GiftActions)
+
+- (void)toggleGiftIsSaved:(NSString *)receivedGiftId
+					saved:(BOOL)saved
+			   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setPinnedGifts:(NSArray *)receivedGiftIds
+			 ownerKind:(NSString *)ownerKind
+			   ownerId:(int64_t)ownerId
+			completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)toggleChatGiftNotificationsForChat:(int64_t)chatId
+								   enabled:(BOOL)enabled
+								completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setUpgradedGiftColorsId:(int64_t)colorsId
+					 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)sellGift:(NSString *)receivedGiftId
+	  connection:(NSString *)connectionId
+	  completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)deleteGift:(NSString *)receivedGiftId
+		connection:(NSString *)connectionId
+		completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)upgradeGift:(NSString *)receivedGiftId
+		 connection:(NSString *)connectionId
+		keepDetails:(BOOL)keepDetails
+		  starCount:(int64_t)starCount
+		 completion:(void (^)(NSDictionary *result, NSString *error))completion;
+- (void)buyGiftUpgradeForOwner:(NSString *)ownerKind
+					   ownerId:(int64_t)ownerId
+						  hash:(NSString *)prepaidHash
+					 starCount:(int64_t)starCount
+					completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)craftGiftWithReceivedIds:(NSArray *)receivedGiftIds
+					  completion:(void (^)(NSDictionary *result, NSString *error))completion;
+- (void)transferGift:(NSString *)receivedGiftId
+		  connection:(NSString *)connectionId
+		newOwnerKind:(NSString *)ownerKind
+		  newOwnerId:(int64_t)ownerId
+		   starCount:(int64_t)starCount
+		  completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)dropGiftOriginalDetails:(NSString *)receivedGiftId
+					  starCount:(int64_t)starCount
+					 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)sendGiftPurchaseOfferForOwner:(NSString *)ownerKind
+							  ownerId:(int64_t)ownerId
+							 giftName:(NSString *)giftName
+							starPrice:(int64_t)starCount
+							 duration:(int32_t)duration
+				 paidMessageStarCount:(int64_t)paidMessageStarCount
+						   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)processGiftPurchaseOfferMessage:(int64_t)messageId
+								 accept:(BOOL)accept
+							 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)giftMintingUrlForReceivedId:(NSString *)receivedGiftId
+						 completion:(void (^)(NSString *url, NSString *error))completion;
+- (void)mintGift:(NSString *)receivedGiftId
+   keepOnProfile:(BOOL)keepOnProfile
+	  completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)upgradedGiftDepositInfoForOwner:(NSString *)ownerKind
+								ownerId:(int64_t)ownerId
+								   name:(NSString *)name
+							 hideSender:(BOOL)hideSender
+							 completion:(void (^)(NSDictionary *info, NSString *error))completion;
+- (void)displayUpgradedGiftForOwner:(NSString *)ownerKind
+							ownerId:(int64_t)ownerId
+							   name:(NSString *)name
+						 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)reorderGiftCollection:(int32_t)collectionId
+					ownerKind:(NSString *)ownerKind
+					  ownerId:(int64_t)ownerId
+			  receivedGiftIds:(NSArray *)receivedGiftIds
+				   completion:(void (^)(NSDictionary *collection, NSString *error))completion;
+- (void)giftOnChainListingTransactionForName:(NSString *)giftName
+								  gramAmount:(int64_t)gramAmount
+								  completion:(void (^)(NSDictionary *tx, NSString *error))completion;
+- (void)giftOnChainDelistingTransactionForName:(NSString *)giftName
+									completion:(void (^)(NSDictionary *tx, NSString *error))completion;
+- (void)editUserStarSubscriptionForUser:(int64_t)userId
+							   chargeId:(NSString *)chargeId
+							   canceled:(BOOL)canceled
+							 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)userChatBoostsInChat:(int64_t)chatId
+					  userId:(int64_t)userId
+				  completion:(void (^)(NSArray *boosts, NSString *error))completion;
+- (void)removePendingPaidMessageReactionsInChat:(int64_t)chatId
+									  messageId:(int64_t)messageId
+									 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setPaidMessageReactionType:(NSString *)reactionType
+							  inChat:(int64_t)chatId
+						   messageId:(int64_t)messageId
+						  completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)businessAccountStarAmountForConnection:(NSString *)connectionId
+									completion:(void (^)(NSDictionary *amount, NSString *error))completion;
+- (void)transferBusinessAccountStarsForConnection:(NSString *)connectionId
+										starCount:(int64_t)starCount
+									   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setBusinessAccountGiftSettingsForConnection:(NSString *)connectionId
+									 showGiftButton:(BOOL)showGiftButton
+										 completion:(void (^)(BOOL ok, NSString *error))completion;
+
+@end
+
 // vim:ft=objc

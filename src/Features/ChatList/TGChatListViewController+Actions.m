@@ -1,4 +1,5 @@
 #import "TGChatListViewControllerInternal.h"
+#import "TGNewsfeedViewController.h"
 #import "TGLocalization.h"
 #import "TGCapabilities.h"
 #import "TGAlertSheet.h"
@@ -73,6 +74,17 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 	BOOL hasFolders = [TGChatListStore shared].folders.count > 0;
 	NSArray *items = TGChatListHoldMenuItems(self.actionChat, self.showsArchive,
 			isContact, hasFolders, self.folderId, [self pinnedChatIds]);
+	if ([self.actionChat[@"markedAsSpam"] boolValue]){
+		NSMutableArray *m = [items mutableCopy];
+		[m insertObject:@"Not Spam" atIndex:0];
+		items = m;
+	}
+	if ([self.actionChat[@"isChannel"] boolValue]){
+		NSMutableArray *m = [items mutableCopy];
+		[m addObject:@"Hide from Chat Lists"];
+		[m addObject:@"Channels Feed"];
+		items = m;
+	}
 
 	// The row stays lit over the dimmed list and the card hangs from it, with a
 	// compact peek preview of the latest message above the actions.
@@ -130,6 +142,25 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 							text:TGLocalized(@"Contact added.") seconds:2 onCommit:nil];
 			}];
 		}
+	} else if ([action isEqualToString:@"Not Spam"]){
+		__weak typeof(self) weakSelf = self;
+		[[TGChatListStore shared] markChatAsNotSpam:chatId completion:^(BOOL ok){
+			if (ok)
+				[TGSnackbar showInView:weakSelf.navigationController.view ?: weakSelf.view
+						text:TGLocalized(@"Chat unmarked as spam.") seconds:2 onCommit:nil];
+		}];
+	} else if ([action isEqualToString:@"Hide from Chat Lists"]){
+		__weak typeof(self) weakSelf = self;
+		[[TGChatListStore shared] setChat:chatId hiddenFromChatLists:YES
+							   completion:^(BOOL ok, NSString *err){
+			[TGSnackbar showInView:weakSelf.navigationController.view ?: weakSelf.view
+							  text:(ok ? TGLocalized(@"Channel hidden from chat lists.") : (err ?: @"An error occurred."))
+						   seconds:2 onCommit:nil];
+		}];
+	} else if ([action isEqualToString:@"Channels Feed"]){
+		TGNewsfeedViewController *feed = [[TGNewsfeedViewController alloc] init];
+		feed.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:feed animated:YES];
 	} else if ([action isEqualToString:@"Select"]){
 		NSDictionary *chosen = self.actionChat;
 		if (!self.editingChats)

@@ -553,6 +553,10 @@ static NSDictionary *TGChatNotificationSettingsRecord(NSDictionary *current, BOO
 	// with nothing unread can still be marked, and the menu has to know.
 	if (chat[@"is_marked_as_unread"])
 		info[@"markedUnread"] = chat[@"is_marked_as_unread"];
+	if (chat[@"is_marked_as_spam"])
+		info[@"markedAsSpam"] = chat[@"is_marked_as_spam"];
+	if ([chat[@"text_composition_parameters"] isKindOfClass:NSDictionary.class])
+		info[@"textCompositionParameters"] = chat[@"text_composition_parameters"];
 	// People waiting to join: the chat's "N Requests to Join" bar.
 	id pending = chat[@"pending_join_requests"];
 	info[@"joinRequestCount"] = [pending isKindOfClass:NSDictionary.class] ? (pending[@"total_count"] ?: @0) : @0;
@@ -751,6 +755,12 @@ static NSDictionary *TGChatNotificationSettingsRecord(NSDictionary *current, BOO
 		info[@"unread"] = update[@"unread_count"];
 	if (update[@"is_marked_as_unread"])
 		info[@"markedUnread"] = update[@"is_marked_as_unread"];
+	if (update[@"is_marked_as_spam"])
+		info[@"markedAsSpam"] = update[@"is_marked_as_spam"];
+	if ([update[@"text_composition_parameters"] isKindOfClass:NSDictionary.class])
+		info[@"textCompositionParameters"] = update[@"text_composition_parameters"];
+	else if ([update[@"@type"] isEqualToString:@"updateChatTextCompositionParameters"])
+		[info removeObjectForKey:@"textCompositionParameters"];
 	// The @ and the reaction badge are counted apart from unread_count: a
 	// mention in a muted group is the one thing that still has to shout.
 	if (update[@"unread_mention_count"])

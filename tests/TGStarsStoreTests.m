@@ -8,6 +8,8 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStarsStore.h"
+#import "TGChatListStore.h"
+#import "TGGroupStore.h"
 
 @interface TGStarsStoreTests : XCTestCase
 @end
@@ -359,6 +361,58 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 	NSDictionary *wd = TGStarsTestRequest(c, @"getWidgetPublicData");
 	XCTAssertEqual([wd[@"chat_id"] longLongValue], -100LL);
 	XCTAssertEqual([wd[@"message_id"] longLongValue], 42LL);
+}
+
+- (void)testGiftActionsNewsfeedAndCommunitiesRequests {
+	TGClient *c = TGStarsTestClient();
+	TGStarsStore *stars = [TGStarsStore shared];
+
+	[stars toggleGiftIsSaved:@"rg_42" saved:YES completion:nil];
+	NSDictionary *saved = TGStarsTestRequest(c, @"toggleGiftIsSaved");
+	XCTAssertEqualObjects(saved[@"received_gift_id"], @"rg_42");
+	XCTAssertTrue([saved[@"is_saved"] boolValue]);
+
+	[stars setPinnedGifts:@[@"rg_1", @"rg_2"] ownerKind:@"user" ownerId:7 completion:nil];
+	NSDictionary *pinned = TGStarsTestRequest(c, @"setPinnedGifts");
+	XCTAssertEqualObjects(pinned[@"received_gift_ids"], (@[@"rg_1", @"rg_2"]));
+
+	[stars upgradeGift:@"rg_9" connection:@"" keepDetails:YES starCount:25 completion:nil];
+	NSDictionary *up = TGStarsTestRequest(c, @"upgradeGift");
+	XCTAssertEqualObjects(up[@"received_gift_id"], @"rg_9");
+	XCTAssertEqual([up[@"star_count"] longLongValue], 25LL);
+
+	[stars userChatBoostsInChat:-100 userId:7 completion:nil];
+	NSDictionary *ub = TGStarsTestRequest(c, @"getUserChatBoosts");
+	XCTAssertEqual([ub[@"chat_id"] longLongValue], -100LL);
+	XCTAssertEqual([ub[@"user_id"] longLongValue], 7LL);
+
+	TGChatListStore *chats = [TGChatListStore shared];
+	[chats markChatAsNotSpam:-55 completion:nil];
+	XCTAssertEqual([TGStarsTestRequest(c, @"markChatAsNotSpam")[@"chat_id"] longLongValue], -55LL);
+
+	[chats newsfeedForFolder:0 fromPosition:nil fromReadPosition:NO offset:0 limit:20 completion:nil];
+	NSDictionary *nf = TGStarsTestRequest(c, @"getNewsfeed");
+	XCTAssertEqual([nf[@"limit"] intValue], 20);
+
+	[chats setChat:-99 hiddenFromChatLists:YES completion:nil];
+	NSDictionary *hid = TGStarsTestRequest(c, @"toggleChatIsHiddenFromChatLists");
+	XCTAssertEqual([hid[@"chat_id"] longLongValue], -99LL);
+	XCTAssertTrue([hid[@"is_hidden_from_chat_lists"] boolValue]);
+
+	TGGroupStore *groups = [TGGroupStore shared];
+	[groups communityAdministrators:123 completion:nil];
+	XCTAssertEqual([TGStarsTestRequest(c, @"getCommunityAdministrators")[@"community_id"] longLongValue], 123LL);
+
+	[groups communityBannedMembers:123 query:@"" offset:0 limit:20 completion:nil];
+	XCTAssertEqual([TGStarsTestRequest(c, @"getCommunityBannedMembers")[@"community_id"] longLongValue], 123LL);
+
+	[groups setCommunity:123 userId:9 adminRights:@{@"can_ban_members" : @YES} completion:nil];
+	NSDictionary *adm = TGStarsTestRequest(c, @"setCommunityMemberAdministratorRights");
+	XCTAssertEqual([adm[@"user_id"] longLongValue], 9LL);
+	XCTAssertTrue([adm[@"rights"][@"can_ban_members"] boolValue]);
+
+	[groups communityMemberChats:123 userId:9 completion:nil];
+	XCTAssertEqual([TGStarsTestRequest(c, @"getCommunityMemberChats")[@"community_id"] longLongValue], 123LL);
 }
 
 @end

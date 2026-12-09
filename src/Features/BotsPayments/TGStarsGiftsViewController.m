@@ -159,6 +159,35 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 	[gifts addObject:TGBAction(@"Close Gift Auction", nil, @"auctionClose")];
 	[gifts addObject:TGBAction(@"Promotional Animation", nil, @"promo")];
 
+	NSMutableArray *manage = [NSMutableArray array];
+	[manage addObject:TGBAction(@"Save / Hide Gift", nil, @"giftSave")];
+	[manage addObject:TGBAction(@"Pin Gifts", nil, @"giftPin")];
+	[manage addObject:TGBAction(@"Gift Notifications", nil, @"giftNotify")];
+	[manage addObject:TGBAction(@"Upgraded Gift Colors", nil, @"giftColors")];
+	[manage addObject:TGBAction(@"Sell Gift", nil, @"giftSell")];
+	[manage addObject:TGBAction(@"Delete Gift", nil, @"giftDelete")];
+	[manage addObject:TGBAction(@"Upgrade Gift", nil, @"giftUpgrade")];
+	[manage addObject:TGBAction(@"Buy Gift Upgrade", nil, @"giftBuyUpgrade")];
+	[manage addObject:TGBAction(@"Craft Gift", nil, @"giftCraft")];
+	[manage addObject:TGBAction(@"Transfer Gift", nil, @"giftTransfer")];
+	[manage addObject:TGBAction(@"Drop Original Details", nil, @"giftDropDetails")];
+	[manage addObject:TGBAction(@"Send Purchase Offer", nil, @"giftOfferSend")];
+	[manage addObject:TGBAction(@"Accept Purchase Offer", nil, @"giftOfferAccept")];
+	[manage addObject:TGBAction(@"Gift Minting URL", nil, @"giftMintUrl")];
+	[manage addObject:TGBAction(@"Mint Gift", nil, @"giftMint")];
+	[manage addObject:TGBAction(@"Deposit Info", nil, @"giftDeposit")];
+	[manage addObject:TGBAction(@"Display Upgraded Gift", nil, @"giftDisplay")];
+	[manage addObject:TGBAction(@"Reorder Collection", nil, @"giftReorder")];
+	[manage addObject:TGBAction(@"On-Chain List Tx", nil, @"giftOnChainList")];
+	[manage addObject:TGBAction(@"On-Chain Delist Tx", nil, @"giftOnChainDelist")];
+	[manage addObject:TGBAction(@"Edit Star Subscription", nil, @"editStarSub")];
+	[manage addObject:TGBAction(@"User Chat Boosts", nil, @"userBoosts")];
+	[manage addObject:TGBAction(@"Remove Paid Reactions", nil, @"rmPaidReact")];
+	[manage addObject:TGBAction(@"Paid Reaction Type", nil, @"setPaidReact")];
+	[manage addObject:TGBAction(@"Business Star Amount", nil, @"bizStars")];
+	[manage addObject:TGBAction(@"Transfer Business Stars", nil, @"bizStarsTransfer")];
+	[manage addObject:TGBAction(@"Business Gift Settings", nil, @"bizGiftSettings")];
+
 	NSMutableArray *answers = [NSMutableArray array];
 	for (NSString *line in self.answerLines)
 		[answers addObject:TGBInfo(line, nil)];
@@ -171,6 +200,7 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 		TGBSection(@"Paid Messages", nil, paid),
 		TGBSection(@"DISCOVERY", nil, discovery),
 		TGBSection(@"GIFTS", nil, gifts),
+		TGBSection(@"GIFT & STAR ACTIONS", nil, manage),
 		TGBSection(@"Replies", nil, answers),
 	];
 	[self rebuild];
@@ -803,8 +833,9 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 			}
 			NSMutableArray *lines = [NSMutableArray array];
 			for (NSDictionary *gift in gifts)
-				[lines addObject:[NSString stringWithFormat:@"%@  #%@  %@ stars",
-						gift[@"title"], gift[@"id"], gift[@"starCount"]]];
+				[lines addObject:[NSString stringWithFormat:@"%@%@  #%@  %@ stars",
+						gift[@"title"], ([gift[@"isNew"] boolValue] ? @" [NEW]" : @""),
+						gift[@"id"], gift[@"starCount"]]];
 			[weakSelf showText:(lines.count ? [lines componentsJoinedByString:@"\n"]
 					: @"None") title:@"Gifts"];
 		}];
@@ -1088,6 +1119,126 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 			if (!error) [weakSelf showText:[NSString stringWithFormat:
 					@"%@  file %@", animation[@"@type"], animation[@"file"][@"id"]]
 								   title:@"Promotional Animation"];
+		}];
+	} else {
+		[self runGiftManagementAction:action];
+	}
+}
+
+- (void)runGiftManagementAction:(NSString *)action {
+	__weak typeof(self) weakSelf = self;
+	TGStarsStore *store = [TGStarsStore shared];
+	NSString *ok = self.ownerKind ?: @"user";
+	int64_t oid = self.ownerId;
+	if ([action isEqualToString:@"giftSave"]){
+		[self askText:@"Save Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Save" completion:^(NSString *rid){
+			[store toggleGiftIsSaved:rid saved:YES completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Gift"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftPin"]){
+		[self askText:@"Pin Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Pin" completion:^(NSString *rid){
+			[store setPinnedGifts:(rid.length ? @[rid] : @[]) ownerKind:ok ownerId:oid completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Pin"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftNotify"]){
+		[store toggleChatGiftNotificationsForChat:oid enabled:YES completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Notifications"]; }];
+	} else if ([action isEqualToString:@"giftColors"]){
+		[self askText:@"Gift Colors" message:nil placeholder:@"Colors ID" text:nil action:@"Apply" completion:^(NSString *v){
+			[store setUpgradedGiftColorsId:[v longLongValue] completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Colors"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftSell"]){
+		[self askText:@"Sell Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Sell" completion:^(NSString *rid){
+			[store sellGift:rid connection:@"" completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Sell"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftDelete"]){
+		[self askText:@"Delete Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Delete" completion:^(NSString *rid){
+			[store deleteGift:rid connection:@"" completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Delete"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftUpgrade"]){
+		[self askText:@"Upgrade Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Upgrade" completion:^(NSString *rid){
+			[store upgradeGift:rid connection:@"" keepDetails:YES starCount:0 completion:^(NSDictionary *r, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"Upgrade"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftBuyUpgrade"]){
+		[self askText:@"Buy Gift Upgrade" message:nil placeholder:@"Prepaid hash" text:nil action:@"Buy" completion:^(NSString *h){
+			[store buyGiftUpgradeForOwner:ok ownerId:oid hash:h starCount:0 completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Upgrade"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftCraft"]){
+		[self askText:@"Craft Gift" message:nil placeholder:@"Received gift IDs (comma)" text:nil action:@"Craft" completion:^(NSString *v){
+			[store craftGiftWithReceivedIds:[v componentsSeparatedByString:@","] completion:^(NSDictionary *r, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"Craft"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftTransfer"]){
+		[self askText:@"Transfer Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Transfer" completion:^(NSString *rid){
+			[store transferGift:rid connection:@"" newOwnerKind:ok newOwnerId:oid starCount:0 completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Transfer"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftDropDetails"]){
+		[self askText:@"Drop Details" message:nil placeholder:@"Received gift ID" text:nil action:@"Drop" completion:^(NSString *rid){
+			[store dropGiftOriginalDetails:rid starCount:0 completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Details"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftOfferSend"]){
+		[self askText:@"Purchase Offer" message:nil placeholder:@"Gift name" text:nil action:@"Send" completion:^(NSString *n){
+			[store sendGiftPurchaseOfferForOwner:ok ownerId:oid giftName:n starPrice:100 duration:86400 paidMessageStarCount:0 completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Offer"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftOfferAccept"]){
+		[self askText:@"Accept Offer" message:nil placeholder:@"Message ID" text:nil action:@"Accept" completion:^(NSString *m){
+			[store processGiftPurchaseOfferMessage:[m longLongValue] accept:YES completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Offer"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftMintUrl"]){
+		[self askText:@"Minting URL" message:nil placeholder:@"Received gift ID" text:nil action:@"Load" completion:^(NSString *rid){
+			[store giftMintingUrlForReceivedId:rid completion:^(NSString *url, NSString *e){
+				[weakSelf finish:(e == nil) error:e title:@"Minting URL"];
+				if (!e) [weakSelf showText:(url.length ? url : @"None") title:@"Minting URL"];
+			}];
+		}];
+	} else if ([action isEqualToString:@"giftMint"]){
+		[self askText:@"Mint Gift" message:nil placeholder:@"Received gift ID" text:nil action:@"Mint" completion:^(NSString *rid){
+			[store mintGift:rid keepOnProfile:YES completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Mint"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftDeposit"]){
+		[self askText:@"Deposit Info" message:nil placeholder:@"Gift name" text:nil action:@"Load" completion:^(NSString *n){
+			[store upgradedGiftDepositInfoForOwner:ok ownerId:oid name:n hideSender:NO completion:^(NSDictionary *i, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"Deposit"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftDisplay"]){
+		[self askText:@"Display Gift" message:nil placeholder:@"Gift name" text:nil action:@"Display" completion:^(NSString *n){
+			[store displayUpgradedGiftForOwner:ok ownerId:oid name:n completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Display"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftReorder"]){
+		[self askText:@"Reorder Collection" message:nil placeholder:@"Received gift ID" text:nil action:@"Save" completion:^(NSString *rid){
+			[store reorderGiftCollection:0 ownerKind:ok ownerId:oid receivedGiftIds:(rid.length ? @[rid] : @[]) completion:^(NSDictionary *c, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"Collection"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftOnChainList"]){
+		[self askText:@"On-Chain List" message:nil placeholder:@"Gift name" text:nil action:@"Load" completion:^(NSString *n){
+			[store giftOnChainListingTransactionForName:n gramAmount:1 completion:^(NSDictionary *t, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"On-Chain"]; }];
+		}];
+	} else if ([action isEqualToString:@"giftOnChainDelist"]){
+		[self askText:@"On-Chain Delist" message:nil placeholder:@"Gift name" text:nil action:@"Load" completion:^(NSString *n){
+			[store giftOnChainDelistingTransactionForName:n completion:^(NSDictionary *t, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"On-Chain"]; }];
+		}];
+	} else if ([action isEqualToString:@"editStarSub"]){
+		[self askText:@"Edit Subscription" message:nil placeholder:@"Charge ID" text:nil action:@"Cancel" completion:^(NSString *cid){
+			[store editUserStarSubscriptionForUser:oid chargeId:cid canceled:YES completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Subscription"]; }];
+		}];
+	} else if ([action isEqualToString:@"userBoosts"]){
+		[store userChatBoostsInChat:oid userId:[[TGProfileStore shared].me[@"id"] longLongValue] completion:^(NSArray *list, NSString *e){
+			[weakSelf finish:(e == nil) error:e title:@"Boosts"];
+			if (!e) [weakSelf showText:[NSString stringWithFormat:@"%lu boosts", (unsigned long)list.count] title:@"Boosts"];
+		}];
+	} else if ([action isEqualToString:@"rmPaidReact"]){
+		[self askText:@"Remove Paid Reactions" message:nil placeholder:@"Message ID" text:nil action:@"Remove" completion:^(NSString *m){
+			[store removePendingPaidMessageReactionsInChat:oid messageId:[m longLongValue] completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Reactions"]; }];
+		}];
+	} else if ([action isEqualToString:@"setPaidReact"]){
+		[self askText:@"Paid Reaction Type" message:nil placeholder:@"Message ID" text:nil action:@"Set" completion:^(NSString *m){
+			[store setPaidMessageReactionType:@"paidReactionTypeRegular" inChat:oid messageId:[m longLongValue] completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Reactions"]; }];
+		}];
+	} else if ([action isEqualToString:@"bizStars"]){
+		[self askText:@"Business Stars" message:nil placeholder:@"Connection ID" text:nil action:@"Load" completion:^(NSString *c){
+			[store businessAccountStarAmountForConnection:c completion:^(NSDictionary *a, NSString *e){ [weakSelf finish:(e == nil) error:e title:@"Business Stars"]; }];
+		}];
+	} else if ([action isEqualToString:@"bizStarsTransfer"]){
+		[self askText:@"Transfer Business Stars" message:nil placeholder:@"Connection ID" text:nil action:@"Transfer" completion:^(NSString *c){
+			[store transferBusinessAccountStarsForConnection:c starCount:1 completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Transfer"]; }];
+		}];
+	} else if ([action isEqualToString:@"bizGiftSettings"]){
+		[self askText:@"Business Gift Settings" message:nil placeholder:@"Connection ID" text:nil action:@"Save" completion:^(NSString *c){
+			[store setBusinessAccountGiftSettingsForConnection:c showGiftButton:YES completion:^(BOOL s, NSString *e){ [weakSelf finish:s error:e title:@"Gift Settings"]; }];
 		}];
 	}
 }

@@ -32,6 +32,9 @@
 	X(TGUpdateChatPhoto,              "updateChatPhoto") \
 	X(TGUpdateChatDraftMessage,       "updateChatDraftMessage") \
 	X(TGUpdateChatIsMarkedAsUnread,   "updateChatIsMarkedAsUnread") \
+	X(TGUpdateChatIsMarkedAsSpam,     "updateChatIsMarkedAsSpam") \
+	X(TGUpdateChatTextCompositionParameters, "updateChatTextCompositionParameters") \
+	X(TGUpdateNewsfeedReadPosition,   "updateNewsfeedReadPosition") \
 	X(TGUpdateChatUnreadMentionCount, "updateChatUnreadMentionCount") \
 	X(TGUpdateChatUnreadReactionCount, "updateChatUnreadReactionCount") \
 	X(TGUpdateMessageMentionRead,     "updateMessageMentionRead") \
