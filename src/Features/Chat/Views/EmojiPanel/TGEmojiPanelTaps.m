@@ -1,4 +1,5 @@
 #import "TGEmojiPanel.h"
+#import "TGLocalization.h"
 #import "TGEmojiData.h"
 #import "TGCapabilities.h"
 #import "TGEmojiStore.h"
@@ -86,7 +87,7 @@ static const NSInteger kItemTagBase = 1000;  // grid buttons carry their index
 			}
 			if (![[TGStickerStore shared] accountHasPremium] &&
 				self.chatId != [[TGStickerStore shared] myUserId]){
-				[TGAlertSheet showMessage:@"Custom emoji need Telegram Premium"
+				[TGAlertSheet showMessage:TGLocalized(@"Custom emoji need Telegram Premium")
 									title:nil
 								   inView:(self.window ?: self)];
 				return;

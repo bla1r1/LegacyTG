@@ -57,14 +57,14 @@ static NSArray *TGPackSearchTiles(NSArray *sets) {
 	if (!query.length){
 		self.items = @[];
 		self.sections = nil;
-		self.emptyLabel.text = @"Search Emoji";
+		self.emptyLabel.text = TGLocalized(@"Search Emoji");
 		[self reloadGrid];
 		return;
 	}
 
 	self.items = @[];
 	self.sections = nil;
-	self.emptyLabel.text = @"Searching...";
+	self.emptyLabel.text = TGLocalized(@"Searching...");
 	[self reloadGrid];
 
 	__weak typeof(self) weakSelf = self;
@@ -80,7 +80,7 @@ static NSArray *TGPackSearchTiles(NSArray *sets) {
 		NSMutableArray *flat = [NSMutableArray array];
 		NSMutableArray *sections = [NSMutableArray array];
 		NSArray *parts = @[suggested, found];
-		NSArray *titles = @[@"Trending", @"Results"];
+		NSArray *titles = @[TGLocalized(@"Trending"), TGLocalized(@"Results")];
 		for (NSUInteger i = 0; i < parts.count; i++){
 			NSArray *part = parts[i];
 			if (!part.count)

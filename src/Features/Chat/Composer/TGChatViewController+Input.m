@@ -800,9 +800,18 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 
 - (void)showFormattingSheet {
 	__weak typeof(self) weakSelf = self;
-	NSArray *styles = @[@"Bold", @"Italic", @"Monospace", @"Strikethrough", @"Underline",
-						@"Spoiler", @"Quote", @"Code"];
-	[TGAlertSheet showChoices:styles title:@"Format" destructiveIndex:-1
+	NSArray *styles = @[
+		TGLocalized(@"Bold"),
+		TGLocalized(@"Italic"),
+		TGLocalized(@"Monospace"),
+		TGLocalized(@"Strikethrough"),
+		TGLocalized(@"Underline"),
+		TGLocalized(@"Spoiler"),
+		TGLocalized(@"Quote"),
+		TGLocalized(@"Code"),
+		TGLocalized(@"Create Link"),
+	];
+	[TGAlertSheet showChoices:styles title:TGLocalized(@"Format") destructiveIndex:-1
 					   inView:self.navigationController.view ?: self.view
 					 onChoice:^(NSInteger index){
 		[weakSelf applyFormattingStyle:index];
@@ -835,6 +844,31 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 		case 6: entity = @"textEntityTypeBlockQuote"; break;
 		case 7: prefix = @"```\n"; suffix = @"\n```"; break;
 		default: return;
+	}
+	if (style == 8) {
+		__weak typeof(self) weakSelf = self;
+		[TGAlertSheet showInput:TGLocalized(@"Create Link")
+						message:nil
+					placeholder:@"https://"
+						   text:@""
+						 action:TGLocalized(@"Add")
+						 inView:self.navigationController.view ?: self.view
+					   onSubmit:^(NSString *url){
+			TGChatViewController *me = weakSelf;
+			if (!me || !url.length) return;
+			NSString *href = [url rangeOfString:@"://"].location != NSNotFound
+					? url : [@"https://" stringByAppendingString:url];
+			if (r.length > 0 && r.location + r.length <= me.composerText.text.length) {
+				[me.composerText addStyle:@{@"@type": @"textEntityTypeTextUrl", @"url": href} inRange:r];
+			} else {
+				NSString *cur = me.input.text ?: @"";
+				NSString *joined = cur.length ? [NSString stringWithFormat:@"%@ %@", cur, href] : href;
+				me.input.text = joined;
+				[me.composerText resetText:joined];
+				[me inputChanged];
+			}
+		}];
+		return;
 	}
 	if (entity) {
 		[self.composerText addStyle:@{@"@type" : entity} inRange:r];

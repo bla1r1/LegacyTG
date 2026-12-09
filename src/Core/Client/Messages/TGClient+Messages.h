@@ -140,6 +140,12 @@
               filter:(NSString *)filterType
         senderUserId:(int64_t)senderUserId
           completion:(void (^)(NSArray *messages))completion;
+- (void)searchInChat:(int64_t)chatId
+               query:(NSString *)query
+              filter:(NSString *)filterType
+        senderUserId:(int64_t)senderUserId
+             topicId:(int64_t)topicId
+          completion:(void (^)(NSArray *messages))completion;
 
 /// Bot buttons. See TGFlattenReplyMarkup for the button dictionaries.
 - (void)pressCallbackButton:(NSDictionary *)button

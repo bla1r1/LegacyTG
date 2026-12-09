@@ -66,7 +66,7 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 		[sub removeFromSuperview];
 
 	TGTheme *theme = [TGTheme shared];
-	strip.backgroundColor = [theme listBackgroundColour];
+	strip.backgroundColor = [theme cardBackgroundColour];
 	NSString *curFilter = [self activeSearchFilter];
 	int64_t senderId = [self activeSearchSenderId];
 	NSString *senderName = objc_getAssociatedObject(self, &kTGSearchSenderNameKey);
@@ -128,7 +128,12 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	}
 	if (tag == 101) {
 		__weak typeof(self) weakSelf = self;
-		[TGPresent showList:@[@"Any Date", @"Today", @"Last 7 Days", @"Last 30 Days"]
+		[TGPresent showList:@[
+				TGLocalized(@"Any Date"),
+				TGLocalized(@"Today"),
+				TGLocalized(@"Last 7 Days"),
+				TGLocalized(@"Last 30 Days"),
+			]
 					  title:TGLocalized(@"Filter by Date")
 		   destructiveIndex:-1 from:self onPick:^(NSInteger picked){
 			if (picked < 0) return;
@@ -165,7 +170,7 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	self.chatSearchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, barW, TGMetricRow)];
 	[[TGTheme shared] styleNavigationSearchBar:self.chatSearchBar];
 	self.chatSearchBar.delegate = self;
-	self.chatSearchBar.placeholder = @"Search in chat";
+	self.chatSearchBar.placeholder = TGLocalized(@"Search in chat");
 	self.searchSavedTitleView = self.navigationItem.titleView;
 	self.searchSavedRightItems = self.navigationItem.rightBarButtonItems
 			?: (self.navigationItem.rightBarButtonItem ? @[self.navigationItem.rightBarButtonItem] : nil);
@@ -184,7 +189,8 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	[self setActiveSearchFilter:@""];
 	[self setActiveSearchSenderId:0 name:nil];
 	[self setActiveSearchDateDays:0];
-	objc_setAssociatedObject(self, &kTGSearchSavedHeaderKey, self.table.tableHeaderView, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	// Pin the filter strip directly below the navigation bar so it stays
+	// reachable while scrolling through search hits.
 	UIScrollView *strip = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, b.size.width, TGMetricRow)];
 	strip.backgroundColor = [[TGTheme shared] cardBackgroundColour];
 	strip.showsHorizontalScrollIndicator = NO;
@@ -195,7 +201,11 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	[strip addSubview:sep];
 	objc_setAssociatedObject(self, &kTGSearchChipBarKey, strip, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	[self rebuildSearchChips];
-	self.table.tableHeaderView = strip;
+	[self.view addSubview:strip];
+	UIEdgeInsets insets = self.table.contentInset;
+	insets.top += TGMetricRow;
+	self.table.contentInset = insets;
+	self.table.scrollIndicatorInsets = insets;
 }
 
 - (void)endChatSearch {
@@ -205,8 +215,14 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	self.chatSearchBar = nil;
 	[bar resignFirstResponder];
 
-	UIView *savedHeader = objc_getAssociatedObject(self, &kTGSearchSavedHeaderKey);
-	self.table.tableHeaderView = savedHeader;
+	UIScrollView *strip = objc_getAssociatedObject(self, &kTGSearchChipBarKey);
+	if (strip) {
+		[strip removeFromSuperview];
+		UIEdgeInsets insets = self.table.contentInset;
+		insets.top = MAX(0.0f, insets.top - TGMetricRow);
+		self.table.contentInset = insets;
+		self.table.scrollIndicatorInsets = insets;
+	}
 	objc_setAssociatedObject(self, &kTGSearchSavedHeaderKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	objc_setAssociatedObject(self, &kTGSearchChipBarKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
@@ -289,6 +305,7 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 									query:query
 								   filter:(filter.length ? filter : nil)
 							 senderUserId:senderId
+								  topicId:self.threadId
 							   completion:^(NSArray *found){
 		TGChatViewController *me = weakSelf;
 		if (!me || ![me.chatSearchBar.text isEqualToString:(query ?: @"")])

@@ -1299,6 +1299,10 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] searchInChat:chatId query:query filter:filterType senderUserId:senderUserId completion:completion];
 }
 
+- (void)searchInChat:(int64_t)chatId query:(NSString *)query filter:(NSString *)filterType senderUserId:(int64_t)senderUserId topicId:(int64_t)topicId completion:(void (^)(NSArray *messages))completion {
+	[[TGClient shared] searchInChat:chatId query:query filter:filterType senderUserId:senderUserId topicId:topicId completion:completion];
+}
+
 - (void)searchQuote:(NSString *)quote inText:(NSString *)text position:(NSInteger)position completion:(void (^)(NSInteger position, BOOL found))completion {
 	[[TGClient shared] searchQuote:quote inText:text position:position completion:completion];
 }

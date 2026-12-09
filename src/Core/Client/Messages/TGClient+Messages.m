@@ -166,6 +166,16 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
               filter:(NSString *)filterType
         senderUserId:(int64_t)senderUserId
           completion:(void (^)(NSArray *))completion {
+	[self searchInChat:chatId query:query filter:filterType senderUserId:senderUserId
+			   topicId:0 completion:completion];
+}
+
+- (void)searchInChat:(int64_t)chatId
+               query:(NSString *)query
+              filter:(NSString *)filterType
+        senderUserId:(int64_t)senderUserId
+             topicId:(int64_t)topicId
+          completion:(void (^)(NSArray *))completion {
 	// A secret chat answers its own spelling: searchChatMessages refuses
 	// a non-empty query there, searchSecretMessages is the one TDLib takes.
 	NSDictionary *info = self.chatsById[@(chatId)];
@@ -182,6 +192,8 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 		req[@"filter"] = @{@"@type" : filterType};
 	if (!secret && senderUserId != 0)
 		req[@"sender_id"] = @{@"@type" : @"messageSenderUser", @"user_id" : @(senderUserId)};
+	if (!secret && topicId > 0)
+		req[@"topic_id"] = @{@"@type" : @"messageTopicForum", @"forum_topic_id" : @(topicId)};
 	__weak typeof(self) weakSelf = self;
 	[self request:req completion:^(NSDictionary *result){
 		TGClient *me = weakSelf;
