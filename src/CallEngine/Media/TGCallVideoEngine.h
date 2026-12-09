@@ -61,6 +61,10 @@ typedef NS_ENUM(NSInteger, TGCallVideoCodec) {
 /// Packets of the peer's stream were lost: show nothing new until a keyframe.
 - (void)remoteVideoLost;
 
+/// The peer turned its camera off: clear the last picture and wait for a
+/// fresh keyframe when it comes back on.
+- (void)resetRemoteVideo;
+
 /// A VP8 frame did not decode: the caller asks the peer for a keyframe.
 /// Reflector thread.
 @property (nonatomic, copy) void (^onUndecodableFrame)(void);

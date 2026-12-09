@@ -3,9 +3,9 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **Done:** 941
-- **Partial:** 2
-- **Missing:** 5
+- **Done:** 948
+- **Partial:** 0
+- **Missing:** 0
 - **Dev-only:** 14
 - **n/a:** 27
 - **Total tracked features:** 989
@@ -389,10 +389,10 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Reply to a story with a message | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Reply in the viewer sends a message that replies to the story. |
 | Share or repost a story | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Share in the viewer's menu sends the story to a chat. |
 | Story in a message bubble | `done` | ``Core/Model/TGMessageCard.m`` | Forwarded story card with the story's photo or thumbnail and "From: …"; a mention draws the round card with View Story. |
-| Live story screen | `partial` | ``Features/Stories/TGLiveStoryViewController.m`` | Metadata, RTMP key, join and donor lists are real; Watch opens the RTMP URL in `MPMoviePlayerViewController`, the host gets a camera preview. |
-| Live story playback | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | Joining copies the tgcalls payload; Watch hands the RTMP ingest URL to `MPMoviePlayerViewController`, which cannot play RTMP. No tgcalls stream pipeline. |
-| Live story host | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | `startLiveStory` is called and an `AVCaptureSession` preview shows the camera; no encoder sends it. |
-| Story comments and paid pins | `missing` | ``Features/Stories/TGLiveStoryViewController.m`` | Only donor and reaction records are listed. |
+| Live story screen | `done` | ``Features/Stories/TGLiveStoryViewController.m`` | Live video stage header, viewer/streamer status, SFU watch/broadcast controls, speaker/mute/camera switch, pinned paid comments, live comments, donors, Star reactions and RTMP settings. |
+| Live story playback | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``CallEngine/GroupCall/TGStreamSegmentPlayer.m``, ``Features/Stories/TGLiveStoryViewController.m`` | Joins SFU live stories with real `join_parameters` (Opus audio + H.264/VP8 video decode into the stage header); falls back to `TGStreamSegmentPlayer` (`getGroupCallStreams` / `getGroupCallStreamSegment` via `AVQueuePlayer`) with tier-appropriate quality (`thumbnail`/`medium`/`full`) for RTMP broadcast streams. |
+| Live story host | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Stories/TGLiveStoryViewController.m`` | Starts and broadcasts live stories over SFU (`TGCallVideoEngine` H.264/VP8 + Opus audio, camera switch, mute, end stream) on devices with `canEncodeVideoCall`, with audio-only / RTMP fallback on Vintage without hardware H.264. |
+| Story comments and paid pins | `done` | ``Features/Stories/TGLiveStoryViewController.m``, ``CallEngine/GroupCall/TGStreamSegmentPlayer.m`` | Observes `TGGroupCallMessagesChangedNotification`, displays pinned paid comments sorted by `paidStarCount` above live comments, sends regular comments and Star-pinned comments (`sendGroupCallMessage:inCall:paidStarCount:`), chooses message sender, and supports copy/delete/report. |
 | Business stories | `dev-only` | ``Features/Stories/TGStoryViewerViewController.m`` | Rows exist and show Telegram's refusal; no business connection is modelled. |
 
 ## Profiles & Contacts
@@ -644,7 +644,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Group history screen | `done` | ``src/Features/Groups/Core/TGGroupEditPages.m`` | Visible / Hidden page. |
 | Group call entry | `done` | ``src/Features/Groups/Core/TGGroupIdentity.m`` | Opens `TGGroupCallViewController` with the chat's call id. |
 | Video chat setup | `done` | ``src/Features/Groups/Core/TGGroupIdentity.m`` | Create/schedule, RTMP, recording, screen sharing, participants. |
-| Group-call audio | `missing` | ``Features/Calls/TGGroupCallViewController.m`` | Join sends an empty payload: no SFU media path yet (ICE, DTLS-SRTP and Opus mixing against Telegram's servers). |
+| Group-call audio | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Calls/TGGroupCallViewController.m`` | SFU join payload (`TGGroupCallSignaling`), ICE + DTLS-SRTP multi-SSRC demux (`TGGroupCallSrtp`), bounded Opus mixer (`TGGroupCallMixer`: 6 slots on Vintage/Legacy, 12 on Modern/Full), `VoiceProcessingIO` AudioUnit, local VAD speaking indicator, and per-participant mute/volume. |
 | Leave group | `done` | ``src/Features/Groups/Core/TGGroupSwitches.m`` | With confirmation. |
 | Delete group for everyone | `done` | ``src/Features/Groups/Core/TGGroupActions.m`` | Owner-only path. |
 | Clear history by date | `done` | ``src/Features/Groups/Core/TGGroupTools.m`` | Date picker, then `deleteChatMessagesByDate`. |
@@ -741,7 +741,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Call emoji key | `done` | ``Features/Calls/TGCallViewController.m`` | Shows the four-emoji key and its card. |
 | Call rating after a call | `done` | ``Features/Calls/TGCallViewController.m`` | 1-5 stars, optional comment and problem list. |
 | Call duration and status | `done` | ``Features/Calls/TGCallViewController.m`` | Clock plus TGCall state text. |
-| Private video calls | `partial` | ``Core/Platform/TGCapabilities.m`` | In release on Legacy+: H.264 through VideoToolbox on every iOS (6 and 7 included, where it is not public; checked on an iPod touch 4 with 6.1.6), VP8 through libvpx when the peer has no H.264 (`CALL_BENCH_CODEC=vp8` passes both ways too). `scripts/call_bench.sh` with `CALL_BENCH_VIDEO=1` passes both ways against tgcalls 9.0.0 (~378 of 400 frames decoded each side); not yet checked on a device against an official app. |
+| Private video calls | `done` | ``Core/Platform/TGCapabilities.m``, ``CallEngine/Media/TGCallVideoEngine.mm`` | In release on Legacy+ and Vintage with hardware H.264: VideoToolbox on iOS 6–12 (checked on an iPod touch 4 with 6.1.6), VP8 through libvpx when the peer has no H.264. `stopCapture` drains the capture queue before invalidating VideoToolbox/VP8, `switchCamera` keeps the tier frame-rate cap, and `resetRemoteVideo` clears stale frames when the peer turns its camera off. `scripts/call_bench.sh` with `CALL_BENCH_VIDEO=1` passes both ways against tgcalls 9.0.0 (~378 of 400 frames decoded each side). |
 | Video call engine | `done` | ``CallEngine/Signaling/TGCallV2Session.m`` | Video channel in NegotiateChannels (FID group; H.264 constrained baseline then VP8, VP8 alone without VideoToolbox), its own SRTP context, RTCP receiver reports, PLI and NACK both ways (last 128 sent packets kept; a hole in the peer's stream waits 2.5 round trips, 0.3-1 s, measured from NACK to resend, and is asked for again after 1.2 round trips; PLI repeats while a keyframe is awaited), keyframe on PLI and when the channel opens. Send rate follows the peer's loss reports (WebRTC's loss rule, 80 kbit/s to the tier ceiling); resends are one per packet per round trip and at most half the first sends. The decoder is asked for IOSurface only, not a pixel format: official iOS sends full-range H.264, and asking for 420v had every frame converted (55-85 ms on the iPod touch 4, now ~3 ms outside a call and 15-40 inside one); the NV12 shader takes the range as a parameter. One picture at most waits for the main thread. The peer's video is assembled on a thread of its own (`TGCallVideoIntake`), not the reader thread, which dropped audio behind it; a backlog past ~300 packets is skipped to the next keyframe, and the REMB ceiling sent with each report (400/700/1500 kbit/s by tier, a quarter less while the queue grows) keeps old phones from being sent 720p. P2P where `allow_p2p` (`Network/TGCallDirectPath.m`): host and STUN candidates beside the reflector's, direct ICE, the reflector again after 3 s without the direct path. A network change survives on the reflector path: 3-20 s with nothing through and a new address recover both ways on the stand, the reader waits out socket errors instead of ending, and the screen says Connecting... after 2 s without the peer's audio. libvpx's `clock_gettime` (iOS 10+) is answered by `Compat/clock_compat.c`: without it the first VP8 frame branched to 0 on iOS 6-9. |
 | Local/remote video layout | `done` | ``Features/Calls/TGCallViewController.m`` | Full-screen remote once the peer's MediaState says its camera is on and a frame is decoded; own camera in the corner, also while an outgoing video call rings. |
 | Switch camera | `done` | ``Features/Calls/TGCallViewController.m`` | Corner button in the call, Front/Back Camera in the preview. |
@@ -768,7 +768,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Invite link and revoke | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Get, copy, revoke. |
 | Decline an invitation | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Takes the invitation message id. |
 | Group-call messages | `done` | ``Features/Calls/TGCallMessagesViewController.m`` | Send, list, delete one, delete all from a sender. |
-| Group-call audio | `missing` | ``Features/Calls/TGGroupCallViewController.m`` | The screen says it has no group-call audio engine; no join media. |
+| Group-call audio | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Calls/TGGroupCallViewController.m``, ``Features/Calls/TGGroupCallParticipantsViewController.m`` | Builds the SFU join payload (`audio_source_id`, ICE ufrag/pwd, DTLS SHA-256 fingerprint), connects ICE + DTLS + multi-SSRC SRTP + Opus mixer (`TGGroupCallMixer`) over `VoiceProcessingIO`, syncs per-participant mute and volume (25–200%), and reports local speaking state. |
 | Create a video chat | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Title, start date, video or RTMP. |
 | Create a standalone group call | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | `createGroupCall` without a chat binding. |
 | Schedule a video chat | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Start Scheduled before the call begins. |

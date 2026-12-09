@@ -64,14 +64,24 @@
 
 - (void)joinLiveStoryCall:(int32_t)groupCallId
 			   completion:(void (^)(NSString *, NSString *))completion {
+	[self joinLiveStoryCall:groupCallId audioSourceId:0 payload:@""
+					isMuted:YES isVideoEnabled:NO completion:completion];
+}
+
+- (void)joinLiveStoryCall:(int32_t)groupCallId
+			audioSourceId:(int32_t)audioSourceId
+				  payload:(NSString *)payload
+				  isMuted:(BOOL)isMuted
+		   isVideoEnabled:(BOOL)isVideoEnabled
+			   completion:(void (^)(NSString *, NSString *))completion {
 	[[TGClient shared] request:@{@"@type" : @"joinLiveStory",
 					@"group_call_id" : @(groupCallId),
 					@"join_parameters" : @{
 						@"@type" : @"groupCallJoinParameters",
-						@"audio_source_id" : @(0),
-						@"payload" : @"",
-						@"is_muted" : @YES,
-						@"is_my_video_enabled" : @NO,
+						@"audio_source_id" : @(audioSourceId),
+						@"payload" : payload ?: @"",
+						@"is_muted" : @(isMuted),
+						@"is_my_video_enabled" : @(isVideoEnabled),
 					}}
 	   completion:^(NSDictionary *result){
 		if (![result[@"@type"] isEqualToString:@"text"]){

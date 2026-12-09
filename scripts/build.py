@@ -417,6 +417,7 @@ def generate_ninja(dev=False):
             "-Ithird_party/brotli/c/include", "-Ithird_party/woff2/include", "-Ithird_party/woff2/src",
             "-Ithird_party/tlottie/include", "-Ivendor/libs", "-Ithird_party/libtgvoip",
             "-Itests", "-Ithird_party/libvpx/include",
+            f"-I{opus_prefix}/include", f"-I{opus_prefix}/include/opus",
             "-fobjc-arc", "-fmodules",
             "-Wno-objc-protocol-method-implementation", "-Wno-incomplete-implementation",
             "-Wno-objc-property-implementation", "-Wno-deprecated-declarations",
@@ -424,8 +425,8 @@ def generate_ninja(dev=False):
         ])
         test_ldflags = " ".join([
             f"-isysroot {mac_sdk}" if mac_sdk else "",
-            f"-L{openssl}/lib", "-L/opt/homebrew/opt/webp/lib",
-            "-lcrypto -lssl -lwebp", f"{vpx_prefix}/lib/libvpx.a",
+            f"-L{openssl}/lib", f"-L{opus_prefix}/lib", "-L/opt/homebrew/opt/webp/lib",
+            "-lcrypto -lssl -lopus -lwebp", f"{vpx_prefix}/lib/libvpx.a",
             "-lz -lsqlite3 -lc++",
             "-framework Foundation -framework AppKit -framework VideoToolbox",
         ])
@@ -483,7 +484,7 @@ def generate_ninja(dev=False):
         client_test_srcs = t_src["CLIENT_OBJC_SRCS"] + t_src["CLIENT_HELPER_SRCS"] + ["tests/main_client.mm"]
         client_test_objs = [emit_test_obj(s) for s in client_test_srcs]
         corekit_objs = [emit_test_obj(s) for s in (t_src["CLIENT_OBJC_SRCS"] + t_src["CLIENT_HELPER_SRCS"] + ["tools/corekit/main.m"])]
-        bench_objs = [emit_test_obj(s) for s in (t_src["C_SRCS"] + ["src/CallEngine/Media/TGCallPlayout.c"] + t_src["OBJC_SRCS"] + t_src["TEST_HELPER_SRCS"] + ["tests/call_bench.mm"])]
+        bench_objs = [emit_test_obj(s) for s in list(dict.fromkeys(t_src["C_SRCS"] + ["src/CallEngine/Media/TGCallPlayout.c"] + t_src["OBJC_SRCS"] + t_src["TEST_HELPER_SRCS"] + ["tests/call_bench.mm"]))]
         sim_objs = [emit_test_obj(s) for s in (t_src["C_SRCS"] + t_src["OBJC_SRCS"] + t_src["TEST_HELPER_SRCS"] + ["tests/call_sim.mm"])]
 
         tlottie_host = "build/deps/host/libtlottie.a"

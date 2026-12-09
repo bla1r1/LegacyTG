@@ -1,15 +1,12 @@
 //
-// TGLiveStoryViewController - starts or joins a live story and shows the
-// server's side of it: the streamer, the RTMP address, message senders, top
-// donors and the pending paid reactions.
+// TGLiveStoryViewController - full-screen live story viewer and broadcaster.
 //
 #import <UIKit/UIKit.h>
-#import "TGRowsViewController.h"
 
-@interface TGLiveStoryViewController : TGRowsViewController
+@interface TGLiveStoryViewController : UIViewController
 
-/// `groupCallId` 0 means this screen starts a new live story; a nonzero id
-/// means it was opened from an existing live story.
+/// `groupCallId` 0 opens in pre-broadcast camera preview mode; a nonzero id
+/// joins and plays an existing live story.
 - (instancetype)initWithChatId:(int64_t)chatId groupCallId:(int32_t)groupCallId;
 
 @end

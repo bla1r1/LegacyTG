@@ -135,6 +135,12 @@ FOUNDATION_EXPORT NSUInteger TGStoryRowProbeLimit(TGDeviceTier tier);
 				  completion:(void (^)(NSDictionary *))completion;
 - (void)joinLiveStoryCall:(int32_t)groupCallId
 			   completion:(void (^)(NSString *, NSString *))completion;
+- (void)joinLiveStoryCall:(int32_t)groupCallId
+			audioSourceId:(int32_t)audioSourceId
+				  payload:(NSString *)payload
+				  isMuted:(BOOL)isMuted
+		   isVideoEnabled:(BOOL)isVideoEnabled
+			   completion:(void (^)(NSString *, NSString *))completion;
 - (void)liveStoryStreamerForCall:(int32_t)groupCallId
 					  completion:(void (^)(NSDictionary *, NSString *))completion;
 - (void)liveStoryRtmpUrlForChat:(int64_t)chatId

@@ -57,3 +57,4 @@ canvas         -        0  src/Features/Media/TGVideoNoteViewController.m  media
 canvas         -        0  src/Features/Stories/TGStoriesCell.m  story viewer, camera and the stories strip are drawn
 canvas         -        0  src/Features/Stories/TGStoryCameraViewController.m  story viewer, camera and the stories strip are drawn
 canvas         -        0  src/Features/Stories/TGStoryViewerViewController.m  story viewer, camera and the stories strip are drawn
+canvas         -        0  src/Features/Stories/TGLiveStoryViewController.m  live story viewer and camera broadcast canvas

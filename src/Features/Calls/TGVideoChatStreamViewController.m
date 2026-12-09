@@ -71,12 +71,14 @@
 	[rows addObject:[self rowWithTitle:@"Stop Speaking Indicator"
 			detail:nil
 			tap:^{ [weakSelf setSpeaking:NO]; }]];
+#if TG_DEV
 	[rows addObject:[self rowWithTitle:@"Encrypt Sample Payload"
 			detail:nil
 			tap:^{ [weakSelf encryptSample]; }]];
 	[rows addObject:[self rowWithTitle:@"Decrypt Last Payload"
 			detail:nil
 			tap:^{ [weakSelf decryptLast]; }]];
+#endif
 	self.listRows = rows;
 	self.listFooter = self.statusText;
 	[self.tableView reloadData];
@@ -174,6 +176,7 @@
 	}];
 }
 
+#if TG_DEV
 #pragma mark - data channel
 
 - (void)encryptSample {
@@ -235,6 +238,7 @@
 							@"per call and this is the answer it gave."]];
 	}];
 }
+#endif
 
 @end
 

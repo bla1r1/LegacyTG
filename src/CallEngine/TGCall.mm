@@ -769,7 +769,10 @@ NSString *const TGCallStateDidChangeNotification = @"TGCallStateDidChange";
 		      receiveVP8 ? @"VP8" : @"H.264");
 	};
 	v2.onPeerMediaState = ^(BOOL muted, BOOL videoActive){
+		BOOL wasOn = weakSelf.peerCameraOn;
 		weakSelf.peerCameraOn = videoActive;
+		if (wasOn && !videoActive)
+			[weakSelf.videoEngine resetRemoteVideo];
 		[weakSelf peerVideoMayHaveChanged];
 	};
 	self.v2 = v2;

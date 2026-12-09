@@ -13,6 +13,8 @@
 #import "TGVideoChatStreamViewController.h"
 #import "TGCallStore.h"
 #import "TGProfileStore.h"
+#import "TGGroupCallEngine.h"
+#import "TGObservers.h"
 
 /// The header carries the title and the one line of state; the table below
 /// is the controls and the first people in the call.
@@ -146,23 +148,15 @@ static const CGFloat kGCCallNoteHeight = TGMetricLineCaption;
 			me.groupCallId = callId;
 		[me reload];
 	};
-	self.observers = @[
-		[[NSNotificationCenter defaultCenter]
-				addObserverForName:TGGroupCallChangedNotification
-							object:nil queue:[NSOperationQueue mainQueue] usingBlock:changed],
-		[[NSNotificationCenter defaultCenter]
-				addObserverForName:TGGroupCallParticipantsChangedNotification
-							object:nil queue:[NSOperationQueue mainQueue] usingBlock:changed],
-		[[NSNotificationCenter defaultCenter]
-				addObserverForName:TGGroupCallMessagesChangedNotification
-							object:nil queue:[NSOperationQueue mainQueue] usingBlock:changed],
-		[[NSNotificationCenter defaultCenter]
-				addObserverForName:TGThemeChangedNotification
-							object:nil queue:[NSOperationQueue mainQueue]
-						usingBlock:^(NSNotification *note){
-			[weakSelf applyTheme];
-		}],
-	];
+	[TGObservers observe:TGGroupCallChangedNotification owner:self usingBlock:changed];
+	[TGObservers observe:TGGroupCallParticipantsChangedNotification owner:self usingBlock:changed];
+	[TGObservers observe:TGGroupCallMessagesChangedNotification owner:self usingBlock:changed];
+	[TGObservers observe:TGGroupCallEngineStateChangedNotification owner:self usingBlock:^(NSNotification *note){
+		[weakSelf reload];
+	}];
+	[TGObservers observe:TGThemeChangedNotification owner:self usingBlock:^(NSNotification *note){
+		[weakSelf applyTheme];
+	}];
 }
 
 - (void)applyTheme {
@@ -248,6 +242,9 @@ static const CGFloat kGCCallNoteHeight = TGMetricLineCaption;
 
 - (void)reload {
 	self.participants = [[TGCallStore shared]groupCallParticipantSnapshot:self.groupCallId];
+	TGGroupCallEngine *engine = [TGGroupCallEngine shared];
+	if (engine.groupCallId == self.groupCallId && engine.state != TGGroupCallEngineStateIdle)
+		[engine syncParticipants:self.participants];
 	if (!self.openedAt && self.call)
 		self.openedAt = [NSDate date];
 	[self updateHeader];
@@ -368,7 +365,28 @@ static NSString *TGGroupCallStartsText(int32_t stamp) {
 	if (speaking.length){
 		self.noteLabel.text = speaking;
 	} else if ([self.call[@"isJoined"] boolValue]) {
-		self.noteLabel.text = nil;
+		TGGroupCallEngine *engine = [TGGroupCallEngine shared];
+		if (engine.groupCallId == self.groupCallId) {
+			switch (engine.state) {
+				case TGGroupCallEngineStateConnecting:
+					self.noteLabel.text = TGLocalized(@"Connecting...");
+					break;
+				case TGGroupCallEngineStateReconnecting:
+					self.noteLabel.text = TGLocalized(@"Reconnecting...");
+					break;
+				case TGGroupCallEngineStateConnected:
+					self.noteLabel.text = engine.muted ? TGLocalized(@"Muted") : TGLocalized(@"Connected");
+					break;
+				case TGGroupCallEngineStateFailed:
+					self.noteLabel.text = TGLocalized(@"Connection failed");
+					break;
+				default:
+					self.noteLabel.text = nil;
+					break;
+			}
+		} else {
+			self.noteLabel.text = nil;
+		}
 	} else {
 		self.noteLabel.text = nil;
 	}
@@ -442,6 +460,10 @@ static NSString *TGGroupCallStartsText(int32_t stamp) {
 		[callRows addObject:[self row:(muted ? @"Unmute" : @"Mute Yourself")
 				detail:nil
 				tap:^{ [weakSelf toggleSelfMuted]; }]];
+		BOOL speakerOn = [TGGroupCallEngine shared].speakerEnabled;
+		[callRows addObject:[self row:@"Speaker"
+				detail:(speakerOn ? @"On" : @"Off")
+				tap:^{ [weakSelf toggleSpeaker]; }]];
 		BOOL videoOn = [self.call[@"isMyVideoEnabled"] boolValue];
 		[callRows addObject:[self row:@"Camera"
 				detail:(videoOn ? @"On" : @"Off")
@@ -533,20 +555,47 @@ static NSString *TGGroupCallStartsText(int32_t stamp) {
 		return;
 	self.busy = YES;
 	__weak typeof(self) weakSelf = self;
+	int32_t audioSourceId = 0;
+	NSString *localPayload = nil;
+	NSString *prepError = nil;
+	TGGroupCallEngine *engine = [TGGroupCallEngine shared];
+	if (![engine prepareJoinWithVideo:NO audioSourceId:&audioSourceId
+	                          payload:&localPayload error:&prepError]) {
+		self.busy = NO;
+		[TGAlertSheet showMessage:prepError ?: @"An error occurred."
+							title:@"Join" inView:self.view];
+		return;
+	}
+	[engine setMuted:YES];
+
 	void (^done)(BOOL, NSString *) = ^(BOOL ok, NSString *error){
 		TGGroupCallViewController *me = weakSelf;
 		if (!me)
 			return;
 		me.busy = NO;
 		if (!ok){
+			[[TGGroupCallEngine shared] stop];
 			[TGAlertSheet showMessage:error ?: @"An error occurred."
 								title:@"Join" inView:me.view];
 			return;
 		}
 		me.openedAt = [NSDate date];
+		if (me.joinPayload.length) {
+			NSString *startErr = nil;
+			TGGroupCallEngine *eng = [TGGroupCallEngine shared];
+			int32_t cid = me.groupCallId;
+			int32_t src = audioSourceId;
+			eng.onLocalSpeakingChanged = ^(BOOL speaking) {
+				[[TGCallStore shared] setGroupCallParticipantSpeaking:src inCall:cid
+				                                           isSpeaking:speaking completion:nil];
+			};
+			if (![eng startWithServerPayload:me.joinPayload groupCallId:cid error:&startErr] && startErr.length) {
+				[TGAlertSheet showMessage:startErr title:@"Audio" inView:me.view];
+			}
+		}
 		[me loadCall];
 	};
-	NSDictionary *parameters = TGGroupCallJoinParameters(0, @"", NO, NO);
+	NSDictionary *parameters = TGGroupCallJoinParameters(audioSourceId, localPayload, YES, NO);
 	if ([self.call[@"isVideoChat"] boolValue] || [self.call[@"isLiveStory"] boolValue]){
 		[[TGCallStore shared]joinVideoChat:self.groupCallId participant:nil
 							   parameters:parameters inviteHash:@""
@@ -570,6 +619,8 @@ static NSString *TGGroupCallStartsText(int32_t stamp) {
 	if (self.busy)
 		return;
 	self.busy = YES;
+	if ([TGGroupCallEngine shared].groupCallId == self.groupCallId)
+		[[TGGroupCallEngine shared] stop];
 	__weak typeof(self) weakSelf = self;
 	[[TGCallStore shared]leaveGroupCall:self.groupCallId completion:^(BOOL ok, NSString *error){
 		TGGroupCallViewController *me = weakSelf;
@@ -598,6 +649,8 @@ static NSString *TGGroupCallStartsText(int32_t stamp) {
 		TGGroupCallViewController *me = weakSelf;
 		if (!me)
 			return;
+		if ([TGGroupCallEngine shared].groupCallId == me.groupCallId)
+			[[TGGroupCallEngine shared] stop];
 		[[TGCallStore shared]endGroupCall:me.groupCallId completion:^(BOOL ok, NSString *error){
 			if (!ok)
 				[TGAlertSheet showMessage:error ?: @"An error occurred."
@@ -622,19 +675,31 @@ static NSString *TGGroupCallStartsText(int32_t stamp) {
 		BOOL muted = [participant[@"isMutedForAllUsers"] boolValue] ||
 					 [participant[@"isMutedForCurrentUser"] boolValue];
 		__weak typeof(self) weakSelf = self;
+		BOOL nextMuted = !muted;
+		if ([TGGroupCallEngine shared].groupCallId == self.groupCallId)
+			[[TGGroupCallEngine shared] setMuted:nextMuted];
 		[[TGCallStore shared]toggleGroupCallParticipant:[self selfSender]
-											   inCall:self.groupCallId isMuted:!muted
+											   inCall:self.groupCallId isMuted:nextMuted
 											completion:^(BOOL ok, NSString *error){
 			TGGroupCallViewController *me = weakSelf;
 			if (!me)
 				return;
 			me.busy = NO;
-			if (!ok)
+			if (!ok){
+				if ([TGGroupCallEngine shared].groupCallId == me.groupCallId)
+					[[TGGroupCallEngine shared] setMuted:muted];
 				[TGAlertSheet showMessage:error ?: @"An error occurred."
 									title:@"Mute" inView:me.view];
+			}
 			[me loadCall];
 		}];
 	}
+}
+
+- (void)toggleSpeaker {
+	TGGroupCallEngine *engine = [TGGroupCallEngine shared];
+	[engine setSpeaker:!engine.speakerEnabled];
+	[self reload];
 }
 
 - (void)toggleSelfHand {

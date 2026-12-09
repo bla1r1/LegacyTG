@@ -23,7 +23,7 @@ is described by subject in the area guides: [login and accounts](STATUS.md#authe
 [notifications](STATUS.md#notifications--keep-alive) and
 [bots and payments](STATUS.md#bots-stars--payments). Counts and the top gaps are in
 [STATUS.md](STATUS.md). Statuses and counts here were updated on
-8 December 2026 (941 `done`, 2 `partial`, 5 `missing`, 14 `dev-only`,
+9 December 2026 (948 `done`, 0 `partial`, 0 `missing`, 14 `dev-only`,
 27 `n/a`; `scripts/tdlib_fields.txt` at 0 `todo`, 0 `open`).
 
 ## Closed milestones
@@ -52,6 +52,7 @@ One line each; the linked guide describes what it built.
 | M18 Device tiers, delivery and iOS 6 | done | Tier gates and This Device, `scripts/devrun.sh`, `TG_DEV` fenced out of release, Mac Catalyst probe, iOS 6 selector/base64/image-decode fixes. [settings](STATUS.md#settings--appearance) |
 | M19 Performance and C/C++ migration | done | yyjson zero-copy parsing, streaming Opus, vector Lottie math, TDLib update coalescing, controller decomposition, 1271 client and 185 call host tests. The migration plan is in git history at `c7149c0^:docs/C_CPP_MIGRATION_PLAN.md`. |
 | M20 Payments, Stars and gifts | done | In-app Stars checkout (`TGStarsCheckout`), paid media/messages/reactions, `refundStarPayment`, subscriptions, Send a Gift, gift collections, Stars resale & auction bidding, giveaways, and Premium screen (with primary-device payment notice). Card/external web checkout, TON wallet, Passport, and StoreKit are intentionally `n/a` on iOS 6 for security. [bots-payments](STATUS.md#bots-stars--payments) |
+| M21 Group-call audio, private video calls & Live Stories | done | SFU join payload (`TGGroupCallSignaling`), multi-SSRC SRTP (`TGGroupCallSrtp`), bounded Opus mixer (`TGGroupCallMixer`), `TGGroupCallEngine` over `VoiceProcessingIO`, per-participant volume/mute, hardened private video call lifecycle, `TGStreamSegmentPlayer` for RTMP segments, Live Story playback/hosting, and live comments with Star-paid pins (`TGLiveStoryViewController`); crypto sample buttons gated behind `TG_DEV`. [calls](STATUS.md#voice--video-calls-tgcalls), [stories](STATUS.md#stories) |
 | M22 Video calls | done | H.264 and VP8 engine, hardware VideoToolbox on iOS 6/7/A4, SCTP data channel, P2P ICE, bad-network playout with FEC, and live calls to official clients. [calls](STATUS.md#voice--video-calls-tgcalls) |
 | M23 Sending files, music and send options | done | Document/audio picker, AudioFileStream music streaming, silent and repeated sends, GIF caption and view-once timer. [media](STATUS.md#media-stickers--audio) |
 | M24 Chat-list previews and badges | done | Thumbnails, type glyphs, reaction/poll badges, compact counts, folder tags, typing indicator, Saved Messages row, pinned tint. [chat-list](STATUS.md#chat-list--folders) |
@@ -77,34 +78,13 @@ One line each; the linked guide describes what it built.
 
 ## Open milestones
 
-All safe TDLib business logic is closed. Only M21 (group-call / live-story SFU
-media) and two hardware verification passes remain.
+All functional milestones and TDLib business logic are closed (948 `done`,
+0 `partial`, 0 `missing`). Only two hardware verification passes remain.
 
 | Milestone | Status | Left |
 |---|---|---|
-| M21 Group-call audio & video SFU | `planned` | Multi-peer RTP/SFU audio & video engine, AudioUnit mixing in `TGGroupCallViewController`, private video calls, and live-story playback/hosting. |
 | M38 Media polish | `partial` | `tlottie` renderer, live photo extraction, video scrub preview, saved GIFs, sticker search, and link preview picture done. 4S custom-emoji animation check left. |
 | M43 Platform delivery and device coverage | `partial` | Universal arm64+armv7 fat IPA, background keep-alive, crash telemetry, and iOS 6.1.6 (`iPod4,1`) verification done. 4-inch screen pass (iPhone 5/5c) left. |
-
-## M21: Group-call audio & video SFU
-
-- [ ] `planned` WebRTC/RTP multi-peer audio, AudioUnit playback and recording,
-  per-participant volume and mute in `TGGroupCallViewController`.
-- [ ] `planned` Decode the join payload and keep the call in the app, instead
-  of returning it to TDLib and leaving `client has no group-call audio engine`
-  on screen.
-- [ ] `planned` Active-speaker video decode for video chats, private video call
-  polish, and live-story stream playback / host broadcast (`TGLiveStoryViewController`).
-- [ ] `planned` The sample AES buttons in the video-chat tools move behind
-  `TG_DEV`; they test crypto, not a call.
-
-**Blocked by:** tgcalls is WebRTC and C++17; there is no armv7 build and iOS 7
-has no VideoToolbox encoder. The signalling, participant list, RTMP URLs and
-recording flags are already wired.
-
-**Closes:** `calls.md` — Group-call audio, Private video calls; `groups.md` —
-Group-call audio; `stories.md` — Live story screen, Live story playback, Live
-story host, Story comments and paid pins.
 
 ## M38: Media polish
 

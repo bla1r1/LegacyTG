@@ -4,6 +4,7 @@
 #import <Foundation/Foundation.h>
 #import "TGTestRunner.h"
 #import "TGCallVideoRtp.h"
+#import "TGCallVideoEngine.h"
 #import "TGCallMessages.h"
 #import "TGCapabilities.h"
 #include <arpa/inet.h>
@@ -400,6 +401,85 @@
         XCTAssertTrue([row.requirement rangeOfString:@"dev builds"].location == NSNotFound);
     }
     XCTAssertTrue(listed);
+}
+
+- (void)testVideoEngineSwitchCameraAndStopLifecycle {
+    TGCallVideoEngine *engine = [[TGCallVideoEngine alloc] initWithSsrc:0x12345678];
+    XCTAssertEqual(engine.cameraPosition, AVCaptureDevicePositionFront);
+    [engine switchCamera];
+    XCTAssertEqual(engine.cameraPosition, AVCaptureDevicePositionBack);
+    [engine switchCamera];
+    XCTAssertEqual(engine.cameraPosition, AVCaptureDevicePositionFront);
+
+    [engine requestKeyframe];
+    [engine peerReportedLoss:20];
+    [engine stopCapture];
+    [engine stop];
+    [engine stop];
+    XCTAssertFalse(engine.isCapturing);
+    XCTAssertFalse(engine.hasRemoteVideo);
+    XCTAssertEqual(engine.decodedFrames, 0u);
+}
+
+- (void)testVideoEngineVP8RoundTripAndResetRemoteVideo {
+    TGCallVideoEngine *sender = [[TGCallVideoEngine alloc] initWithSsrc:0x11112222];
+    TGCallVideoEngine *receiver = [[TGCallVideoEngine alloc] initWithSsrc:0x33334444];
+    sender.sendCodec = TGCallVideoCodecVP8;
+    receiver.receiveCodec = TGCallVideoCodecVP8;
+
+    NSMutableArray<NSData *> *packets = [NSMutableArray array];
+    sender.sendVideoRtpBlock = ^(NSData *rtpPacket) {
+        [packets addObject:rtpPacket];
+    };
+    __block int pliCount = 0;
+    receiver.onUndecodableFrame = ^{
+        pliCount++;
+    };
+
+    CVPixelBufferRef pb = NULL;
+    CVReturn cr = CVPixelBufferCreate(kCFAllocatorDefault, 160, 120,
+                                      kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                                      NULL, &pb);
+    XCTAssertEqual(cr, kCVReturnSuccess);
+    CVPixelBufferLockBaseAddress(pb, 0);
+    memset(CVPixelBufferGetBaseAddressOfPlane(pb, 0), 128,
+           CVPixelBufferGetBytesPerRowOfPlane(pb, 0) * 120);
+    memset(CVPixelBufferGetBaseAddressOfPlane(pb, 1), 128,
+           CVPixelBufferGetBytesPerRowOfPlane(pb, 1) * 60);
+    CVPixelBufferUnlockBaseAddress(pb, 0);
+
+    [sender requestKeyframe];
+    [sender encodePixelBuffer:pb presentationTime:CMTimeMake(0, 90000)];
+    XCTAssertGreaterThan((int)packets.count, 0, @"VP8 keyframe must emit RTP packets");
+    for (NSData *pkt in packets)
+        [receiver handleIncomingVideoRtp:(const uint8_t *)pkt.bytes length:pkt.length];
+    XCTAssertTrue(receiver.hasRemoteVideo, @"receiver must mark remote video active after keyframe");
+    XCTAssertEqual(receiver.decodedFrames, 1u);
+
+    // Peer turns camera off: resetRemoteVideo clears active flag and requires a fresh keyframe.
+    [receiver resetRemoteVideo];
+    XCTAssertFalse(receiver.hasRemoteVideo, @"resetRemoteVideo clears hasRemoteVideo");
+
+    [packets removeAllObjects];
+    [sender encodePixelBuffer:pb presentationTime:CMTimeMake(3000, 90000)];
+    XCTAssertGreaterThan((int)packets.count, 0);
+    pliCount = 0;
+    for (NSData *pkt in packets)
+        [receiver handleIncomingVideoRtp:(const uint8_t *)pkt.bytes length:pkt.length];
+    XCTAssertFalse(receiver.hasRemoteVideo, @"delta frame after reset must not restore remote video");
+    XCTAssertGreaterThan(pliCount, 0, @"receiver waiting for keyframe must request PLI");
+
+    // Next keyframe restores remote video.
+    [packets removeAllObjects];
+    [sender requestKeyframe];
+    [sender encodePixelBuffer:pb presentationTime:CMTimeMake(6000, 90000)];
+    for (NSData *pkt in packets)
+        [receiver handleIncomingVideoRtp:(const uint8_t *)pkt.bytes length:pkt.length];
+    XCTAssertTrue(receiver.hasRemoteVideo, @"fresh keyframe restores remote video");
+
+    CVPixelBufferRelease(pb);
+    [sender stop];
+    [receiver stop];
 }
 
 @end

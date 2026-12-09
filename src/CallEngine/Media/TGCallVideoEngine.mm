@@ -744,6 +744,20 @@ static const int kTGVP8MaxPackets = 128;
     return [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
 }
 
+- (void)configureFrameRateForDevice:(AVCaptureDevice *)device {
+    if (!device) return;
+    int targetFps = ([TGDevice tier] <= TGDeviceTierLegacy) ? 15 : 20;
+    if ([device respondsToSelector:@selector(lockForConfiguration:)]) {
+        if ([device lockForConfiguration:nil]) {
+            if ([device respondsToSelector:@selector(setActiveVideoMinFrameDuration:)]) {
+                device.activeVideoMinFrameDuration = CMTimeMake(1, targetFps);
+                device.activeVideoMaxFrameDuration = CMTimeMake(1, targetFps);
+            }
+            [device unlockForConfiguration];
+        }
+    }
+}
+
 - (BOOL)startCapture {
     if (_isCapturing) return YES;
 
@@ -780,16 +794,7 @@ static const int kTGVP8MaxPackets = 128;
     AVCaptureDevice *device = [self cameraWithPosition:_cameraPosition];
     if (!device) return NO;
 
-    int targetFps = ([TGDevice tier] <= TGDeviceTierLegacy) ? 15 : 20;
-    if ([device respondsToSelector:@selector(lockForConfiguration:)]) {
-        if ([device lockForConfiguration:nil]) {
-            if ([device respondsToSelector:@selector(setActiveVideoMinFrameDuration:)]) {
-                device.activeVideoMinFrameDuration = CMTimeMake(1, targetFps);
-                device.activeVideoMaxFrameDuration = CMTimeMake(1, targetFps);
-            }
-            [device unlockForConfiguration];
-        }
-    }
+    [self configureFrameRateForDevice:device];
 
     NSError *err = nil;
     _cameraInput = [AVCaptureDeviceInput deviceInputWithDevice:device error:&err];
@@ -838,6 +843,7 @@ static const int kTGVP8MaxPackets = 128;
 - (void)stopCapture {
     if (!_isCapturing) return;
 
+    [_videoOutput setSampleBufferDelegate:nil queue:NULL];
     if (_captureSession && [_captureSession isRunning]) {
         [_captureSession stopRunning];
     }
@@ -852,15 +858,16 @@ static const int kTGVP8MaxPackets = 128;
     _previewLayer = nil;
 #endif
 
-    if (_compressionSession) {
-        VTCompressionSessionInvalidate(_compressionSession);
-        CFRelease(_compressionSession);
-        _compressionSession = NULL;
-    }
-
-    _compressionFailed = NO;
     _isCapturing = NO;
+    // Drain the capture queue before invalidating VideoToolbox or libvpx so
+    // an in-flight encodePixelBuffer: never touches a released session.
     dispatch_sync(_captureQueue, ^{
+        if (self->_compressionSession) {
+            VTCompressionSessionInvalidate(self->_compressionSession);
+            CFRelease(self->_compressionSession);
+            self->_compressionSession = NULL;
+        }
+        self->_compressionFailed = NO;
         TGVP8EncoderClose(self->_vp8Encoder);
         self->_vp8Encoder = NULL;
     });
@@ -882,6 +889,7 @@ static const int kTGVP8MaxPackets = 128;
                        AVCaptureDevicePositionBack : AVCaptureDevicePositionFront;
 
     AVCaptureDevice *device = [self cameraWithPosition:_cameraPosition];
+    [self configureFrameRateForDevice:device];
     NSError *err = nil;
     _cameraInput = [AVCaptureDeviceInput deviceInputWithDevice:device error:&err];
     if (_cameraInput && [_captureSession canAddInput:_cameraInput]) {
@@ -1109,6 +1117,29 @@ didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
 - (void)remoteVideoLost {
     [_depacketizer dropUntilKeyframe];
     TGVP8DepacketizerDrop(&_vp8Depacketizer);
+}
+
+- (void)resetRemoteVideo {
+    [self remoteVideoLost];
+    @synchronized (self) {
+        if (_pendingPicture) {
+            CVPixelBufferRelease(_pendingPicture);
+            _pendingPicture = NULL;
+        }
+    }
+#if TARGET_OS_IPHONE
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self->_remoteView flushAndRemoveImage];
+    });
+#endif
+    if (_hasRemoteVideo) {
+        _hasRemoteVideo = NO;
+        __weak TGCallVideoEngine *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (weakSelf.onRemoteVideoStateChanged)
+                weakSelf.onRemoteVideoStateChanged(NO);
+        });
+    }
 }
 
 - (uint32_t)decodedFrames {
@@ -1611,6 +1642,16 @@ didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
     if (_decompFormatDesc) {
         CFRelease(_decompFormatDesc);
         _decompFormatDesc = NULL;
+    }
+    _decoderSps = nil;
+    _decoderPps = nil;
+    _decodedFrames = 0;
+
+    @synchronized (self) {
+        if (_pendingPicture) {
+            CVPixelBufferRelease(_pendingPicture);
+            _pendingPicture = NULL;
+        }
     }
 
     [_depacketizer reset];

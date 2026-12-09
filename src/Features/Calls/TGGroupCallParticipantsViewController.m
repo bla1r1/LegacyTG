@@ -8,6 +8,7 @@
 #import "TGCallStore.h"
 #import "TGProfileStore.h"
 #import "TGPresent.h"
+#import "TGGroupCallEngine.h"
 
 @interface TGGroupCallParticipantsViewController ()
 @property (nonatomic, strong) NSArray *participants;
@@ -212,6 +213,10 @@
 				: TGLocalized(@"Mute for Me"))];
 		[keys addObject:@"muteMe"];
 	}
+	if (!current){
+		[titles addObject:TGLocalized(@"Volume")];
+		[keys addObject:@"volume"];
+	}
 	BOOL owned = [self.call[@"isOwned"] boolValue];
 	if (owned && !current && [participant[@"userId"] longLongValue]){
 		[titles addObject:TGLocalized(@"Ban")];
@@ -227,14 +232,55 @@
 		NSString *key = keys[(NSUInteger)index];
 		if ([key isEqualToString:@"muteAll"] || [key isEqualToString:@"muteMe"])
 			[me toggleMuteForParticipant:participant forAll:[key isEqualToString:@"muteAll"]];
+		else if ([key isEqualToString:@"volume"])
+			[me chooseVolumeForParticipant:participant];
 		else if ([key isEqualToString:@"ban"])
 			[me banParticipant:participant];
+	}];
+}
+
+- (void)chooseVolumeForParticipant:(NSDictionary *)participant {
+	NSArray *titles = @[@"25%", @"50%", @"100%", @"150%", @"200%"];
+	NSArray *levels = @[@(2500), @(5000), @(10000), @(15000), @(20000)];
+	__weak typeof(self) weakSelf = self;
+	[TGPresent showMenuTitles:titles destructiveIndex:-1
+			fromView:nil onController:self onChoice:^(NSInteger index){
+		TGGroupCallParticipantsViewController *me = weakSelf;
+		if (!me || index < 0 || index >= (NSInteger)levels.count)
+			return;
+		NSInteger level = [levels[(NSUInteger)index] integerValue];
+		int32_t src = [participant[@"audioSourceId"] intValue];
+		if (src && [TGGroupCallEngine shared].groupCallId == me.groupCallId) {
+			BOOL muted = [participant[@"isMutedForCurrentUser"] boolValue] ||
+			             [participant[@"isMutedForAllUsers"] boolValue];
+			[[TGGroupCallEngine shared] setVolumeLevel:level muted:muted forAudioSourceId:src];
+		}
+		[[TGCallStore shared] setGroupCallParticipant:participant[@"sender"]
+		                                       inCall:me.groupCallId
+		                                  volumeLevel:level
+		                                   completion:^(BOOL ok, NSString *error){
+			TGGroupCallParticipantsViewController *again = weakSelf;
+			if (!again) return;
+			if (!ok) {
+				[TGAlertSheet showMessage:error ?: TGLocalized(@"An error occurred.")
+				                    title:TGLocalized(@"Volume") inView:again.view];
+				return;
+			}
+			[again load];
+		}];
 	}];
 }
 
 - (void)toggleMuteForParticipant:(NSDictionary *)participant forAll:(BOOL)forAll {
 	BOOL muted = forAll ? [participant[@"isMutedForAllUsers"] boolValue]
 						: [participant[@"isMutedForCurrentUser"] boolValue];
+	int32_t src = [participant[@"audioSourceId"] intValue];
+	if (!forAll && src && [TGGroupCallEngine shared].groupCallId == self.groupCallId) {
+		NSInteger vol = [participant[@"volumeLevel"] integerValue];
+		[[TGGroupCallEngine shared] setVolumeLevel:(vol > 0 ? vol : 10000)
+		                                     muted:!muted
+		                          forAudioSourceId:src];
+	}
 	__weak typeof(self) weakSelf = self;
 	[[TGCallStore shared]toggleGroupCallParticipant:participant[@"sender"]
 										   inCall:self.groupCallId

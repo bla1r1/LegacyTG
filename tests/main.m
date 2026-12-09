@@ -21,6 +21,7 @@
 #import "TGCallV2VideoTests.m"
 #import "TGCallIntegrationTests.m"
 #import "TGCallVideoTests.m"
+#import "TGGroupCallEngineTests.m"
 #import "TGLibTgvoipHooksTests.m"
 #import "TGMessageLayoutTests.m"
 #import "TGMessageCardLayoutTests.m"
