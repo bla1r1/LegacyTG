@@ -18,6 +18,12 @@
 #import "TGEmojiPanelInternal.h"
 #import "TGLocalization.h"
 
+static char kTGEmojiInlineSearchBarKey;
+static char kTGEmojiInlineSearchModeKey;
+
+@interface TGEmojiPanel (TGEmojiPanelInlineSearchDelegate) <UISearchBarDelegate>
+@end
+
 
 /// The first character a title can show for a set with no cover: a whole
 /// composed character, never half a surrogate pair, and never one no font has.
@@ -108,25 +114,77 @@ static NSArray *TGPackSearchTiles(NSArray *sets) {
 	}];
 }
 
-/// The panel stands in for the keyboard, so a field would raise it. The
-/// query is asked for in the app's own sheet, as the sticker and GIF tabs do.
+/// Shows an inline UISearchBar docked at the top of the panel so users can
+/// search emoji or stickers without a modal alert.
+- (void)showInlinePanelSearchWithMode:(NSString *)mode
+						  placeholder:(NSString *)placeholder
+								 text:(NSString *)initialText {
+	UISearchBar *bar = objc_getAssociatedObject(self, &kTGEmojiInlineSearchBarKey);
+	if (!bar) {
+		bar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.bounds.size.width, TGMetricRow)];
+		bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+		bar.delegate = self;
+		[[TGTheme shared] styleNavigationSearchBar:bar];
+		[self addSubview:bar];
+		objc_setAssociatedObject(self, &kTGEmojiInlineSearchBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	objc_setAssociatedObject(self, &kTGEmojiInlineSearchModeKey, mode, OBJC_ASSOCIATION_COPY_NONATOMIC);
+	bar.frame = CGRectMake(0, 0, self.bounds.size.width, TGMetricRow);
+	bar.placeholder = placeholder ?: TGLocalized(@"Search");
+	bar.text = initialText ?: @"";
+	bar.hidden = NO;
+	[bar setShowsCancelButton:YES animated:NO];
+	[self bringSubviewToFront:bar];
+	[bar becomeFirstResponder];
+}
+
+- (BOOL)isInlineSearching {
+	UISearchBar *bar = objc_getAssociatedObject(self, &kTGEmojiInlineSearchBarKey);
+	return bar != nil && !bar.hidden;
+}
+
+- (void)hideInlinePanelSearch {
+	UISearchBar *bar = objc_getAssociatedObject(self, &kTGEmojiInlineSearchBarKey);
+	if (!bar) return;
+	[bar resignFirstResponder];
+	bar.hidden = YES;
+}
+
+- (void)applyInlinePanelSearchQuery:(NSString *)query {
+	NSString *mode = objc_getAssociatedObject(self, &kTGEmojiInlineSearchModeKey);
+	NSString *what = [query stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if ([mode isEqualToString:@"emoji"]) {
+		self.emojiQuery = what.length ? what : nil;
+		self.stripIndex = self.emojiQuery ? 1 : 0;
+		[self updateStripHighlight];
+		[self loadItemsForStripIndex:self.stripIndex];
+	} else if ([mode isEqualToString:@"sticker"]) {
+		self.stickerQuery = what.length ? what : nil;
+		self.stripIndex = 0;
+		[self updateStripHighlight];
+		[self loadItemsForStripIndex:0];
+	}
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
+	[self applyInlinePanelSearchQuery:searchText ?: @""];
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
+	[self applyInlinePanelSearchQuery:searchBar.text ?: @""];
+	[searchBar resignFirstResponder];
+}
+
+- (void)searchBarCancelButtonClicked:(UISearchBar *)searchBar {
+	[self applyInlinePanelSearchQuery:@""];
+	[self hideInlinePanelSearch];
+}
+
 - (void)askForEmojiSearch {
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showInput:@"Search Emoji"
-					message:@"Search Emoji"
-				placeholder:@"\U0001F603"
-					   text:self.emojiQuery
-					 action:@"Search"
-					 inView:(self.window ?: self)
-				   onSubmit:^(NSString *query){
-		TGEmojiPanel *panel = weakSelf;
-		NSString *what = [query stringByTrimmingCharactersInSet:
-				[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-		panel.emojiQuery = what.length ? what : nil;
-		panel.stripIndex = panel.emojiQuery ? 1 : 0;
-		[panel updateStripHighlight];
-		[panel loadItemsForStripIndex:panel.stripIndex];
-	}];
+	[self showInlinePanelSearchWithMode:@"emoji"
+							placeholder:TGLocalized(@"Search Emoji")
+								   text:self.emojiQuery];
 }
 
 /// Favourites, then Recently Used, then every installed set, in one scroll.
@@ -234,20 +292,9 @@ static NSArray *TGPackSearchTiles(NSArray *sets) {
 /// An emoji rather than a word: that is what TDLib searches stickers by, and
 /// saying so in the sheet saves a round of confusion.
 - (void)askForStickerSearch {
-	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showInput:@"Search Stickers"
-					message:@"Search Stickers"
-				placeholder:@"\U0001F603"
-					   text:self.stickerQuery
-					 action:@"Search"
-					 inView:(self.window ?: self)
-				   onSubmit:^(NSString *query){
-		TGEmojiPanel *panel = weakSelf;
-		panel.stickerQuery = query.length ? query : nil;
-		panel.stripIndex = 0;
-		[panel updateStripHighlight];
-		[panel loadItemsForStripIndex:0];
-	}];
+	[self showInlinePanelSearchWithMode:@"sticker"
+							placeholder:TGLocalized(@"Search Stickers")
+								   text:self.stickerQuery];
 }
 
 - (void)loadStickerFeed {

@@ -328,7 +328,8 @@
 }
 
 - (void)sendPickedImages:(NSArray *)images caption:(NSString *)caption
-				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds asFile:(BOOL)asFile {
+				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds
+				  asFile:(BOOL)asFile hasSpoiler:(BOOL)hasSpoiler {
 	if (!images.count)
 		return;
 	if (asFile) {
@@ -350,7 +351,7 @@
 		}
 		return;
 	}
-	if (images.count == 1 && (viewOnce || seconds > 0 || !caption.length)) {
+	if (images.count == 1 && !hasSpoiler && (viewOnce || seconds > 0 || !caption.length)) {
 		[self sendImage:images[0] viewOnce:viewOnce seconds:seconds];
 		return;
 	}
@@ -370,6 +371,7 @@
 		return;
 	[[TGSendStore shared] sendPhotoAlbumAtPaths:paths
 										caption:caption
+									 hasSpoiler:hasSpoiler
 										 toChat:self.chatId
 										 thread:self.threadId];
 }

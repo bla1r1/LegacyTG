@@ -37,10 +37,10 @@ typedef NS_ENUM(NSInteger, TGAttachChoice) {
 /// ticks and unticks it; the Send button takes the place of the bottom row
 /// while anything is ticked.
 @property (nonatomic, copy) void (^onPhotos)(NSArray *images);
-/// Rich send callback carrying caption, self-destruct timer, and "as file"
-/// (uncompressed) option. When set, takes precedence over onPhoto/onPhotos.
+/// Rich send callback carrying caption, self-destruct timer, "as file"
+/// (uncompressed) and "hide with spoiler" options. When set, takes precedence over onPhoto/onPhotos.
 @property (nonatomic, copy) void (^onSendSelection)(NSArray *images, NSString *caption,
-		BOOL viewOnce, NSInteger seconds, BOOL asFile);
+		BOOL viewOnce, NSInteger seconds, BOOL asFile, BOOL hasSpoiler);
 @property (nonatomic, copy) void (^onChoice)(TGAttachChoice choice);
 /// A secret chat cannot carry a poll; official leaves the row out there.
 @property (nonatomic, assign) BOOL hidesPoll;

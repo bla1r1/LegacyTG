@@ -12,6 +12,10 @@
 #import "TGAlertSheet.h"
 #import "TGPresent.h"
 #import "TGPlayerView.h"
+#import <AVFoundation/AVFoundation.h>
+#import <objc/runtime.h>
+
+static char kTGVoicePreviewPlayerKey;
 
 
 /// The local row a note shows before TDLib knows it. Above every real and
@@ -111,6 +115,8 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		self.recordPauseButton = self.recordPanel.pauseButton;
 		[self.recordPauseButton addTarget:self action:@selector(recordPauseToggled)
 				  forControlEvents:UIControlEventTouchUpInside];
+		[self.recordPanel.previewPlayButton addTarget:self action:@selector(recordPreviewPlayTapped)
+									 forControlEvents:UIControlEventTouchUpInside];
 
 		// Classic halo and disc (original design)
 		CGFloat halo = TGMetricRecordHaloSide, disc = TGMetricRow;
@@ -213,7 +219,38 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	}];
 }
 
+- (void)stopRecordPreviewPlayback {
+	AVAudioPlayer *player = objc_getAssociatedObject(self, &kTGVoicePreviewPlayerKey);
+	if (player) {
+		[player stop];
+		objc_setAssociatedObject(self, &kTGVoicePreviewPlayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	[self.recordPanel setPreviewPlaying:NO visible:[[TGVoiceRecorder shared] paused]];
+}
+
+- (void)recordPreviewPlayTapped {
+	AVAudioPlayer *existing = objc_getAssociatedObject(self, &kTGVoicePreviewPlayerKey);
+	if (existing && existing.isPlaying) {
+		[self stopRecordPreviewPlayback];
+		return;
+	}
+	NSString *path = [[TGVoiceRecorder shared] previewWavPath];
+	if (!path.length)
+		return;
+	NSError *err = nil;
+	AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path] error:&err];
+	if (!player || err)
+		return;
+	[player prepareToPlay];
+	if ([player play]) {
+		objc_setAssociatedObject(self, &kTGVoicePreviewPlayerKey, player, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		[self.recordPanel setPreviewPlaying:YES visible:YES];
+	}
+}
+
 - (void)hideRecordPanel {
+	[self stopRecordPreviewPlayback];
+	[self.recordPanel setPreviewPlaying:NO visible:NO];
 	self.table.scrollEnabled = YES;
 	[self.recordPanel removeFromSuperview];
 	[self.recordLockView removeFromSuperview];
@@ -363,8 +400,26 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 }
 
 - (void)recordTouchUp:(UIButton *)btn withEvent:(UIEvent *)event {
-	if (self.videoNoteOverlayActive || self.voiceRestricted)
+	if (self.voiceRestricted)
 		return;
+	if (self.videoNoteOverlayActive) {
+		if (self.recordLocked || self.recordCancelled)
+			return;
+		BOOL shouldCancel = (self.recordDragDeltaX >= TGMetricVoiceDragDeadzone);
+		TGVideoNoteViewController *overlay = self.videoNoteOverlay;
+		self.videoNoteOverlayActive = NO;
+		self.videoNoteOverlay = nil;
+		[overlay.view removeFromSuperview];
+		self.inputBar.hidden = NO;
+		[self hideRecordPanel];
+		self.table.scrollEnabled = YES;
+		if (shouldCancel) {
+			[[TGVideoNoteRecorder shared] cancel];
+		} else {
+			[self sendRecordedNoteOnce:self.recordOnce];
+		}
+		return;
+	}
 	self.table.scrollEnabled = YES;
 	[self invalidatePendingRecordStart];
 	if (self.recordLocked || self.recordCancelled)
@@ -403,10 +458,34 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 }
 
 - (void)recordDrag:(UIButton *)btn withEvent:(UIEvent *)event {
-	if (self.videoNoteOverlayActive || self.recordCancelled || self.voiceRestricted) return;
+	if (self.recordCancelled || self.voiceRestricted) return;
 	UITouch *touch = [[event allTouches] anyObject];
 	if (!touch) return;
 	CGPoint pt = [touch locationInView:self.view];
+
+	if (self.videoNoteOverlayActive) {
+		if (self.recordLocked)
+			return;
+		CGFloat deltaX = self.recordTouchStart.x - pt.x;
+		CGFloat deltaY = self.recordTouchStart.y - pt.y;
+		self.recordDragDeltaX = deltaX;
+		if (deltaY >= TGMetricVoiceLockDistance || pt.y <= CGRectGetMinY(self.inputBar.frame) - TGMetricVoiceLockMargin) {
+			self.recordLocked = YES;
+			return;
+		}
+		if (deltaX >= TGMetricVoiceSlideCancelDistance) {
+			self.recordCancelled = YES;
+			TGVideoNoteViewController *overlay = self.videoNoteOverlay;
+			self.videoNoteOverlayActive = NO;
+			self.videoNoteOverlay = nil;
+			[overlay.view removeFromSuperview];
+			[[TGVideoNoteRecorder shared] cancel];
+			self.inputBar.hidden = NO;
+			[self hideRecordPanel];
+			self.table.scrollEnabled = YES;
+		}
+		return;
+	}
 
 	if (!self.recordLocked) {
 		CGFloat deltaX = self.recordTouchStart.x - pt.x;
@@ -827,11 +906,14 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	if (!recorder.recording)
 		return;
 	if (recorder.paused){
+		[self stopRecordPreviewPlayback];
 		[recorder resume];
+		[self.recordPanel setPreviewPlaying:NO visible:NO];
 		[self.recordPauseButton setImage:[TGIcons pause] forState:UIControlStateNormal];
 		[TGIcons tintButton:self.recordPauseButton colour:[[TGTheme shared] composerTextColour]];
 	} else {
 		[recorder pause];
+		[self.recordPanel setPreviewPlaying:NO visible:YES];
 		[self.recordPauseButton setImage:[TGIcons play] forState:UIControlStateNormal];
 		[TGIcons tintButton:self.recordPauseButton colour:[[TGTheme shared] composerTextColour]];
 	}

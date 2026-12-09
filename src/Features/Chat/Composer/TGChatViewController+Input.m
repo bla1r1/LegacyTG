@@ -1,4 +1,5 @@
 #import "TGWebAppLauncher.h"
+#import <objc/runtime.h>
 #import "TGChatViewControllerInternal.h"
 #import "TGArticleComposeViewController.h"
 #import "TGProfileStore.h"
@@ -588,8 +589,35 @@ static NSString *TGFirstLinkIn(NSString *text) {
 	[self showComposeBanner:text subtitle:nil];
 }
 
+- (void)composeBannerTapped {
+	if (!self.previewedLink.length || self.replyToId != 0 || self.editingId != 0)
+		return;
+	BOOL above = [objc_getAssociatedObject(self, &kTGLinkPreviewAboveKey) boolValue];
+	NSString *moveTitle = above ? TGLocalized(@"Move Below Text") : TGLocalized(@"Move Above Text");
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showChoices:@[moveTitle, TGLocalized(@"Remove Link Preview")]
+						title:self.previewedLink
+			 destructiveIndex:1
+					   inView:self.view
+					 onChoice:^(NSInteger index){
+		TGChatViewController *me = weakSelf;
+		if (!me || index < 0) return;
+		if (index == 0) {
+			BOOL nextAbove = !above;
+			objc_setAssociatedObject(me, &kTGLinkPreviewAboveKey, @(nextAbove), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			[TGSnackbar showInView:me.view
+							  text:(nextAbove ? TGLocalized(@"Link preview moved above text.")
+											  : TGLocalized(@"Link preview moved below text."))
+						   seconds:2 onCommit:nil];
+		} else if (index == 1) {
+			[me dismissPreviewOrCompose];
+		}
+	}];
+}
+
 static const NSInteger kBannerTitleTag    = 71;
 static const NSInteger kBannerSubtitleTag = 72;
+static char kTGLinkPreviewAboveKey;
 
 /// Their layout: an accent stripe, who is being answered on the first line and
 /// what they said on the second. `subtitle` nil keeps the one-line form the
@@ -637,6 +665,9 @@ static const NSInteger kBannerSubtitleTag = 72;
 		[cancel addTarget:self action:@selector(dismissPreviewOrCompose)
 		 forControlEvents:UIControlEventTouchUpInside];
 		[self.composeBanner addSubview:cancel];
+
+		[self.composeBanner addGestureRecognizer:[[UITapGestureRecognizer alloc]
+				initWithTarget:self action:@selector(composeBannerTapped)]];
 
 		[self.view insertSubview:self.composeBanner belowSubview:self.inputBar];
 	}
@@ -1424,8 +1455,8 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 	TGAttachSheet *sheet = [TGAttachSheet showInView:host];
 	__weak typeof(self) weakSelf = self;
 	sheet.allowsSelfDestruct = self.chatId > 0;
-	sheet.onSendSelection = ^(NSArray *images, NSString *caption, BOOL viewOnce, NSInteger seconds, BOOL asFile){
-		[weakSelf sendPickedImages:images caption:caption viewOnce:viewOnce seconds:seconds asFile:asFile];
+	sheet.onSendSelection = ^(NSArray *images, NSString *caption, BOOL viewOnce, NSInteger seconds, BOOL asFile, BOOL hasSpoiler){
+		[weakSelf sendPickedImages:images caption:caption viewOnce:viewOnce seconds:seconds asFile:asFile hasSpoiler:hasSpoiler];
 	};
 	sheet.onPhoto = ^(UIImage *image){
 		[weakSelf confirmSendingImage:image];
@@ -1500,22 +1531,34 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 #pragma mark - keyboard
 
 - (void)keyboardWillShow:(NSNotification *)note {
+	CGRect kb = [[note.userInfo objectForKey:UIKeyboardFrameEndUserInfoKey] CGRectValue];
+	CGRect covered = [self.view convertRect:kb fromView:nil];
+	CGFloat kbHeight = MAX(TGMetricZero, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(covered));
+	if ([self stickerPanelShown] && [self.stickerPanel isInlineSearching]) {
+		// Expand the emoji/sticker panel above the keyboard so the inline
+		// search bar and live results stay visible while typing.
+		CGFloat availH = MAX(TGMetricRow, CGRectGetMinY(covered));
+		self.stickerPanel.frame = CGRectMake(0, 0, self.view.bounds.size.width, availH);
+		[self.view bringSubviewToFront:self.stickerPanel];
+		return;
+	}
 	if ([self stickerPanelShown])
 		[self hideStickerPanel];
 	[self hideBotKeyboard];
 	[self hideBotCommands];
 	// The frame is the screen's, unrotated: in landscape its height is the
 	// keyboard's width. What counts is how much of this view it covers.
-	CGRect kb = [[note.userInfo objectForKey:UIKeyboardFrameEndUserInfoKey] CGRectValue];
-	CGRect covered = [self.view convertRect:kb fromView:nil];
-	[self shiftForKeyboardHeight:MAX(TGMetricZero,
-			CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(covered))];
+	[self shiftForKeyboardHeight:kbHeight];
 }
 
 - (void)keyboardWillHide:(NSNotification *)note {
 	// Going down because the panel is coming up: the panel moves the bar.
-	if ([self stickerPanelShown])
+	if ([self stickerPanelShown]) {
+		CGFloat h = [TGEmojiPanel preferredHeight];
+		CGRect b = self.view.bounds;
+		self.stickerPanel.frame = CGRectMake(0, b.size.height - h, b.size.width, h);
 		return;
+	}
 	// A persistent bot keyboard is what the composer rests on: put the text
 	// keyboard away and the bot's comes back, as official's inputButtons
 	// mode does. Not while this screen is being left.

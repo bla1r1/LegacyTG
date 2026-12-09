@@ -36,6 +36,7 @@ typedef NS_ENUM(NSInteger, TGEmojiPanelTab) {
 
 - (void)selectTab:(TGEmojiPanelTab)tab;
 - (void)applyTheme;
+- (BOOL)isInlineSearching;
 #if TG_DEV
 /// A strip entry as a finger would tap it; negative counts from the end.
 - (void)tapStripEntry:(NSInteger)index;

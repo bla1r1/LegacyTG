@@ -466,7 +466,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)refreshLinkPreview;
 - (void)sendImageAlbum:(NSArray *)images;
 - (void)sendPickedImages:(NSArray *)images caption:(NSString *)caption
-				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds asFile:(BOOL)asFile;
+				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds
+				  asFile:(BOOL)asFile hasSpoiler:(BOOL)hasSpoiler;
 - (UIImage *)artworkForTrack:(NSDictionary *)m;
 - (void)layoutPlayerBarForMusic:(BOOL)music;
 - (void)joinChatByInviteLink:(NSString *)link;

@@ -16,6 +16,8 @@
 - (BOOL)start;
 - (void)pause;
 - (void)resume;
+/// Flushes a playable WAV snapshot of everything captured so far while paused.
+- (NSString *)previewWavPath;
 /// Stops and encodes. `completion` gets the .oga path and its duration, or nil.
 - (void)stopWithCompletion:(void (^)(NSString *path, NSTimeInterval duration))completion;
 - (void)cancel;

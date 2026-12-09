@@ -1,4 +1,5 @@
 #import "TGEmojiPanel.h"
+#import "TGLocalization.h"
 #import "TGEmojiData.h"
 #import "TGCapabilities.h"
 #import "TGEmojiStore.h"
@@ -290,12 +291,65 @@ static UIImage *TGPanelDecode(NSString *path) {
 		item = self.items[index];
 	if (!item) return;
 
-	// An emoji has no file of its own; holding it opens the metadata card
-	// instead of the sticker actions below.
+	// An emoji has no file of its own; holding one that supports skin tones
+	// offers the Fitzpatrick picker (on iOS versions that draw them), otherwise
+	// opens the metadata card.
 	if (isEmoji){
 		if (![item isKindOfClass:NSString.class])
 			return;   // a pack's emoji has no card here
-		NSString *glyph = [item isKindOfClass:NSString.class] ? (NSString *)item : @"";
+		NSString *glyph = (NSString *)item;
+		static NSSet *skinToneBases = nil;
+		static dispatch_once_t onceToken;
+		dispatch_once(&onceToken, ^{
+			skinToneBases = [NSSet setWithObjects:
+					@"👍", @"👎", @"👏", @"🙌", @"🙏", @"👋", @"👌", @"✌️",
+					@"✋", @"💪", @"💅", @"👂", @"👃", @"👶", @"👦", @"👧",
+					@"👨", @"👩", @"👴", @"👵", @"👮", @"👷", @"💂", @"🎅",
+					@"👼", @"👸", @"👰", @"🚶", @"🏃", @"💃", @"🙇", @"💁",
+					@"🙅", @"🙆", @"🙋", @"🙎", @"🙍", @"💇", @"💆", nil];
+		});
+		NSString *base = [glyph stringByReplacingOccurrencesOfString:@"\uFE0F" withString:@""];
+		NSArray *tones = @[@"", @"\U0001F3FB", @"\U0001F3FC", @"\U0001F3FD", @"\U0001F3FE", @"\U0001F3FF"];
+		BOOL supportsSkinTones = ([skinToneBases containsObject:glyph] || [skinToneBases containsObject:base])
+				&& [TGCapabilities canDrawEmoji:[base stringByAppendingString:@"\U0001F3FB"]];
+		if (supportsSkinTones) {
+			NSMutableArray *menuItems = [NSMutableArray arrayWithCapacity:tones.count];
+			NSMutableArray *variants = [NSMutableArray arrayWithCapacity:tones.count];
+			NSArray *labels = @[
+				TGLocalized(@"Default"),
+				TGLocalized(@"Light"),
+				TGLocalized(@"Medium-Light"),
+				TGLocalized(@"Medium"),
+				TGLocalized(@"Medium-Dark"),
+				TGLocalized(@"Dark"),
+			];
+			for (NSUInteger i = 0; i < tones.count; i++) {
+				NSString *variant = i == 0 ? glyph : [base stringByAppendingString:tones[i]];
+				[variants addObject:variant];
+				[menuItems addObject:@{@"title" : [NSString stringWithFormat:@"%@  %@", variant, labels[i]]}];
+			}
+			self.menuOpenUntil = [NSDate timeIntervalSinceReferenceDate] + 0.5;
+			UIView *host = self.window ?: self;
+			CGPoint pt = [host convertPoint:CGPointMake(CGRectGetMidX(button.bounds), CGRectGetMinY(button.bounds))
+								   fromView:button];
+			__weak typeof(self) weakSelf = self;
+			[TGPopupMenu showItems:menuItems
+						   atPoint:pt
+							inView:host
+						 reactions:nil
+				  selectedReaction:nil
+						onReaction:nil
+						  onChoice:^(NSInteger picked, NSString *title){
+				(void)title;
+				TGEmojiPanel *me = weakSelf;
+				if (!me || picked < 0 || picked >= (NSInteger)variants.count)
+					return;
+				NSString *chosen = variants[(NSUInteger)picked];
+				TGNoteEmojiUsed(chosen);
+				[me.delegate emojiPanel:me didPickEmoji:chosen];
+			}];
+			return;
+		}
 		[self showEmojiCardForEmoji:glyph atButton:button];
 		return;
 	}

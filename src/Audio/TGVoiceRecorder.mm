@@ -12,10 +12,35 @@ extern "C" {
 }
 #endif
 #import "TGLocklessRingBuffer.hpp"
+#include <stdio.h>
 
 static const int kSampleRate = 48000;
 static const int kChannels = 1;
 static const int kBufferByteSize = 3840; // 40ms of 16-bit 48kHz mono
+
+static void TGWriteWavHeader(FILE *f, uint32_t dataBytes) {
+	uint32_t riffSize = 36 + dataBytes;
+	uint16_t audioFmt = 1;
+	uint16_t channels = kChannels;
+	uint32_t sampleRate = kSampleRate;
+	uint32_t byteRate = kSampleRate * kChannels * 2;
+	uint16_t blockAlign = kChannels * 2;
+	uint16_t bitsPerSample = 16;
+	uint32_t fmtSize = 16;
+	fseek(f, 0, SEEK_SET);
+	fwrite("RIFF", 1, 4, f);
+	fwrite(&riffSize, 4, 1, f);
+	fwrite("WAVEfmt ", 1, 8, f);
+	fwrite(&fmtSize, 4, 1, f);
+	fwrite(&audioFmt, 2, 1, f);
+	fwrite(&channels, 2, 1, f);
+	fwrite(&sampleRate, 4, 1, f);
+	fwrite(&byteRate, 4, 1, f);
+	fwrite(&blockAlign, 2, 1, f);
+	fwrite(&bitsPerSample, 2, 1, f);
+	fwrite("data", 1, 4, f);
+	fwrite(&dataBytes, 4, 1, f);
+}
 
 @interface TGVoiceRecorder () {
 	AudioQueueRef _audioQueue;
@@ -24,6 +49,8 @@ static const int kBufferByteSize = 3840; // 40ms of 16-bit 48kHz mono
 	OggOpusComments *_comments;
 	TGLocklessRingBuffer<int16_t, 16384> _pcmRingBuffer;
 	dispatch_queue_t _encodeQueue;
+	FILE *_wavFile;
+	uint32_t _wavDataBytes;
 }
 
 @property (nonatomic, assign) BOOL isRecordingFlag;
@@ -31,6 +58,7 @@ static const int kBufferByteSize = 3840; // 40ms of 16-bit 48kHz mono
 @property (nonatomic, assign) NSTimeInterval capturedSeconds;
 @property (nonatomic, strong) NSDate *segmentStart;
 @property (nonatomic, strong) NSString *ogaPath;
+@property (nonatomic, strong) NSString *wavPath;
 @property (nonatomic, strong) NSDate *startedAt;
 
 - (void)handleInputBuffer:(AudioQueueBufferRef)inBuffer queue:(AudioQueueRef)inAQ;
@@ -100,6 +128,22 @@ static void TGVoiceRecorderInputCallback(void *inUserData,
 	}
 }
 
+- (NSString *)previewWavPath {
+	if (!self.isRecordingFlag || !self.wavPath.length)
+		return nil;
+	__block NSString *readyPath = nil;
+	dispatch_sync(_encodeQueue, ^{
+		[self drainEncoder];
+		if (self->_wavFile && self->_wavDataBytes > 0) {
+			TGWriteWavHeader(self->_wavFile, self->_wavDataBytes);
+			fseek(self->_wavFile, 0, SEEK_END);
+			fflush(self->_wavFile);
+			readyPath = self.wavPath;
+		}
+	});
+	return readyPath;
+}
+
 - (BOOL)start {
 	if (self.recording)
 		return YES;
@@ -115,6 +159,13 @@ static void TGVoiceRecorderInputCallback(void *inUserData,
 
 	self.ogaPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"voice.oga"];
 	[[NSFileManager defaultManager] removeItemAtPath:self.ogaPath error:nil];
+	self.wavPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"voice_preview.wav"];
+	[[NSFileManager defaultManager] removeItemAtPath:self.wavPath error:nil];
+	_wavDataBytes = 0;
+	_wavFile = fopen(self.wavPath.UTF8String, "w+b");
+	if (_wavFile) {
+		TGWriteWavHeader(_wavFile, 0);
+	}
 
 	_pcmRingBuffer.clear();
 
@@ -203,6 +254,10 @@ static void TGVoiceRecorderInputCallback(void *inUserData,
 		size_t readCount = _pcmRingBuffer.read(chunk, 960);
 		if (readCount > 0 && _enc) {
 			ope_encoder_write(_enc, chunk, (int)readCount);
+			if (_wavFile) {
+				fwrite(chunk, sizeof(int16_t), readCount, _wavFile);
+				_wavDataBytes += (uint32_t)(readCount * sizeof(int16_t));
+			}
 		}
 	}
 }
@@ -236,7 +291,14 @@ static void TGVoiceRecorderInputCallback(void *inUserData,
 			ope_comments_destroy(self->_comments);
 			self->_comments = NULL;
 		}
+		if (self->_wavFile) {
+			fclose(self->_wavFile);
+			self->_wavFile = NULL;
+		}
+		self->_wavDataBytes = 0;
 		[[NSFileManager defaultManager] removeItemAtPath:self.ogaPath error:nil];
+		if (self.wavPath.length)
+			[[NSFileManager defaultManager] removeItemAtPath:self.wavPath error:nil];
 	});
 }
 
@@ -277,6 +339,13 @@ static void TGVoiceRecorderInputCallback(void *inUserData,
 			ope_comments_destroy(self->_comments);
 			self->_comments = NULL;
 		}
+		if (self->_wavFile) {
+			fclose(self->_wavFile);
+			self->_wavFile = NULL;
+		}
+		self->_wavDataBytes = 0;
+		if (self.wavPath.length)
+			[[NSFileManager defaultManager] removeItemAtPath:self.wavPath error:nil];
 
 		NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:self.ogaPath error:nil];
 		NSString *result = [attrs fileSize] > 0 ? self.ogaPath : nil;

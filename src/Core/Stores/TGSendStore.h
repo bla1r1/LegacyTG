@@ -87,6 +87,9 @@ extern NSString *const TGSendStoreCanRetryKey;
 - (void)sendLocation:(double)latitude longitude:(double)longitude toChat:(int64_t)chatId;
 - (void)sendPhotoAlbumAtPaths:(NSArray *)paths caption:(NSString *)caption
 					   toChat:(int64_t)chatId thread:(int64_t)threadId;
+- (void)sendPhotoAlbumAtPaths:(NSArray *)paths caption:(NSString *)caption
+				   hasSpoiler:(BOOL)hasSpoiler
+					   toChat:(int64_t)chatId thread:(int64_t)threadId;
 - (void)sendPhotoAtPath:(NSString *)path viewOnce:(BOOL)viewOnce toChat:(int64_t)chatId;
 - (void)sendPhotoAtPath:(NSString *)path viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds
 				 toChat:(int64_t)chatId;

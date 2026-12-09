@@ -11,9 +11,12 @@
 @property (nonatomic, strong, readonly) UIButton *cancelButton;
 @property (nonatomic, strong, readonly) UIButton *sendButton;
 @property (nonatomic, strong, readonly) UIButton *pauseButton;
+@property (nonatomic, strong, readonly) UIButton *previewPlayButton;
 
 /// The clock, and the dot that blinks while it runs and dims while paused.
 - (void)showSeconds:(NSTimeInterval)seconds paused:(BOOL)paused;
+/// Shows or hides the paused-recording playback button on the left of the bar.
+- (void)setPreviewPlaying:(BOOL)playing visible:(BOOL)visible;
 
 /// Pause and send wait for a recording to exist; cancel never does.
 - (void)setActionsEnabled:(BOOL)enabled animated:(BOOL)animated;

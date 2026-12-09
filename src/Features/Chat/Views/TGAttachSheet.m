@@ -163,6 +163,7 @@ static NSString *const kTileIdentifier = @"tile";
 @property (nonatomic, assign) BOOL selectedViewOnce;
 @property (nonatomic, assign) NSInteger selectedTimerSeconds;
 @property (nonatomic, assign) BOOL sendAsFile;
+@property (nonatomic, assign) BOOL sendWithSpoiler;
 @property (nonatomic, strong) NSArray *choiceItems;
 @property (nonatomic, strong) UIBarButtonItem *sendItem;
 @property (nonatomic, strong) UILabel *message;
@@ -439,16 +440,29 @@ static NSString *const kTileIdentifier = @"tile";
 	NSString *fileChoice = self.sendAsFile
 			? TGLocalized(@"Send as Photo")
 			: TGLocalized(@"Send Without Compression");
-	[TGAlertSheet showChoices:@[fileChoice]
+	NSMutableArray *choices = [NSMutableArray arrayWithObject:fileChoice];
+	if (!self.sendAsFile) {
+		[choices addObject:(self.sendWithSpoiler
+				? TGLocalized(@"Remove Spoiler")
+				: TGLocalized(@"Hide with Spoiler"))];
+	}
+	[TGAlertSheet showChoices:choices
 						title:nil
 			 destructiveIndex:-1
 					   inView:host
 					 onChoice:^(NSInteger index){
 		TGAttachSheet *me = weakSelf;
-		if (!me || index != 0)
+		if (!me || index < 0)
 			return;
-		me.sendAsFile = !me.sendAsFile;
-		me.optionsItem.title = me.sendAsFile ? TGLocalized(@"File") : TGLocalized(@"Options");
+		if (index == 0) {
+			me.sendAsFile = !me.sendAsFile;
+			if (me.sendAsFile)
+				me.sendWithSpoiler = NO;
+		} else if (index == 1 && !me.sendAsFile) {
+			me.sendWithSpoiler = !me.sendWithSpoiler;
+		}
+		me.optionsItem.title = me.sendAsFile ? TGLocalized(@"File")
+				: (me.sendWithSpoiler ? TGLocalized(@"Spoiler") : TGLocalized(@"Options"));
 	}];
 }
 
@@ -519,6 +533,7 @@ static NSString *const kTileIdentifier = @"tile";
 		self.selectedViewOnce = NO;
 		self.selectedTimerSeconds = 0;
 		self.sendAsFile = NO;
+		self.sendWithSpoiler = NO;
 		self.timerItem.title = TGLocalized(@"Timer");
 		self.optionsItem.title = TGLocalized(@"Options");
 		[self.toolbar setItems:self.choiceItems animated:YES];
@@ -790,7 +805,7 @@ static NSString *const kTileIdentifier = @"tile";
 			break;
 		}
 	}
-	void (^onSendSelection)(NSArray *, NSString *, BOOL, NSInteger, BOOL) = self.onSendSelection;
+	void (^onSendSelection)(NSArray *, NSString *, BOOL, NSInteger, BOOL, BOOL) = self.onSendSelection;
 	void (^onPhotos)(NSArray *) = self.onPhotos;
 	void (^onPhoto)(UIImage *) = self.onPhoto;
 	void (^onPhotoWithTimer)(UIImage *, BOOL, NSInteger) = self.onPhotoWithTimer;
@@ -801,12 +816,13 @@ static NSString *const kTileIdentifier = @"tile";
 	BOOL viewOnce = self.selectedViewOnce;
 	NSInteger seconds = self.selectedTimerSeconds;
 	BOOL asFile = self.sendAsFile;
+	BOOL hasSpoiler = self.sendWithSpoiler && !asFile;
 	[self.captionField resignFirstResponder];
 	[self dismiss];
 	if (!images.count)
 		return;
 	if (onSendSelection) {
-		onSendSelection(images, caption, viewOnce, seconds, asFile);
+		onSendSelection(images, caption, viewOnce, seconds, asFile, hasSpoiler);
 		return;
 	}
 	// One picture is a picture, not an album of one.

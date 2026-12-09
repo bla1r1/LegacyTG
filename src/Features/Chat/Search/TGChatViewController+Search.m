@@ -17,6 +17,12 @@ static char kTGSearchSenderNameKey;
 static char kTGSearchDateDaysKey;
 static char kTGSearchChipBarKey;
 static char kTGSearchSavedHeaderKey;
+static char kTGSearchNavBarKey;
+static char kTGSearchHitsKey;
+static char kTGSearchHitIndexKey;
+static char kTGSearchCountLabelKey;
+static char kTGSearchUpBtnKey;
+static char kTGSearchDownBtnKey;
 
 @implementation TGChatViewController (Search)
 
@@ -206,6 +212,108 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	insets.top += TGMetricRow;
 	self.table.contentInset = insets;
 	self.table.scrollIndicatorInsets = insets;
+
+	// Official-style bottom search navigation bar: Calendar jump, "1 of N", and up/down arrows.
+	CGRect navFrame = self.inputBar ? self.inputBar.frame
+			: CGRectMake(0, b.size.height - kInputHeight, b.size.width, kInputHeight);
+	UIView *navBar = TGComposerStripView(navFrame);
+	navBar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+	TGTheme *theme = [TGTheme shared];
+	CGFloat side = TGMetricSelectionActionSide;
+	CGFloat glyph = TGMetricSelectionActionGlyphSide;
+
+	UIButton *calBtn = TGRoundGlyphButton(@"schedule", [theme accentColour], side, glyph,
+			TGLocalized(@"Date"), self, @selector(showJumpToDateSheet));
+	calBtn.frame = CGRectMake(TGMetricPad, TGCenteredOrigin(navFrame.size.height, side), side, side);
+	calBtn.autoresizingMask = UIViewAutoresizingFlexibleRightMargin;
+	[navBar addSubview:calBtn];
+
+	UIButton *downBtn = TGRoundGlyphButton(@"chevronDown", [theme accentColour], side, glyph,
+			TGLocalized(@"Next"), self, @selector(searchNextHit));
+	downBtn.frame = CGRectMake(navFrame.size.width - side - TGMetricPad,
+			TGCenteredOrigin(navFrame.size.height, side), side, side);
+	downBtn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+	[navBar addSubview:downBtn];
+
+	UIButton *upBtn = TGRoundGlyphButton(@"chevronUp", [theme accentColour], side, glyph,
+			TGLocalized(@"Previous"), self, @selector(searchPrevHit));
+	upBtn.frame = CGRectMake(CGRectGetMinX(downBtn.frame) - side - TGMetricPadSmall,
+			TGCenteredOrigin(navFrame.size.height, side), side, side);
+	upBtn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+	[navBar addSubview:upBtn];
+
+	CGFloat labelLeft = CGRectGetMaxX(calBtn.frame) + TGMetricPad;
+	CGFloat labelW = MAX(0.0f, CGRectGetMinX(upBtn.frame) - TGMetricPad - labelLeft);
+	UILabel *countLabel = TGLabelWith(TGLabelSubhead, CGRectMake(labelLeft, 0, labelW, navFrame.size.height), nil);
+	countLabel.textAlignment = NSTextAlignmentCenter;
+	countLabel.textColor = [theme secondaryTextColour];
+	countLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	[navBar addSubview:countLabel];
+
+	[self.view addSubview:navBar];
+	self.inputBar.hidden = YES;
+
+	objc_setAssociatedObject(self, &kTGSearchNavBarKey, navBar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchCountLabelKey, countLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchUpBtnKey, upBtn, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchDownBtnKey, downBtn, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchHitsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchHitIndexKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	[self updateSearchNavBar];
+}
+
+- (void)updateSearchNavBar {
+	NSArray *hits = objc_getAssociatedObject(self, &kTGSearchHitsKey);
+	NSInteger idx = [objc_getAssociatedObject(self, &kTGSearchHitIndexKey) integerValue];
+	UILabel *countLabel = objc_getAssociatedObject(self, &kTGSearchCountLabelKey);
+	UIButton *upBtn = objc_getAssociatedObject(self, &kTGSearchUpBtnKey);
+	UIButton *downBtn = objc_getAssociatedObject(self, &kTGSearchDownBtnKey);
+
+	NSUInteger total = hits.count;
+	BOOL hasQuery = (self.chatSearchBar.text.length > 0 || [self activeSearchFilter].length > 0 ||
+			[self activeSearchSenderId] != 0 || [self activeSearchDateDays] > 0);
+	if (!hasQuery) {
+		countLabel.text = @"";
+	} else if (total == 0) {
+		countLabel.text = TGLocalized(@"No Results");
+	} else {
+		countLabel.text = [NSString stringWithFormat:@"%ld / %lu", (long)(idx + 1), (unsigned long)total];
+	}
+	BOOL canUp = total > 0 && idx + 1 < (NSInteger)total;
+	BOOL canDown = total > 0 && idx > 0;
+	upBtn.enabled = canUp;
+	upBtn.alpha = canUp ? TGAlphaOpaque : TGAlphaDisabled;
+	downBtn.enabled = canDown;
+	downBtn.alpha = canDown ? TGAlphaOpaque : TGAlphaDisabled;
+}
+
+- (void)jumpToCurrentSearchHit {
+	NSArray *hits = objc_getAssociatedObject(self, &kTGSearchHitsKey);
+	NSInteger idx = [objc_getAssociatedObject(self, &kTGSearchHitIndexKey) integerValue];
+	if (idx < 0 || idx >= (NSInteger)hits.count)
+		return;
+	NSDictionary *hit = hits[(NSUInteger)idx];
+	int64_t mid = [hit[@"id"] longLongValue];
+	if (mid)
+		[self showMessageId:mid gone:TGLocalized(@"Message Deleted.")];
+	[self updateSearchNavBar];
+}
+
+- (void)searchPrevHit {
+	NSArray *hits = objc_getAssociatedObject(self, &kTGSearchHitsKey);
+	NSInteger idx = [objc_getAssociatedObject(self, &kTGSearchHitIndexKey) integerValue];
+	if (idx + 1 < (NSInteger)hits.count) {
+		objc_setAssociatedObject(self, &kTGSearchHitIndexKey, @(idx + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		[self jumpToCurrentSearchHit];
+	}
+}
+
+- (void)searchNextHit {
+	NSInteger idx = [objc_getAssociatedObject(self, &kTGSearchHitIndexKey) integerValue];
+	if (idx > 0) {
+		objc_setAssociatedObject(self, &kTGSearchHitIndexKey, @(idx - 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		[self jumpToCurrentSearchHit];
+	}
 }
 
 - (void)endChatSearch {
@@ -223,6 +331,16 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 		self.table.contentInset = insets;
 		self.table.scrollIndicatorInsets = insets;
 	}
+	UIView *navBar = objc_getAssociatedObject(self, &kTGSearchNavBarKey);
+	if (navBar)
+		[navBar removeFromSuperview];
+	self.inputBar.hidden = NO;
+	objc_setAssociatedObject(self, &kTGSearchNavBarKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchHitsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchHitIndexKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchCountLabelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchUpBtnKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGSearchDownBtnKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	objc_setAssociatedObject(self, &kTGSearchSavedHeaderKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	objc_setAssociatedObject(self, &kTGSearchChipBarKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
@@ -254,8 +372,13 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	int64_t senderId = [self activeSearchSenderId];
 	NSInteger dateDays = [self activeSearchDateDays];
 	if (!query.length && !filter.length && senderId == 0 && dateDays == 0){
-		self.messages = self.messagesBeforeSearch ?: @[];
-		[self.table reloadData];
+		objc_setAssociatedObject(self, &kTGSearchHitsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		objc_setAssociatedObject(self, &kTGSearchHitIndexKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		[self updateSearchNavBar];
+		if (self.messagesBeforeSearch) {
+			self.messages = self.messagesBeforeSearch;
+			[self.table reloadData];
+		}
 		return;
 	}
 
@@ -277,8 +400,20 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 				continue;
 			[flat addObject:f];
 		}
-		me.messages = [[flat reverseObjectEnumerator] allObjects];
-		[me.table reloadData];
+		objc_setAssociatedObject(self, &kTGSearchHitsKey, flat, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		objc_setAssociatedObject(self, &kTGSearchHitIndexKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		if (!filter.length && senderId == 0 && dateDays == 0 && me.messagesBeforeSearch.count > 0) {
+			// Plain text search keeps full chat context and jumps directly to hits via ↑/↓.
+			me.messages = me.messagesBeforeSearch;
+			[me.table reloadData];
+			[me updateSearchNavBar];
+			if (flat.count > 0)
+				[me jumpToCurrentSearchHit];
+		} else {
+			me.messages = [[flat reverseObjectEnumerator] allObjects];
+			[me.table reloadData];
+			[me updateSearchNavBar];
+		}
 	};
 
 	if ([clean hasPrefix:@"#"]){

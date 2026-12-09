@@ -318,6 +318,12 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 
 - (void)sendPhotoAlbumAtPaths:(NSArray *)paths caption:(NSString *)caption
 					   toChat:(int64_t)chatId thread:(int64_t)threadId {
+	[self sendPhotoAlbumAtPaths:paths caption:caption hasSpoiler:NO toChat:chatId thread:threadId];
+}
+
+- (void)sendPhotoAlbumAtPaths:(NSArray *)paths caption:(NSString *)caption
+				   hasSpoiler:(BOOL)hasSpoiler
+					   toChat:(int64_t)chatId thread:(int64_t)threadId {
 	if (!paths.count)
 		return;
 	NSMutableArray *contents = [NSMutableArray array];
@@ -326,16 +332,26 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 		if (![path isKindOfClass:NSString.class] || !path.length)
 			continue;
 		[contents addObject:@{
-			@"@type"   : @"inputMessagePhoto",
-			@"photo"   : @{
+			@"@type"       : @"inputMessagePhoto",
+			@"photo"       : @{
 				@"@type" : @"inputPhoto",
 				@"photo" : @{@"@type" : @"inputFileLocal", @"path" : path},
 			},
-			@"caption" : TGFormattedText(i == 0 ? caption : nil),
+			@"caption"     : TGFormattedText(i == 0 ? caption : nil),
+			@"has_spoiler" : @(hasSpoiler),
 		}];
 	}
 	if (!contents.count)
 		return;
+	if (contents.count == 1) {
+		[[TGClient shared] send:@{
+			@"@type"                 : @"sendMessage",
+			@"chat_id"               : @(chatId),
+			@"message_thread_id"     : @(threadId),
+			@"input_message_content" : contents[0],
+		}];
+		return;
+	}
 	[[TGClient shared] send:@{
 		@"@type"                  : @"sendMessageAlbum",
 		@"chat_id"                : @(chatId),

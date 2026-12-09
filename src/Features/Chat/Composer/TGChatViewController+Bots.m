@@ -12,8 +12,15 @@
 #import "TGForwardPicker.h"
 #import "TGPresent.h"
 #import "TGMediaStore.h"
+#import "TGGroupStore.h"
+#import "TGStickerStore.h"
+#import "TGMessageLayout.h"
 #import "TGPollComposeViewController.h"
 #import "TGUserPickerViewController.h"
+#import <objc/runtime.h>
+
+static char kTGAutocompleteKindKey;
+static char kTGAutocompleteTokenRangeKey;
 
 @implementation TGChatViewController (Bots)
 
@@ -619,10 +626,102 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 	NSString *text = self.input.text ?: @"";
 	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(performInlineBotQuery) object:nil];
 
+	// 1. Single emoji in composer -> sticker suggestions strip.
+	NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	BOOL singleEmoji = NO;
+	if (trimmed.length >= 1 && trimmed.length <= 4 &&
+			[trimmed rangeOfCharacterFromSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].location == NSNotFound) {
+		UTF32Char cp = [trimmed characterAtIndex:0];
+		if (CFStringIsSurrogateHighCharacter((UniChar)cp) && trimmed.length >= 2)
+			cp = CFStringGetLongCharacterForSurrogatePair((UniChar)cp, [trimmed characterAtIndex:1]);
+		singleEmoji = TGIsEmojiScalar(cp);
+	}
+	if (singleEmoji) {
+		__weak typeof(self) weakSelf = self;
+		[[TGStickerStore shared] stickersForEmoji:trimmed completion:^(NSArray *stickers){
+			TGChatViewController *me = weakSelf;
+			if (!me || ![[me.input.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] isEqualToString:trimmed])
+				return;
+			if (stickers.count)
+				[me showStickerSuggestions:stickers];
+			else
+				[me hideInlineBotResults];
+		}];
+		return;
+	}
+
+	// 2. Trailing #hashtag autocomplete anywhere in the draft.
+	NSRange lastSpace = [text rangeOfCharacterFromSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]
+											  options:NSBackwardsSearch];
+	NSUInteger tokenStart = (lastSpace.location == NSNotFound) ? 0 : NSMaxRange(lastSpace);
+	NSString *token = tokenStart < text.length ? [text substringFromIndex:tokenStart] : @"";
+	NSRange tokenRange = NSMakeRange(tokenStart, text.length - tokenStart);
+
+	if ([token hasPrefix:@"#"] && token.length >= 1) {
+		NSString *prefix = [[token substringFromIndex:1] lowercaseString];
+		NSMutableOrderedSet *foundTags = [NSMutableOrderedSet orderedSet];
+		for (NSDictionary *m in self.messages) {
+			NSString *body = [m[@"text"] isKindOfClass:NSString.class] ? m[@"text"] : @"";
+			if ([body rangeOfString:@"#"].location == NSNotFound) continue;
+			NSArray *words = [body componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+			for (NSString *w in words) {
+				if (![w hasPrefix:@"#"] || w.length < 2) continue;
+				NSString *clean = [w stringByTrimmingCharactersInSet:[NSCharacterSet punctuationCharacterSet]];
+				NSString *bodyTag = [clean hasPrefix:@"#"] ? [clean substringFromIndex:1] : clean;
+				if (!bodyTag.length) continue;
+				if (!prefix.length || [[bodyTag lowercaseString] hasPrefix:prefix])
+					[foundTags addObject:[@"#" stringByAppendingString:bodyTag]];
+				if (foundTags.count >= 8) break;
+			}
+			if (foundTags.count >= 8) break;
+		}
+		if (foundTags.count) {
+			NSMutableArray *items = [NSMutableArray arrayWithCapacity:foundTags.count];
+			for (NSString *t in foundTags)
+				[items addObject:@{@"name" : t, @"username" : t}];
+			objc_setAssociatedObject(self, &kTGAutocompleteKindKey, @"hashtag", OBJC_ASSOCIATION_COPY_NONATOMIC);
+			objc_setAssociatedObject(self, &kTGAutocompleteTokenRangeKey, [NSValue valueWithRange:tokenRange], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			[self showInlineBotSuggestions:items];
+			return;
+		}
+	}
+
+	// 3. Trailing @mention autocomplete in groups (anywhere in text, or mid-sentence).
+	if (self.isGroup && [token hasPrefix:@"@"] && tokenStart > 0) {
+		NSString *prefix = [token substringFromIndex:1];
+		__weak typeof(self) weakSelf = self;
+		[[TGGroupStore shared] searchMembersInChat:self.chatId query:prefix completion:^(NSArray *members){
+			TGChatViewController *me = weakSelf;
+			if (!me || ![me.input.text isEqualToString:text]) return;
+			NSMutableArray *items = [NSMutableArray array];
+			for (NSDictionary *m in members) {
+				NSString *uname = [m[@"username"] isKindOfClass:NSString.class] ? m[@"username"] : @"";
+				NSString *name = [m[@"name"] isKindOfClass:NSString.class] ? m[@"name"] : uname;
+				if (!name.length && !uname.length) continue;
+				[items addObject:@{
+					@"name" : name,
+					@"username" : uname.length ? uname : name,
+					@"photoFileId" : m[@"photoFileId"] ?: @0,
+				}];
+				if (items.count >= 8) break;
+			}
+			if (items.count) {
+				objc_setAssociatedObject(me, &kTGAutocompleteKindKey, @"mention", OBJC_ASSOCIATION_COPY_NONATOMIC);
+				objc_setAssociatedObject(me, &kTGAutocompleteTokenRangeKey, [NSValue valueWithRange:tokenRange], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				[me showInlineBotSuggestions:items];
+			} else {
+				[me hideInlineBotResults];
+			}
+		}];
+		return;
+	}
+
 	if (![text hasPrefix:@"@"]) {
 		[self hideInlineBotResults];
 		return;
 	}
+	objc_setAssociatedObject(self, &kTGAutocompleteKindKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+	objc_setAssociatedObject(self, &kTGAutocompleteTokenRangeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
 	static NSRegularExpression *prefixRegex = nil;
 	static NSRegularExpression *queryRegex = nil;
@@ -781,6 +880,53 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 	}
 }
 
+- (void)showStickerSuggestions:(NSArray *)stickers {
+	if (!stickers.count) {
+		[self hideInlineBotResults];
+		return;
+	}
+	self.inlineBotSuggestions = stickers;
+	self.inlineBotResults = nil;
+	self.inlineBotButton = nil;
+	self.inlineBotQueryId = 0;
+	objc_setAssociatedObject(self, &kTGAutocompleteKindKey, @"sticker", OBJC_ASSOCIATION_COPY_NONATOMIC);
+
+	CGFloat side = TGMetricSettingsProfileRow - TGDoubled(TGMetricPadSmall);
+	UIScrollView *panel = [self prepareInlineBotPanelWithHeight:TGMetricSettingsProfileRow];
+	CGFloat x = TGMetricPad;
+	NSUInteger count = MIN(stickers.count, (NSUInteger)12);
+	for (NSUInteger i = 0; i < count; i++) {
+		NSDictionary *s = stickers[i];
+		UIButton *tile = [UIButton buttonWithType:UIButtonTypeCustom];
+		tile.frame = CGRectMake(x, TGMetricPadSmall, side, side);
+		tile.tag = (NSInteger)i;
+		[tile addTarget:self action:@selector(stickerSuggestionTapped:) forControlEvents:UIControlEventTouchUpInside];
+		UIImageView *iv = [[UIImageView alloc] initWithFrame:tile.bounds];
+		iv.contentMode = UIViewContentModeScaleAspectFit;
+		iv.userInteractionEnabled = NO;
+		[tile addSubview:iv];
+		NSInteger fid = [s[@"thumbFileId"] integerValue] ?: [s[@"fileId"] integerValue];
+		if (fid > 0)
+			[self loadInlineThumbnailInto:iv fileId:fid miniThumb:nil];
+		[panel addSubview:tile];
+		x += side + TGMetricPad;
+	}
+	panel.contentSize = CGSizeMake(x, TGMetricSettingsProfileRow);
+}
+
+- (void)stickerSuggestionTapped:(UIButton *)btn {
+	NSInteger index = btn.tag;
+	if (index < 0 || index >= (NSInteger)self.inlineBotSuggestions.count)
+		return;
+	NSDictionary *sticker = self.inlineBotSuggestions[(NSUInteger)index];
+	int32_t fileId = [sticker[@"fileId"] intValue];
+	self.input.text = @"";
+	[self hideInlineBotResults];
+	[self inputChanged];
+	if (fileId > 0)
+		[[TGSendStore shared] sendStickerWithFileId:fileId toChat:self.chatId thread:self.threadId];
+}
+
 - (void)inlineBotSuggestionTapped:(UIButton *)btn {
 	NSInteger index = btn.tag;
 	if (index < 0 || index >= (NSInteger)self.inlineBotSuggestions.count)
@@ -789,6 +935,22 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 	NSString *username = bot[@"username"];
 	if (!username.length)
 		return;
+	NSString *kind = objc_getAssociatedObject(self, &kTGAutocompleteKindKey);
+	NSValue *rangeVal = objc_getAssociatedObject(self, &kTGAutocompleteTokenRangeKey);
+	if (([kind isEqualToString:@"hashtag"] || [kind isEqualToString:@"mention"]) && rangeVal) {
+		NSRange r = [rangeVal rangeValue];
+		NSString *current = self.input.text ?: @"";
+		if (NSMaxRange(r) <= current.length) {
+			NSString *replacement = [kind isEqualToString:@"hashtag"]
+					? [username stringByAppendingString:@" "]
+					: [NSString stringWithFormat:@"@%@ ", username];
+			self.input.text = [current stringByReplacingCharactersInRange:r withString:replacement];
+			[self hideInlineBotResults];
+			[self inputChanged];
+			[self.input becomeFirstResponder];
+			return;
+		}
+	}
 	self.input.text = [NSString stringWithFormat:@"@%@ ", username];
 	[self inputChanged];
 	[self.input becomeFirstResponder];

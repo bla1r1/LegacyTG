@@ -17,6 +17,7 @@ static const CGFloat kRecordCancelH = 32.0f;
 @property (nonatomic, strong, readwrite) UIButton *cancelButton;
 @property (nonatomic, strong, readwrite) UIButton *sendButton;
 @property (nonatomic, strong, readwrite) UIButton *pauseButton;
+@property (nonatomic, strong, readwrite) UIButton *previewPlayButton;
 @end
 
 @implementation TGRecordBar
@@ -60,6 +61,15 @@ static const CGFloat kRecordCancelH = 32.0f;
 		self.clock.backgroundColor = [UIColor clearColor];
 		[self addSubview:self.clock];
 
+		self.previewPlayButton = [TGRecordBar discOfSide:TGMetricCallControlSide];
+		self.previewPlayButton.frame = CGRectMake(TGMetricPad,
+				TGCenteredOrigin(height, TGMetricCallControlSide),
+				TGMetricCallControlSide, TGMetricCallControlSide);
+		[self.previewPlayButton setImage:[TGIcons play] forState:UIControlStateNormal];
+		[TGIcons tintButton:self.previewPlayButton colour:[theme accentColour]];
+		self.previewPlayButton.hidden = YES;
+		[self addSubview:self.previewPlayButton];
+
 		self.cancelButton = [UIButton buttonWithType:UIButtonTypeCustom];
 		self.cancelButton.frame = CGRectMake(TGCenteredOrigin(width, kRecordCancelW),
 				TGCenteredOrigin(height, kRecordCancelH), kRecordCancelW, kRecordCancelH);
@@ -102,6 +112,18 @@ static const CGFloat kRecordCancelH = 32.0f;
 			(long)((NSInteger)(seconds * 10) % 10)];
 	self.dot.alpha = paused ? TGAlphaRingTrack
 			: (((NSInteger)(seconds * 2) % 2 == 0) ? TGAlphaOpaque : TGAlphaRingTrack);
+}
+
+- (void)setPreviewPlaying:(BOOL)playing visible:(BOOL)visible {
+	TGTheme *theme = [TGTheme shared];
+	self.previewPlayButton.hidden = !visible;
+	self.dot.hidden = visible;
+	CGRect cf = self.clock.frame;
+	cf.origin.x = visible ? (CGRectGetMaxX(self.previewPlayButton.frame) + TGMetricPadSmall) : kRecordClockX;
+	self.clock.frame = cf;
+	[self.previewPlayButton setImage:(playing ? [TGIcons pause] : [TGIcons play])
+							forState:UIControlStateNormal];
+	[TGIcons tintButton:self.previewPlayButton colour:[theme accentColour]];
 }
 
 - (void)setActionsEnabled:(BOOL)enabled animated:(BOOL)animated {
