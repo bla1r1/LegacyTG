@@ -118,6 +118,51 @@ static NSArray *BotsChatMediaTitles(NSArray *rows) {
 	XCTAssertNil(TGForwardPickerSectionHeader(@"", 0));
 }
 
+- (void)testForwardPicker_ShareScreenOrderingSubtitleAndTimestamps {
+	// Timestamp formatting matches official ShareScreen.
+	XCTAssertEqualObjects(TGForwardPickerTimestampText(0), @"0:00");
+	XCTAssertEqualObjects(TGForwardPickerTimestampText(83), @"1:23");
+	XCTAssertEqualObjects(TGForwardPickerTimestampText(3723), @"1:02:03");
+	XCTAssertEqualObjects(TGForwardPickerTimestampLinkSuffix(0), @"");
+	XCTAssertEqualObjects(TGForwardPickerTimestampLinkSuffix(45), @"?t=45");
+	XCTAssertEqualObjects(TGForwardPickerTimestampLinkSuffix(83), @"?t=1m23s");
+	XCTAssertEqualObjects(TGForwardPickerTimestampLinkSuffix(3723), @"?t=1h2m3s");
+
+	// Subtitle adapts to empty, selected peers, and forum topic drill-down.
+	XCTAssertEqualObjects(TGForwardPickerSubtitle(@[], nil), @"Select Chats");
+	XCTAssertEqualObjects(TGForwardPickerSubtitle(@[@"Saved Messages", @"Dmytro"], nil),
+			@"Saved Messages, Dmytro");
+	XCTAssertEqualObjects(TGForwardPickerSubtitle(@[@"Dmytro"], @"LegacyTG Forum"),
+			@"Select Topic");
+
+	// Peer ordering: Saved Messages first, then recent, then main, deduplicated,
+	// excluding sourceChatId and read-only channels, respecting folder & query.
+	NSArray *chats = @[
+		@{@"id": @100, @"title": @"Saved Messages", @"isSaved": @YES},
+		@{@"id": @200, @"title": @"Dmytro", @"folderIds": @[@1]},
+		@{@"id": @300, @"title": @"ReadOnly Channel", @"isChannel": @YES, @"canSendMessages": @NO},
+		@{@"id": @400, @"title": @"Group Chat", @"folderIds": @[@2]},
+		@{@"id": @500, @"title": @"Source Chat"},
+	];
+	NSArray *recent = @[@{@"id": @400, @"title": @"Group Chat", @"folderIds": @[@2]}];
+	NSArray *remote = @[@{@"id": @600, @"title": @"Remote Dmytro"}];
+
+	NSArray *all = TGForwardPickerOrderedChats(chats, recent, remote, 100, 500, 0, @"");
+	XCTAssertEqual(all.count, (NSUInteger)3);
+	XCTAssertEqual([all[0][@"id"] longLongValue], 100); // Saved Messages first
+	XCTAssertEqual([all[1][@"id"] longLongValue], 400); // Recent next
+	XCTAssertEqual([all[2][@"id"] longLongValue], 200); // Main chat after, read-only & source excluded
+
+	NSArray *folder1 = TGForwardPickerOrderedChats(chats, recent, remote, 100, 500, 1, @"");
+	XCTAssertEqual(folder1.count, (NSUInteger)1);
+	XCTAssertEqual([folder1[0][@"id"] longLongValue], 200);
+
+	NSArray *search = TGForwardPickerOrderedChats(chats, recent, remote, 100, 500, 0, @"dmytro");
+	XCTAssertEqual(search.count, (NSUInteger)2);
+	XCTAssertEqual([search[0][@"id"] longLongValue], 200);
+	XCTAssertEqual([search[1][@"id"] longLongValue], 600);
+}
+
 #pragma mark - file info
 
 - (void)testFileInfo_BytesAndDetailOrder {

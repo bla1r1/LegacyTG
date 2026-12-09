@@ -444,14 +444,22 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 
 	TGForwardPicker *picker = [[TGForwardPicker alloc] init];
 	picker.sourceChatId = chatId;
+	picker.sourceMessageId = (ids.count == 1) ? [ids.firstObject longLongValue] : 0;
+	picker.hasMediaCaption = YES;
 	__weak typeof(self) weakSelf = self;
-	picker.onPickedWithOptionsAndTopic = ^(int64_t targetChatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions){
+	picker.onSend = ^(int64_t targetChatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions, BOOL silent, NSString *comment){
+		if (comment.length) {
+			[[TGSendStore shared] sendText:comment toChat:targetChatId thread:topicId
+								   replyTo:0 schedulingState:nil silent:silent];
+		}
 		[[TGMessageStore shared] forwardMessages:ids
-								  fromChat:chatId
-									toChat:targetChatId
-								   topicId:topicId
-								  sendCopy:hideSenderName
-							 removeCaption:hideCaptions];
+										fromChat:chatId
+										  toChat:targetChatId
+										 topicId:topicId
+										sendCopy:hideSenderName
+								   removeCaption:hideCaptions
+										  silent:silent
+								 schedulingState:nil];
 		[weakSelf exitEditMode];
 		NSString *title = [[TGMessageStore shared] titleForChat:targetChatId] ?: @"";
 		NSString *text = TGLocalizedPluralValue(@"Message forwarded to **%@**.",

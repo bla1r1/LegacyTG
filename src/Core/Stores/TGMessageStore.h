@@ -347,6 +347,14 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
                 topicId:(int64_t)topicId
                sendCopy:(BOOL)sendCopy
           removeCaption:(BOOL)removeCaption;
+- (void)forwardMessages:(NSArray *)messageIds
+               fromChat:(int64_t)fromChatId
+                 toChat:(int64_t)toChatId
+                topicId:(int64_t)topicId
+               sendCopy:(BOOL)sendCopy
+          removeCaption:(BOOL)removeCaption
+                 silent:(BOOL)silent
+        schedulingState:(NSDictionary *)schedulingState;
 
 - (void)gameHighScoresForChat:(int64_t)chatId
 					  message:(int64_t)messageId

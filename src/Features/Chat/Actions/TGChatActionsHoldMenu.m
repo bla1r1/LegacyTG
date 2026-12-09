@@ -689,14 +689,22 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 	} else if ([action isEqualToString:@"Forward"]){
 		TGForwardPicker *picker = [[TGForwardPicker alloc] init];
 		picker.sourceChatId = self.chatId;
+		picker.sourceMessageId = messageId;
+		picker.hasMediaCaption = ([m[@"caption"] isKindOfClass:NSString.class] && [m[@"caption"] length] > 0);
 		__weak typeof(self) weakSelf = self;
-		picker.onPickedWithOptionsAndTopic = ^(int64_t targetChatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions){
+		picker.onSend = ^(int64_t targetChatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions, BOOL silent, NSString *comment){
+			if (comment.length) {
+				[[TGSendStore shared] sendText:comment toChat:targetChatId thread:topicId
+									   replyTo:0 schedulingState:nil silent:silent];
+			}
 			[[TGMessageStore shared] forwardMessages:@[@(messageId)]
-									  fromChat:weakSelf.chatId
-										toChat:targetChatId
-									   topicId:topicId
-									  sendCopy:hideSenderName
-								 removeCaption:hideCaptions];
+											fromChat:weakSelf.chatId
+											  toChat:targetChatId
+											 topicId:topicId
+											sendCopy:hideSenderName
+									   removeCaption:hideCaptions
+											  silent:silent
+									 schedulingState:nil];
 		};
 		[TGPresent presentModal:picker kind:TGModalForm from:self];
 

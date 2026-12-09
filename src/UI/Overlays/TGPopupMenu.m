@@ -480,18 +480,22 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 	UIView *rowParent = _actionCard;
 
 	// Action Rows — official Telegram iOS context menu: icon on the left,
-	// text on the right, clean list without dividers between every row (only a
-	// subtle hairline after Add/Remove Folder when present).
+	// text on the right, clean list with explicit group separators
+	// (`separatorAfter` / `separatorBefore`) and optional `checked` marks.
 	for (NSUInteger i = 0; i < items.count; i++) {
 		NSDictionary *item = items[i];
 		BOOL destructive = [item[@"destructive"] boolValue];
 		NSString *title = item[@"title"];
 
 		if (i > 0) {
-			NSString *prevTitle = items[i - 1][@"title"];
-			if ([prevTitle isEqualToString:@"Add to Contacts"] ||
-				[prevTitle isEqualToString:@"Add to Folder"] ||
-				[prevTitle isEqualToString:@"Remove from Folder"]) {
+			NSDictionary *prev = items[i - 1];
+			NSString *prevTitle = prev[@"title"];
+			BOOL sepAfterPrev = [prev[@"separatorAfter"] boolValue] ||
+					[prevTitle isEqualToString:@"Add to Contacts"] ||
+					[prevTitle isEqualToString:@"Add to Folder"] ||
+					[prevTitle isEqualToString:@"Remove from Folder"];
+			BOOL sepBeforeCur = [item[@"separatorBefore"] boolValue];
+			if (sepAfterPrev || sepBeforeCur) {
 				UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(kMenuGlyphX, currentY, kMenuCardW - TGDoubled(kMenuGlyphX), 0.5f)];
 				sep.backgroundColor = [theme calloutDividerDarkColour];
 				[rowParent addSubview:sep];
@@ -505,14 +509,18 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 		[row setBackgroundImage:[TGTheme skeuomorphicButtonImageWithColor:([theme isDark] ? [theme accentColour] : [theme buttonHighlightColour]) height:rowH highlighted:YES cornerRadius:0.0f] forState:UIControlStateHighlighted];
 		[rowParent addSubview:row];
 
-		UIImage *glyph = [TGIcons menuGlyphNamed:item[@"icon"]];
+		NSString *iconName = item[@"icon"];
+		if (!iconName.length && [item[@"checked"] boolValue])
+			iconName = @"check";
+		UIImage *glyph = iconName.length ? [TGIcons menuGlyphNamed:iconName] : nil;
 		if (glyph) {
 			UIImageView *icon = [[UIImageView alloc] initWithFrame:CGRectMake(
 					kMenuGlyphX, TGCenteredOrigin(rowH, kMenuGlyphSide), kMenuGlyphSide, kMenuGlyphSide)];
 			icon.image = glyph;
 			icon.contentMode = UIViewContentModeScaleAspectFit;
-			[TGIcons tintImageView:icon colour:(destructive ? [theme destructiveColour]
-					: [theme calloutIconColour])];
+			UIColor *tint = destructive ? [theme destructiveColour]
+					: ([item[@"checked"] boolValue] ? [theme accentColour] : [theme calloutIconColour]);
+			[TGIcons tintImageView:icon colour:tint];
 			[row addSubview:icon];
 		}
 

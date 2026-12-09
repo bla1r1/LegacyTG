@@ -347,6 +347,7 @@
       "src/UI/Controls/TGButton.m",
       "src/UI/Controls/TGLabel.m",
       "src/UI/Controls/TGControls.m",
+      "src/UI/Controls/TGShareSheetView.m",
       "src/UI/Controls/TGSlider.m",
       "src/UI/Controls/TGTextField.m",
       "src/UI/Controls/TGSegmentedControl.m",

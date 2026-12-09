@@ -562,6 +562,18 @@ NSArray *TGBotCommandRows(NSArray *sets) {
                 topicId:(int64_t)topicId
                sendCopy:(BOOL)sendCopy
           removeCaption:(BOOL)removeCaption {
+	[self forwardMessages:messageIds fromChat:fromChatId toChat:toChatId topicId:topicId
+				 sendCopy:sendCopy removeCaption:removeCaption silent:NO schedulingState:nil];
+}
+
+- (void)forwardMessages:(NSArray *)messageIds
+               fromChat:(int64_t)fromChatId
+                 toChat:(int64_t)toChatId
+                topicId:(int64_t)topicId
+               sendCopy:(BOOL)sendCopy
+          removeCaption:(BOOL)removeCaption
+                 silent:(BOOL)silent
+        schedulingState:(NSDictionary *)schedulingState {
 	NSMutableDictionary *req = [@{
 		@"@type"          : @"forwardMessages",
 		@"chat_id"        : @(toChatId),
@@ -572,6 +584,15 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	} mutableCopy];
 	if (topicId > 0) {
 		req[@"topic_id"] = @{@"@type" : @"messageTopicForum", @"forum_topic_id" : @(topicId)};
+	}
+	if (silent || schedulingState) {
+		NSMutableDictionary *opts = [@{
+			@"@type"                : @"messageSendOptions",
+			@"disable_notification" : @(silent),
+		} mutableCopy];
+		if (schedulingState)
+			opts[@"scheduling_state"] = schedulingState;
+		req[@"options"] = opts;
 	}
 	[[TGClient shared] send:req];
 }

@@ -329,12 +329,12 @@ NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
 	// -> Mute/Unmute (not on Saved Messages) -> Select -> Delete.
 	NSMutableArray *items = [NSMutableArray array];
 	if (!isGroup && !isSaved && userId > 0 && !isContact)
-		[items addObject:@{@"title" : @"Add to Contacts", @"icon" : @"add"}];
+		[items addObject:@{@"title" : @"Add to Contacts", @"icon" : @"add", @"separatorAfter" : @YES}];
 
 	if (currentFolderId != 0)
-		[items addObject:@{@"title" : @"Remove from Folder", @"icon" : @"folder"}];
+		[items addObject:@{@"title" : @"Remove from Folder", @"icon" : @"folder", @"separatorAfter" : @YES}];
 	else if (hasFolders)
-		[items addObject:@{@"title" : @"Add to Folder", @"icon" : @"folder"}];
+		[items addObject:@{@"title" : @"Add to Folder", @"icon" : @"folder", @"separatorAfter" : @YES}];
 
 	[items addObject:@{@"title" : (unread ? @"Mark as Read" : @"Mark as Unread"),
 			@"icon" : @"chats"}];
@@ -356,7 +356,7 @@ NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
 
 	[items addObject:@{@"title" : @"Select", @"icon" : @"select"}];
 	[items addObject:@{@"title" : (isGroup ? @"Delete and Leave" : @"Delete Chat"),
-			@"icon" : @"delete", @"destructive" : @YES}];
+			@"icon" : @"delete", @"destructive" : @YES, @"separatorBefore" : @YES}];
 	return items;
 }
 
