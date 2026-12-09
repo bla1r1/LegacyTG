@@ -302,6 +302,7 @@ NSDictionary *TGFlattenCommerceContent(NSDictionary *content) {
 			@"craftDate"           : TGCNumber(content[@"craft_date"]),
 			@"dropOriginalDetailsStarCount" : TGCNumber(content[@"drop_original_details_star_count"]),
 			@"exportDate"          : TGCNumber(content[@"export_date"]),
+			@"mintDate"            : TGCNumber(content[@"mint_date"]),
 			@"nextResaleDate"      : TGCNumber(content[@"next_resale_date"]),
 			@"nextTransferDate"    : TGCNumber(content[@"next_transfer_date"]),
 			@"transferStarCount"   : TGCNumber(content[@"transfer_star_count"]),

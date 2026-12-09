@@ -330,4 +330,35 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 	XCTAssertEqualObjects(request[@"text"][@"text"], @"Happy!");
 }
 
+- (void)testGiftAuctionResaleGiveawayAndWidgetRequestShapes {
+	TGClient *c = TGStarsTestClient();
+	TGStarsStore *store = [TGStarsStore shared];
+
+	[store placeGiftAuctionBidForGift:12 starCount:250 userId:7 text:@"" isPrivate:NO completion:nil];
+	NSDictionary *bid = TGStarsTestRequest(c, @"placeGiftAuctionBid");
+	XCTAssertEqual([bid[@"gift_id"] longLongValue], 12LL);
+	XCTAssertEqual([bid[@"star_count"] longLongValue], 250LL);
+
+	[store sendResoldGiftNamed:@"PlushPepe-1" toOwner:@"user" ownerId:7 starCount:500 text:@"" isPrivate:NO completion:nil];
+	NSDictionary *resold = TGStarsTestRequest(c, @"sendResoldGift");
+	XCTAssertEqualObjects(resold[@"gift_name"], @"PlushPepe-1");
+	XCTAssertEqualObjects(resold[@"price"][@"@type"], @"giftResalePriceStar");
+	XCTAssertEqual([resold[@"price"][@"star_count"] longLongValue], 500LL);
+
+	[store setGiftResaleStarPrice:300 forReceivedGift:@"rg_1" completion:nil];
+	NSDictionary *sell = TGStarsTestRequest(c, @"setGiftResalePrice");
+	XCTAssertEqualObjects(sell[@"received_gift_id"], @"rg_1");
+	XCTAssertEqual([sell[@"price"][@"star_count"] longLongValue], 300LL);
+
+	[store launchPrepaidGiveaway:88 boostedChatId:-100 winnerCount:5 starCount:1000 winnersSelectionDate:1700000000 onlyNewMembers:YES hasPublicWinners:YES prizeDescription:@"Prize" completion:nil];
+	NSDictionary *gw = TGStarsTestRequest(c, @"launchPrepaidGiveaway");
+	XCTAssertEqual([gw[@"giveaway_id"] longLongValue], 88LL);
+	XCTAssertEqual([gw[@"winner_count"] intValue], 5);
+
+	[store widgetPublicDataForChat:-100 messageId:42 completion:nil];
+	NSDictionary *wd = TGStarsTestRequest(c, @"getWidgetPublicData");
+	XCTAssertEqual([wd[@"chat_id"] longLongValue], -100LL);
+	XCTAssertEqual([wd[@"message_id"] longLongValue], 42LL);
+}
+
 @end

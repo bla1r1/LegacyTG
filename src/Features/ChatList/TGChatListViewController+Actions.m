@@ -74,12 +74,22 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 	NSArray *items = TGChatListHoldMenuItems(self.actionChat, self.showsArchive,
 			isContact, hasFolders, self.folderId, [self pinnedChatIds]);
 
-	// The row stays lit over the dimmed list and the card hangs from it, as
-	// official's chat list hold does.
+	// The row stays lit over the dimmed list and the card hangs from it, with a
+	// compact peek preview of the latest message above the actions.
 	UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:
 			[NSIndexPath indexPathForRow:row inSection:0]];
+	NSString *peekTitle = [self.actionChat[@"title"] isKindOfClass:NSString.class]
+			? self.actionChat[@"title"] : @"";
+	NSString *author = [self.actionChat[@"lastAuthor"] isKindOfClass:NSString.class]
+			? self.actionChat[@"lastAuthor"] : @"";
+	NSString *preview = [self.actionChat[@"previewText"] isKindOfClass:NSString.class]
+			? self.actionChat[@"previewText"]
+			: ([self.actionChat[@"text"] isKindOfClass:NSString.class] ? self.actionChat[@"text"] : @"");
+	NSString *peekBody = (author.length && preview.length)
+			? [NSString stringWithFormat:@"%@: %@", author, preview]
+			: preview;
 	__weak typeof(self) weakSelf = self;
-	[TGPresent showMenu:items fromView:cell onController:self
+	[TGPresent showMenu:items previewTitle:peekTitle previewBody:peekBody fromView:cell onController:self
 			   onChoice:^(NSInteger choice, NSString *title){
 		[weakSelf runChatAction:title];
 	}];

@@ -222,6 +222,7 @@ NSDictionary *TGFlattenReceivedGift(NSDictionary *receivedGift) {
 		@"craftDate"       : @([receivedGift[@"craft_date"] longLongValue]),
 		@"dropOriginalDetailsStarCount" : @([receivedGift[@"drop_original_details_star_count"] longLongValue]),
 		@"exportDate"      : @([receivedGift[@"export_date"] longLongValue]),
+		@"mintDate"        : @([receivedGift[@"mint_date"] longLongValue]),
 		@"isUpgradeSeparate" : @([receivedGift[@"is_upgrade_separate"] boolValue]),
 		@"nextResaleDate"  : @([receivedGift[@"next_resale_date"] longLongValue]),
 		@"nextTransferDate": @([receivedGift[@"next_transfer_date"] longLongValue]),

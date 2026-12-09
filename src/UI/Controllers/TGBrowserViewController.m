@@ -80,9 +80,17 @@ static double TGResidentMemoryMB(void) {
 		return;
 	NSString *scheme = url.scheme.lowercaseString;
 	BOOL isWeb = [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
-	if (isWeb && host && [self useInAppBrowser]){
-		[self openURLInApp:url title:nil from:host];
-		return;
+	if (isWeb && host){
+		NSString *domain = url.host.lowercaseString ?: @"";
+		NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+		NSArray *external = [ud arrayForKey:@"TGWebBrowserExternalExceptions"];
+		NSArray *inApp = [ud arrayForKey:@"TGWebBrowserInAppExceptions"];
+		BOOL forceExternal = domain.length && [external containsObject:domain];
+		BOOL forceInApp = domain.length && [inApp containsObject:domain];
+		if (!forceExternal && (forceInApp || [self useInAppBrowser])){
+			[self openURLInApp:url title:nil from:host];
+			return;
+		}
 	}
 	TGOpenSafeExternalURL(url);
 }

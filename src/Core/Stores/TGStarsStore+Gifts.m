@@ -178,7 +178,9 @@
 			completion(@{@"currency" : TGAuditString(result, @"currency"),
 						 @"value" : TGAuditNumber(result, @"value"),
 						 @"isValueAverage" : @([result[@"is_value_average"] boolValue]),
-						 @"minimumPrice" : TGAuditNumber(result, @"minimum_price"),
+						 @"minimumPrice" : ([result[@"min_price"] longLongValue] > 0
+											? TGAuditNumber(result, @"min_price")
+											: TGAuditNumber(result, @"minimum_price")),
 						 @"averageSalePrice" : TGAuditNumber(result, @"average_sale_price"),
 						 @"initialSaleDate" : TGAuditNumber(result, @"initial_sale_date"),
 						 @"initialSalePrice" : TGAuditNumber(result, @"initial_sale_price"),
@@ -564,6 +566,146 @@
 			return;
 		}
 		if (completion) completion(result, nil);
+	}];
+}
+
+- (void)placeGiftAuctionBidForGift:(int64_t)giftId
+						 starCount:(int64_t)starCount
+							userId:(int64_t)userId
+							  text:(NSString *)text
+						 isPrivate:(BOOL)isPrivate
+						completion:(void (^)(BOOL, NSString *))completion {
+	if (!giftId || starCount <= 0 || !userId){
+		if (completion) completion(NO, @"A gift id, user id, and positive bid are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"placeGiftAuctionBid",
+					@"gift_id" : @(giftId),
+					@"star_count" : @(starCount),
+					@"user_id" : @(userId),
+					@"text" : @{@"@type" : @"formattedText",
+								@"text" : text ?: @"",
+								@"entities" : @[]},
+					@"is_private" : @(isPrivate)}
+	   completion:^(NSDictionary *result){
+		BOOL failed = TGAuditFailed(result);
+		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)increaseGiftAuctionBidForGift:(int64_t)giftId
+							starCount:(int64_t)starCount
+						   completion:(void (^)(BOOL, NSString *))completion {
+	if (!giftId || starCount <= 0){
+		if (completion) completion(NO, @"A gift id and positive bid are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"increaseGiftAuctionBid",
+					@"gift_id" : @(giftId),
+					@"star_count" : @(starCount)}
+	   completion:^(NSDictionary *result){
+		BOOL failed = TGAuditFailed(result);
+		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)sendResoldGiftNamed:(NSString *)giftName
+					toOwner:(NSString *)ownerKind
+					ownerId:(int64_t)ownerId
+				  starCount:(int64_t)starCount
+					   text:(NSString *)text
+				  isPrivate:(BOOL)isPrivate
+				 completion:(void (^)(NSString *, NSString *))completion {
+	if (!giftName.length || !ownerId || starCount <= 0){
+		if (completion) completion(nil, @"A gift name, recipient, and Star price are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"sendResoldGift",
+					@"gift_name" : giftName,
+					@"owner_id" : TGAuditSender(ownerKind ?: @"user", ownerId),
+					@"price" : @{@"@type" : @"giftResalePriceStar",
+								 @"star_count" : @(starCount)},
+					@"text" : @{@"@type" : @"formattedText",
+								@"text" : text ?: @"",
+								@"entities" : @[]},
+					@"is_private" : @(isPrivate)}
+	   completion:^(NSDictionary *result){
+		if (TGAuditFailed(result)){
+			if (completion) completion(nil, TGAuditError(result));
+			return;
+		}
+		NSString *rid = TGAuditString(result, @"received_gift_id");
+		if (completion) completion(rid, nil);
+	}];
+}
+
+- (void)setGiftResaleStarPrice:(int64_t)starCount
+			   forReceivedGift:(NSString *)receivedGiftId
+					completion:(void (^)(BOOL, NSString *))completion {
+	if (!receivedGiftId.length){
+		if (completion) completion(NO, @"A received gift id is needed.");
+		return;
+	}
+	id price = starCount > 0
+			? @{@"@type" : @"giftResalePriceStar", @"star_count" : @(starCount)}
+			: [NSNull null];
+	[[TGClient shared] request:@{@"@type" : @"setGiftResalePrice",
+					@"received_gift_id" : receivedGiftId,
+					@"price" : price}
+	   completion:^(NSDictionary *result){
+		BOOL failed = TGAuditFailed(result);
+		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)launchPrepaidGiveaway:(int64_t)giveawayId
+				boostedChatId:(int64_t)chatId
+				  winnerCount:(int32_t)winnerCount
+					starCount:(int64_t)starCount
+		 winnersSelectionDate:(int32_t)selectionDate
+			   onlyNewMembers:(BOOL)onlyNew
+			 hasPublicWinners:(BOOL)publicWinners
+			 prizeDescription:(NSString *)prizeDescription
+				   completion:(void (^)(BOOL, NSString *))completion {
+	if (!giveawayId || !chatId || winnerCount <= 0){
+		if (completion) completion(NO, @"Giveaway id, chat id, and winner count are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"launchPrepaidGiveaway",
+					@"giveaway_id" : @(giveawayId),
+					@"parameters" : @{@"@type" : @"giveawayParameters",
+									  @"boosted_chat_id" : @(chatId),
+									  @"additional_chat_ids" : @[],
+									  @"winners_selection_date" : @(selectionDate),
+									  @"only_new_members" : @(onlyNew),
+									  @"has_public_winners" : @(publicWinners),
+									  @"country_codes" : @[],
+									  @"prize_description" : prizeDescription ?: @""},
+					@"winner_count" : @(winnerCount),
+					@"star_count" : @(MAX((int64_t)0, starCount))}
+	   completion:^(NSDictionary *result){
+		BOOL failed = TGAuditFailed(result);
+		if (completion) completion(!failed, failed ? TGAuditError(result) : nil);
+	}];
+}
+
+- (void)widgetPublicDataForChat:(int64_t)chatId
+					  messageId:(int64_t)messageId
+					 completion:(void (^)(NSString *, NSString *))completion {
+	if (!chatId || !messageId){
+		if (completion) completion(nil, @"A chat id and message id are needed.");
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"getWidgetPublicData",
+					@"chat_id" : @(chatId),
+					@"message_id" : @(messageId)}
+	   completion:^(NSDictionary *result){
+		if (TGAuditFailed(result)){
+			if (completion) completion(nil, TGAuditError(result));
+			return;
+		}
+		(void)[result[@"poll_period"] integerValue];
+		if (completion) completion(TGAuditString(result, @"data"), nil);
 	}];
 }
 

@@ -103,7 +103,43 @@ static void TGPresentCard(NSArray *items, CGPoint at, UIView *host,
 /// Official's context menu: the screen dims, the thing the finger is on
 /// stays lit where it is, and the card hangs from it. The lit copy is a
 /// picture of the source taken now, so the dim never covers it.
-static void TGPresentCardFrom(NSArray *items, UIView *source, UIView *host,
+static UIView *TGPresentPeekHeader(NSString *title, NSString *body) {
+	if (!title.length && !body.length)
+		return nil;
+	TGTheme *theme = [TGTheme shared];
+	CGFloat pad = TGMetricPad;
+	CGFloat w = TGMetricScreenWidth - TGDoubled(TGMetricPadLarge);
+	UIView *box = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero, TGMetricZero, w, TGMetricZero)];
+	box.backgroundColor = [UIColor clearColor];
+	CGFloat y = pad;
+	if (title.length){
+		UILabel *t = [[UILabel alloc] initWithFrame:CGRectMake(pad, y, w - TGDoubled(pad), TGMetricZero)];
+		t.backgroundColor = [UIColor clearColor];
+		t.font = TGFontBody();
+		t.textColor = [theme primaryTextColour];
+		t.text = title;
+		[t sizeToFit];
+		t.frame = CGRectMake(pad, y, w - TGDoubled(pad), t.bounds.size.height);
+		[box addSubview:t];
+		y = CGRectGetMaxY(t.frame) + TGMetricPadTiny;
+	}
+	if (body.length){
+		UILabel *b = [[UILabel alloc] initWithFrame:CGRectMake(pad, y, w - TGDoubled(pad), TGMetricZero)];
+		b.backgroundColor = [UIColor clearColor];
+		b.font = TGFontCaption();
+		b.textColor = [theme secondaryTextColour];
+		b.numberOfLines = 4;
+		b.text = body;
+		CGSize fit = [b sizeThatFits:CGSizeMake(w - TGDoubled(pad), CGFLOAT_MAX)];
+		b.frame = CGRectMake(pad, y, w - TGDoubled(pad), fit.height);
+		[box addSubview:b];
+		y = CGRectGetMaxY(b.frame);
+	}
+	box.frame = CGRectMake(TGMetricZero, TGMetricZero, w, y + pad);
+	return box;
+}
+
+static void TGPresentCardFromHeader(NSArray *items, UIView *headerView, UIView *source, UIView *host,
 		void (^choice)(NSInteger, NSString *)) {
 	CGRect rect = CGRectIntegral([source convertRect:source.bounds toView:host]);
 	// The dim goes round the source in four bands rather than over it, so the
@@ -128,12 +164,17 @@ static void TGPresentCardFrom(NSArray *items, UIView *source, UIView *host,
 	[host addSubview:dim];
 
 	TGMotionQuick(^{ dim.alpha = TGAlphaOpaque; }, nil);
-	[TGPopupMenu showItems:items anchoredAt:rect inView:host headerView:nil reactions:nil
+	[TGPopupMenu showItems:items anchoredAt:rect inView:host headerView:headerView reactions:nil
 		  selectedReaction:nil onReaction:nil onDefaultReaction:nil onChoice:choice
 				 onDismiss:^{
 		TGMotionQuick(^{ dim.alpha = TGAlphaTransparent; },
 				^(BOOL finished){ [dim removeFromSuperview]; });
 	}];
+}
+
+static void TGPresentCardFrom(NSArray *items, UIView *source, UIView *host,
+		void (^choice)(NSInteger, NSString *)) {
+	TGPresentCardFromHeader(items, nil, source, host, choice);
 }
 
 @implementation TGPresent
@@ -242,12 +283,23 @@ static void TGPresentFade(UIView *view) {
 		fromView:(UIView *)source
 	onController:(UIViewController *)controller
 		onChoice:(void (^)(NSInteger, NSString *))choice {
+	[self showMenu:items previewTitle:nil previewBody:nil fromView:source onController:controller onChoice:choice];
+}
+
++ (void)showMenu:(NSArray *)items
+	previewTitle:(NSString *)previewTitle
+	 previewBody:(NSString *)previewBody
+		fromView:(UIView *)source
+	onController:(UIViewController *)controller
+		onChoice:(void (^)(NSInteger, NSString *))choice {
 	UIView *host = controller.navigationController.view ?: controller.view;
+	UIView *header = TGPresentPeekHeader(previewTitle, previewBody);
 	if (source.window && host){
-		TGPresentCardFrom(items, source, host, choice);
+		TGPresentCardFromHeader(items, header, source, host, choice);
 		return;
 	}
-	TGPresentCard(items, TGMenuAnchorUnder(host.bounds), host, choice);
+	[TGPopupMenu showItems:items atPoint:TGMenuAnchorUnder(host.bounds) inView:host headerView:header reactions:nil
+		  selectedReaction:nil onReaction:nil onDefaultReaction:nil onChoice:choice];
 }
 
 + (void)showMenuTitles:(NSArray *)titles

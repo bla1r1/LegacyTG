@@ -631,6 +631,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (BOOL)showMoreOfRichMessage:(NSDictionary *)m;
 /// A widget card's Open: the HTML on the Mini App screen.
 - (void)openWidgetOfMessage:(NSDictionary *)m;
+- (void)openGiveawayOfMessage:(int64_t)messageId giveawayId:(int64_t)giveawayId;
 /// Summarize: official's AI Summary block replaces the text in the bubble.
 - (void)summarizeMessageRow:(NSDictionary *)m;
 /// A tap on a summarized bubble: the original comes back. NO if none.

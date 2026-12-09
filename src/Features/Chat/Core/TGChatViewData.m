@@ -1637,36 +1637,9 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	case TGMessageCardActionViewWallpaper:
 		[self applyWallpaperOfMessage:m];
 		break;
-	case TGMessageCardActionOpenGiveaway: {
-		int64_t giveawayId = card.actionTargetId ?: messageId;
-		[[TGMessageStore shared] giveawayInfoForChat:self.chatId message:giveawayId
-									completion:^(NSDictionary *info, NSString *error){
-			dispatch_async(dispatch_get_main_queue(), ^{
-				TGChatViewController *me = weakSelf;
-				if (!me)
-					return;
-				BOOL ended = [info[@"isEnded"] boolValue] || [info[@"isWinner"] boolValue];
-				// The winners message knows what getGiveawayInfo does not say:
-				// the day of the draw, the count and whether other channels took part.
-				NSDictionary *winners = nil;
-				for (NSDictionary *row in me.messages)
-					if ([row[@"id"] longLongValue] == messageId &&
-							[row[@"giveawayWinners"] isKindOfClass:NSDictionary.class])
-						winners = row[@"giveawayWinners"];
-				NSMutableDictionary *full = [info mutableCopy] ?: [NSMutableDictionary dictionary];
-				if (winners) {
-					full[@"selectionDate"] = winners[@"actualWinnersSelectionDate"] ?: @0;
-					full[@"winnerCount"] = winners[@"winnerCount"] ?: @0;
-					full[@"additionalChatCount"] = winners[@"additionalChatCount"] ?: @0;
-					full[@"isGroup"] = @(me.isGroup);
-				}
-				[TGAlertSheet showMessage:TGGiveawayInfoText(full, me.chatTitle)
-									title:ended ? TGLocalized(@"Giveaway Ended") : TGLocalized(@"About This Giveaway")
-								   inView:me.view];
-			});
-		}];
+	case TGMessageCardActionOpenGiveaway:
+		[self openGiveawayOfMessage:messageId giveawayId:(card.actionTargetId ?: messageId)];
 		break;
-	}
 	case TGMessageCardActionOpenCommunity: {
 		int64_t communityId = card.actionTargetId;
 		if (communityId != 0) {

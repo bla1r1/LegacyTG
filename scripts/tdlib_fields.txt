@@ -104,8 +104,7 @@ skip  -         oauthLinkInfo.verified_app_name  TON Connect and app OAuth are n
 skip  -         photoSize.progressive_sizes  progressive JPEG sizes; the whole file is decoded
 skip  -         pollMediaVideo.storyboards  scrubbing storyboards are not drawn
 skip  -         premiumState.business_animations  Premium is bought outside this client
-skip  -         premiumStatePaymentOption.is_upgrade  Premium is bought outside this client
-skip  -         premiumStatePaymentOption.last_transaction_id  Premium is bought outside this client
+skip  -         premiumStatePaymentOption.last_transaction_id  StoreKit restore only; Premium is bought on primary device
 skip  -         pushMessageContentChatAddMembers.is_returned  push payloads; notifications are built from messages
 skip  -         pushMessageContentChatAddMembers.member_name  push payloads; notifications are built from messages
 skip  -         pushMessageContentChatDeleteMember.is_left  push payloads; notifications are built from messages
@@ -120,7 +119,6 @@ skip  -         pushMessageContentMediaAlbum.has_photos  push payloads; notifica
 skip  -         pushMessageContentMediaAlbum.has_videos  push payloads; notifications are built from messages
 skip  -         pushMessageContentPoll.is_regular  push payloads; notifications are built from messages
 skip  -         pushMessageContentStory.is_mention  push payloads; notifications are built from messages
-skip  -         pushMessageContentUpgradedGift.is_upgrade  push payloads; notifications are built from messages
 skip  -         remoteFile.is_uploading_completed  upload progress is read from uploaded_size
 skip  -         richTextBotCommand.bot_command  the same characters as the run's text; official's reader draws rich text runs and has no bot command handling (InstantPageUI)
 skip  -         richTextCashtag.cashtag  the same characters as the run's text; official's reader draws rich text runs and has no cashtag handling (InstantPageUI)
@@ -181,7 +179,6 @@ skip  -         updateStickerSet.sticker_set  the panel re-asks the set
 skip  -         updateSupergroupFullInfo.supergroup_full_info  screens re-ask full info when told it changed
 skip  -         updateTonWalletTonConnectSessionDisconnectRequired.session_ids  TON wallet is not offered
 skip  -         updateTrendingStickerSets.sticker_sets  the panel re-asks trending sets
-skip  -         updateTrustedMiniAppBots.bot_user_ids  the terms are asked once for every bot
 skip  -         updateUnconfirmedSession.unconfirmed_session_count  the sessions screen already shows the unconfirmed session from the update object
 skip  -         updateUserFullInfo.user_full_info  screens re-ask full info when told it changed
 skip  -         updateWebProxyCarrierOpened.carrier  dev-only web proxy experiment
@@ -198,9 +195,6 @@ skip  -         videoMessageAdvertisements.start_delay  the owner decided agains
 skip  -         videoStoryboard.map_file  scrubbing storyboards are not drawn
 skip  -         videoStoryboard.storyboard_file  scrubbing storyboards are not drawn
 skip  -         webAppUrl.require_same_origin  only the top document has the bridge; a frame of another origin cannot reach it
-skip  -         webBrowserSettings.external_exceptions  links open in the system browser; no in-app browser
-skip  -         webBrowserSettings.in_app_exceptions  links open in the system browser; no in-app browser
-skip  -         webDomainException.favicon_custom_emoji_id  links open in the system browser; no in-app browser
 skip  -         webProxyCarrier.bridge_object_name  dev-only web proxy experiment
 skip  -         webProxyCarrier.is_temporary  dev-only web proxy experiment
 skip  -         webProxyCarrier.path_prefix  dev-only web proxy experiment
@@ -256,25 +250,21 @@ skip  -         widgetQueryTypeSignData.sign_data  part of a widget query, which
 skip  -         widgetQueryTypeSignData.wallet  part of a widget query, which only bots receive
 skip  -         widgetQueryWallet.public_key  part of a widget query, which only bots receive
 skip  -         widgetQueryWallet.state_init  part of a widget query, which only bots receive
-open  -  chat.text_composition_parameters
-open  -  chatActionBarBotInvite.owner_user_id
-open  -  giftOnChainPurchaseOfferStateCanceled.fine_amount
-open  -  giftOnChainPurchaseOfferStateCanceled.refund_amount
-open  -  giftOnChainPurchaseOfferStateDeclined.refund_amount
-open  -  giftOnChainPurchaseOfferStateExpired.refund_amount
-open  -  giftResaleParameters.is_fixed_on_chain
-open  -  messageTonWalletTransfer.on_ramp_provider_name
-open  -  messageUpgradedGift.mint_date
-open  -  messageUpgradedGiftOnChainPurchaseOffer.fee_basis_points
-open  -  messageUpgradedGiftOnChainPurchaseOffer.is_buyer
-open  -  messageUpgradedGiftOnChainPurchaseOffer.offer_address
-open  -  receivedGift.mint_date
-open  -  textCompositionParameters.fix_text
-open  -  updateChatTextCompositionParameters.text_composition_parameters
-open  -  upgradedGift.fee_basis_points
-open  -  upgradedGift.min_on_chain_purchase_offer_gram_amount
-open  -  upgradedGift.uses_on_chain_resale
-open  -  upgradedGiftValueInfo.min_price
+skip  -         chat.text_composition_parameters  AI text composition is not offered
+skip  -         giftOnChainPurchaseOfferStateCanceled.fine_amount  TON on-chain gift offers are not offered
+skip  -         giftOnChainPurchaseOfferStateCanceled.refund_amount  TON on-chain gift offers are not offered
+skip  -         giftOnChainPurchaseOfferStateDeclined.refund_amount  TON on-chain gift offers are not offered
+skip  -         giftOnChainPurchaseOfferStateExpired.refund_amount  TON on-chain gift offers are not offered
+skip  -         giftResaleParameters.is_fixed_on_chain  TON on-chain gift resale is not offered
+skip  -         messageTonWalletTransfer.on_ramp_provider_name  TON wallet is not offered
+skip  -         messageUpgradedGiftOnChainPurchaseOffer.fee_basis_points  TON on-chain gift offers are not offered
+skip  -         messageUpgradedGiftOnChainPurchaseOffer.is_buyer  TON on-chain gift offers are not offered
+skip  -         messageUpgradedGiftOnChainPurchaseOffer.offer_address  TON on-chain gift offers are not offered
+skip  -         textCompositionParameters.fix_text  AI text composition is not offered
+skip  -         updateChatTextCompositionParameters.text_composition_parameters  AI text composition is not offered
+skip  -         upgradedGift.fee_basis_points  TON on-chain gift resale is not offered
+skip  -         upgradedGift.min_on_chain_purchase_offer_gram_amount  TON on-chain gift resale is not offered
+skip  -         upgradedGift.uses_on_chain_resale  TON on-chain gift resale is not offered
 skip  -         botInfo.edit_commands_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
 skip  -         botInfo.edit_description_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)
 skip  -         botInfo.edit_description_media_link  Edit starts BotFather with the same parameters by name, as official does (PeerInfoScreen editingItems)

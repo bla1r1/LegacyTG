@@ -934,18 +934,45 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 			[[TGStarsStore shared] searchGiftsForResaleFromGift:giftId
 													 order:@"giftForResaleOrderPrice"
 													offset:@""
-													 limit:20
+													 limit:15
 												completion:^(NSArray *gifts, NSString *error){
 				if (error){
 					[weakSelf finish:NO error:error title:@"Resale"];
 					return;
 				}
-				NSMutableArray *lines = [NSMutableArray array];
+				if (!gifts.count){
+					[weakSelf showText:@"None" title:@"Resale"];
+					return;
+				}
+				NSMutableArray *choices = [NSMutableArray array];
 				for (NSDictionary *gift in gifts)
-					[lines addObject:[NSString stringWithFormat:@"%@  #%@",
-							gift[@"title"] ?: gift[@"name"], gift[@"number"]]];
-				[weakSelf showText:(lines.count ? [lines componentsJoinedByString:@"\n"]
-						: @"None") title:@"Resale"];
+					[choices addObject:[NSString stringWithFormat:@"%@ #%@ — %@ ★",
+							gift[@"title"] ?: gift[@"name"], gift[@"number"],
+							gift[@"resaleStarCount"] ?: @"?"]];
+				[TGAlertSheet showChoices:choices
+									title:@"Resale (Stars)"
+								  message:@"Select a gift to buy with Stars"
+						 destructiveIndex:-1
+								   inView:weakSelf.view
+								 onChoice:^(NSInteger idx){
+					if (idx < 0 || (NSUInteger)idx >= gifts.count)
+						return;
+					NSDictionary *picked = gifts[(NSUInteger)idx];
+					NSString *gname = picked[@"name"];
+					int64_t price = [picked[@"resaleStarCount"] longLongValue];
+					int64_t myId = [[TGProfileStore shared].me[@"id"] longLongValue];
+					if (!gname.length || price <= 0 || !myId)
+						return;
+					[[TGStarsStore shared] sendResoldGiftNamed:gname
+													   toOwner:@"user"
+													   ownerId:myId
+													 starCount:price
+														  text:@""
+													 isPrivate:NO
+													completion:^(NSString *rid, NSString *buyErr){
+						[weakSelf finish:buyErr == nil error:buyErr title:@"Resale"];
+					}];
+				}];
 			}];
 		}];
 	} else if ([action isEqualToString:@"emojiStatuses"]){
@@ -984,11 +1011,40 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 					[weakSelf finish:NO error:error title:@"Gift Auction"];
 					return;
 				}
-				[weakSelf showText:[NSString stringWithFormat:
+				NSString *summary = [NSString stringWithFormat:
 						@"%@\nGift: %@\nStart %@  end %@\nMin bid %@\nRound %@ of %@",
 						state[@"state"], state[@"giftTitle"], state[@"startDate"],
 						state[@"endDate"], state[@"minBid"], state[@"currentRoundNumber"],
-						state[@"totalRoundCount"]] title:@"Gift Auction"];
+						state[@"totalRoundCount"]];
+				int64_t giftId = [state[@"giftId"] longLongValue];
+				if (giftId > 0){
+					[TGAlertSheet showConfirm:summary
+										title:@"Gift Auction"
+									   action:@"Place Bid"
+								  destructive:NO
+									   inView:weakSelf.view
+									onConfirm:^{
+						[weakSelf askText:@"Place Bid"
+								  message:@"Enter Star bid amount"
+							  placeholder:[NSString stringWithFormat:@"%@", state[@"minBid"] ?: @"100"]
+									 text:nil
+								   action:@"Bid"
+							   completion:^(NSString *amount){
+							int64_t stars = [amount longLongValue];
+							int64_t myId = [[TGProfileStore shared].me[@"id"] longLongValue];
+							[[TGStarsStore shared] placeGiftAuctionBidForGift:giftId
+																	starCount:stars
+																	   userId:myId
+																		 text:@""
+																	isPrivate:NO
+																   completion:^(BOOL ok, NSString *bidErr){
+								[weakSelf finish:ok error:bidErr title:@"Gift Auction"];
+							}];
+						}];
+					}];
+				} else {
+					[weakSelf showText:summary title:@"Gift Auction"];
+				}
 			}];
 		}];
 	} else if ([action isEqualToString:@"auctionGifts"]){

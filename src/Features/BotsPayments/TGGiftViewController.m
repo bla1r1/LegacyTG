@@ -12,6 +12,9 @@
 #import "TGGiftText.h"
 #import "TGRows.h"
 #import "TGMessageStore.h"
+#import "TGStarsStore.h"
+#import "TGAlertSheet.h"
+#import "TGSnackbar.h"
 #import "TGDownloadPriority.h"
 #import "TGUIFormat.h"
 #import "TGPageHeaderView.h"
@@ -454,7 +457,44 @@ static UIImage *TGGiftRadialGradient(int32_t centerColor, int32_t edgeColor, CGF
 		[rows addObject:row];
 	}
 
-	self.sections = @[TGSection(nil, nil, rows)];
+	NSMutableArray *sections = [NSMutableArray arrayWithObject:TGSection(nil, nil, rows)];
+	NSString *receivedGiftId = [self.gift[@"receivedGiftId"] isKindOfClass:NSString.class]
+			? self.gift[@"receivedGiftId"] : @"";
+	if (receivedGiftId.length && [self.gift[@"isCollectible"] boolValue]){
+		__weak typeof(self) weakSelf = self;
+		[sections addObject:TGSection(nil, nil, @[
+			TGTapRow(TGLocalized(@"Sell for Stars"), nil, ^{
+				[TGAlertSheet showInput:TGLocalized(@"Sell for Stars")
+								message:TGLocalized(@"Enter Star price (0 to cancel resale)")
+							placeholder:@"100"
+								   text:@""
+								 action:TGLocalized(@"Save")
+								 inView:weakSelf.view
+							   onSubmit:^(NSString *value){
+					int64_t stars = [value longLongValue];
+					[[TGStarsStore shared] setGiftResaleStarPrice:MAX((int64_t)0, stars)
+												  forReceivedGift:receivedGiftId
+													   completion:^(BOOL ok, NSString *error){
+						dispatch_async(dispatch_get_main_queue(), ^{
+							TGGiftViewController *me = weakSelf;
+							if (!me)
+								return;
+							if (ok)
+								[TGSnackbar showInView:me.view
+												  text:(stars > 0 ? TGLocalized(@"Listed for Stars.")
+																  : TGLocalized(@"Removed from resale."))
+											   seconds:2 onCommit:nil];
+							else
+								[TGAlertSheet showMessage:(error.length ? error : TGLocalized(@"An error occurred."))
+													title:TGLocalized(@"Sell for Stars") inView:me.view];
+						});
+					}];
+				}];
+			}),
+		])];
+	}
+
+	self.sections = sections;
 	[self reloadRows];
 }
 

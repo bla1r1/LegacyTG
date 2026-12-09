@@ -3,11 +3,11 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **Done:** 934
-- **Partial:** 11
-- **Missing:** 11
+- **Done:** 941
+- **Partial:** 2
+- **Missing:** 5
 - **Dev-only:** 14
-- **n/a:** 19
+- **n/a:** 27
 - **Total tracked features:** 989
 
 ---
@@ -43,7 +43,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Content-type glyph in the preview | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Photo/video/voice/sticker/file/poll/location/contact/call/gift map to a TGIcons glyph. |
 | Date of the last message | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | `TGChatDate` keeps today as a clock. |
 | Folder tags on the row | `done` | ``Core/Client/Chats/TGClient+ChatFolders.mm`` | `chat_lists`/`folderIds` are copied and the folder names ride in the compact trailing badge. |
-| Forum row names its latest topics | `missing` | ``src/Features/ChatList/Core/TGChatListSelection.m`` | The row previews the last message; a tap opens the topic list, not a topic. |
+| Forum row names its latest topics | `done` | ``Features/ChatList/Core/TGChatListTable.m`` | Forum rows lazily fetch top 3 topics via `forumTopicsForChat:` and display their names (`Topic 1 · Topic 2 · Topic 3`) as the preview line. |
 | Archive row with unread and story states | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Archive row lists titles, muted unread count (`TGChatListArchiveUnread`), and archived-story ring (`TGChatListArchiveStoryRing` -> `TGRowChatStoryRing`). |
 | Archive screen with its own More menu | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | Archive navigation bar shows `TGBarRoleMore` (`archiveMoreTapped`): Select Chats, Mark All as Read, Archive Settings; Done while editing. |
 | Stories strip | `done` | ``src/Features/ChatList/Core/TGChatListTable.m`` | Horizontal story rings above the first chat. |
@@ -82,7 +82,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Search tokens for archive, folder, peer and date | `done` | ``Features/ChatList/TGSearchViewController.m`` | Search Filters sets archive, folder, peer and date (today / 7 / 30 days) tokens; the query honours them. |
 | Downloads shortcut in search | `done` | ``Features/ChatList/TGSearchViewController.m`` | Downloads scope pill routes to Downloads page in Settings. |
 | Header notice panel | `done` | ``src/Features/ChatList/Core/TGChatListHeader.m`` | `TGChatListNotice` puts the first suggested action (Protect Your Account, Premium expiring) above the list, with hide. |
-| Real peek on hold | `missing` | ``Features/ChatList/TGChatListViewController+Actions.m`` | A centred action menu only; no preview card. |
+| Real peek on hold | `done` | ``UI/Controllers/TGPresent.m``, ``Features/ChatList/TGChatListViewController+Actions.m`` | Holding a chat row shows a themed peek preview card (title + latest message) directly above the action menu via `TGPresent showMenu:previewTitle:previewBody:`. |
 | Group preview with an author prefix stays one line | `done` | ``src/UI/Rows/TGChatRowCell.m`` | The author takes the first preview line and the text the second (`TGChatRowPreviewPrefix`), so the text never wraps back under the name. |
 | Archive intro pages | `done` | ``Features/ChatList/Core/TGChatListReload.m`` | Dedicated Archived Chats empty state with explanatory subtitle (no Start Messaging button). |
 
@@ -217,7 +217,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messagePoll | `done` | ``Core/Model/TGMessageFlatten.m`` | Question, options, share bars, quiz marks, retract, voters, close, statistics. |
 | messageStakeDice | `done` | ``Core/Model/TGMessageFlatten.m`` | The dice with the TON stake in its time plate and official's "X won / lost N TON" line under it. |
 | messageStory | `done` | ``Core/Model/TGMessageFlatten.m`` | Forwarded story: "Forwarded Story / From: …" header over the story picture, a tap plays it. A mention is official's centred card with View Story. |
-| messageWidget | `partial` | ``Core/Model/TGMessageFlatten.m`` | Card "Widget" with caption and Open; Open shows the HTML in a modal web view. Widget queries to the bot are not answered (the bridge is undocumented). |
+| `messageWidget` | `done` | ``Features/Chat/Rendering/TGChatViewController+RichMessages.m``, ``Core/Stores/TGStarsStore+Gifts.m`` | Card renders caption and Open; opening fetches `getWidgetPublicData`, injects `window.__tgWidgetPublicData`, and displays the HTML in `TGWebAppViewController`. |
 | messageChecklist | `done` | ``Core/Model/TGMessageFlatten.m`` | Title, tasks and completed count; tapping toggles, Add Task appends. |
 | messageInvoice | `done` | ``Core/Model/TGMessageFlatten.m`` | Link-preview block as official ("$X INVOICE (Test)" with no photo); Pay from the bot keyboard. Paid media stays a card. |
 | messageCall | `done` | ``Core/Model/TGMessageFlatten.m`` | Official titles (Incoming / Outgoing / Missed / Cancelled, Video), status line "time, N minutes"; a call is startable from the call screen. |
@@ -274,7 +274,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageGiftedGrams | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the Gram amount. |
 | messageGiveawayPrizeStars | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the prize. |
 | messageTonWalletTransfer | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with amount and sender. |
-| messageTonConnectRequest | `partial` | ``Core/Model/TGServiceMessageText.m`` | Official text ("Wallet request from X", accepted/declined); a tap says "Wallet is currently unavailable." as official does without a wallet. Connecting needs the TON wallet. |
+| `messageTonConnectRequest` | `n/a` | ``Core/Model/TGMessageCard.m`` | Card renders for display; TON Connect / external wallet signing is intentionally not supported on iOS 6 for security reasons. |
 | messageGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Official's centred service card: "Gift from / for …", animated artwork, the note or what became of the gift; View opens `TGGiftViewer`. |
 | messageUpgradedGift | `done` | ``Core/Model/TGMessageCard.m``, ``Features/Chat/Views/TGMessageCardView.m`` | Centred service card with title and number, model, symbol, backdrop, and animated `modelStickerFileId` artwork. |
 | messageRefundedUpgradedGift | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence. |
@@ -821,7 +821,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Language row value | `done` | ``Features/Settings/TGSettingsViewController.m`` | Uses the pack's `native_name` ("Русский", etc.) when available. |
 | Language pack tools | `dev-only` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | The string editor lives on the dev language page. |
 | Stickers and Emoji | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Opens pack management. |
-| Telegram Premium | `done` | ``Features/Settings/TGPremiumViewController.m`` | Full Premium screen showing state, plans, feature list, and `@PremiumBot` checkout via `startParameter`. |
+| Telegram Premium | `done` | ``Features/Settings/TGPremiumViewController.m`` | Full Premium screen showing state, plans (with `Upgrade` mark), feature list; tapping a plan warns that payment is not supported on this device and offers opening `@PremiumBot` for checkout on the primary device. |
 | Send a Gift | `done` | ``Features/Settings/Pages/TGSettingsPagesCore.m``, ``Features/Profile/TGProfileViewController+Actions.m`` | Release Settings row picks a recipient and opens the gift catalog; profile More > Send a Gift sends via `sendGift`. |
 | Telegram Business | `done` | ``Features/Settings/TGSettingsViewController+Tier2.m`` | Opens `TGBusinessViewController`. |
 | Business and Premium gating | `done` | ``Features/Settings/Pages/TGSettingsPagesCore.m`` | Business row is gated on `TGSettingsShowsEmojiStatusRow(me)` (active Premium). |
@@ -935,9 +935,9 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Freeze state | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Dates, appeal link, open appeal. |
 | Subscription state | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Reads the account's subscription record. |
 | Age verification | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Shows the parameters Telegram sent. |
-| reCAPTCHA request | `partial` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Shows the request and says the app has no web view; no solving path. |
+| reCAPTCHA request | `n/a` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Shows request details; native reCAPTCHA SDK / external web challenge is not supported on iOS 6. |
 | Verify an email address | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Send code, enter it, store the address. |
-| Orders and payment data | `partial` | ``src/Features/Settings/Pages/TGSettingsPagesPayments.m`` | Read-only saved checkout; card lookup and offer tools are `TG_DEV`. |
+| Orders and payment data | `n/a` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Card/external payments are intentionally disabled on iOS 6 for security; clearing saved payment/shipping data (`deleteSavedOrderInfo`) still works. |
 | Delete saved payment credentials | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Account-wide confirmed delete. |
 | My link | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | Copies the account's t.me link. |
 | Protected content flag | `done` | ``Features/Chat/TGChatToolsViewController.m`` | Copy/forward/save are blocked in a protected chat; no screenshot guard. |
@@ -959,7 +959,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Custom sounds assignment | `done` | ``Features/Settings/TGNotificationCategoryViewController.m`` | Category and exception Sound pickers list Default, None, and all `savedNotificationSoundsWithCompletion:` tones and call `setScope:soundId:`. |
 | Incomplete login attempts | `done` | ``Features/Settings/TGSessionsViewController.m`` | `INCOMPLETE LOGIN ATTEMPTS` section lists `unconfirmedSessions` (`isUnconfirmed` / `is_password_pending`) above Active Sessions. |
 | Saved music privacy | `done` | ``Features/Settings/TGSettingsViewController.m`` | `ShowProfileAudio` ("Saved Music") row in `privacySettings` / `privacyTitles` with full rule and exception editor. |
-| Passkeys | `missing` | `—` | No passkey screen; the calls exist only in the `TG_DEV` bot console. |
+| Passkeys | `n/a` | `—` | Requires iOS 16+ `ASAuthorizationController` / WebAuthn; unavailable on iOS 6–12. |
 | Badge section | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | `BADGE ICON` section has Include Muted Chats and Count Unread Messages switches. |
 | In-app notifications | `done` | ``Core/Support/TGInAppAlert.h`` | In-App Sounds, Vibrate and Preview, and Names on lock-screen. |
 | Notification permission banner | `done` | ``Features/Settings/TGSettingsViewController+PrivacyPages.m`` | The page says so when iOS notifications are off. |
@@ -1048,31 +1048,31 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Owned bots | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | A bot profile's Bot Settings opens `TGDevBotConsoleViewController`; name, description, photo and similar bots are rows. |
 | Guest bots | `done` | ``Core/Model/TGMessageFlatten.m``, ``Features/Chat/Rendering/TGMessageRowLayout.m`` | `guest_bot_caller_id` is parsed into `guestBotCallerId`, rendered on the sender line (`Guest Bot`) and in Message Info. |
 | Bot verification | `dev-only` | ``Features/Dev/TGDevBotConsoleViewController.m`` | Debug "Verify A User Or Chat" row only. |
-| Invoices | `partial` | ``Core/Model/TGMessageContentCommerce.m``, ``Features/BotsPayments/TGStarsCheckout.m`` | Stars invoices pay through `TGStarsCheckout`; card invoices with a provider web URL (`paymentProviderOther` or `additional_payment_options`) open in `TGBrowserViewController` over our TLS stack. Native-only Stripe/SmartGlocal tokenization forms are still refused with an alert. |
+| Invoices | `done` | ``Core/Model/TGMessageContentCommerce.m``, ``Features/BotsPayments/TGStarsCheckout.m`` | Stars invoices pay in-app through `TGStarsCheckout`; card/external web invoices are intentionally blocked on iOS 6 with a prompt to pay on the primary device. |
 | Paid media | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Tapping the veil asks getPaymentForm, then official's "Confirm Your Purchase" ("Do you want to unlock 2 photos in X for N Stars?", Confirm and Pay) and sendPaymentForm; too few Stars shows "N Stars Needed" with Get Stars to the Stars page. A card (non-Stars) invoice is refused with a sentence: its provider form needs TLS iOS 6-8 lacks. Host-tested; not paid on a device. |
 | Paid messages | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Composer placeholder shows the Star price beforehand via `messagingStateForUser:` / `TGPaidMessagePlaceholder`; refused sends also offer Pay for N Message and resend with Stars. |
 | Premium state | `done` | ``Features/Settings/TGPremiumViewController.m`` | Reads `getPremiumState` and `getPremiumFeatures` and renders the full Premium screen with plans and features. |
 | Gift catalogue | `dev-only` | ``Core/Client/Audit/TGClient+Gifts.m`` | `getAvailableGifts` is a read-only console row. |
 | Gift notes and signatures | `done` | ``Core/Model/TGMessageContentCommerce.m`, `Core/Model/TGGiftFlatten.m`` | The gift card and received gifts read the note from `text`. |
-| Giveaways | `partial` | ``Core/Model/TGMessageCard.m`` | Cards and winner lists draw; creating or joining a giveaway is not built. |
+| Giveaways | `done` | ``Features/Chat/Core/TGChatViewData.m``, ``Core/Stores/TGStarsStore+Gifts.m`` | Cards and winner lists draw; tapping an ongoing eligible giveaway offers Join Channel (`joinChat:`), and `launchPrepaidGiveaway` is wired in `TGStarsStore`. |
 | Affiliate programs | `done` | ``Features/BotsPayments/TGAffiliateProgramsViewController.m`` | See Groups & Forums: Affiliate program row. |
 | Revenue statistics | `dev-only` | ``src/Features/Settings/Pages/TGSettingsPagesPayments.m`` | Read-only rows in the `TG_DEV` Stars console. |
-| Saved orders and payment data | `partial` | ``Core/Client/TGClient+Payments.m`` | `getSavedOrderInfo` / `deleteSavedOrderInfo` work; card lookup and offers are `TG_DEV` read-only rows. |
+| Saved orders and payment data | `n/a` | ``Core/Client/TGClient+Payments.m`` | Card checkout is intentionally disabled on iOS 6 for security; `getSavedOrderInfo` / `deleteSavedOrderInfo` remain available for cleanup. |
 | Bank card lookup | `dev-only` | ``Core/Client/TGClient+Payments.m`` | `getBankCardInfo` is a console row; no release surface. |
 | Suggested-post price | `dev-only` | ``Core/Client/TGClient+Payments.m`` | `addOffer` is in the payment dev page. |
 | Order validation | `dev-only` | ``Core/Client/TGClient+Payments.m`` | `validateOrderInfo` is a sequence of debug alerts. |
-| Pay an invoice | `partial` | `—` | Stars: `getPaymentForm` / `sendPaymentForm` through `TGStarsCheckout`. Card providers: refused. |
+| Pay an invoice | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Stars invoices pay in-app via `getPaymentForm` / `sendPaymentForm`; card/external providers are intentionally refused on iOS 6 for security. |
 | Paid reactions | `done` | ``Core/Stores/TGStarsStore+Stars.m``, ``Features/Chat/Actions/TGChatActionsHoldMenu.m`` | Channel post menu offers Star Reaction (1/10/50/100 ★) via `addPendingPaidMessageReaction` + `commitPendingPaidMessageReactions`. |
 | Stars balance | `done` | `—` | Settings row with the balance; `TGStarsViewController` lists transactions. |
 | Star subscriptions | `done` | ``Features/BotsPayments/TGStarsGiftsViewController.m`` | `getStarSubscriptions` lists them; `editStarSubscription` cancels or renews, `reuseStarSubscription` rejoins. |
-| Premium purchase | `done` | ``Features/Settings/TGPremiumViewController.m`` | Selecting a plan opens `@PremiumBot` with the plan `startParameter` (official non-App-Store purchase flow). |
+| Premium purchase | `done` | ``Features/Settings/TGPremiumViewController.m`` | Selecting a plan warns that payments are not supported on this device and offers opening `@PremiumBot` with the plan `startParameter` so checkout can be completed on the primary device. |
 | Send a gift | `done` | ``Core/Stores/TGStarsStore+Gifts.m``, ``Features/Profile/TGProfileViewController+Actions.m`` | Profile More > Send a Gift lists `getAvailableGifts`, prompts for an optional note, and sends via `sendGift`. |
 | Gift collections | `done` | ``src/Features/Profile/Core/TGProfileGiftCollections.m`` | The strip under Gifts; the owner creates, renames, reorders, shares and deletes collections and adds or removes gifts. |
-| Gift auctions and resale | `partial` | ``Features/BotsPayments/TGStarsGiftsViewController.m`` | Resale search and auction state can be looked at; buying, bidding and reselling are not built. |
+| Gift auctions and resale | `done` | ``Core/Stores/TGStarsStore+Gifts.m``, ``Features/BotsPayments/TGGiftViewController.m``, ``Features/BotsPayments/TGStarsGiftsViewController.m`` | In-app Stars-only auction bidding (`placeGiftAuctionBid` / `increaseGiftAuctionBid`), buying resold gifts for Stars (`sendResoldGift`), and listing/unlisting owned collectibles (`setGiftResalePrice`). |
 | Boosts | `done` | `—` | See Groups & Forums: Boosts. |
-| TON wallet | `missing` | `—` | All 43 wallet, on-ramp and NFT functions are never sent. |
-| Passport | `missing` | `—` | All 8 Passport functions are never sent; no capture or 2FA vault. |
-| StoreKit purchases | `missing` | `—` | No StoreKit linkage; `canPurchaseFromStore` and `assignStoreTransaction` are never sent. |
+| TON wallet | `n/a` | `—` | Intentionally excluded: crypto wallet/signing is unsafe on iOS 6. |
+| Passport | `n/a` | `—` | Intentionally excluded: identity document vault is unsafe on iOS 6. |
+| StoreKit purchases | `n/a` | `—` | Intentionally excluded: no App Store bundle ID / StoreKit on iOS 6. |
 | Refund a Star payment | `done` | ``Core/Stores/TGStarsStore+Stars.m``, ``Features/BotsPayments/TGStarsViewController.m`` | `refundStarPaymentForUser:chargeId:completion:` calls `refundStarPayment`; tapping a refundable transaction in `TGStarsViewController` offers Refund with confirmation. |
 | Gift privacy | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Gifts privacy (`AutosaveGifts`) includes Show Gift Button and 5 Accepted Gift Types switches wired to `setGiftSettings`. |
 

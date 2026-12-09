@@ -61,7 +61,8 @@
 /// The title-view padlock used when a passcode is set.
 UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour);
 @property (nonatomic, strong) NSArray *searchResults;   // nil = not searching
-@property (nonatomic, strong) NSDictionary *actionChat; // long-pressed row
+@property (nonatomic, strong) NSDictionary *actionChat;
+@property (nonatomic, strong) NSMutableDictionary *forumTopicSummaries; // long-pressed row
 /// On iOS below 8 the table cannot draw row actions, so this screen swipes
 /// one row itself. The cell is weak: the reuse pool may outlive a reload.
 @property (nonatomic, weak) TGChatRowCell *swipeActionsCell;

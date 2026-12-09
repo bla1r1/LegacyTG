@@ -73,7 +73,9 @@
 		NSString *title = discount > 0
 				? [NSString stringWithFormat:@"%@ -%ld%%", plan[@"title"], (long)discount] : plan[@"title"];
 		NSString *detail = [plan[@"current"] boolValue] ? TGLocalized(@"your current plan")
-				: plan[@"price"];
+				: ([plan[@"isUpgrade"] boolValue]
+					? [NSString stringWithFormat:@"%@ · %@", TGLocalized(@"Upgrade"), plan[@"price"]]
+					: plan[@"price"]);
 		NSMutableDictionary *row = [TGTapRow(title, detail, ^{ [weakSelf buyPlan:plan]; }) mutableCopy];
 		row[TGRowRawTitle] = @YES;
 		row[TGRowRawDetail] = @YES;
@@ -93,27 +95,35 @@
 
 - (void)buyPlan:(NSDictionary *)plan {
 	NSString *bot = plan[@"botUsername"];
+	NSString *notice = TGLocalized(@"Telegram Premium cannot be paid for in this client. Please complete the purchase on your primary device.");
 	if (!bot.length){
-		[TGAlertSheet showMessage:TGLocalized(@"An error occurred.")
+		[TGAlertSheet showMessage:notice
 							title:TGLocalized(@"Telegram Premium") inView:self.view];
 		return;
 	}
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] chatWithUsername:bot completion:^(int64_t chatId, NSString *title){
-		if (!chatId)
-			return;
-		// A bot's private chat has the bot's user id.
-		[[TGMessageStore shared] openBot:chatId startParameter:plan[@"startParameter"]
-				completion:^(int64_t openedChatId){ dispatch_async(dispatch_get_main_queue(), ^{
-			TGPremiumViewController *me = weakSelf;
-			if (!me || !openedChatId)
+	[TGAlertSheet showConfirm:notice
+						title:TGLocalized(@"Telegram Premium")
+					   action:[NSString stringWithFormat:@"@%@", bot]
+				  destructive:NO
+					   inView:self.view
+					onConfirm:^{
+		[[TGMessageStore shared] chatWithUsername:bot completion:^(int64_t chatId, NSString *title){
+			if (!chatId)
 				return;
-			TGChatViewController *chat = [[TGChatViewController alloc] init];
-			chat.chatId = openedChatId;
-			chat.chatTitle = title ?: bot;
-			chat.hidesBottomBarWhenPushed = YES;
-			[me.navigationController pushViewController:chat animated:YES];
-		}); }];
+			// A bot's private chat has the bot's user id.
+			[[TGMessageStore shared] openBot:chatId startParameter:plan[@"startParameter"]
+					completion:^(int64_t openedChatId){ dispatch_async(dispatch_get_main_queue(), ^{
+				TGPremiumViewController *me = weakSelf;
+				if (!me || !openedChatId)
+					return;
+				TGChatViewController *chat = [[TGChatViewController alloc] init];
+				chat.chatId = openedChatId;
+				chat.chatTitle = title ?: bot;
+				chat.hidesBottomBarWhenPushed = YES;
+				[me.navigationController pushViewController:chat animated:YES];
+			}); }];
+		}];
 	}];
 }
 

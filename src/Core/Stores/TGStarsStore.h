@@ -287,6 +287,43 @@
    payForUpgrade:(BOOL)payForUpgrade
 	  completion:(void (^)(BOOL ok, NSString *error))completion;
 
+- (void)placeGiftAuctionBidForGift:(int64_t)giftId
+						 starCount:(int64_t)starCount
+							userId:(int64_t)userId
+							  text:(NSString *)text
+						 isPrivate:(BOOL)isPrivate
+						completion:(void (^)(BOOL ok, NSString *error))completion;
+
+- (void)increaseGiftAuctionBidForGift:(int64_t)giftId
+							starCount:(int64_t)starCount
+						   completion:(void (^)(BOOL ok, NSString *error))completion;
+
+- (void)sendResoldGiftNamed:(NSString *)giftName
+					toOwner:(NSString *)ownerKind
+					ownerId:(int64_t)ownerId
+				  starCount:(int64_t)starCount
+					   text:(NSString *)text
+				  isPrivate:(BOOL)isPrivate
+				 completion:(void (^)(NSString *receivedGiftId, NSString *error))completion;
+
+- (void)setGiftResaleStarPrice:(int64_t)starCount
+			   forReceivedGift:(NSString *)receivedGiftId
+					completion:(void (^)(BOOL ok, NSString *error))completion;
+
+- (void)launchPrepaidGiveaway:(int64_t)giveawayId
+				boostedChatId:(int64_t)chatId
+				  winnerCount:(int32_t)winnerCount
+					starCount:(int64_t)starCount
+		 winnersSelectionDate:(int32_t)selectionDate
+			   onlyNewMembers:(BOOL)onlyNew
+			 hasPublicWinners:(BOOL)publicWinners
+			 prizeDescription:(NSString *)prizeDescription
+				   completion:(void (^)(BOOL ok, NSString *error))completion;
+
+- (void)widgetPublicDataForChat:(int64_t)chatId
+					  messageId:(int64_t)messageId
+					 completion:(void (^)(NSString *publicData, NSString *error))completion;
+
 - (void)receivedGift:(NSString *)receivedGiftId
 		  completion:(void (^)(NSDictionary *gift,
 							   NSString *error))completion;

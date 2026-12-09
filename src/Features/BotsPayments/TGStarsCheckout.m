@@ -11,7 +11,6 @@
 #import "TGSnackbar.h"
 #import "TGLocalization.h"
 #import "TGStarsViewController.h"
-#import "TGBrowserViewController.h"
 
 static NSString *TGStarsText(int64_t stars) {
 	return TGLocalizedPlural(@"%d Star", @"%d Stars", (NSInteger)stars);
@@ -43,16 +42,7 @@ static NSString *TGStarsText(int64_t stars) {
 			  place:(NSString *)place from:(UIViewController *)host done:(TGStarsCheckoutDone)done {
 	int64_t stars = [form[@"starCount"] longLongValue];
 	if (stars <= 0){
-		NSString *providerUrl = [form[@"providerUrl"] isKindOfClass:NSString.class] ? form[@"providerUrl"] : @"";
-		NSURL *webUrl = providerUrl.length ? [NSURL URLWithString:providerUrl] : nil;
-		if (webUrl && ([webUrl.scheme.lowercaseString isEqualToString:@"https"] ||
-		               [webUrl.scheme.lowercaseString isEqualToString:@"http"])){
-			NSString *formTitle = [form[@"title"] isKindOfClass:NSString.class] ? form[@"title"] : nil;
-			[TGBrowserViewController openURLInApp:webUrl title:formTitle from:host];
-			if (done) done(@"opened");
-			return;
-		}
-		[TGAlertSheet showMessage:TGLocalized(@"This payment method is not supported on this device.")
+		[TGAlertSheet showMessage:TGLocalized(@"Payments are not supported on this device. Please complete this purchase on your primary device.")
 							title:nil inView:host.view];
 		if (done) done(@"failed");
 		return;

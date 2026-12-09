@@ -40,6 +40,7 @@ NSArray *TGPremiumPlans(NSDictionary *premiumState) {
 			@"perMonth" : TGLocalizedFormat(@"%@/month", TGPremiumPrice(currency, amount / months)),
 			@"discount" : @([option[@"discount_percentage"] integerValue]),
 			@"current" : @([entry[@"is_current"] boolValue]),
+			@"isUpgrade" : @([entry[@"is_upgrade"] boolValue]),
 		} mutableCopy];
 		NSDictionary *link = [option[@"payment_link"] isKindOfClass:NSDictionary.class]
 				? option[@"payment_link"] : nil;

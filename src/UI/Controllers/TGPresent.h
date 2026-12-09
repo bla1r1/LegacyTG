@@ -70,6 +70,14 @@ typedef NS_ENUM(NSInteger, TGMediaSource) {
 	onController:(UIViewController *)controller
 		onChoice:(void (^)(NSInteger index, NSString *title))choice;
 
+/// The same menu with a compact peek preview card above the actions.
++ (void)showMenu:(NSArray *)items
+	previewTitle:(NSString *)previewTitle
+	 previewBody:(NSString *)previewBody
+		fromView:(UIView *)source
+	onController:(UIViewController *)controller
+		onChoice:(void (^)(NSInteger index, NSString *title))choice;
+
 /// The same from plain titles (TGMenuItems: glyph by word, one red). A nil
 /// `source` hangs the card in the middle of the screen.
 + (void)showMenuTitles:(NSArray *)titles

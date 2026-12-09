@@ -8,6 +8,7 @@
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGPeerStore.h"
+#import "TGGroupStore.h"
 #import "TGDateFormat.h"
 #import "TGOptions.h"
 #import "TGStoryViewerViewController.h"
@@ -208,6 +209,35 @@ static NSString *TGChatDate(NSTimeInterval unix) {
 	// TDLib names the chat "Saved Messages" in English; the pack has it.
 	if (saved)
 		row[TGRowTitle] = TGLocalized(@"Saved Messages");
+	if ([c[@"isForum"] boolValue] && cid){
+		NSNumber *fkey = @(cid);
+		NSString *topicsLine = self.forumTopicSummaries[fkey];
+		if ([topicsLine isKindOfClass:NSString.class] && topicsLine.length){
+			row[TGRowChatPreview] = topicsLine;
+		} else if (!self.forumTopicSummaries[fkey]){
+			if (!self.forumTopicSummaries)
+				self.forumTopicSummaries = [NSMutableDictionary dictionary];
+			self.forumTopicSummaries[fkey] = @"";
+			__weak typeof(self) weakSelf = self;
+			[[TGGroupStore shared] forumTopicsForChat:cid completion:^(NSArray *topics){
+				dispatch_async(dispatch_get_main_queue(), ^{
+					TGChatListViewController *me = weakSelf;
+					if (!me || !topics.count)
+						return;
+					NSMutableArray *names = [NSMutableArray array];
+					for (NSUInteger i = 0; i < MIN(topics.count, (NSUInteger)3); i++){
+						NSString *name = topics[i][@"name"];
+						if ([name isKindOfClass:NSString.class] && name.length)
+							[names addObject:name];
+					}
+					if (names.count){
+						me.forumTopicSummaries[fkey] = [names componentsJoinedByString:@" · "];
+						[me reloadTableDebounced];
+					}
+				});
+			}];
+		}
+	}
 	UIImage *cached = saved ? nil : [[TGPeerStore shared] cachedAvatarForPeer:cid side:kAvatar];
 	UIImage *photo = saved ? [TGIcons savedMessagesAvatarOfSide:kAvatar] : cached;
 	if (!photo){

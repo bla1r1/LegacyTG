@@ -1600,6 +1600,8 @@ NSDictionary *TGActionBarFields(NSDictionary *bar) {
 		out[@"actionBarText"] = bar[@"title"] ?: @"";
 		out[@"actionBarRequestDate"] = bar[@"request_date"] ?: @0;
 		out[@"actionBarIsChannel"] = bar[@"is_channel"] ?: @NO;
+	} else if ([kind isEqualToString:@"chatActionBarBotInvite"]){
+		out[@"actionBarOwnerId"] = bar[@"owner_user_id"] ?: @0;
 	}
 	NSDictionary *info = [bar[@"account_info"] isKindOfClass:NSDictionary.class] ? bar[@"account_info"] : nil;
 	if (info)

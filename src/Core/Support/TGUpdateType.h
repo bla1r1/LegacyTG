@@ -153,6 +153,8 @@
 	X(TGUpdateQuickReplyShortcuts,        "updateQuickReplyShortcuts") \
 	X(TGUpdateQuickReplyShortcutMessages, "updateQuickReplyShortcutMessages") \
 	X(TGUpdateSuggestedActions,           "updateSuggestedActions") \
+	X(TGUpdateWebBrowserSettings,         "updateWebBrowserSettings") \
+	X(TGUpdateTrustedMiniAppBots,         "updateTrustedMiniAppBots") \
 	X(TGUpdateDirectMessagesChatTopic,    "updateDirectMessagesChatTopic") \
 	X(TGUpdateTextCompositionStyles,      "updateTextCompositionStyles") \
 	X(TGUpdateStakeDiceState,             "updateStakeDiceState") \

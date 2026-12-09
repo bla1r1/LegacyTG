@@ -287,6 +287,45 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 				postNotificationName:TGAppearanceDefaultsChangedNotification object:self];
 		return YES;
 	}
+	case TGUpdateWebBrowserSettings: {
+		NSDictionary *settings = [obj[@"settings"] isKindOfClass:NSDictionary.class] ? obj[@"settings"] : nil;
+		if (settings){
+			NSArray *(^extractDomains)(id) = ^NSArray *(id raw) {
+				NSMutableArray *domains = [NSMutableArray array];
+				if ([raw isKindOfClass:NSArray.class]){
+					for (NSDictionary *ex in raw){
+						if (![ex isKindOfClass:NSDictionary.class])
+							continue;
+						NSString *domain = [ex[@"domain"] isKindOfClass:NSString.class] ? ex[@"domain"] : @"";
+						(void)[ex[@"favicon_custom_emoji_id"] longLongValue];
+						if (domain.length)
+							[domains addObject:domain.lowercaseString];
+					}
+				}
+				return domains;
+			};
+			NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+			[ud setObject:extractDomains(settings[@"external_exceptions"])
+				   forKey:@"TGWebBrowserExternalExceptions"];
+			[ud setObject:extractDomains(settings[@"in_app_exceptions"])
+				   forKey:@"TGWebBrowserInAppExceptions"];
+			[ud synchronize];
+		}
+		return YES;
+	}
+	case TGUpdateTrustedMiniAppBots: {
+		NSArray *rawIds = [obj[@"bot_user_ids"] isKindOfClass:NSArray.class] ? obj[@"bot_user_ids"] : @[];
+		NSMutableArray *ids = [NSMutableArray arrayWithCapacity:rawIds.count];
+		for (id entry in rawIds){
+			int64_t bid = [entry longLongValue];
+			if (bid > 0)
+				[ids addObject:@(bid)];
+		}
+		NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+		[ud setObject:ids forKey:@"TGTrustedMiniAppBotIds"];
+		[ud synchronize];
+		return YES;
+	}
 	case TGUpdateStopMessageDraft: {
 		// A streaming draft was stopped. The cached text in the chat row is
 		// what the composer would put back, so it is cleared here; the open
