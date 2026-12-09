@@ -39,6 +39,7 @@
 #import "TGChatViewControllerInternal.h"
 #import "TGMessageStreamStore.h"
 #import "TGStyle.h"
+#import "TGLocalization.h"
 #import "TGAlertSheet.h"
 #import "TGDMTopicsViewController.h"
 
@@ -54,6 +55,8 @@ static const CGFloat kPinnedTextX = TGMetricPadLarge + kPinnedGlyph + TGMetricPa
 /// The message line when the strip already exists and only its text changes.
 static const NSInteger kPinnedBodyTag = 0x9010;
 static const NSInteger kPinnedThumbTag = 0x9011;
+static const NSInteger kPinnedTitleTag = 0x9012;
+static const NSInteger kPinnedStripeTag = 0x9013;
 
 #pragma mark - controller
 
@@ -65,22 +68,83 @@ static const NSInteger kPinnedThumbTag = 0x9011;
 /// A strip under the navigation bar, the way clients surface what is pinned.
 - (void)loadPinnedMessage {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] pinnedMessageForChat:self.chatId completion:^(NSDictionary *m){
+	[[TGMessageStore shared] pinnedMessagesForChat:self.chatId completion:^(NSArray *messages){
 		TGChatViewController *me = weakSelf;
-		me.pinnedMessageId = [m[@"id"] longLongValue];
-		NSString *text = [m[@"text"] isKindOfClass:NSString.class] ? m[@"text"] : nil;
-		if (!text.length && me.pinnedMessageId)
-			text = TGDescribeMessageContent(m);
-		if (!text.length){
-			[me hidePinnedBanner];
+		if (!me) return;
+		if (messages.count > 0) {
+			me.pinnedMessages = messages;
+			if (me.pinnedIndex < 0 || me.pinnedIndex >= (NSInteger)messages.count)
+				me.pinnedIndex = 0;
+			[me updatePinnedBannerToCurrentIndex];
 			return;
 		}
-		NSArray *entities = [m[@"entities"] isKindOfClass:NSArray.class] ? m[@"entities"] : nil;
-		NSNumber *thumb = [m[@"photoId"] isKindOfClass:NSNumber.class] ? m[@"photoId"]
-				: ([m[@"thumbFileId"] isKindOfClass:NSNumber.class] ? m[@"thumbFileId"] : nil);
-		me.pinnedThumbnailFileId = thumb.longLongValue;
-		[me showPinnedBanner:text entities:entities];
+		[[TGMessageStore shared] pinnedMessageForChat:me.chatId completion:^(NSDictionary *m){
+			TGChatViewController *me2 = weakSelf;
+			if (!me2) return;
+			if (![m isKindOfClass:NSDictionary.class] || ![m[@"id"] longLongValue]) {
+				me2.pinnedMessages = nil;
+				me2.pinnedMessageId = 0;
+				[me2 hidePinnedBanner];
+				return;
+			}
+			me2.pinnedMessages = @[m];
+			me2.pinnedIndex = 0;
+			[me2 updatePinnedBannerToCurrentIndex];
+		}];
 	}];
+}
+
+- (void)updatePinnedBannerToCurrentIndex {
+	if (!self.pinnedMessages.count) {
+		self.pinnedMessageId = 0;
+		[self hidePinnedBanner];
+		return;
+	}
+	if (self.pinnedIndex < 0 || self.pinnedIndex >= (NSInteger)self.pinnedMessages.count)
+		self.pinnedIndex = 0;
+	NSDictionary *m = self.pinnedMessages[(NSUInteger)self.pinnedIndex];
+	self.pinnedMessageId = [m[@"id"] longLongValue];
+	NSString *text = [m[@"text"] isKindOfClass:NSString.class] ? m[@"text"] : nil;
+	if (!text.length && self.pinnedMessageId)
+		text = TGDescribeMessageContent(m);
+	if (!text.length) {
+		[self hidePinnedBanner];
+		return;
+	}
+	NSArray *entities = [m[@"entities"] isKindOfClass:NSArray.class] ? m[@"entities"] : nil;
+	NSNumber *thumb = [m[@"photoId"] isKindOfClass:NSNumber.class] ? m[@"photoId"]
+			: ([m[@"thumbFileId"] isKindOfClass:NSNumber.class] ? m[@"thumbFileId"] : nil);
+	self.pinnedThumbnailFileId = thumb.longLongValue;
+	[self showPinnedBanner:text entities:entities];
+}
+
+- (NSString *)pinnedBannerTitleText {
+	NSUInteger total = self.pinnedMessages.count;
+	if (total > 1) {
+		NSInteger displayNum = (NSInteger)total - self.pinnedIndex;
+		return [NSString stringWithFormat:@"%@ #%ld", TGLocalized(@"Pinned Message"), (long)displayNum];
+	}
+	return TGLocalized(@"Pinned Message");
+}
+
+- (void)rebuildPinnedStripeInView:(UIView *)container {
+	for (UIView *sub in [container.subviews copy])
+		[sub removeFromSuperview];
+	TGTheme *theme = [TGTheme shared];
+	CGFloat totalH = container.bounds.size.height;
+	NSUInteger total = MAX((NSUInteger)1, self.pinnedMessages.count);
+	NSUInteger segments = MIN(total, (NSUInteger)5);
+	NSUInteger active = (total <= 5) ? (NSUInteger)self.pinnedIndex
+			: (NSUInteger)floorf((CGFloat)self.pinnedIndex * (CGFloat)segments / (CGFloat)total);
+	if (active >= segments) active = segments - 1;
+	CGFloat gap = segments > 1 ? TGMetricPadTiny : 0.0f;
+	CGFloat segH = MAX(TGMetricPadTiny, floorf((totalH - gap * (CGFloat)(segments - 1)) / (CGFloat)segments));
+	for (NSUInteger i = 0; i < segments; i++) {
+		UIView *seg = [[UIView alloc] initWithFrame:CGRectMake(0, (CGFloat)i * (segH + gap),
+				container.bounds.size.width, segH)];
+		seg.backgroundColor = (i == active) ? [theme accentColour] : [theme separatorColour];
+		[container addSubview:seg];
+	}
 }
 
 /// Takes the strip away and gives the list back the room it had. Reached
@@ -129,6 +193,12 @@ static const NSInteger kPinnedThumbTag = 0x9011;
 	// whole banner and churn the table inset.
 	if (self.pinnedBannerView) {
 		self.pinnedBannerView.tag++;
+		UILabel *titleLabel = (UILabel *)[self.pinnedBannerView viewWithTag:kPinnedTitleTag];
+		if ([titleLabel isKindOfClass:UILabel.class])
+			titleLabel.text = [self pinnedBannerTitleText];
+		UIView *stripeBox = [self.pinnedBannerView viewWithTag:kPinnedStripeTag];
+		if (stripeBox)
+			[self rebuildPinnedStripeInView:stripeBox];
 		UILabel *body = (UILabel *)[self.pinnedBannerView viewWithTag:kPinnedBodyTag];
 		if ([body isKindOfClass:UILabel.class]) {
 			BOOL textChanged = ![body.text isEqualToString:text];
@@ -180,7 +250,9 @@ static const NSInteger kPinnedThumbTag = 0x9011;
 
 	UIView *stripe = [[UIView alloc] initWithFrame:CGRectMake(TGMetricPad,
 			TGMetricPadSmall, kQuoteBarWidth, kPinnedBanner - TGMetricPadMedium)];
-	stripe.backgroundColor = [theme accentColour];
+	stripe.tag = kPinnedStripeTag;
+	stripe.backgroundColor = [UIColor clearColor];
+	[self rebuildPinnedStripeInView:stripe];
 	[banner addSubview:stripe];
 
 	// The pin says what the strip is before the words are read. When the
@@ -224,7 +296,8 @@ static const NSInteger kPinnedThumbTag = 0x9011;
 
 	UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(textX, TGMetricPadSmall,
 			b.size.width - textX - TGMetricPad, TGMetricLineBody)];
-	label.text = @"Pinned Message";
+	label.tag = kPinnedTitleTag;
+	label.text = [self pinnedBannerTitleText];
 	label.font = TGFontBodyStrong();
 	label.textColor = [theme accentColour];
 	label.backgroundColor = [UIColor clearColor];

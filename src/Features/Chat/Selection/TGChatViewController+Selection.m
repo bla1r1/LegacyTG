@@ -81,12 +81,22 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 		self.editDeleteButton.autoresizingMask = UIViewAutoresizingFlexibleRightMargin;
 		[self.editToolbar addSubview:self.editDeleteButton];
 
+		CGFloat usableW = b.size.width - TGDoubled(TGMetricPadLarge) - side;
+		CGFloat stepX = floorf(usableW / 3.0f);
+
 		self.editCopyButton = TGRoundGlyphButton(@"copy", [theme accentColour],
 				side, glyph, @"Copy", self, @selector(copySelectedMessages));
-		self.editCopyButton.frame = CGRectMake(TGCenteredOrigin(b.size.width, side),
+		self.editCopyButton.frame = CGRectMake(TGMetricPadLarge + stepX,
 				TGCenteredOrigin(kInputHeight, side), side, side);
 		self.editCopyButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
 		[self.editToolbar addSubview:self.editCopyButton];
+
+		self.editShareButton = TGRoundGlyphButton(@"share", [theme accentColour],
+				side, glyph, @"Share", self, @selector(shareSelectedMessages));
+		self.editShareButton.frame = CGRectMake(TGMetricPadLarge + TGDoubled(stepX),
+				TGCenteredOrigin(kInputHeight, side), side, side);
+		self.editShareButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+		[self.editToolbar addSubview:self.editShareButton];
 
 		self.editForwardButton = TGRoundGlyphButton(@"forward", [theme accentColour],
 				side, glyph, @"Forward", self, @selector(forwardSelectedMessages));
@@ -96,7 +106,7 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 		[self.editToolbar addSubview:self.editForwardButton];
 
 		if (self.reportReason){
-			for (UIView *button in @[self.editDeleteButton, self.editCopyButton, self.editForwardButton])
+			for (UIView *button in @[self.editDeleteButton, self.editCopyButton, self.editShareButton, self.editForwardButton])
 				button.hidden = YES;
 			self.editReportButton = TGTextButton(@"Report Messages", TGFontBodyStrong(),
 					self, @selector(reportSelectedMessages));
@@ -240,6 +250,8 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 	self.editForwardButton.alpha = forwardable ? TGAlphaOpaque : TGAlphaDisabled;
 	self.editCopyButton.enabled = forwardable;
 	self.editCopyButton.alpha = forwardable ? TGAlphaOpaque : TGAlphaDisabled;
+	self.editShareButton.enabled = forwardable;
+	self.editShareButton.alpha = forwardable ? TGAlphaOpaque : TGAlphaDisabled;
 	self.editReportButton.enabled = enabled;
 	self.editReportButton.alpha = enabled ? TGAlphaOpaque : TGAlphaDisabled;
 
@@ -417,6 +429,28 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 	NSString *notice = TGLocalizedPlural(@"Message Copied",
 			@"%d Messages Copied", (NSInteger)count);
 	[TGSnackbar showInView:self.view text:notice seconds:2 onCommit:^{}];
+}
+
+- (void)shareSelectedMessages {
+	if (!self.selectedMessageIds.count) return;
+	NSMutableArray *items = [NSMutableArray array];
+	NSMutableArray *texts = [NSMutableArray array];
+	for (NSDictionary *m in self.messages) {
+		if (![self.selectedMessageIds containsObject:m[@"id"]])
+			continue;
+		UIImage *img = [self imageFor:m];
+		if (img)
+			[items addObject:img];
+		NSString *t = [m[@"text"] isKindOfClass:NSString.class] && [m[@"text"] length]
+				? m[@"text"] : ([m[@"caption"] isKindOfClass:NSString.class] ? m[@"caption"] : nil);
+		if (t.length)
+			[texts addObject:t];
+	}
+	if (texts.count)
+		[items addObject:[texts componentsJoinedByString:@"\n\n"]];
+	if (!items.count)
+		return;
+	[TGPresent shareItems:items from:self sourceView:self.editShareButton ?: self.editToolbar];
 }
 
 - (void)reportSelectedMessages {

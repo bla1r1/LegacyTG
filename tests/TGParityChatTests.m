@@ -791,4 +791,21 @@ static NSDictionary *TGProps(NSDictionary *extra) {
 	XCTAssertTrue([actions containsObject:@"Edit Suggested Post"]);
 }
 
+- (void)testAnimatedEmojiExcludesEditAndSaveToPhotosIncluded {
+	TGChatActionMenuContext ctx = TGMenuContext(YES, NO, NO);
+	NSDictionary *anim = @{@"id" : @1, @"kind" : @"messageAnimatedEmoji", @"photoId" : @9, @"emoji" : @"⛔"};
+	NSArray *animActions = TGMenuActions(anim, ctx);
+	XCTAssertFalse([animActions containsObject:@"Edit"]);
+	XCTAssertFalse([animActions containsObject:@"Replace Photo"]);
+	XCTAssertFalse([animActions containsObject:@"Save to Photos"]);
+
+	NSDictionary *photo = @{@"id" : @2, @"kind" : @"messagePhoto", @"photoId" : @10};
+	NSArray *photoActions = TGMenuActions(photo, ctx);
+	XCTAssertTrue([photoActions containsObject:@"Save to Photos"]);
+
+	NSDictionary *doc = @{@"id" : @3, @"kind" : @"messageDocument", @"docId" : @11};
+	NSArray *docActions = TGMenuActions(doc, ctx);
+	XCTAssertTrue([docActions containsObject:@"Save"]);
+}
+
 @end

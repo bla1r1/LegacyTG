@@ -60,6 +60,16 @@ static const CGFloat kOnlineDotSide = 15.0f;
 @property (nonatomic, strong) UIColor *mentionTextColor;
 @property (nonatomic, assign) CGRect mentionRect;
 
+@property (nonatomic, assign) BOOL hasReaction;
+@property (nonatomic, strong) UIColor *reactionColor;
+@property (nonatomic, strong) UIColor *reactionGlyphColor;
+@property (nonatomic, assign) CGRect reactionRect;
+
+@property (nonatomic, assign) BOOL hasPollVote;
+@property (nonatomic, strong) UIColor *pollColor;
+@property (nonatomic, strong) UIColor *pollGlyphColor;
+@property (nonatomic, assign) CGRect pollRect;
+
 @property (nonatomic, strong) UIColor *separatorColor;
 @property (nonatomic, assign) CGRect separatorRect;
 
@@ -97,6 +107,14 @@ static const CGFloat kOnlineDotSide = 15.0f;
 	self.mentionColor = nil;
 	self.mentionTextColor = nil;
 	self.mentionRect = CGRectZero;
+	self.hasReaction = NO;
+	self.reactionColor = nil;
+	self.reactionGlyphColor = nil;
+	self.reactionRect = CGRectZero;
+	self.hasPollVote = NO;
+	self.pollColor = nil;
+	self.pollGlyphColor = nil;
+	self.pollRect = CGRectZero;
 	self.separatorColor = nil;
 	self.separatorRect = CGRectZero;
 	[self setNeedsDisplay];
@@ -147,6 +165,67 @@ static const CGFloat kOnlineDotSide = 15.0f;
 		TGDrawText(@"@", textRect, font,
 				   self.mentionTextColor ?: [UIColor whiteColor], NSTextAlignmentCenter, nil);
 	}
+	if (self.hasReaction && !CGRectIsEmpty(self.reactionRect)) {
+		UIBezierPath *circle = [UIBezierPath bezierPathWithRoundedRect:self.reactionRect
+														  cornerRadius:TGHalf(self.reactionRect.size.height)];
+		[self.reactionColor setFill];
+		[circle fill];
+		// Crisp vector heart centered inside the badge circle (no emoji font dependency on iOS 6).
+		CGFloat insetH = TGMetricPadSmall + TGMetricBorderWidth;
+		CGFloat insetV = TGMetricPadSmall + TGMetricPadTiny;
+		CGRect hr = CGRectInset(self.reactionRect, insetH, insetV);
+		CGFloat cx = CGRectGetMidX(hr);
+		CGFloat topY = CGRectGetMinY(hr);
+		CGFloat botY = CGRectGetMaxY(hr);
+		CGFloat leftX = CGRectGetMinX(hr);
+		CGFloat rightX = CGRectGetMaxX(hr);
+		CGFloat hw = hr.size.width;
+		CGFloat hh = hr.size.height;
+		CGFloat lobeY = topY + hh * 0.32f;
+		CGFloat notchY = topY + hh * 0.25f;
+		CGFloat midCtrlY = topY + hh * 0.65f;
+		CGFloat botCtrlY = botY - hh * 0.25f;
+		CGFloat topCtrlY = topY - hh * 0.05f;
+		CGFloat sideSpan = hw * 0.45f;
+		CGFloat innerSpan = hw * 0.08f;
+		UIBezierPath *heart = [UIBezierPath bezierPath];
+		[heart moveToPoint:CGPointMake(cx, botY)];
+		[heart addCurveToPoint:CGPointMake(leftX, lobeY)
+				 controlPoint1:CGPointMake(cx - sideSpan, botCtrlY)
+				 controlPoint2:CGPointMake(leftX, midCtrlY)];
+		[heart addCurveToPoint:CGPointMake(cx, notchY)
+				 controlPoint1:CGPointMake(leftX, topCtrlY)
+				 controlPoint2:CGPointMake(cx - innerSpan, topCtrlY)];
+		[heart addCurveToPoint:CGPointMake(rightX, lobeY)
+				 controlPoint1:CGPointMake(cx + innerSpan, topCtrlY)
+				 controlPoint2:CGPointMake(rightX, topCtrlY)];
+		[heart addCurveToPoint:CGPointMake(cx, botY)
+				 controlPoint1:CGPointMake(rightX, midCtrlY)
+				 controlPoint2:CGPointMake(cx + sideSpan, botCtrlY)];
+		[heart closePath];
+		[self.reactionGlyphColor ?: [UIColor whiteColor] setFill];
+		[heart fill];
+	}
+	if (self.hasPollVote && !CGRectIsEmpty(self.pollRect)) {
+		UIBezierPath *circle = [UIBezierPath bezierPathWithRoundedRect:self.pollRect
+														  cornerRadius:TGHalf(self.pollRect.size.height)];
+		[self.pollColor setFill];
+		[circle fill];
+		// Three mini horizontal bars representing poll results.
+		[self.pollGlyphColor ?: [UIColor whiteColor] setFill];
+		CGFloat padX = TGMetricPadSmall + TGMetricBorderWidth;
+		CGFloat padY = TGMetricPadSmall + TGMetricPadTiny;
+		CGFloat bx = self.pollRect.origin.x + padX;
+		CGFloat by = self.pollRect.origin.y + padY;
+		CGFloat bw = self.pollRect.size.width - TGDoubled(padX);
+		CGFloat barH = TGMetricBorderMedium;
+		CGFloat stepY = TGMetricPadSmall;
+		CGFloat w1 = bw * 0.65f;
+		CGFloat w3 = bw * 0.80f;
+		UIRectFill(CGRectMake(bx, by, w1, barH));
+		UIRectFill(CGRectMake(bx, by + stepY, bw, barH));
+		UIRectFill(CGRectMake(bx, by + TGDoubled(stepY), w3, barH));
+	}
 }
 
 @end
@@ -166,6 +245,7 @@ static const CGFloat kOnlineDotSide = 15.0f;
 @property (nonatomic, strong) UIImageView *statusIcon; // the emoji status after the title
 @property (nonatomic, strong) UIImageView *lockIcon;   // a secret chat's padlock before it
 @property (nonatomic, strong) UIImageView *muteIcon;   // beside the title of a muted chat
+@property (nonatomic, strong) UIImageView *previewThumb; // 16x16 mini media thumbnail before preview text
 
 @property (nonatomic, strong) NSMutableArray *trailingActionButtons;
 @property (nonatomic, assign) CGFloat trailingActionsWidth;
@@ -237,6 +317,20 @@ static TGChatRowAccessories TGChatRowCellAccessories(NSDictionary *row,
 		CGFloat side = TGMetricChatBadgeHeight;
 		CGFloat x = previewRight - side;
 		a.mentionFrame = CGRectMake(x, TGMetricChatBadgeTop, side, side);
+		previewRight = x - TGMetricPadSmall;
+	}
+	a.hasReactions = [row[TGRowChatReactions] integerValue] > 0;
+	if (a.hasReactions){
+		CGFloat side = TGMetricChatBadgeHeight;
+		CGFloat x = previewRight - side;
+		a.reactionFrame = CGRectMake(x, TGMetricChatBadgeTop, side, side);
+		previewRight = x - TGMetricPadSmall;
+	}
+	a.hasPollVotes = [row[TGRowChatPollVotes] integerValue] > 0;
+	if (a.hasPollVotes){
+		CGFloat side = TGMetricChatBadgeHeight;
+		CGFloat x = previewRight - side;
+		a.pollFrame = CGRectMake(x, TGMetricChatBadgeTop, side, side);
 		previewRight = x - TGMetricPadSmall;
 	}
 	a.previewRight = previewRight;
@@ -405,6 +499,17 @@ static UIImage *TGChatRowStoryRingImage(CGSize side, UIColor *colour) {
 	return _statusIcon;
 }
 
+- (UIImageView *)previewThumb {
+	if (!_previewThumb) {
+		_previewThumb = [[UIImageView alloc] init];
+		_previewThumb.contentMode = UIViewContentModeScaleAspectFill;
+		_previewThumb.clipsToBounds = YES;
+		_previewThumb.hidden = YES;
+		[self.contentView addSubview:_previewThumb];
+	}
+	return _previewThumb;
+}
+
 #pragma mark - row
 
 - (void)configureWithRow:(NSDictionary *)row {
@@ -501,15 +606,26 @@ static UIImage *TGChatRowStoryRingImage(CGSize side, UIColor *colour) {
 
 	NSString *action = row[TGRowChatAction];
 	NSString *draft = row[TGRowChatDraft];
+	UIImage *previewImg = [row[TGRowChatPreviewImage] isKindOfClass:UIImage.class]
+			? row[TGRowChatPreviewImage] : nil;
 	if ([action isKindOfClass:NSString.class] && action.length){
 		self.previewLabel.text = action;
 		self.previewLabel.textColor = [theme typingColour];
+		if (_previewThumb) { _previewThumb.hidden = YES; _previewThumb.image = nil; }
 	} else if ([draft isKindOfClass:NSString.class] && draft.length){
 		[self setDraftPreview:draft];
+		if (_previewThumb) { _previewThumb.hidden = YES; _previewThumb.image = nil; }
 	} else {
 		[self setPreview:row[TGRowChatPreview]
 				  author:row[TGRowChatAuthor]
 			 customEmoji:row[TGRowChatCustomEmoji]];
+		if (previewImg) {
+			self.previewThumb.image = previewImg;
+			self.previewThumb.hidden = NO;
+		} else if (_previewThumb) {
+			_previewThumb.hidden = YES;
+			_previewThumb.image = nil;
+		}
 	}
 
 	BOOL online = [row[TGRowChatOnline] boolValue];
@@ -899,6 +1015,27 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 		self.metaView.mentionRect = CGRectZero;
 	}
 
+	TGTheme *metaTheme = [TGTheme shared];
+	if (accessories.hasReactions) {
+		self.metaView.hasReaction = YES;
+		self.metaView.reactionColor = [metaTheme destructiveColour];
+		self.metaView.reactionGlyphColor = [metaTheme badgeTextColour];
+		self.metaView.reactionRect = CGRectOffset(accessories.reactionFrame, -metaLeft, 0);
+	} else {
+		self.metaView.hasReaction = NO;
+		self.metaView.reactionRect = CGRectZero;
+	}
+
+	if (accessories.hasPollVotes) {
+		self.metaView.hasPollVote = YES;
+		self.metaView.pollColor = [metaTheme accentColour];
+		self.metaView.pollGlyphColor = [metaTheme badgeTextColour];
+		self.metaView.pollRect = CGRectOffset(accessories.pollFrame, -metaLeft, 0);
+	} else {
+		self.metaView.hasPollVote = NO;
+		self.metaView.pollRect = CGRectZero;
+	}
+
 	[self.metaView setNeedsDisplay];
 
 	// Keep individual accessories hidden so CALayer skips compositing them
@@ -908,9 +1045,15 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 	self.mentionBadge.hidden = YES;
 	self.pin.hidden = YES;
 
-	CGFloat previewW = MAX(0, previewRight - kTextLeft);
+	CGFloat previewX = kTextLeft;
+	if (_previewThumb && !_previewThumb.hidden) {
+		_previewThumb.frame = CGRectMake(kTextLeft, kSecondLineTop + TGMetricBorderWidth,
+				kMuteGlyph, kMuteGlyph);
+		previewX = kTextLeft + kMuteGlyph + TGMetricPadSmall;
+	}
+	CGFloat previewW = MAX(0, previewRight - previewX);
 	CGSize fit = [self.previewLabel sizeThatFits:CGSizeMake(previewW, kPreviewMax)];
-	self.previewLabel.frame = CGRectMake(kTextLeft, kSecondLineTop, previewW,
+	self.previewLabel.frame = CGRectMake(previewX, kSecondLineTop, previewW,
 			MIN(ceilf(fit.height), kPreviewMax - TGMetricPadTiny));
 
 	// Layout trailing buttons along the right edge

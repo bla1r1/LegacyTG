@@ -36,6 +36,23 @@ static BOOL TGMessageIsSticker(NSDictionary *message) {
 			[message[@"photoId"] isKindOfClass:NSNumber.class];
 }
 
+static BOOL TGMessageIsAnimatedEmoji(NSDictionary *message) {
+	return [message[@"kind"] isEqualToString:@"messageAnimatedEmoji"];
+}
+
+static BOOL TGMessageCanSaveToPhotos(NSDictionary *message) {
+	NSString *kind = message[@"kind"];
+	return [kind isEqualToString:@"messagePhoto"] ||
+			[kind isEqualToString:@"messageVideo"] ||
+			[kind isEqualToString:@"messageAnimation"];
+}
+
+static BOOL TGMessageCanSaveFile(NSDictionary *message) {
+	NSString *kind = message[@"kind"];
+	return [kind isEqualToString:@"messageDocument"] ||
+			[kind isEqualToString:@"messageAudio"];
+}
+
 /// A message whose `text` came from the sender rather than from a media
 /// placeholder. Official only offers Quote, Translate and Speak on text that
 /// is actually there: a caption or a text/rich message, never a voice note
@@ -462,6 +479,7 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	BOOL saveable = TGMessageIsSaveable(message);
 	BOOL bodyText = TGMessageHasBodyText(message);
 	BOOL sticker = TGMessageIsSticker(message);
+	BOOL animatedEmoji = TGMessageIsAnimatedEmoji(message);
 	NSArray *pollOptions = message[@"pollOptions"];
 
 	void (^add)(NSString *, NSString *, NSString *, BOOL) =
@@ -517,7 +535,7 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	}
 
 	BOOL documentWithCaption = [message[@"kind"] isEqualToString:@"messageDocument"];
-	if (context.mine && context.canEdit && !failed && !sticker &&
+	if (context.mine && context.canEdit && !failed && !sticker && !animatedEmoji &&
 			(bodyText || [message[@"photoId"] isKindOfClass:NSNumber.class] ||
 			 documentWithCaption))
 		add(TGLocalized(@"Edit"), @"Edit", @"edit", NO);
@@ -530,7 +548,7 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	// Editing media belongs to the author, and only when Telegram would accept
 	// the edit; somebody else's photo never offers it.
 	if ((context.hasProperties ? context.canEditMedia : context.mine && context.canEdit) &&
-			!failed && !sticker && [message[@"photoId"] isKindOfClass:NSNumber.class])
+			!failed && !sticker && !animatedEmoji && [message[@"photoId"] isKindOfClass:NSNumber.class])
 		add(TGLocalized(@"Replace Photo"), @"Replace Photo", @"gallery", NO);
 
 	// Pin, poll and link rows follow Edit in official, before Forward.
@@ -572,6 +590,11 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 	if (context.isChannel && [message[@"channelPost"] boolValue] && !service &&
 			![message[@"kind"] isEqualToString:@"messageAction"])
 		add(TGLocalized(@"Copy Link"), @"Copy Link", @"link", NO);
+
+	if (saveable && !service && TGMessageCanSaveToPhotos(message))
+		add(TGLocalized(@"Save to Photos"), @"Save to Photos", @"download", NO);
+	else if (saveable && !service && TGMessageCanSaveFile(message))
+		add(TGLocalized(@"Save"), @"Save", @"download", NO);
 
 	if (saveable && !service)
 		add(TGLocalized(@"Forward"), @"Forward", @"forward", NO);
@@ -638,25 +661,6 @@ NSArray<NSDictionary *> *TGChatActionMenuRows(NSDictionary *message,
 
 	if (context.canSelect)
 		add(TGLocalized(@"Select"), @"Select", @"select", NO);
-
-#if TG_DEV
-	// Developer rows stay together at the end. Message Tools is not one of
-	// them: it is reached from the dev hub, never from a held message.
-	if (context.hasMessageEffects)
-		add(TGLocalized(@"Message Effects"), @"Message Effects", @"react", NO);
-	if ([message[@"kind"] isEqualToString:@"messageAnimatedEmoji"])
-		add(TGLocalized(@"Click Emoji"), @"Click Emoji", @"react", NO);
-	if ([message[@"kind"] isEqualToString:@"messageLocation"] ||
-			[message[@"kind"] isEqualToString:@"messageLiveLocation"])
-		add(TGLocalized(@"Location"), @"Location", @"location", NO);
-	if ([message[@"kind"] isEqualToString:@"messageVoiceNote"] ||
-			[message[@"kind"] isEqualToString:@"messageVideoNote"])
-		add(TGLocalized(@"Rate Transcription"), @"Rate Transcription",
-				@"react", NO);
-	if ([message[@"kind"] isEqualToString:@"messageVideo"])
-		add(TGLocalized(@"Video Advertisements"), @"Video Advertisements",
-				@"megaphone", NO);
-#endif
 
 	return rows;
 }

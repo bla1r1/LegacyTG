@@ -423,6 +423,13 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 		layout.rowHeight = side + TGMetricLineMicro + TGDoubled(TGMetricBubbleRowInset);
 		return layout;
 	}
+	if (isSticker && pic.height <= 0) {
+		// Unloaded animated emoji or sticker without dimensions still needs a
+		// square box so placeStickerEmoji: draws the emoji glyph instead of a
+		// bare timestamp floating over empty space.
+		pic = CGSizeMake(kLottieSide, kLottieSide);
+		layout.picSize = pic;
+	}
 
 	CGFloat collageW = TGMetricCollageWidth;
 	CGFloat collageH = TGMetricZero;

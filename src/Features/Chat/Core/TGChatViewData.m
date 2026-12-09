@@ -1195,9 +1195,16 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 }
 
 /// The pinned message, which may be far above whatever the chat has loaded.
+/// When multiple messages are pinned, tapping jumps to the current one and
+/// cycles to the next pin, matching official Telegram iOS.
 - (void)pinnedBannerTapped {
-	if (self.pinnedMessageId)
-		[self showMessageId:self.pinnedMessageId gone:@"Message Deleted."];
+	int64_t targetId = self.pinnedMessageId;
+	if (self.pinnedMessages.count > 1) {
+		self.pinnedIndex = (self.pinnedIndex + 1) % (NSInteger)self.pinnedMessages.count;
+		[self updatePinnedBannerToCurrentIndex];
+	}
+	if (targetId)
+		[self showMessageId:targetId gone:TGLocalized(@"Message Deleted.")];
 }
 
 /// Scrolls to a message; when it is outside the loaded window the history is

@@ -707,6 +707,8 @@ NSString *const TGRowChatDate          = @"chatDate";
 NSString *const TGRowChatCustomEmoji   = @"chatCustomEmoji";
 NSString *const TGRowChatUnread        = @"chatUnread";
 NSString *const TGRowChatMentions      = @"chatMentions";
+NSString *const TGRowChatReactions     = @"chatReactions";
+NSString *const TGRowChatPollVotes     = @"chatPollVotes";
 NSString *const TGRowChatMarkedUnread  = @"chatMarkedUnread";
 NSString *const TGRowChatMuted         = @"chatMuted";
 NSString *const TGRowChatPinned        = @"chatPinned";
@@ -775,6 +777,8 @@ NSMutableDictionary *TGChatRow(NSDictionary *chat, NSString *dateText) {
 
 	row[TGRowChatUnread] = TGChatRowNumber(chat[@"unread"]);
 	row[TGRowChatMentions] = TGChatRowNumber(chat[@"unreadMentions"]);
+	row[TGRowChatReactions] = TGChatRowNumber(chat[@"unreadReactions"]);
+	row[TGRowChatPollVotes] = TGChatRowNumber(chat[@"unreadPollVotes"]);
 	row[TGRowChatMarkedUnread] = @([chat[@"markedUnread"] boolValue]);
 	row[TGRowChatMuted] = @([chat[@"isMuted"] boolValue]);
 	row[TGRowChatPinned] = @([chat[@"isPinned"] boolValue]);

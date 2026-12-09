@@ -718,6 +718,39 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 	} else if ([action isEqualToString:@"Retry"]){
 		[self retryFailedMessage:m];
 
+	} else if ([action isEqualToString:@"Save to Photos"] || [action isEqualToString:@"Save"]){
+		NSNumber *fileNum = [m[@"photoId"] isKindOfClass:NSNumber.class] ? m[@"photoId"]
+				: ([m[@"videoId"] isKindOfClass:NSNumber.class] ? m[@"videoId"]
+				: ([m[@"docId"] isKindOfClass:NSNumber.class] ? m[@"docId"] : nil));
+		int64_t fileId = fileNum.longLongValue;
+		NSString *kind = m[@"kind"] ?: @"";
+		if (fileId > 0) {
+			__weak typeof(self) weakSelf = self;
+			[[TGMessageStore shared] downloadFile:fileId completion:^(NSString *path){
+				dispatch_async(dispatch_get_main_queue(), ^{
+					TGChatViewController *me = weakSelf;
+					if (!me || !path.length)
+						return;
+					if ([kind isEqualToString:@"messagePhoto"]) {
+						UIImage *img = [UIImage imageWithContentsOfFile:path];
+						if (img) {
+							UIImageWriteToSavedPhotosAlbum(img, nil, NULL, NULL);
+							[TGSnackbar showInView:me.view text:TGLocalized(@"Photo Saved") seconds:2 onCommit:nil];
+						}
+					} else if ([kind isEqualToString:@"messageVideo"] || [kind isEqualToString:@"messageAnimation"]) {
+						if (UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(path)) {
+							UISaveVideoAtPathToSavedPhotosAlbum(path, nil, NULL, NULL);
+							[TGSnackbar showInView:me.view text:TGLocalized(@"Video Saved") seconds:2 onCommit:nil];
+						} else {
+							[TGPresent shareItems:@[[NSURL fileURLWithPath:path]] from:me sourceView:me.view];
+						}
+					} else {
+						[TGPresent shareItems:@[[NSURL fileURLWithPath:path]] from:me sourceView:me.view];
+					}
+				});
+			}];
+		}
+
 	} else if ([action isEqualToString:@"Checklist"]){
 		TGChecklistViewController *checklist = [[TGChecklistViewController alloc]
 				initWithChatId:self.chatId messageId:messageId title:@"Checklist"];

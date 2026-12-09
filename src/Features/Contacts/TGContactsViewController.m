@@ -207,18 +207,41 @@ static NSArray *TGContactSections(NSArray *users) {
 		__weak typeof(self) weakSelf = self;
 		// Official's compose rows (D7): a line glyph and accent words, left
 		// aligned over the contacts, as ContactListActionItem draws them.
-		NSDictionary *group = TGAddGlyphRow(@"New Group", @"contacts", ^{
+		NSDictionary *group = TGAddGlyphRow(TGLocalized(@"New Group"), @"contacts", ^{
 			TGContactsViewController *me = weakSelf;
 			TGContactsViewController *members = [[TGContactsViewController alloc] init];
 			members.picksGroupMembers = YES;
 			[me.navigationController pushViewController:members animated:YES];
 		});
-		NSDictionary *channel = TGAddGlyphRow(@"New Channel", @"chats", ^{
+		NSDictionary *secret = TGAddGlyphRow(TGLocalized(@"New Secret Chat"), @"lock", ^{
+			TGContactsViewController *me = weakSelf;
+			if (!me) return;
+			TGContactsViewController *picker = [[TGContactsViewController alloc] init];
+			picker.title = TGLocalized(@"New Secret Chat");
+			picker.hidesBottomBarWhenPushed = YES;
+			__weak typeof(picker) weakPicker = picker;
+			picker.onSelectUser = ^(NSDictionary *user){
+				int64_t uid = [user[@"id"] longLongValue];
+				if (!uid) return;
+				NSString *title = TGContactName(user);
+				[[TGProfileStore shared] createSecretChatWithUser:uid completion:^(int64_t chatId){
+					TGContactsViewController *p = weakPicker;
+					if (!p || !chatId) return;
+					TGChatViewController *chat = [[TGChatViewController alloc] init];
+					chat.chatId = chatId;
+					chat.chatTitle = title;
+					chat.hidesBottomBarWhenPushed = YES;
+					[p.navigationController pushViewController:chat animated:YES];
+				}];
+			};
+			[me.navigationController pushViewController:picker animated:YES];
+		});
+		NSDictionary *channel = TGAddGlyphRow(TGLocalized(@"New Channel"), @"chats", ^{
 			void (^run)(void) = weakSelf.onNewChannel;
 			if (run)
 				run();
 		});
-		[sections addObject:TGSection(nil, nil, @[group, channel])];
+		[sections addObject:TGSection(nil, nil, @[group, secret, channel])];
 	} else if (![self isPicking] && !self.onNewChannel && !self.onSelectUser && !self.isSearching) {
 		__weak typeof(self) weakSelf = self;
 		NSMutableArray *topRows = [NSMutableArray array];

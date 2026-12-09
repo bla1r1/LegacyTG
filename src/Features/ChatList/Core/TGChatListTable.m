@@ -259,6 +259,8 @@ static NSString *TGChatDate(NSTimeInterval unix) {
 				[weakSelf reloadTableDebounced];
 		}];
 	}
+	if (row[TGRowChatPreviewFileId] && !row[TGRowChatPreviewImage])
+		[[TGChatListStore shared] loadPreviewImageForFileId:row[TGRowChatPreviewFileId]];
 
 	row[TGRowChatLayout] = [TGChatRowCell accessoriesValueForRow:row
 														   width:tableView.bounds.size.width];

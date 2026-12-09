@@ -622,7 +622,9 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		self.folderHighlightPending = NO;
 	}
 	self.headerHeight = height;
-	self.parkOffset = TGChatListParkOffset(height, [self headerRows], kRowHeight);
+	BOOL keepArchive = [[NSUserDefaults standardUserDefaults] boolForKey:@"TGArchiveKeepInChatList"];
+	NSArray *parkHeaders = keepArchive ? @[] : [self headerRows];
+	self.parkOffset = TGChatListParkOffset(height, parkHeaders, kRowHeight);
 	[self refreshListTitleView];
 }
 

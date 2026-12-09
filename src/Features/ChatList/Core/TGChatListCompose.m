@@ -63,7 +63,7 @@
 	// the contacts, not a menu of the three.
 	__weak typeof(self) weakSelf = self;
 	TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
-	contacts.title = @"New Message";
+	contacts.title = TGLocalized(@"New Message");
 	contacts.hidesBottomBarWhenPushed = YES;
 	__weak typeof(contacts) weakContacts = contacts;
 	contacts.onNewChannel = ^{

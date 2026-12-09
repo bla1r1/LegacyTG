@@ -331,6 +331,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// Pin on every other. Zero when nothing is pinned.
 @property (nonatomic, assign) int64_t pinnedMessageId;
 @property (nonatomic, assign) int64_t pinnedThumbnailFileId;
+@property (nonatomic, strong) NSArray *pinnedMessages;
+@property (nonatomic, assign) NSInteger pinnedIndex;
+- (void)updatePinnedBannerToCurrentIndex;
 /// Scroll to a message, fetching history around it when it is not loaded.
 - (void)showMessageId:(int64_t)messageId gone:(NSString *)gone;
 - (void)showJumpToDateSheet;
@@ -382,6 +385,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, strong) UIView *editToolbar;
 @property (nonatomic, strong) UIButton *editDeleteButton;
 @property (nonatomic, strong) UIButton *editCopyButton;
+@property (nonatomic, strong) UIButton *editShareButton;
 @property (nonatomic, strong) UIButton *editForwardButton;
 /// Only while messages are picked for a report.
 @property (nonatomic, strong) UIButton *editReportButton;

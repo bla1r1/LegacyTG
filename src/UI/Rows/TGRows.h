@@ -414,6 +414,8 @@ typedef struct {
 	CGRect badgeFrame;
 	CGRect pinFrame;
 	CGRect mentionFrame;
+	CGRect reactionFrame;
+	CGRect pollFrame;
 	CGRect previewBadgeFrame;
 	CGFloat previewRight;
 	CGFloat badgeWidth;
@@ -423,6 +425,8 @@ typedef struct {
 	BOOL hasBadge;
 	BOOL hasPin;
 	BOOL hasMentions;
+	BOOL hasReactions;
+	BOOL hasPollVotes;
 	BOOL hasPreviewBadge;
 } TGChatRowAccessories;
 
@@ -433,6 +437,8 @@ extern NSString *const TGRowChatDate;           // NSString, already formatted
 extern NSString *const TGRowChatCustomEmoji;    // NSArray, preview emoji ranges
 extern NSString *const TGRowChatUnread;         // NSNumber count
 extern NSString *const TGRowChatMentions;       // NSNumber mention count
+extern NSString *const TGRowChatReactions;      // NSNumber unread reaction count
+extern NSString *const TGRowChatPollVotes;      // NSNumber unread poll vote count
 extern NSString *const TGRowChatMarkedUnread;   // NSNumber BOOL
 extern NSString *const TGRowChatMuted;          // NSNumber BOOL
 extern NSString *const TGRowChatPinned;         // NSNumber BOOL

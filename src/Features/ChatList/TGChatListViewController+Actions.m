@@ -62,7 +62,46 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 /// Split out from the gesture so itglegacy://holdrow/N can reach it: a long
 /// press cannot be delivered through a URL, and this menu needs checking.
 - (void)showActionsForRow:(NSInteger)row {
-	NSInteger index = row - [self headerRows].count;
+	NSArray *header = [self headerRows];
+	if (row >= 0 && row < (NSInteger)header.count && [header[(NSUInteger)row] isEqualToString:@"archive"]) {
+		BOOL keep = [[NSUserDefaults standardUserDefaults] boolForKey:@"TGArchiveKeepInChatList"];
+		NSString *toggleTitle = keep ? TGLocalized(@"Hide from Chat List") : TGLocalized(@"Keep in Chat List");
+		NSMutableArray *menuItems = [NSMutableArray arrayWithObject:toggleTitle];
+		NSArray *archived = [TGChatListStore shared].archivedChats;
+		if (TGChatListArchiveUnread(archived) > 0)
+			[menuItems addObject:TGLocalized(@"Mark All as Read")];
+		UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]];
+		__weak typeof(self) weakSelf = self;
+		[TGPresent showMenu:menuItems fromView:cell onController:self
+				   onChoice:^(NSInteger choice, NSString *title){
+			TGChatListViewController *me = weakSelf;
+			if (!me) return;
+			if ([title isEqualToString:toggleTitle]) {
+				BOOL nextKeep = !keep;
+				[[NSUserDefaults standardUserDefaults] setBool:nextKeep forKey:@"TGArchiveKeepInChatList"];
+				[me rebuildTableHeader];
+				me.userRevealed = nextKeep;
+				if (!nextKeep && me.tableView.contentOffset.y < me.parkOffset)
+					[me.tableView setContentOffset:CGPointMake(0, me.parkOffset) animated:YES];
+				[TGSnackbar showInView:me.navigationController.view ?: me.view
+								  text:(nextKeep ? TGLocalized(@"Archive kept in chat list.")
+												 : TGLocalized(@"Archive hidden from chat list."))
+							   seconds:2 onCommit:nil];
+			} else if ([title isEqualToString:TGLocalized(@"Mark All as Read")]) {
+				for (NSDictionary *chat in [TGChatListStore shared].archivedChats){
+					int64_t cid = [chat[@"id"] longLongValue];
+					NSNumber *lastId = chat[@"lastId"];
+					if ([lastId longLongValue])
+						[[TGChatListStore shared] markRead:@[lastId] inChat:cid];
+					else
+						[[TGChatListStore shared] setChat:cid markedUnread:NO];
+				}
+				[me reload];
+			}
+		}];
+		return;
+	}
+	NSInteger index = row - (NSInteger)header.count;
 	if (index < 0)
 		return;
 
