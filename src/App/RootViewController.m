@@ -19,6 +19,8 @@
 #import "TGPeerStore.h"
 #import "TGProfileStore.h"
 #import "TGBrowserViewController.h"
+#import "TGNewsfeedViewController.h"
+#import "TGSettingsStore.h"
 #if TG_DEV
 #import "TGDevModeViewController.h"
 #endif
@@ -34,8 +36,10 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 @property (nonatomic, strong) UINavigationController *contactsNC;
 @property (nonatomic, strong) UINavigationController *callsNC;
 @property (nonatomic, strong) UINavigationController *chatsNC;
+@property (nonatomic, strong) UINavigationController *newsNC;
 @property (nonatomic, strong) UINavigationController *browserNC;
 @property (nonatomic, strong) UINavigationController *settingsNC;
+@property (nonatomic, assign) BOOL newsfeedAvailable;
 @end
 
 @implementation RootViewController
@@ -102,10 +106,19 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 		                                                          image:[TGIcons browser] tag:4];
 		[[TGTheme shared] styleNavigationBar:self.browserNC.navigationBar];
 	}
+	if (self.newsfeedAvailable && !self.newsNC){
+		TGNewsfeedViewController *vc = [[TGNewsfeedViewController alloc] init];
+		self.newsNC = [[TGNavController alloc] initWithRootViewController:vc];
+		self.newsNC.delegate = self;
+		self.newsNC.tabBarItem = [[UITabBarItem alloc] initWithTitle:TGLocalized(@"News")
+															   image:[TGIcons document] tag:5];
+		[[TGTheme shared] styleNavigationBar:self.newsNC.navigationBar];
+	}
 	UIViewController *selected = self.selectedViewController ?: self.chatsNC;
 	NSMutableArray *tabs = [NSMutableArray arrayWithObject:self.contactsNC];
 	if (calls)   [tabs addObject:self.callsNC];
 	[tabs addObject:self.chatsNC];
+	if (self.newsfeedAvailable && self.newsNC) [tabs addObject:self.newsNC];
 	if (browser) [tabs addObject:self.browserNC];
 	[tabs addObject:self.settingsNC];
 	[self setViewControllers:tabs animated:NO];
@@ -223,6 +236,8 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 		[[TGTheme shared] styleNavigationBar:weakSelf.contactsNC.navigationBar];
 		[[TGTheme shared] styleNavigationBar:weakSelf.callsNC.navigationBar];
 		[[TGTheme shared] styleNavigationBar:weakSelf.chatsNC.navigationBar];
+		if (weakSelf.newsNC)
+			[[TGTheme shared] styleNavigationBar:weakSelf.newsNC.navigationBar];
 		if (weakSelf.browserNC)
 			[[TGTheme shared] styleNavigationBar:weakSelf.browserNC.navigationBar];
 		[[TGTheme shared] styleNavigationBar:weakSelf.settingsNC.navigationBar];
@@ -239,6 +254,12 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 	}];
 
 	[self updateMiniPlayerLayoutAnimated:NO];
+	[[TGSettingsStore shared] optionValue:@"is_newsfeed_available" completion:^(id val){
+		if ([val boolValue] && !weakSelf.newsfeedAvailable){
+			weakSelf.newsfeedAvailable = YES;
+			[weakSelf applyTabs];
+		}
+	}];
 }
 
 - (void)viewDidLayoutSubviews {
