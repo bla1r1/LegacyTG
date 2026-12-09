@@ -3,7 +3,7 @@
 Status: `done` · `initial` (usable first version) · `partial` · `planned` · `deferred` · `wontfix`.
 
 LegacyTG is a Telegram client for iOS 6.0–12.5.7 on armv7 and arm64: an
-Objective-C UIKit UI over TDLib 1.8.70, loaded at runtime as
+Objective-C UIKit UI over TDLib 1.8.72, loaded at runtime as
 `libtdjson.dylib`. The hand-written libtg MTProto stack is gone; about 2500
 lines written for this app sit on the TDLib API. Features gate by device tier
 (Vintage, Legacy, Modern, Full), not by iOS version; Settings > This Device

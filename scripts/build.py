@@ -893,6 +893,7 @@ def run_tests(ninja_path, jobs=0):
         ("Unread TDLib field lint", "scripts/lint_fields.sh"),
         ("Pre-authentication request lint", "scripts/lint_preauth.sh"),
         ("TDLib type lint", "scripts/lint_tdtypes.sh"),
+        ("TDLib status coverage lint", "scripts/lint_tdstatus.sh"),
     ]
     for title, script in lints:
         print(f"\n════════ {title} ════════")

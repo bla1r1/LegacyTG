@@ -168,7 +168,10 @@ cmake "${TDLIB_SRC}" \
 
 cmake --build . --target tdjson -- -j"$(sysctl -n hw.logicalcpu)"
 
-DYLIB="$(find "${BUILD_DIR}" -name 'libtdjson*.dylib' | head -1)"
+# Prefer the symlink CMake updates to the freshly built version; stale
+# libtdjson.<old-version>.dylib files remain in BUILD_DIR across TDLib bumps.
+DYLIB="${BUILD_DIR}/libtdjson.dylib"
+[ -f "${DYLIB}" ] || DYLIB="$(ls -t "${BUILD_DIR}"/libtdjson*.dylib 2>/dev/null | head -1)"
 [ -n "${DYLIB}" ] || { echo "[-] no dylib produced"; exit 1; }
 
 cp -f "${DYLIB}" "${OUT_DIR}/libtdjson.dylib"

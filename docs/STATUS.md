@@ -3,12 +3,13 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
+- **TDLib version:** `1.8.72` (`13dc0eb12`) — `989 / 1139` `td_api` functions called (86%), `154 / 205` updates acted on (75%)
 - **Done:** 948
 - **Partial:** 0
-- **Missing:** 0
+- **Missing:** 41
 - **Dev-only:** 14
-- **n/a:** 27
-- **Total tracked features:** 989
+- **n/a:** 141
+- **Total tracked features:** 1144
 
 ---
 
@@ -1076,6 +1077,168 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Refund a Star payment | `done` | ``Core/Stores/TGStarsStore+Stars.m``, ``Features/BotsPayments/TGStarsViewController.m`` | `refundStarPaymentForUser:chargeId:completion:` calls `refundStarPayment`; tapping a refundable transaction in `TGStarsViewController` offers Refund with confirmation. |
 | Gift privacy | `done` | ``Features/Settings/TGPrivacyRuleViewController.m`` | Gifts privacy (`AutosaveGifts`) includes Show Gift Button and 5 Accepted Gift Types switches wired to `setGiftSettings`. |
 
+
+## Uncalled TDLib 1.8.72 Methods & Dropped Updates
+
+Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**989** called / 86%, **150** uncalled) and **205** updates (**154** acted on / 75%, **51** dropped, of which **5** are not in the out-of-scope filter). Every uncalled function and wanted dropped update is listed below so the summary reflects real parity rather than only implemented rows.
+
+| Feature | State | Component / Source | Notes |
+|---|---|---|---|
+| `cleanFileName` | `missing` | `td_api.tl` | Removes potentially dangerous characters from the name of a file. Returns an empty string on failure. Can be called synchronously |
+| `clickNewsfeedSponsoredMessage` | `missing` | `td_api.tl` | Informs TDLib that the user opened the sponsored chat from a sponsored message in the newsfeed via the button, the name, the chat photo, a mention in the sponsored message text, or the media in the sponsored message. |
+| `editStoryMusic` | `missing` | `td_api.tl` | Changes the music attached to a story. Can be called only if story.can_be_edited == true and the story isn't being edited now |
+| `getCallPacketRecoveryModel` | `missing` | `td_api.tl` | Returns a model for recovery of lost packets in calls |
+| `getChatFolderDefaultIconName` | `missing` | `td_api.tl` | Returns the default icon name for a folder. Can be called synchronously |
+| `getChatMessageCounts` | `missing` | `td_api.tl` | Returns approximate numbers of messages of the specified types in the chat or its topic |
+| `getCommunityAddChatRequests` | `missing` | `td_api.tl` | Returns pending requests to add chats to a community. |
+| `getCommunityAdministrators` | `missing` | `td_api.tl` | Returns the list of administrators of a community; requires administrator privileges in the community |
+| `getCommunityBannedMembers` | `missing` | `td_api.tl` | Returns members banned in a community; requires can_ban_members administrator right in the community |
+| `getCommunityMemberChats` | `missing` | `td_api.tl` | Returns chats in a community that were joined by a member of the community; requires can_ban_members administrator right in the community. |
+| `getFileExtension` | `missing` | `td_api.tl` | Returns the extension of a file, guessed by its MIME type. Returns an empty string on failure. Can be called synchronously |
+| `getFileMimeType` | `missing` | `td_api.tl` | Returns the MIME type of a file, guessed by its extension. Returns an empty string on failure. Can be called synchronously |
+| `getForumTopicPopularIcons` | `missing` | `td_api.tl` | Returns the list of custom emoji that are most often used as icons of recent topics in a forum supergroup chat |
+| `getNewsfeed` | `missing` | `td_api.tl` | Returns messages from the newsfeed in reverse chronological order. |
+| `getNewsfeedInterestCategories` | `missing` | `td_api.tl` | Returns the list of interest categories, which are used to recommend messages for the newsfeed, and the categories chosen by the current user. |
+| `getNewsfeedSponsoredMessages` | `missing` | `td_api.tl` | Returns sponsored messages to be shown in the newsfeed. |
+| `getRecommendedNewsfeed` | `missing` | `td_api.tl` | Returns recommended messages from channels for the newsfeed. |
+| `getSpeechRecognitionLanguages` | `missing` | `td_api.tl` | Returns the 1-3 most probable languages of speech in voice notes |
+| `getSpeechRecognitionModels` | `missing` | `td_api.tl` | Returns the newest models for on-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection. |
+| `getSuitableCommunityChats` | `missing` | `td_api.tl` | Returns a list of supergroup and channel chats owned by the current user that can be added to a community |
+| `getTextEmojiRanges` | `missing` | `td_api.tl` | Returns positions of all emoji found in the text in order of their appearance. Can be called synchronously |
+| `markChatAsNotSpam` | `missing` | `td_api.tl` | Removes the spam mark from a chat that was automatically marked as spam. |
+| `parseTextEntities` | `missing` | `td_api.tl` | Parses Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, BlockQuote, ExpandableBlockQuote, Code, Pre, PreCode, TextUrl, MentionName, and DateTime entities from a marked-up text. |
+| `processCommunityAddChatRequest` | `missing` | `td_api.tl` | Handles a pending request to add a chat to a community; requires can_edit_chat_list administrator right in the community If the community already has the maximum number of chats, then approval fails with the error "COMMUNITY_PEERS_TOO_MUCH". |
+| `processCommunityAddChatRequests` | `missing` | `td_api.tl` | Handles all pending requests to add chats to a community; requires can_edit_chat_list administrator right in the community |
+| `readNewsfeed` | `missing` | `td_api.tl` | Marks messages in the newsfeed as read up to the specified position |
+| `recognizeSpeechInFile` | `missing` | `td_api.tl` | Recognizes speech in an audio file and returns the recognized text; for Telegram Premium users only, unless a speech recognition trial is available; must not be used in secret chats. |
+| `reportNewsfeedSponsoredMessage` | `missing` | `td_api.tl` | Reports a sponsored message from the newsfeed to Telegram moderators |
+| `searchQuote` | `missing` | `td_api.tl` | Searches for a given quote in a text. |
+| `searchRecommendedNewsfeed` | `missing` | `td_api.tl` | Returns recommended messages from channels for the newsfeed that are relevant to a query. |
+| `sendNewsfeedEvent` | `missing` | `td_api.tl` | Informs TDLib about an action with a message or a chat from the newsfeed that can't be observed by the server |
+| `setCommunityMemberAdministratorRights` | `missing` | `td_api.tl` | Changes administrator rights of a user in a community; requires can_promote_members administrator right in the community |
+| `setCommunityNotificationSettings` | `missing` | `td_api.tl` | Changes notification settings of a community |
+| `setNewsfeedInterestCategories` | `missing` | `td_api.tl` | Changes the list of interest categories chosen by the current user, which are used to recommend messages for the newsfeed |
+| `setNewsfeedMessageInterest` | `missing` | `td_api.tl` | Informs the server whether a recommended message from the newsfeed is interesting to the current user. |
+| `toggleChatIsHiddenFromChatLists` | `missing` | `td_api.tl` | Changes whether a channel chat is hidden from chat lists, so that its messages are shown only in the newsfeed. |
+| `toggleCommunityAreChatsCollapsed` | `missing` | `td_api.tl` | Changes whether all chats of a community are collapsed into one entry in the chat list. |
+| `toggleCommunityMemberIsBanned` | `missing` | `td_api.tl` | Bans or unbans a member of a community; requires can_ban_members administrator right in the community. |
+| `viewNewsfeedSponsoredMessage` | `missing` | `td_api.tl` | Informs TDLib that the user viewed a sponsored message from the newsfeed |
+| `acceptGiftOnChainPurchaseOffer` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Accepts an on-chain gift purchase offer received by the current user; can be used only if getOption("can_use_ton_wallet"). |
+| `answerTonConnectRequest` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sends an answer for a request received through TON Connect |
+| `answerWidgetQuery` | `n/a` | `td_api.tl` | Bot HTML widgets (not rendered on iOS 6–12). Sets the result of a widget query; for bots only |
+| `assignStoreTransaction` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Informs the server about an in-store purchase. For official applications only |
+| `buyGiftUpgrade` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Pays for the upgrade of a regular gift that is owned by another user or channel chat |
+| `canPurchaseFromStore` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Checks whether an in-store purchase is possible. Must be called before any in-store purchase. For official applications only |
+| `cancelGiftOnChainPurchaseOffer` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Cancels an on-chain gift purchase offer sent by the current user; can be used only if getOption("can_use_ton_wallet"). |
+| `checkAuthenticationPremiumPurchase` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Checks whether an in-store purchase of Telegram Premium is possible before authorization. |
+| `checkWalletBotBalance` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns information about the balance of the current user in the bot https://t.me/walt; can be used only if getOption("can_use_ton_wallet") |
+| `claimTonConnectRequest` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Claims a request received through TON Connect for processing on this device |
+| `craftGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Crafts a new gift from other gifts that will be permanently lost Consequently, unless getOption("can_craft_with_minted_first_gift") is true, the first gift must not be minted, which means it must have an empty gift_address. |
+| `createInvoiceLink` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Creates a link for the given invoice; for bots only |
+| `createOnRampPaymentSession` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Creates a session for an on-ramp payment |
+| `createTonConnectSession` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Creates a TON Connect session; can be used only if getOption("can_use_ton_wallet") |
+| `createUserTonWallet` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Creates a TON wallet for the specified regular user; can be used only if getOption("can_use_ton_wallet"). |
+| `declineGiftOnChainPurchaseOffer` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Declines an on-chain gift purchase offer received by the current user. |
+| `deleteGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Deletes a gift without receiving Telegram Stars for it. |
+| `deletePassportElement` | `n/a` | `td_api.tl` | Passport identity documents. Deletes a Telegram Passport element |
+| `deleteTonWallet` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Deletes the current TON wallet of the user and creates a new one; can be used only if getOption("can_use_ton_wallet") |
+| `disableTonWalletBackup` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Disables backup of the TON wallet of the user. Works only if tonWalletState.is_backup_enabled is true |
+| `disableTonWalletBackupWithProof` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Disables backup of the TON wallet of the user using proof of wallet ownership instead of the password. |
+| `disconnectTonConnectSession` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Closes a TON Connect session |
+| `displayUpgradedGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Shows an upgraded gift from the TON wallet of the current user on a profile page or hides it from all profile pages; the gift remains in the wallet. |
+| `dropGiftOriginalDetails` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Drops the original details for an upgraded gift |
+| `editBotProfileWidgetChatData` | `n/a` | `td_api.tl` | Bot sessions, Web App host and passkeys. Edits data of the profile widget of the bot that is specific to a user; for bots only |
+| `editBotProfileWidgetData` | `n/a` | `td_api.tl` | Bot sessions, Web App host and passkeys. Edits public data of the profile widget of the bot; for bots only |
+| `editInlineMessageWidgetData` | `n/a` | `td_api.tl` | Bot HTML widgets (not rendered on iOS 6–12). Edits data of a widget in an inline message sent via the bot; for bots only |
+| `editMessageWidgetData` | `n/a` | `td_api.tl` | Bot HTML widgets (not rendered on iOS 6–12). Edits data of a widget sent by the bot; for bots only |
+| `editUserStarSubscription` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Cancels or re-enables a Telegram Star subscription for a user; for bots only |
+| `editWidgetData` | `n/a` | `td_api.tl` | Bot HTML widgets (not rendered on iOS 6–12). Edits public data of a shared widget created by the bot; for bots only |
+| `enableTonWalletBackup` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Enables backup of the TON wallet of the user. Works only if tonWalletState.can_enable_backup is true |
+| `fixRecognizedRichMessageWithAi` | `n/a` | `td_api.tl` | AI text composition (not offered). Fixes a rich message with text received as a result of speech recognition using an AI model by correcting recognition errors and adding punctuation. |
+| `fixRecognizedTextWithAi` | `n/a` | `td_api.tl` | AI text composition (not offered). Fixes text received as a result of speech recognition using an AI model by correcting recognition errors and adding punctuation; must not be used in secret chats. |
+| `getAddressTonWallet` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns information about a TON wallet with the given address; can be used only if getOption("can_use_ton_wallet") |
+| `getAllPassportElements` | `n/a` | `td_api.tl` | Passport identity documents. Returns all available Telegram Passport elements |
+| `getBotProfileWidgetPublicData` | `n/a` | `td_api.tl` | Bot sessions, Web App host and passkeys. Returns the current public data of the profile widget of a bot. |
+| `getBotProfileWidgetQueryAnswer` | `n/a` | `td_api.tl` | Bot sessions, Web App host and passkeys. Sends a profile widget query to a bot and returns an answer. |
+| `getBusinessAccountStarAmount` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Returns the Telegram Star amount owned by a business account; for bots only |
+| `getChatRevenueWithdrawalUrl` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a URL for chat revenue withdrawal; requires owner privileges in the channel chat or the bot. |
+| `getGiftMintingUrl` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Returns a URL for minting an upgraded gift as an NFT on the TON blockchain; requires owner privileges for gifts owned by a chat. |
+| `getGiftOnChainDelistingTransaction` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Returns a transaction that must be sent from the TON wallet of the current user to cancel the on-chain sale of an upgraded gift for which giftResaleParameters.can_be_managed is true; can be used only if getOption("can_use_ton_wallet"). |
+| `getGiftOnChainListingTransaction` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Returns a transaction that must be sent from the TON wallet of the current user to put an upgraded gift for which upgradedGift.uses_on_chain_resale is true up for sale, or to change the price of a gift for which giftResaleParameters.is_fixed_on_chain and giftResaleParameters.can_be_managed are true; can be used only if getOption("can_use_ton_wallet"). |
+| `getGiftOnChainPurchaseTransaction` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Returns a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift for which upgradedGift.uses_on_chain_resale is true; can be used only if getOption("can_use_ton_wallet"). |
+| `getGramWithdrawalUrl` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a URL for TON Gram withdrawal from the current user's account. |
+| `getOnRampPaymentAvailability` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the available on-ramp payment methods based on the current user location |
+| `getOnRampPaymentLimits` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the limits for an on-ramp payment; only for providers that support limits retrieval |
+| `getOnRampPaymentQuote` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a quote for an on-ramp payment; only for providers that support quote retrieval |
+| `getOnRampProviderBaseCurrencies` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the list of fiat currencies supported by an on-ramp provider for the given cryptocurrency |
+| `getOnRampProviders` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns available on-ramp providers |
+| `getPassportAuthorizationForm` | `n/a` | `td_api.tl` | Passport identity documents. Returns a Telegram Passport authorization form for sharing data with a service |
+| `getPassportAuthorizationFormAvailableElements` | `n/a` | `td_api.tl` | Passport identity documents. Returns already available Telegram Passport elements suitable for completing a Telegram Passport authorization form. |
+| `getPassportElement` | `n/a` | `td_api.tl` | Passport identity documents. Returns one of the available Telegram Passport elements |
+| `getPremiumGiftPaymentOptions` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Returns available options for gifting Telegram Premium to a user |
+| `getPremiumGiveawayPaymentOptions` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Returns available options for creating a Telegram Premium giveaway or manual distribution of Telegram Premium among chat members |
+| `getStarGiftPaymentOptions` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Returns available options for Telegram Stars gifting |
+| `getStarGiveawayPaymentOptions` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Returns available options for Telegram Star giveaway creation |
+| `getStarPaymentOptions` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Returns available options for Telegram Stars purchase |
+| `getStarWithdrawalUrl` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a URL for Telegram Star withdrawal |
+| `getTonCenterStreamingApiUrl` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a URL for the TON Center Streaming API |
+| `getTonConnectDAppPendingRequests` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns pending requests with a dApp through TON Connect |
+| `getTonConnectSessionNextEventId` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the next event identifier for the given TON Connect session |
+| `getTonConnectSessionPendingRequests` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns pending requests in a TON Connect session |
+| `getTonConnectSessions` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns active TON Connect sessions; can be used only if getOption("can_use_ton_wallet") |
+| `getTonTransactions` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the list of TON Gram transactions of the current user |
+| `getTonWalletCardBackgroundGiftCollectionNames` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns names of upgraded gift collections whose NFTs can be used as background_nft_address in setTonWalletCardStickers; can be used only if getOption("can_use_ton_wallet"). |
+| `getTonWalletNfts` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns NFTs stored on the TON wallet of the user; can be used only if getOption("can_use_ton_wallet"). |
+| `getTonWalletOwnershipProofChallenge` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a challenge that may be used to prove ownership of a TON wallet; can be used only if getOption("can_use_ton_wallet") |
+| `getTonWalletSecretPhrase` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the secret phrase of the user's TON wallet. Works only if tonWalletState.can_export_phrase is true |
+| `getTonWalletStakeTransaction` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a transaction for staking of TON Grams from the TON wallet of the current user; can be used only if getOption("can_use_ton_wallet_staking"). |
+| `getTonWalletStakingInfo` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns information about staking of TON Grams from the TON wallet of the current user; can be used only if getOption("can_use_ton_wallet_staking"). |
+| `getTonWalletTransaction` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a TON wallet transaction by its identifier |
+| `getTonWalletTransactionByMsgHash` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a TON wallet transaction by its msg_hash; returns an error if the transaction isn't finalized yet |
+| `getTonWalletTransactions` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns the list of TON wallet transactions of the current user; can be used only if getOption("can_use_ton_wallet") |
+| `getTonWalletUnstakeTransaction` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns a transaction for withdrawal of staked TON Grams to the TON wallet of the current user; can be used only if getOption("can_use_ton_wallet_staking"). |
+| `getUpgradedGiftDepositInfo` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Returns information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account. |
+| `getUserChatBoosts` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Returns the list of boosts applied to a chat by a given user; requires administrator rights in the chat; for bots only |
+| `getUserTonWalletAddresses` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Returns TON wallet addresses of the specified users; can be used only if getOption("can_use_ton_wallet") |
+| `getWidgetQueryAnswer` | `n/a` | `td_api.tl` | Bot HTML widgets (not rendered on iOS 6–12). Sends a widget query to a bot and returns an answer. |
+| `giftPremiumWithStars` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Allows buying a Telegram Premium subscription for another user with payment in Telegram Stars; for bots only Only Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, and DateTime entities are allowed. |
+| `loadTonWalletGaslessTransfersInfo` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Loads or reloads the current state of gasless transfers for the current user; can be used only if getOption("can_use_ton_wallet") |
+| `loadTonWalletState` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Loads the state of the TON wallet of the current user; can be used only if getOption("can_use_ton_wallet") |
+| `mintGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Mints an upgraded gift as an NFT on the TON blockchain and sends the NFT directly to the TON wallet of the current user, which is created automatically if the user has no wallet yet; requires owner privileges for gifts owned by a chat. |
+| `processGiftPurchaseOffer` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Handles a pending gift purchase offer |
+| `removePendingPaidMessageReactions` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Removes all pending paid reactions on a message |
+| `reorderGiftCollectionGifts` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Changes the order of gifts in a collection. |
+| `replaceTonWallet` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Replaces the current TON wallet with another existing v6r2 wallet or changes the private key of the current TON wallet; can be used only if getOption("can_use_ton_wallet"). |
+| `sellGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Sells a gift for Telegram Stars. |
+| `sendGiftOnChainPurchaseOffer` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Sends an on-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption("can_use_ton_wallet") and getOption("can_send_on_chain_gift_purchase_offers"). |
+| `sendGiftPurchaseOffer` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Sends an offer to purchase an upgraded gift pass userFullInfo.outgoing_paid_message_star_count for users and 0 otherwise |
+| `sendPassportAuthorizationForm` | `n/a` | `td_api.tl` | Passport identity documents. Sends a Telegram Passport authorization form, effectively sharing data with the service. |
+| `sendTonCenterApiRequest` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sends a request to the TON Center API and returns its response in JSON format |
+| `sendTonConnectSessionConnectResult` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Accepts or rejects a TON Connect session |
+| `sendTonWalletTransaction` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat; can be used only if getOption("can_use_ton_wallet"). |
+| `sendTonWalletTransfer` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sends TON Grams from the user's TON wallet; can be used only if getOption("can_use_ton_wallet") The minimum allowed transfer amount for a gasless transfer is getOption("ton_wallet_gasless_transfer_amount_min"). |
+| `setAuthenticationPremiumPurchaseTransaction` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Informs the server about an in-store purchase of Telegram Premium before authorization. |
+| `setBotSettings` | `n/a` | `td_api.tl` | Bot sessions, Web App host and passkeys. Changes settings of a bot. Can be called only if userTypeBot.can_be_edited == true |
+| `setBusinessAccountGiftSettings` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Changes settings for gift receiving of a business account; for bots only |
+| `setChatTextCompositionParameters` | `n/a` | `td_api.tl` | AI text composition (not offered). Changes default parameters for text composition with AI in a chat; not supported in secret chats |
+| `setPaidMessageReactionType` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Changes the type of the paid message reaction of the current user on a message. |
+| `setPassportElement` | `n/a` | `td_api.tl` | Passport identity documents. Adds an element to the user's Telegram Passport. |
+| `setPassportElementErrors` | `n/a` | `td_api.tl` | Passport identity documents. Informs the user that some of the elements in their Telegram Passport contain errors; for bots only. |
+| `setPinnedGifts` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Changes the list of pinned gifts on the current user's or the channel's profile page; requires can_post_messages administrator right in the channel chat. |
+| `setTonConnectSessionWalletClientId` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sets wallet_client_id for a pending TON Connect session. |
+| `setTonWalletCardStickers` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Changes the list of stickers on the TON wallet card of the current user; can be used only if getOption("can_use_ton_wallet"). |
+| `setUpgradedGiftColors` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Changes the color scheme for the current user based on an owned or a hosted upgraded gift; for Telegram Premium users only |
+| `toggleChatGiftNotifications` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Toggles whether notifications for new gifts received by a channel chat are sent to the current user; requires can_post_messages administrator right in the chat. |
+| `toggleGiftIsSaved` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Toggles whether a gift is shown on the current user's or the channel's profile page; requires can_post_messages administrator right in the channel chat. |
+| `transferBusinessAccountStars` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Transfers Telegram Stars from the business account to the business bot; for bots only |
+| `transferGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Sends an upgraded gift to another user or channel chat |
+| `upgradeGift` | `n/a` | `td_api.tl` | Gift, auction and paid-reaction spending. Upgrades a regular gift |
+| `withdrawGrams` | `n/a` | `td_api.tl` | TON wallet / Grams withdrawal (no wallet backend). Withdraws all available TON Grams of the current user directly to the TON wallet of the current user, which is created automatically if the user has no wallet yet. |
+| `updateChatIsMarkedAsSpam` (update) | `missing` | `TGUpdateType.h` | A chat was automatically marked as spam or the mark was removed |
+| `updateNewsfeedReadPosition` (update) | `missing` | `TGUpdateType.h` | The position of the last read message in the newsfeed has changed |
+| `updateChatTextCompositionParameters` (update) | `n/a` | `TGUpdateType.h` | AI text composition (not offered). Default parameters for text composition with AI in a chat have changed |
+| `updateNewWidgetCopyQuery` (update) | `n/a` | `TGUpdateType.h` | Bot HTML widget query (bot-only). A new incoming widget query from a copy of a shared widget; for bots only |
+| `updateNewWidgetQuery` (update) | `n/a` | `TGUpdateType.h` | Bot HTML widget query (bot-only). A new incoming widget query; for bots only |
 
 ## Unified UI (bar buttons, modals, menus)
 

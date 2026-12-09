@@ -294,3 +294,16 @@ skip  -         messageWidget.widget_id  shared widgets are resent by bots only
 skip  -         updateNewInlineWidgetQuery.widget_id  bot-only update
 skip  -         updateNewWidgetCopyQuery.widget_id  bot-only update
 skip  -         updateNewWidgetQuery.widget_id  bot-only update
+skip  -         botInfo.profile_widget  bot HTML widgets are not rendered
+skip  -         botProfileWidget.can_send_background_queries  bot HTML widgets are not rendered
+skip  -         botProfileWidget.can_send_queries  bot HTML widgets are not rendered
+skip  -         botProfileWidget.chat_data  bot HTML widgets are not rendered
+skip  -         botProfileWidget.is_bot_started  bot HTML widgets are not rendered
+skip  -         botProfileWidget.public_data  bot HTML widgets are not rendered
+open  -         chat.is_marked_as_spam
+open  -         gift.is_new
+open  -         supergroup.is_hidden_from_chat_lists
+open  -         updateChatIsMarkedAsSpam.is_marked_as_spam
+skip  -         updateNewBotProfileWidgetQuery.query_type  bot-only update
+skip  -         updateNewBotProfileWidgetQuery.wallet_card  bot-only update
+open  -         updateNewsfeedReadPosition.read_position

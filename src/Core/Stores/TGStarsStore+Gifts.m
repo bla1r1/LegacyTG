@@ -384,8 +384,10 @@
 	NSString *orderType = [order hasPrefix:@"giftForResaleOrder"]
 			? order : @"giftForResaleOrderPrice";
 	[[TGClient shared] request:@{@"@type" : @"searchGiftsForResale",
-					@"gift_id" : @(regularGiftId),
+					@"gift_ids" : @[@(regularGiftId)],
+					@"query" : @"",
 					@"order" : @{@"@type" : orderType},
+					@"reverse_order" : @NO,
 					@"for_crafting" : @NO,
 					@"for_stars" : @YES,
 					@"attributes" : @[],

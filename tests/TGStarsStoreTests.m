@@ -220,7 +220,7 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 											 completion:nil];
 	NSDictionary *request = TGStarsTestRequest(c, @"searchGiftsForResale");
 	XCTAssertNotNil(request);
-	XCTAssertEqual([request[@"gift_id"] longLongValue], 5LL);
+	XCTAssertEqualObjects(request[@"gift_ids"], @[@(5LL)]);
 	XCTAssertEqualObjects(request[@"order"][@"@type"],
 						  @"giftForResaleOrderPrice");
 	XCTAssertTrue([request[@"for_stars"] boolValue]);
