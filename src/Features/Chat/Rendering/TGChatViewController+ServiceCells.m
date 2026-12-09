@@ -509,16 +509,18 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 					// Your pick, or a quiz's answer, gets a mark left of its bar:
 					// a tick when right, a cross when wrong (resultBarIconNode).
 					if (mark != TGPollMarkNone){
+						CGFloat badgeSide = TGMetricLineMicro;
+						CGFloat badgeY = MIN(rowH - badgeSide - TGMetricBorderWidth,
+								trackY + TGCenteredOrigin(kPollTrackHeight, badgeSide));
 						UIImageView *badge = [[UIImageView alloc] initWithFrame:
-								CGRectMake(textX - TGMetricPadSmall - TGMetricPollDotSide,
-										trackY + TGCenteredOrigin(kPollTrackHeight, TGMetricPollDotSide),
-										TGMetricPollDotSide, TGMetricPollDotSide)];
+								CGRectMake(textX - TGMetricPadSmall - badgeSide,
+										badgeY, badgeSide, badgeSide)];
 						badge.backgroundColor = dotColour;
-						badge.layer.cornerRadius = TGHalf(TGMetricPollDotSide);
+						badge.layer.cornerRadius = TGHalf(badgeSide);
 						badge.contentMode = UIViewContentModeCenter;
 						badge.image = mark == TGPollMarkWrong
 								? [TGIcons glyphNamed:@"close" colour:[pollTheme onAccentColour]
-												side:TGMetricPollDotSide - TGMetricPadSmall]
+												side:badgeSide - TGMetricPadSmall]
 								: [TGIcons ticksColour:[pollTheme onAccentColour] read:NO];
 						[row addSubview:badge];
 					}

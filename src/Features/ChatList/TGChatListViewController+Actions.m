@@ -10,6 +10,8 @@
 #import "TGPeerStore.h"
 #import "TGContactsStore.h"
 #import "TGSettingsStore.h"
+#import "TGMessageStore.h"
+#import "TGIcons.h"
 
 /// A flick that never reached half the buttons' width still opens the row.
 /// Below this the pan reads as a slow drag and the half-way rule decides.
@@ -86,23 +88,71 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		items = m;
 	}
 
-	// The row stays lit over the dimmed list and the card hangs from it, with a
-	// compact peek preview of the latest message above the actions.
-	UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:
-			[NSIndexPath indexPathForRow:row inSection:0]];
-	NSString *peekTitle = [self.actionChat[@"title"] isKindOfClass:NSString.class]
-			? self.actionChat[@"title"] : @"";
-	NSString *author = [self.actionChat[@"lastAuthor"] isKindOfClass:NSString.class]
-			? self.actionChat[@"lastAuthor"] : @"";
-	NSString *preview = [self.actionChat[@"previewText"] isKindOfClass:NSString.class]
-			? self.actionChat[@"previewText"]
-			: ([self.actionChat[@"text"] isKindOfClass:NSString.class] ? self.actionChat[@"text"] : @"");
-	NSString *peekBody = (author.length && preview.length)
-			? [NSString stringWithFormat:@"%@: %@", author, preview]
-			: preview;
+	// Official Telegram iOS chat-list long-press: full-screen dim, floating
+	// chat preview card (avatar, title, live recent messages) and context menu
+	// card underneath.
+	NSDictionary *chat = self.actionChat;
+	int64_t chatId = [chat[@"id"] longLongValue];
+	BOOL isSaved = [chat[@"isSaved"] boolValue] ||
+			(chatId != 0 && chatId == [TGChatListStore shared].savedMessagesChatId);
+	NSString *peekTitle = isSaved ? TGLocalized(@"Saved Messages")
+			: ([chat[@"title"] isKindOfClass:NSString.class] ? chat[@"title"] : @"");
+	NSString *peekSubtitle = nil;
+	if (!isSaved) {
+		TGPeer *peer = chatId ? [[TGPeerStore shared] peerForId:chatId] : nil;
+		if (peer.isChannel || [chat[@"isChannel"] boolValue]) {
+			peekSubtitle = peer.memberCount > 0
+					? TGLocalizedPlural(@"%d subscriber", @"%d subscribers", peer.memberCount)
+					: TGLocalized(@"channel");
+		} else if (peer.isGroup || [chat[@"isGroup"] boolValue]) {
+			peekSubtitle = peer.memberCount > 0
+					? TGLocalizedPlural(@"%d member", @"%d members", peer.memberCount)
+					: TGLocalized(@"group");
+		} else if ([chat[@"isBot"] boolValue]) {
+			peekSubtitle = TGLocalized(@"bot");
+		} else if (peer.online || [chat[@"online"] boolValue]) {
+			peekSubtitle = TGLocalized(@"online");
+		} else if (peer.lastSeenText.length) {
+			peekSubtitle = peer.lastSeenText;
+		}
+	}
+	UIImage *avatar = isSaved
+			? [TGIcons savedMessagesAvatarOfSide:TGMetricStoryHeaderAvatar]
+			: ([[TGPeerStore shared] cachedAvatarForPeer:chatId side:TGMetricChatAvatar]
+			   ?: [[TGPeerStore shared] cachedAvatarForPeer:chatId side:TGMetricStoryHeaderAvatar]);
+	if (!avatar)
+		avatar = [TGIcons avatarWithInitials:[TGIcons initialsForTitle:peekTitle]
+										size:TGMetricStoryHeaderAvatar colourId:chatId];
+
+	NSString *preview = [chat[@"previewText"] isKindOfClass:NSString.class]
+			? chat[@"previewText"]
+			: ([chat[@"text"] isKindOfClass:NSString.class] ? chat[@"text"] : @"");
+	NSArray *initial = preview.length ? @[@{
+		@"text" : preview,
+		@"outgoing" : chat[@"outgoing"] ?: @NO,
+		@"date" : chat[@"date"] ?: @0,
+		@"service" : chat[@"lastIsService"] ?: @NO,
+	}] : @[];
+
 	__weak typeof(self) weakSelf = self;
-	[TGPresent showMenu:items previewTitle:peekTitle previewBody:peekBody fromView:cell onController:self
-			   onChoice:^(NSInteger choice, NSString *title){
+	[TGPresent showChatPeekMenu:items
+						  title:peekTitle
+					   subtitle:peekSubtitle
+						 avatar:avatar
+				initialMessages:initial
+					   loadMore:^(void (^deliver)(NSArray *messages)){
+		if (!chatId || !deliver) return;
+		[[TGMessageStore shared] historyForChat:chatId fromMessageId:0 limit:6
+									 completion:^(NSArray *messages){
+			if (messages.count)
+				deliver(messages);
+		}];
+	}
+					 onOpenChat:^{
+		[weakSelf openChatInfo:chat];
+	}
+				   onController:self
+					   onChoice:^(NSInteger choice, NSString *title){
 		[weakSelf runChatAction:title];
 	}];
 }
@@ -504,27 +554,45 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 	BOOL muted = [chat[@"isMuted"] boolValue];
 	BOOL pinned = [chat[@"isPinned"] boolValue];
 	BOOL isGroup = [chat[@"isGroup"] boolValue];
+	BOOL isSaved = [chat[@"isSaved"] boolValue] ||
+			([chat[@"id"] longLongValue] != 0 &&
+			 [chat[@"id"] longLongValue] == [TGChatListStore shared].savedMessagesChatId);
 	BOOL unread = [chat[@"markedUnread"] boolValue] ||
 				  [chat[@"unread"] integerValue] > 0;
 
-	// Trailing actions (left swipe, revealed on the right): Pin, Mute, Delete
-	NSArray *trailingTitles = @[
-		self.showsArchive ? @"Unarchive" : (pinned ? @"Unpin" : @"Pin"),
-		muted ? @"Unmute" : @"Mute",
-		isGroup ? @"Leave" : @"Delete",
-	];
-	NSArray *trailingColours = @[
-		[[TGTheme shared] archiveActionColour],
-		[[TGTheme shared] muteActionColour],
-		[[TGTheme shared] destructiveColour],
-	];
+	// Official ChatListItem.swift revealOptions:
+	// - In Archive: Pin/Unpin (green), Delete (red), Unarchive (grey)
+	// - Saved Messages: Delete (red) only (no Mute, no Archive)
+	// - Main list: Mute/Unmute (orange), Delete/Leave (red), Archive (grey)
+	NSMutableArray *trailingTitles = [NSMutableArray array];
+	NSMutableArray *trailingColours = [NSMutableArray array];
+	if (self.showsArchive) {
+		[trailingTitles addObject:(pinned ? @"Unpin" : @"Pin")];
+		[trailingColours addObject:[[TGTheme shared] onlineColour]];
+		[trailingTitles addObject:(isGroup ? @"Leave" : @"Delete")];
+		[trailingColours addObject:[[TGTheme shared] destructiveColour]];
+		[trailingTitles addObject:@"Unarchive"];
+		[trailingColours addObject:[[TGTheme shared] archiveActionColour]];
+	} else if (isSaved) {
+		[trailingTitles addObject:@"Delete"];
+		[trailingColours addObject:[[TGTheme shared] destructiveColour]];
+	} else {
+		[trailingTitles addObject:(muted ? @"Unmute" : @"Mute")];
+		[trailingColours addObject:[[TGTheme shared] muteActionColour]];
+		[trailingTitles addObject:(isGroup ? @"Leave" : @"Delete")];
+		[trailingColours addObject:[[TGTheme shared] destructiveColour]];
+		[trailingTitles addObject:@"Archive"];
+		[trailingColours addObject:[[TGTheme shared] archiveActionColour]];
+	}
 
-	// Leading action (right swipe, revealed on the left): Mark as Read / Unread
+	// Leading actions (right swipe, revealed on the left): Read/Unread, Pin/Unpin
 	NSArray *leadingTitles = @[
-		unread ? @"Mark as Read" : @"Mark as Unread",
+		unread ? @"Read" : @"Unread",
+		pinned ? @"Unpin" : @"Pin",
 	];
 	NSArray *leadingColours = @[
 		[[TGTheme shared] accentColour],
+		[[TGTheme shared] onlineColour],
 	];
 
 	[cell revealSwipeActionsWithTrailingTitles:trailingTitles
@@ -603,7 +671,7 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 - (void)swipeActionButtonTapped:(UIButton *)button {
 	NSDictionary *chat = self.swipeActionsChat;
 	TGChatRowCell *cell = self.swipeActionsCell;
-	NSString *title = button.titleLabel.text;
+	NSString *title = [button titleForState:UIControlStateNormal] ?: button.titleLabel.text;
 	if (!chat)
 		return;
 
@@ -615,6 +683,10 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		title = @"Delete";
 	else if ([title isEqualToString:@"Unpin"])
 		title = @"Pin";
+	else if ([title isEqualToString:@"Read"])
+		title = @"Mark as Read";
+	else if ([title isEqualToString:@"Unread"])
+		title = @"Mark as Unread";
 
 	self.actionChat = chat;
 	[self runChatAction:title];

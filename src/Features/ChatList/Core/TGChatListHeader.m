@@ -163,6 +163,9 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 			bottom = CGRectGetMinY(self.tabBarController.tabBar.frame);
 		self.editBar = [[UIToolbar alloc] initWithFrame:CGRectMake(0,
 				bottom - h, host.bounds.size.width, h)];
+		TGTheme *theme = [TGTheme shared];
+		self.editBar.barStyle = [theme isDark] ? UIBarStyleBlack : UIBarStyleDefault;
+		self.editBar.tintColor = [theme barColour];
 		self.editBar.autoresizingMask = UIViewAutoresizingFlexibleWidth |
 				UIViewAutoresizingFlexibleTopMargin;
 		[host addSubview:self.editBar];
@@ -206,14 +209,25 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 	// tap, not a mode, so All/None, Mute and Pin do not belong here. Read is
 	// Read All or Read, never Unread: the toolbar has no mark-as-unread verb.
 	NSString *readTitle = selected.count ? @"Read" : @"Read All";
+	NSString *archiveTitle = self.showsArchive ? @"Unarchive" : @"Archive";
 	UIBarButtonItem *read = [TGBarItem itemWithTitle:readTitle primary:NO
 			target:self action:@selector(readSelectedChats)];
-	UIBarButtonItem *archive = [TGBarItem itemWithTitle:@"Archive" primary:NO
+	UIBarButtonItem *archive = [TGBarItem itemWithTitle:archiveTitle primary:NO
 			target:self action:@selector(archiveSelectedChats)];
+	archive.enabled = selected.count > 0;
 	UIBarButtonItem *delete = [TGBarItem itemWithTitle:@"Delete" primary:NO
 			target:self action:@selector(deleteSelectedChats)];
-	if (self.editBar)
-		[self.editBar setItems:@[read, archive, delete] animated:NO];
+	delete.enabled = selected.count > 0;
+	if (self.editBar) {
+		TGTheme *theme = [TGTheme shared];
+		self.editBar.barStyle = [theme isDark] ? UIBarStyleBlack : UIBarStyleDefault;
+		self.editBar.tintColor = [theme barColour];
+		[self.editBar setItems:@[
+			read, [TGBarItem flexibleSpace],
+			archive, [TGBarItem flexibleSpace],
+			delete
+		] animated:NO];
+	}
 }
 
 - (void)readSelectedChats {
@@ -274,7 +288,7 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 
 - (void)archiveSelectedChats {
 	for (NSDictionary *chat in [self selectedChatIndexes])
-		[[TGChatListStore shared] setChat:[chat[@"id"] longLongValue] archived:YES];
+		[[TGChatListStore shared] setChat:[chat[@"id"] longLongValue] archived:!self.showsArchive];
 	[self finishChatEditingAction];
 }
 /// them: "All chats" first, then every folder, the active one filled with
@@ -529,6 +543,10 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 			width, kFolderTabRow)];
 	bar.backgroundColor = [[TGTheme shared] listBackgroundColour];
 	[self buildFolderTabsInto:bar atY:TGMetricZero width:width folders:folders];
+	UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero,
+			kFolderTabRow - TGMetricHairline, width, TGMetricHairline)];
+	sep.backgroundColor = [[TGTheme shared] separatorColour];
+	[bar addSubview:sep];
 	self.folderHeaderView = bar;
 }
 

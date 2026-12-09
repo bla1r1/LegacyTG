@@ -786,7 +786,9 @@ static char kTabOffMaskKey;
 		}
 		if ([bar respondsToSelector:@selector(setShadowImage:)])
 			[bar setShadowImage:nil];
-		bar.tintColor = [self barColour];
+		UIColor *tint = [self barColour];
+		if (![bar.tintColor isEqual:tint])
+			bar.tintColor = tint;
 		bar.titleTextAttributes = @{
 			UITextAttributeTextColor : [self barTitleColour],
 			UITextAttributeTextShadowColor : [UIColor clearColor]

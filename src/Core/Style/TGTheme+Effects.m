@@ -22,10 +22,10 @@
 #pragma mark - frosted glass (the "blur" substitute)
 
 - (UIColor *)calloutBackgroundColour {
-	///< the satin glass plate behind popup callouts and reaction bars
+	///< opaque card surface for iOS 6-12 callout popup menus and reaction bars
 	if ([self isDark])
-		return [UIColor colorWithRed:0x1C / 255.0f green:0x1D / 255.0f blue:0x21 / 255.0f alpha:0.95f];
-	return [UIColor colorWithRed:0xF2 / 255.0f green:0xF2 / 255.0f blue:0xF7 / 255.0f alpha:0.96f];
+		return [UIColor colorWithRed:0x1C / 255.0f green:0x1D / 255.0f blue:0x21 / 255.0f alpha:1.0f];
+	return [UIColor whiteColor];
 }
 
 - (UIColor *)calloutTrayColour {

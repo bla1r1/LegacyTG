@@ -130,7 +130,10 @@ static const CGFloat kOnlineDotSide = 15.0f;
 													 cornerRadius:TGHalf(self.badgeRect.size.height)];
 		[self.badgeColor setFill];
 		[p fill];
-		TGDrawText(self.badgeText, self.badgeRect, self.badgeFont ?: TGFontCaptionStrong(),
+		UIFont *font = self.badgeFont ?: TGFontCaptionStrong();
+		CGFloat textY = self.badgeRect.origin.y + floorf(TGCenteredOrigin(self.badgeRect.size.height, font.lineHeight));
+		CGRect textRect = CGRectMake(self.badgeRect.origin.x, textY, self.badgeRect.size.width, font.lineHeight);
+		TGDrawText(self.badgeText, textRect, font,
 				   self.badgeTextColor ?: [UIColor whiteColor], NSTextAlignmentCenter, nil);
 	}
 	if (self.hasMention && !CGRectIsEmpty(self.mentionRect)) {
@@ -138,7 +141,10 @@ static const CGFloat kOnlineDotSide = 15.0f;
 													 cornerRadius:TGHalf(self.mentionRect.size.height)];
 		[self.mentionColor setFill];
 		[p fill];
-		TGDrawText(@"@", self.mentionRect, self.badgeFont ?: TGFontCaptionStrong(),
+		UIFont *font = self.badgeFont ?: TGFontCaptionStrong();
+		CGFloat textY = self.mentionRect.origin.y + floorf(TGCenteredOrigin(self.mentionRect.size.height, font.lineHeight));
+		CGRect textRect = CGRectMake(self.mentionRect.origin.x, textY, self.mentionRect.size.width, font.lineHeight);
+		TGDrawText(@"@", textRect, font,
 				   self.mentionTextColor ?: [UIColor whiteColor], NSTextAlignmentCenter, nil);
 	}
 }
@@ -332,7 +338,9 @@ static UIImage *TGChatRowStoryRingImage(CGSize side, UIColor *colour) {
 	self.dateLabel.textColor = [theme listDateColour];
 
 	self.badge = [[UILabel alloc] init];
+	self.badge.textColor = [theme badgeTextColour];
 	self.mentionBadge = [[UILabel alloc] init];
+	self.mentionBadge.textColor = [theme badgeTextColour];
 	self.tick = [[UIImageView alloc] init];
 	self.pin = [[UIImageView alloc] init];
 
@@ -404,7 +412,7 @@ static UIImage *TGChatRowStoryRingImage(CGSize side, UIColor *colour) {
 	TGTheme *theme = [TGTheme shared];
 	// M24: a pinned row keeps a faint plate behind it, as official lists do.
 	BOOL pinnedRow = [row[TGRowChatPinned] boolValue];
-	UIColor *bg = pinnedRow ? [theme cardBackgroundColour]
+	UIColor *bg = pinnedRow ? [theme pinnedChatBackgroundColour]
 			: [theme listBackgroundColour];
 
 	self.backgroundColor = bg;
@@ -928,7 +936,7 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 - (void)applyTheme {
 	TGTheme *theme = [TGTheme shared];
 	BOOL pinnedRow = [self.row[TGRowChatPinned] boolValue];
-	UIColor *bg = pinnedRow ? [theme cardBackgroundColour]
+	UIColor *bg = pinnedRow ? [theme pinnedChatBackgroundColour]
 			: [theme listBackgroundColour];
 	self.backgroundColor = bg;
 	self.contentView.backgroundColor = bg;
@@ -939,7 +947,9 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 	self.previewLabel.textColor = [theme secondaryTextColour];
 	self.dateLabel.textColor = [theme listDateColour];
 	self.badge.backgroundColor = [theme badgeColour];
+	self.badge.textColor = [theme badgeTextColour];
 	self.mentionBadge.backgroundColor = [theme accentColour];
+	self.mentionBadge.textColor = [theme badgeTextColour];
 	if (_onlineDot) {
 		_onlineDot.backgroundColor = [theme onlineColour];
 		_onlineDot.layer.borderColor = bg.CGColor;
@@ -951,6 +961,63 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 
 - (CGFloat)swipeActionsWidth {
 	return self.trailingActionsWidth + self.leadingActionsWidth;
+}
+
+static NSString *TGSwipeGlyphForTitle(NSString *title) {
+	NSString *low = title.lowercaseString;
+	if ([low isEqualToString:@"unmute"]) return @"unmute";
+	if ([low isEqualToString:@"mute"]) return @"mute";
+	if ([low isEqualToString:@"delete"] || [low isEqualToString:@"leave"]) return @"delete";
+	if ([low isEqualToString:@"unarchive"]) return @"unarchive";
+	if ([low isEqualToString:@"archive"]) return @"archive";
+	if ([low isEqualToString:@"unpin"]) return @"unpin";
+	if ([low isEqualToString:@"pin"]) return @"pin";
+	if ([low rangeOfString:@"read"].location != NSNotFound) return @"chats";
+	return nil;
+}
+
+static UIButton *TGBuildSwipeActionButton(NSString *title, UIColor *bg, CGRect frame,
+		id target, SEL action) {
+	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+	button.frame = frame;
+	button.backgroundColor = bg;
+	[button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+	// Keep title on UIButton for action dispatch while rendering stacked glyph + label.
+	[button setTitle:title ?: @"" forState:UIControlStateNormal];
+	[button setTitleColor:[UIColor clearColor] forState:UIControlStateNormal];
+
+	UIColor *fg = [[TGTheme shared] onAccentColour];
+	NSString *glyphName = TGSwipeGlyphForTitle(title);
+	UIImage *glyph = glyphName ? [TGIcons menuGlyphNamed:glyphName] : nil;
+	CGFloat w = frame.size.width;
+	CGFloat h = frame.size.height;
+	if (glyph) {
+		CGFloat iconSide = TGMetricMenuGlyph;
+		CGFloat labelH = TGMetricLineMicro;
+		CGFloat gap = TGMetricPadTiny;
+		CGFloat topY = TGCenteredOrigin(h, iconSide + gap + labelH);
+		UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(
+				TGCenteredOrigin(w, iconSide), topY, iconSide, iconSide)];
+		iv.image = glyph;
+		iv.contentMode = UIViewContentModeScaleAspectFit;
+		iv.userInteractionEnabled = NO;
+		[TGIcons tintImageView:iv colour:fg];
+		[button addSubview:iv];
+
+		UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(
+				TGMetricPadTiny, topY + iconSide + gap, w - TGDoubled(TGMetricPadTiny), labelH)];
+		lbl.backgroundColor = [UIColor clearColor];
+		lbl.font = TGFontCaptionStrong();
+		lbl.textColor = fg;
+		lbl.textAlignment = NSTextAlignmentCenter;
+		lbl.text = title ?: @"";
+		lbl.userInteractionEnabled = NO;
+		[button addSubview:lbl];
+	} else {
+		[button setTitleColor:fg forState:UIControlStateNormal];
+		button.titleLabel.font = TGFontCaptionStrong();
+	}
+	return button;
 }
 
 - (void)revealSwipeActionsWithTrailingTitles:(NSArray *)trailingTitles
@@ -971,17 +1038,9 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 		self.trailingActionsWidth = (CGFloat)trailingTitles.count * kSwipeActionWidth;
 		CGFloat x = w - self.trailingActionsWidth;
 		for (NSUInteger i = 0; i < trailingTitles.count; i++){
-			UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-			button.titleLabel.font = TGFontCaptionStrong();
-			[button setTitleColor:[[TGTheme shared] onAccentColour]
-						 forState:UIControlStateNormal];
-			[button addTarget:target action:action
-			 forControlEvents:UIControlEventTouchUpInside];
-			[button setTitle:i < trailingTitles.count ? trailingTitles[i] : @""
-					forState:UIControlStateNormal];
-			if (i < trailingColours.count)
-				button.backgroundColor = trailingColours[i];
-			button.frame = CGRectMake(x, 0, kSwipeActionWidth, h);
+			NSString *title = i < trailingTitles.count ? trailingTitles[i] : @"";
+			UIColor *bg = i < trailingColours.count ? trailingColours[i] : [[TGTheme shared] archiveActionColour];
+			UIButton *button = TGBuildSwipeActionButton(title, bg, CGRectMake(x, 0, kSwipeActionWidth, h), target, action);
 			x += kSwipeActionWidth;
 			[self insertSubview:button belowSubview:self.contentView];
 			[self.trailingActionButtons addObject:button];
@@ -994,17 +1053,9 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 		self.leadingActionsWidth = (CGFloat)leadingTitles.count * kSwipeActionWidth;
 		CGFloat x = 0;
 		for (NSUInteger i = 0; i < leadingTitles.count; i++){
-			UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-			button.titleLabel.font = TGFontCaptionStrong();
-			[button setTitleColor:[[TGTheme shared] onAccentColour]
-						 forState:UIControlStateNormal];
-			[button addTarget:target action:action
-			 forControlEvents:UIControlEventTouchUpInside];
-			[button setTitle:i < leadingTitles.count ? leadingTitles[i] : @""
-					forState:UIControlStateNormal];
-			if (i < leadingColours.count)
-				button.backgroundColor = leadingColours[i];
-			button.frame = CGRectMake(x, 0, kSwipeActionWidth, h);
+			NSString *title = i < leadingTitles.count ? leadingTitles[i] : @"";
+			UIColor *bg = i < leadingColours.count ? leadingColours[i] : [[TGTheme shared] accentColour];
+			UIButton *button = TGBuildSwipeActionButton(title, bg, CGRectMake(x, 0, kSwipeActionWidth, h), target, action);
 			x += kSwipeActionWidth;
 			[self insertSubview:button belowSubview:self.contentView];
 			[self.leadingActionButtons addObject:button];

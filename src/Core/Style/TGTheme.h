@@ -268,6 +268,7 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 - (UIColor *)reactionChipBorderColour;
 - (UIColor *)reactionChipMineBorderColour;
 - (UIColor *)listBackgroundColour;
+- (UIColor *)pinnedChatBackgroundColour;
 /// The page behind a settings list. Their sections are rounded cards floating
 /// on it, so it has to differ from the card - a grouped table on this OS draws
 /// both the same and the cards disappear.

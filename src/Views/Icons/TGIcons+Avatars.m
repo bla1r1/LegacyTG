@@ -15,11 +15,12 @@ void TGIconsClearAvatarCaches(void) {
 	[sTGAvatarCache removeAllObjects];
 }
 
-static UIImage *TGGlyphAvatar(CGFloat side, void (^draw)(CGContextRef ctx, CGFloat s)) {
+static UIImage *TGGlyphAvatar(CGFloat side, CGFloat r, CGFloat g, CGFloat b,
+		void (^draw)(CGContextRef ctx, CGFloat s)) {
 	UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, 0);
 	CGContextRef ctx = UIGraphicsGetCurrentContext();
 
-	CGContextSetRGBFillColor(ctx, 0.427f, 0.588f, 0.706f, 1.0f);
+	CGContextSetRGBFillColor(ctx, r, g, b, 1.0f);
 	CGContextFillEllipseInRect(ctx, CGRectMake(0, 0, side, side));
 
 	CGContextSetRGBFillColor(ctx, 1, 1, 1, 1);
@@ -42,7 +43,8 @@ static UIImage *TGGlyphAvatar(CGFloat side, void (^draw)(CGContextRef ctx, CGFlo
 	UIImage *cached = TGIconsGetCached(key);
 	if (cached) return cached;
 
-	UIImage *img = TGGlyphAvatar(side, ^(CGContextRef ctx, CGFloat s){
+	// Official Archived Chats disc: neutral slate grey (#A6AFB8).
+	UIImage *img = TGGlyphAvatar(side, 0xA6 / 255.0f, 0xAF / 255.0f, 0xB8 / 255.0f, ^(CGContextRef ctx, CGFloat s){
 		if (TGIconAddPath(ctx, "archiveAvatar", CGRectInset(CGRectMake(0, 0, s, s), s * 0.22f, s * 0.22f)))
 			CGContextFillPath(ctx);
 	});
@@ -55,7 +57,8 @@ static UIImage *TGGlyphAvatar(CGFloat side, void (^draw)(CGContextRef ctx, CGFlo
 	UIImage *cached = TGIconsGetCached(key);
 	if (cached) return cached;
 
-	UIImage *img = TGGlyphAvatar(side, ^(CGContextRef ctx, CGFloat s){
+	// Official Saved Messages disc: Telegram blue (#2AABEE).
+	UIImage *img = TGGlyphAvatar(side, 0x2A / 255.0f, 0xAB / 255.0f, 0xEE / 255.0f, ^(CGContextRef ctx, CGFloat s){
 		if (TGIconAddPath(ctx, "savedMessagesAvatar", CGRectInset(CGRectMake(0, 0, s, s), s * 0.22f, s * 0.22f)))
 			CGContextFillPath(ctx);
 	});

@@ -224,7 +224,10 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 		self.textLabel.textAlignment = NSTextAlignmentCenter;
 	} else if ([kind isEqualToString:TGKindAdd]){
 		// R9: the + sits in the icon column, the title follows it in the
-		// accent colour, left aligned like the rows below it.
+		// accent colour, left aligned like the rows below it. Plain lists keep
+		// TGFontRow (R6) so action rows match the contact names beneath them.
+		if (!self.inCard)
+			self.textLabel.font = TGFontRow();
 		self.textLabel.textColor = [theme accentColour];
 		NSString *glyph = row[TGRowAddGlyph];
 		self.imageView.image = [TGIcons glyphNamed:glyph.length ? glyph : @"plus"

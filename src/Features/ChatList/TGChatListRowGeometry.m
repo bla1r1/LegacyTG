@@ -324,9 +324,20 @@ NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
 	BOOL unread = [chat[@"markedUnread"] boolValue] ||
 			[chat[@"unread"] integerValue] > 0;
 
+	// Official Telegram-iOS ChatContextMenus.swift order:
+	// Add to Contacts -> Add/Remove Folder -> Mark as Read/Unread -> Pin/Unpin
+	// -> Mute/Unmute (not on Saved Messages) -> Select -> Delete.
 	NSMutableArray *items = [NSMutableArray array];
 	if (!isGroup && !isSaved && userId > 0 && !isContact)
 		[items addObject:@{@"title" : @"Add to Contacts", @"icon" : @"add"}];
+
+	if (currentFolderId != 0)
+		[items addObject:@{@"title" : @"Remove from Folder", @"icon" : @"folder"}];
+	else if (hasFolders)
+		[items addObject:@{@"title" : @"Add to Folder", @"icon" : @"folder"}];
+
+	[items addObject:@{@"title" : (unread ? @"Mark as Read" : @"Mark as Unread"),
+			@"icon" : @"chats"}];
 
 	[items addObject:@{@"title" : (pinned ? @"Unpin" : @"Pin"),
 			@"icon" : (pinned ? @"unpin" : @"pin")}];
@@ -339,19 +350,11 @@ NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
 			[items addObject:@{@"title" : @"Move Down", @"icon" : @"chevronDown"}];
 	}
 
-	[items addObject:@{@"title" : (muted ? @"Unmute" : @"Mute"),
-			@"icon" : (muted ? @"unmute" : @"mute")}];
-	[items addObject:@{@"title" : (unread ? @"Mark as Read" : @"Mark as Unread"),
-			@"icon" : @"select"}];
-
-	if (currentFolderId != 0)
-		[items addObject:@{@"title" : @"Remove from Folder", @"icon" : @"folder"}];
-	else if (hasFolders)
-		[items addObject:@{@"title" : @"Add to Folder", @"icon" : @"folder"}];
+	if (!isSaved)
+		[items addObject:@{@"title" : (muted ? @"Unmute" : @"Mute"),
+				@"icon" : (muted ? @"unmute" : @"mute")}];
 
 	[items addObject:@{@"title" : @"Select", @"icon" : @"select"}];
-	[items addObject:@{@"title" : (showsArchive ? @"Unarchive" : @"Archive"),
-			@"icon" : (showsArchive ? @"unarchive" : @"archive")}];
 	[items addObject:@{@"title" : (isGroup ? @"Delete and Leave" : @"Delete Chat"),
 			@"icon" : @"delete", @"destructive" : @YES}];
 	return items;

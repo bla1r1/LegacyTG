@@ -358,9 +358,10 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 	self.navigationItem.titleView = header;
 	[self buildAvatarButton];
 	// Saved Messages and forums carry search beside the avatar; a 200 pt
-	// title centred on the bar then ran under both buttons.
+	// title centred on the bar then ran under both buttons. Subtracting one
+	// bar slot keeps "Saved Messages" untruncated on a 320 pt screen.
 	if (self.navigationItem.rightBarButtonItems.count > 1){
-		CGFloat narrow = kTitleWidth - 2 * TGMetricRow;
+		CGFloat narrow = kTitleWidth - TGMetricRow;
 		header.frame = CGRectMake(0, 0, narrow, kTitleRow);
 		name.frame = CGRectMake(0, TGMetricBorderWidth, narrow, TGMetricLineRow);
 		subtitle.frame = CGRectMake(0, TGMetricBorderWidth + TGMetricLineRow,
@@ -411,8 +412,12 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 
 	[self loadPinnedMessage];
 
-	if (self.chatId == [[TGMessageStore shared] savedMessagesChatId])
+	if (self.chatId == [[TGMessageStore shared] savedMessagesChatId]) {
 		subtitle.hidden = YES;
+		CGRect nf = name.frame;
+		nf.origin.y = TGCenteredOrigin(kTitleRow, TGMetricLineRow);
+		name.frame = nf;
+	}
 }
 
 FOUNDATION_EXPORT void TGBubbleFlushCache(void);

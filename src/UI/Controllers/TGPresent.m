@@ -10,6 +10,9 @@
 #import "TGPopupMenu.h"
 #import "TGControls.h"
 #import "TGTheme.h"
+#import "TGCapabilities.h"
+#import "TGDateFormat.h"
+#import "TGIcons.h"
 #import "TGRowsViewController.h"
 #import "TGStyle.h"
 
@@ -177,6 +180,248 @@ static void TGPresentCardFrom(NSArray *items, UIView *source, UIView *host,
 	TGPresentCardFromHeader(items, nil, source, host, choice);
 }
 
+static NSString *TGPeekTimeString(NSTimeInterval stamp) {
+	if (stamp <= 0)
+		return @"";
+	struct tm parts;
+	time_t t = (time_t)stamp;
+	if (!localtime_r(&t, &parts))
+		return @"";
+	char buf[8];
+	snprintf(buf, sizeof(buf), "%02d:%02d", parts.tm_hour, parts.tm_min);
+	return [NSString stringWithUTF8String:buf];
+}
+
+@interface TGChatPeekCard : UIView
+@property (nonatomic, strong) UIView *clipView;
+@property (nonatomic, strong) UIView *bodyView;
+@property (nonatomic, copy) void (^onOpenChat)(void);
+- (instancetype)initWithFrame:(CGRect)frame
+						title:(NSString *)title
+					 subtitle:(NSString *)subtitle
+					   avatar:(UIImage *)avatar;
+- (void)renderMessages:(NSArray *)messages;
+@end
+
+@implementation TGChatPeekCard
+
+- (instancetype)initWithFrame:(CGRect)frame
+						title:(NSString *)title
+					 subtitle:(NSString *)subtitle
+					   avatar:(UIImage *)avatar {
+	self = [super initWithFrame:frame];
+	if (!self)
+		return nil;
+	TGTheme *theme = [TGTheme shared];
+	self.backgroundColor = [UIColor clearColor];
+	self.layer.shadowColor = [UIColor blackColor].CGColor;
+	self.layer.shadowOpacity = TGMetricShadowMenuOpacity;
+	self.layer.shadowRadius = TGMetricShadowMenuRadius;
+	self.layer.shadowOffset = TGMetricShadowOffsetMenu;
+	self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds
+													   cornerRadius:TGMetricCornerCard].CGPath;
+
+	_clipView = [[UIView alloc] initWithFrame:self.bounds];
+	_clipView.backgroundColor = [theme chatBackgroundColour];
+	_clipView.layer.cornerRadius = TGMetricCornerCard;
+	_clipView.layer.masksToBounds = YES;
+	_clipView.layer.borderColor = [theme calloutBorderColour].CGColor;
+	_clipView.layer.borderWidth = TGMetricHairline;
+	[self addSubview:_clipView];
+
+	CGFloat w = frame.size.width;
+	CGFloat headerH = TGMetricRow;
+	// Classic iOS 6-12 full-width flat header bar (not an iOS 18 floating pill).
+	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero, TGMetricZero, w, headerH)];
+	header.backgroundColor = [theme cardBackgroundColour];
+	[_clipView addSubview:header];
+
+	BOOL hasSub = subtitle.length > 0;
+	UIFont *titleFont = TGFontBodyStrong();
+	UIFont *subFont = TGFontMicro();
+	CGFloat innerW = w - TGDoubled(TGMetricPadLarge);
+	CGFloat titleY = hasSub ? TGMetricPadSmall : TGCenteredOrigin(headerH, TGMetricLineRow);
+	UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(TGMetricPadLarge, titleY, innerW, TGMetricLineRow)];
+	titleLabel.backgroundColor = [UIColor clearColor];
+	titleLabel.font = titleFont;
+	titleLabel.textColor = [theme primaryTextColour];
+	titleLabel.textAlignment = NSTextAlignmentCenter;
+	titleLabel.text = title ?: @"";
+	titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+	[header addSubview:titleLabel];
+
+	if (hasSub) {
+		UILabel *subLabel = [[UILabel alloc] initWithFrame:CGRectMake(
+				TGMetricPadLarge, CGRectGetMaxY(titleLabel.frame), innerW, TGMetricLineMicro)];
+		subLabel.backgroundColor = [UIColor clearColor];
+		subLabel.font = subFont;
+		subLabel.textColor = [theme secondaryTextColour];
+		subLabel.textAlignment = NSTextAlignmentCenter;
+		subLabel.text = subtitle;
+		subLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+		[header addSubview:subLabel];
+	}
+
+	UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(
+			TGMetricZero, headerH - TGMetricHairline, w, TGMetricHairline)];
+	sep.backgroundColor = [theme separatorColour];
+	[header addSubview:sep];
+
+	_bodyView = [[UIView alloc] initWithFrame:CGRectMake(
+			TGMetricZero, headerH, w, frame.size.height - headerH)];
+	_bodyView.backgroundColor = [theme chatBackgroundColour];
+	_bodyView.clipsToBounds = YES;
+	if ([TGCapabilities canShowWallpaper]) {
+		UIImage *wp = [theme wallpaper];
+		if (wp) {
+			UIImageView *bg = [[UIImageView alloc] initWithFrame:_bodyView.bounds];
+			bg.image = wp;
+			bg.contentMode = UIViewContentModeScaleAspectFill;
+			bg.clipsToBounds = YES;
+			[_bodyView addSubview:bg];
+		}
+	}
+	[_clipView addSubview:_bodyView];
+	(void)avatar;
+
+	// Tagged 0x909E so TGPopupMenu's background tap recognizer passes taps to us.
+	UIButton *openBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+	openBtn.frame = self.bounds;
+	openBtn.tag = 0x909E;
+	openBtn.backgroundColor = [UIColor clearColor];
+	[openBtn addTarget:self action:@selector(cardTapped) forControlEvents:UIControlEventTouchUpInside];
+	[self addSubview:openBtn];
+	return self;
+}
+
+- (void)cardTapped {
+	void (^open)(void) = [self.onOpenChat copy];
+	[TGPopupMenu dismiss];
+	if (open)
+		open();
+}
+
+- (void)renderMessages:(NSArray *)messages {
+	for (UIView *sub in [_bodyView.subviews copy]) {
+		if (sub.tag == 0x7700)
+			[sub removeFromSuperview];
+	}
+	if (!messages.count)
+		return;
+
+	TGTheme *theme = [TGTheme shared];
+	CGFloat bodyW = _bodyView.bounds.size.width;
+	CGFloat y = _bodyView.bounds.size.height - TGMetricPadSmall;
+	CGFloat maxBubbleW = floorf(bodyW * 0.78f);
+	UIFont *bodyFont = TGFontSubhead();
+	UIFont *timeFont = TGFontMicro();
+
+	// Lay out newest messages from bottom to top until we reach the top of _bodyView.
+	CGFloat topLimit = TGMetricPadSmall;
+	NSInteger count = (NSInteger)messages.count;
+	for (NSInteger i = count - 1; i >= 0 && i >= count - 8; i--) {
+		NSDictionary *m = messages[(NSUInteger)i];
+		if (![m isKindOfClass:NSDictionary.class])
+			continue;
+		NSString *text = [m[@"text"] isKindOfClass:NSString.class] ? m[@"text"] : @"";
+		if (!text.length && [m[@"caption"] isKindOfClass:NSString.class])
+			text = m[@"caption"];
+		if (!text.length && [m[@"previewText"] isKindOfClass:NSString.class])
+			text = m[@"previewText"];
+		if (!text.length)
+			continue;
+
+		BOOL service = [m[@"service"] boolValue];
+		if (service) {
+			CGSize fit = [text sizeWithFont:TGFontCaption()
+						  constrainedToSize:CGSizeMake(bodyW - TGDoubled(TGMetricPadLarge), TGMetricRow)
+							  lineBreakMode:NSLineBreakByTruncatingTail];
+			CGFloat pw = ceilf(fit.width) + TGDoubled(TGMetricPadMedium);
+			CGFloat ph = ceilf(fit.height) + TGMetricPadSmall;
+			if (y - ph < topLimit)
+				break;
+			UIView *pill = [[UIView alloc] initWithFrame:CGRectMake(
+					TGCenteredOrigin(bodyW, pw), y - ph, pw, ph)];
+			pill.tag = 0x7700;
+			pill.backgroundColor = [theme serviceBubbleColour];
+			pill.layer.cornerRadius = TGHalf(ph);
+			UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectInset(pill.bounds, TGMetricPadMedium, TGMetricPadTiny)];
+			lbl.backgroundColor = [UIColor clearColor];
+			lbl.font = TGFontCaption();
+			lbl.textColor = [theme serviceTextColour];
+			lbl.textAlignment = NSTextAlignmentCenter;
+			lbl.text = text;
+			[pill addSubview:lbl];
+			[_bodyView addSubview:pill];
+			y -= ph + TGMetricPadSmall;
+			continue;
+		}
+
+		BOOL outgoing = [m[@"outgoing"] boolValue];
+		NSString *timeStr = TGPeekTimeString([m[@"date"] doubleValue]);
+		CGSize timeSize = timeStr.length ? [timeStr sizeWithFont:timeFont] : CGSizeZero;
+		UIImage *ticks = outgoing ? [TGIcons ticksColour:[theme bubbleSecondaryColour:YES] read:YES] : nil;
+		CGFloat tickW = ticks ? (ticks.size.width + TGMetricPadTiny) : TGMetricZero;
+		CGFloat metaW = ceilf(timeSize.width) + tickW;
+		CGFloat padH = TGMetricPadMedium;
+		CGFloat padV = TGMetricPadSmall;
+		CGFloat maxTextH = TGMetricLineSubhead * 3.0f;
+		CGSize textFit = [text sizeWithFont:bodyFont
+						  constrainedToSize:CGSizeMake(maxBubbleW - TGDoubled(padH), maxTextH)
+							  lineBreakMode:NSLineBreakByTruncatingTail];
+		CGFloat bw = MIN(maxBubbleW, MAX(ceilf(textFit.width), metaW + TGMetricPadSmall) + TGDoubled(padH));
+		BOOL singleLine = textFit.height <= bodyFont.lineHeight + 2.0f;
+		if (singleLine && metaW > 0 && bw + metaW + TGMetricPadSmall <= maxBubbleW) {
+			bw = ceilf(textFit.width) + metaW + TGMetricPadSmall + TGDoubled(padH);
+		}
+		CGFloat bh = ceilf(textFit.height) + TGDoubled(padV) + (singleLine ? TGMetricZero : TGMetricLineMicro);
+		if (y - bh < topLimit)
+			break;
+
+		CGFloat bx = outgoing ? (bodyW - TGMetricPadSmall - bw) : TGMetricPadSmall;
+		UIView *bubble = [[UIView alloc] initWithFrame:CGRectMake(bx, y - bh, bw, bh)];
+		bubble.tag = 0x7700;
+		bubble.backgroundColor = outgoing ? [theme bubbleMineColour] : [theme bubbleTheirsColour];
+		bubble.layer.cornerRadius = TGMetricCornerCard;
+
+		CGFloat labelW = bw - TGDoubled(padH) - (singleLine && metaW > 0 ? metaW + TGMetricPadSmall : TGMetricZero);
+		UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(padH, padV, labelW, ceilf(textFit.height))];
+		lbl.backgroundColor = [UIColor clearColor];
+		lbl.font = bodyFont;
+		lbl.textColor = [theme primaryTextColour];
+		lbl.numberOfLines = 3;
+		lbl.lineBreakMode = NSLineBreakByTruncatingTail;
+		lbl.text = text;
+		[bubble addSubview:lbl];
+
+		if (timeStr.length) {
+			CGFloat metaY = bh - padV - TGMetricLineMicro + TGMetricBorderWidth;
+			UILabel *tl = [[UILabel alloc] initWithFrame:CGRectMake(
+					bw - padH - tickW - ceilf(timeSize.width), metaY,
+					ceilf(timeSize.width), TGMetricLineMicro)];
+			tl.backgroundColor = [UIColor clearColor];
+			tl.font = timeFont;
+			tl.textColor = [theme bubbleSecondaryColour:outgoing];
+			tl.textAlignment = NSTextAlignmentRight;
+			tl.text = timeStr;
+			[bubble addSubview:tl];
+			if (ticks) {
+				UIImageView *tv = [[UIImageView alloc] initWithFrame:CGRectMake(
+						bw - padH - ticks.size.width,
+						metaY + TGCenteredOrigin(TGMetricLineMicro, ticks.size.height),
+						ticks.size.width, ticks.size.height)];
+				tv.image = ticks;
+				[bubble addSubview:tv];
+			}
+		}
+
+		[_bodyView addSubview:bubble];
+		y -= bh + TGMetricPadTiny;
+	}
+}
+
+@end
+
 @implementation TGPresent
 
 + (UIViewController *)topControllerFrom:(UIViewController *)host {
@@ -300,6 +545,71 @@ static void TGPresentFade(UIView *view) {
 	}
 	[TGPopupMenu showItems:items atPoint:TGMenuAnchorUnder(host.bounds) inView:host headerView:header reactions:nil
 		  selectedReaction:nil onReaction:nil onDefaultReaction:nil onChoice:choice];
+}
+
++ (void)showChatPeekMenu:(NSArray *)items
+				   title:(NSString *)title
+				subtitle:(NSString *)subtitle
+				  avatar:(UIImage *)avatar
+		 initialMessages:(NSArray *)messages
+				loadMore:(void (^)(void (^deliver)(NSArray *messages)))loadMore
+			  onOpenChat:(void (^)(void))openChat
+			onController:(UIViewController *)controller
+				onChoice:(void (^)(NSInteger index, NSString *title))choice {
+	UIView *host = controller.tabBarController.view
+			?: (controller.navigationController.view ?: controller.view);
+	if (!host)
+		return;
+
+	UIView *dim = [[UIView alloc] initWithFrame:host.bounds];
+	dim.backgroundColor = [[TGTheme shared] holdDimColour];
+	dim.alpha = TGAlphaTransparent;
+	[host addSubview:dim];
+	TGMotionQuick(^{ dim.alpha = TGAlphaOpaque; }, nil);
+
+	CGFloat w = host.bounds.size.width;
+	CGFloat h = host.bounds.size.height;
+	CGFloat peekW = w - TGDoubled(TGMetricPad);
+	CGFloat peekH = (h <= 500.0f) ? 206.0f : 268.0f;
+	CGFloat statusH = [UIApplication sharedApplication].statusBarFrame.size.height;
+	CGFloat peekY = (h > 430.0f) ? (statusH + TGMetricPad) : TGMetricPad;
+	CGRect peekFrame = CGRectMake(TGMetricPad, peekY, peekW, peekH);
+
+	TGChatPeekCard *peekCard = [[TGChatPeekCard alloc] initWithFrame:peekFrame
+															   title:title
+															subtitle:subtitle
+															  avatar:avatar];
+	peekCard.onOpenChat = openChat;
+	[peekCard renderMessages:messages];
+
+	if (loadMore) {
+		__weak TGChatPeekCard *weakCard = peekCard;
+		loadMore(^(NSArray *loaded){
+			TGChatPeekCard *card = weakCard;
+			if (card && loaded.count)
+				[card renderMessages:loaded];
+		});
+	}
+
+	[TGPopupMenu showItems:items
+				anchoredAt:peekFrame
+				liftedView:peekCard
+					inView:host
+				headerView:nil
+				 reactions:nil
+		  selectedReaction:nil
+				onReaction:nil
+		 onDefaultReaction:nil
+				  onChoice:choice
+				 onDismiss:^{
+		TGMotionQuick(^{
+			dim.alpha = TGAlphaTransparent;
+			peekCard.alpha = TGAlphaTransparent;
+		}, ^(BOOL finished){
+			[dim removeFromSuperview];
+			[peekCard removeFromSuperview];
+		});
+	}];
 }
 
 + (void)showMenuTitles:(NSArray *)titles

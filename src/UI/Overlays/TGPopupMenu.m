@@ -8,9 +8,9 @@
 #import "TGLocalization.h"
 #import "TGChatActionMenuModel.h"
 
-static const CGFloat kMenuCardW        = 212.0f;
-static const CGFloat kMenuRowH         = 36.0f;
-static const CGFloat kMenuRowHCompact  = 32.0f;
+static const CGFloat kMenuCardW        = 220.0f;
+static const CGFloat kMenuRowH         = 40.0f;
+static const CGFloat kMenuRowHCompact  = 36.0f;
 static const CGFloat kMenuHeaderH      = TGMetricPadSmall;
 static const CGFloat kMenuGlyphSide    = 18.0f;
 static const CGFloat kMenuGlyphX       = 16.0f;
@@ -57,12 +57,7 @@ static TGPopupMenu *sOpenMenu = nil;
 					 below:(CGFloat *)below {
 	CGFloat headerH = headerView ? headerView.bounds.size.height : kMenuHeaderH;
 	CGFloat rowH = ([UIScreen mainScreen].bounds.size.height <= 500.0f) ? kMenuRowHCompact : kMenuRowH;
-	CGFloat cardH = headerH + (CGFloat)items.count * rowH + TGMetricPadSmall;
-	for (NSDictionary *it in items)
-		if ([it[@"title"] isEqualToString:@"Select"]){
-			cardH += TGMetricPadTiny;
-			break;
-		}
+	CGFloat cardH = headerH + (CGFloat)items.count * rowH + TGMetricPadTiny;
 	CGFloat reactionH = 0;
 	if (reactions.count){
 		TGReactionPicker *probe = [[TGReactionPicker alloc] initWithEmojis:reactions selectedEmoji:nil];
@@ -278,13 +273,7 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 	// Calculate Action Card Height (always full natural height; when _lifted,
 	// _pageScroll scrolls the entire stack so nothing is clipped or squished).
 	CGFloat headerH = headerView ? headerView.bounds.size.height : kMenuHeaderH;
-	CGFloat actionCardH = headerH + (CGFloat)items.count * rowH + TGMetricPadSmall;
-	for (NSDictionary *it in items) {
-		if ([it[@"title"] isEqualToString:@"Select"]) {
-			actionCardH += TGMetricPadTiny;
-			break;
-		}
-	}
+	CGFloat actionCardH = headerH + (CGFloat)items.count * rowH + TGMetricPadTiny;
 
 	CGFloat reactionW = 0.0f;
 	CGFloat reactionH = 0.0f;
@@ -364,8 +353,14 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 						hostW - reactionW - TGMetricPad);
 		reactionY = TGHoldStickyReactionY(_reactionBaseY, _bubbleMaxY, _reactionH,
 				TGMetricPadSmall, m.initialOffsetY, _topInset);
-		cardX = MIN(MAX(TGMetricPad, midX - TGHalf(kMenuCardW)),
-					hostW - kMenuCardW - TGMetricPad);
+		// Wide lifted preview cards (chat peek) right-align the menu under the card.
+		if (CGRectGetWidth(_anchorRect) > kMenuCardW + TGMetricPadLarge) {
+			cardX = MIN(MAX(TGMetricPad, CGRectGetMaxX(_anchorRect) - kMenuCardW),
+						hostW - kMenuCardW - TGMetricPad);
+		} else {
+			cardX = MIN(MAX(TGMetricPad, midX - TGHalf(kMenuCardW)),
+						hostW - kMenuCardW - TGMetricPad);
+		}
 		cardY = m.cardY;
 
 		_pageScroll.contentSize = CGSizeMake(hostW, m.contentH);
@@ -484,23 +479,23 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 
 	UIView *rowParent = _actionCard;
 
-	// Action Rows
+	// Action Rows — official Telegram iOS context menu: icon on the left,
+	// text on the right, clean list without dividers between every row (only a
+	// subtle hairline after Add/Remove Folder when present).
 	for (NSUInteger i = 0; i < items.count; i++) {
 		NSDictionary *item = items[i];
 		BOOL destructive = [item[@"destructive"] boolValue];
 		NSString *title = item[@"title"];
 
-		// Section divider before "Select"
-		if ([title isEqualToString:@"Select"]) {
-			UIView *sDark = [[UIView alloc] initWithFrame:CGRectMake(TGMetricPadSmall, currentY - 0.5f, kMenuCardW - TGDoubled(TGMetricPadSmall), 0.5f)];
-			sDark.backgroundColor = [theme calloutDividerDarkColour];
-			[rowParent addSubview:sDark];
-
-			UIView *sLight = [[UIView alloc] initWithFrame:CGRectMake(TGMetricPadSmall, currentY, kMenuCardW - TGDoubled(TGMetricPadSmall), 0.5f)];
-			sLight.backgroundColor = [theme calloutDividerLightColour];
-			[rowParent addSubview:sLight];
-
-			currentY += TGMetricPadTiny;
+		if (i > 0) {
+			NSString *prevTitle = items[i - 1][@"title"];
+			if ([prevTitle isEqualToString:@"Add to Contacts"] ||
+				[prevTitle isEqualToString:@"Add to Folder"] ||
+				[prevTitle isEqualToString:@"Remove from Folder"]) {
+				UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(kMenuGlyphX, currentY, kMenuCardW - TGDoubled(kMenuGlyphX), 0.5f)];
+				sep.backgroundColor = [theme calloutDividerDarkColour];
+				[rowParent addSubview:sep];
+			}
 		}
 
 		UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -525,25 +520,22 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 		// the upper part and the smaller line under it, in the row's colour.
 		NSString *subtitle = [item[@"subtitle"] isKindOfClass:NSString.class] ? item[@"subtitle"] : nil;
 		CGFloat titleH = subtitle.length ? rowH - TGMetricLineMicro : rowH;
+		CGFloat labelW = MAX(TGMetricZero, kMenuCardW - kMenuLabelX - TGMetricPad);
 		UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(
-				kMenuLabelX, 0, kMenuCardW - kMenuLabelX - TGMetricPad, titleH)];
+				kMenuLabelX, 0, labelW, titleH)];
 		if (subtitle.length){
 			UILabel *small = [[UILabel alloc] initWithFrame:CGRectMake(kMenuLabelX,
-					titleH - TGMetricPadSmall, kMenuCardW - kMenuLabelX - TGMetricPad, TGMetricLineMicro)];
+					titleH - TGMetricPadSmall, labelW, TGMetricLineMicro)];
 			small.text = subtitle;
 			small.font = TGFontMicro();
 			small.backgroundColor = [UIColor clearColor];
 			small.textColor = destructive ? [theme destructiveColour] : [theme secondaryTextColour];
-			small.shadowColor = [theme calloutTextShadowColour];
-			small.shadowOffset = [theme isDark] ? CGSizeMake(0, -1.0f) : ([TGTheme drawsSkeuomorphicChrome] ? CGSizeMake(0, 1.0f) : CGSizeZero);
 			[row addSubview:small];
 		}
 		label.text = title;
-		label.font = TGFontRowStrong();
+		label.font = TGFontRow();
 		label.backgroundColor = [UIColor clearColor];
 		label.textColor = destructive ? [theme destructiveColour] : [theme calloutTextColour];
-		label.shadowColor = [theme calloutTextShadowColour];
-		label.shadowOffset = [theme isDark] ? CGSizeMake(0, -1.0f) : ([TGTheme drawsSkeuomorphicChrome] ? CGSizeMake(0, 1.0f) : CGSizeZero);
 		[row addSubview:label];
 
 		currentY += rowH;

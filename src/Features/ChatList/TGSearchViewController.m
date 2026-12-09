@@ -136,8 +136,12 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 	self.bar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, kSearchBarWidth, TGMetricRow)];
 	self.bar.delegate = self;
 	self.bar.placeholder = @"Search";
-	self.navigationItem.titleView = self.bar;
+	// Put the search bar in leftBarButtonItem instead of titleView: on iOS 6 a
+	// CGRectZero custom left item still let the previous screen's Back button
+	// draw over titleView, while a real custom left item replaces Back outright.
 	self.navigationItem.hidesBackButton = YES;
+	self.navigationItem.titleView = nil;
+	self.navigationItem.leftBarButtonItem = [TGBarItem itemWithView:self.bar];
 	self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
 			target:self action:@selector(cancel)];
 
@@ -185,8 +189,8 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 
 - (void)viewWillAppear:(BOOL)animated {
 	[super viewWillAppear:animated];
-	[self.navigationItem setHidesBackButton:YES animated:NO];
 	[self applyTheme];
+	[self.navigationItem setHidesBackButton:YES animated:NO];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -251,6 +255,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 		[(TGEmptyView *)self.tableView.backgroundView applyTheme];
 	[theme styleNavigationSearchBar:self.bar];
 	[theme styleNavigationBar:self.navigationController.navigationBar];
+	[self.navigationItem setHidesBackButton:YES animated:NO];
 	if (self.scopeHost){
 		[self styleScopeButtons];
 	}
@@ -895,13 +900,20 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 
 - (NSMutableDictionary *)peerRowForChat:(NSDictionary *)chat detail:(id)detail {
 	int64_t chatId = [chat[@"id"] longLongValue];
-	NSString *title = [chat[@"title"] length] ? chat[@"title"] : @"Loading...";
+	BOOL saved = [chat[@"isSaved"] boolValue] ||
+			(chatId != 0 && chatId == [TGChatListStore shared].savedMessagesChatId);
+	NSString *title = saved ? TGLocalized(@"Saved Messages")
+			: ([chat[@"title"] length] ? chat[@"title"] : @"Loading...");
 	NSString *line = [detail isKindOfClass:NSString.class] ? detail : nil;
 	NSMutableDictionary *row = TGPeerRow(@(chatId), title, line, nil);
-	// The cell asks the peer store for the picture when the row is on screen;
-	// building a hit list must not start fifty downloads or draw fifty
-	// initials the user will never see.
-	row[TGRowAvatarUser] = @(chatId > 0);
+	if (saved) {
+		row[TGRowAvatarImage] = [TGIcons savedMessagesAvatarOfSide:TGMetricListAvatar];
+	} else {
+		// The cell asks the peer store for the picture when the row is on screen;
+		// building a hit list must not start fifty downloads or draw fifty
+		// initials the user will never see.
+		row[TGRowAvatarUser] = @(chatId > 0);
+	}
 	return row;
 }
 

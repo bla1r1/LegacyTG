@@ -155,6 +155,12 @@ static inline BOOL TGColourIsDark(UIColor *colour) {
 	return TGRole(@"listBackground", [UIColor whiteColor]);
 }
 
+- (UIColor *)pinnedChatBackgroundColour {
+	if ([self isDark])
+		return [self cardBackgroundColour];
+	return rgb(0xF7, 0xF7, 0xF7);
+}
+
 - (UIColor *)groupedBackgroundColour {
 	///< the page behind a settings list
 	UIColor *custom = [self importedColour:@"groupedBackground"];

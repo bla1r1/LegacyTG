@@ -78,6 +78,19 @@ typedef NS_ENUM(NSInteger, TGMediaSource) {
 	onController:(UIViewController *)controller
 		onChoice:(void (^)(NSInteger index, NSString *title))choice;
 
+/// Official Telegram iOS chat-list long-press: full-screen dim, a floating
+/// chat preview card (header + wallpaper + recent message bubbles, tappable
+/// to open the chat) with the context action menu hanging underneath.
++ (void)showChatPeekMenu:(NSArray *)items
+				   title:(NSString *)title
+				subtitle:(NSString *)subtitle
+				  avatar:(UIImage *)avatar
+		 initialMessages:(NSArray *)messages
+				loadMore:(void (^)(void (^deliver)(NSArray *messages)))loadMore
+			  onOpenChat:(void (^)(void))openChat
+			onController:(UIViewController *)controller
+				onChoice:(void (^)(NSInteger index, NSString *title))choice;
+
 /// The same from plain titles (TGMenuItems: glyph by word, one red). A nil
 /// `source` hangs the card in the middle of the screen.
 + (void)showMenuTitles:(NSArray *)titles

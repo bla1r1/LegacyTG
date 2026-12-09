@@ -683,7 +683,7 @@ static NSString *TGChatRowKey(NSDictionary *row) {
 	}
 	if (ownPeer || forum){
 		UIButton *search = [UIButton buttonWithType:UIButtonTypeCustom];
-		search.frame = CGRectMake(0, 0, TGMetricRow, TGMetricRow);
+		search.frame = CGRectMake(0, 0, TGMetricButtonSmallH, TGMetricRow);
 		[search setImage:[TGIcons glyphNamed:@"search"
 									  colour:[[TGTheme shared] barButtonColour]
 										side:TGMetricMenuGlyph]

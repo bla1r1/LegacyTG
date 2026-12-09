@@ -1415,7 +1415,10 @@ static UIImage *TGChatLockImage(CGFloat side, UIColor *colour) {
 	// The header is narrower when search sits beside the avatar.
 	CGFloat titleWidth = self.titleNameLabel.superview
 			? self.titleNameLabel.superview.bounds.size.width : kTitleWidth;
-	self.titleNameLabel.frame = CGRectMake(TGMetricZero, TGMetricBorderWidth,
+	CGFloat titleY = (isSaved || self.titleSubtitleLabel.hidden)
+			? TGCenteredOrigin(self.titleNameLabel.superview.bounds.size.height ?: kTitleRow, TGMetricLineRow)
+			: TGMetricBorderWidth;
+	self.titleNameLabel.frame = CGRectMake(TGMetricZero, titleY,
 			titleWidth, TGMetricLineRow);
 	self.titleNameLabel.textAlignment = NSTextAlignmentCenter;
 
