@@ -70,9 +70,24 @@
 }
 
 - (void)requestQrCodeAuthentication {
-	[[TGClient shared] send:@{
-		@"@type" : @"requestQrCodeAuthentication",
-		@"other_user_ids" : @[]
+	TGClient *client = [TGClient shared];
+	// TDLib rejects requestQrCodeAuthentication with "unexpected" when already
+	// signed in or already waiting on other-device confirmation.
+	if (client.authState == TGAuthStateReady ||
+		client.authState == TGAuthStateWaitOtherDeviceConfirmation)
+		return;
+	NSMutableArray *otherIds = [NSMutableArray array];
+	NSInteger activeSlot = [TGClient activeAccountSlot];
+	for (NSDictionary *slot in [TGClient accountSlots]) {
+		if ([slot[@"slot"] integerValue] == activeSlot)
+			continue;
+		int64_t uid = [slot[@"userId"] longLongValue];
+		if (uid > 0)
+			[otherIds addObject:@(uid)];
+	}
+	[client send:@{
+		@"@type"          : @"requestQrCodeAuthentication",
+		@"other_user_ids" : otherIds
 	}];
 }
 

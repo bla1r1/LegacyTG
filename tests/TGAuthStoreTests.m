@@ -8,6 +8,8 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGAccountStore.h"
+#import "TGPhoneNumberRules.h"
+#import "TGQRCodeLink.h"
 
 @interface TGAuthStoreTests : XCTestCase
 @end
@@ -153,6 +155,7 @@ static void TGAUAnswer(TGClient *c, NSDictionary *answer) {
 
 - (void)testRequestQrCodeRequestShape {
 	TGClient *c = TGAUClient();
+	c.authState = TGAuthStateWaitPhoneNumber;
 	[[TGAccountStore shared] requestQrCodeAuthentication];
 	NSDictionary *request = TGAURequest(c, @"requestQrCodeAuthentication");
 	XCTAssertNotNil(request);
@@ -210,6 +213,171 @@ static void TGAUAnswer(TGClient *c, NSDictionary *answer) {
 	[[TGAccountStore shared] countriesWithCompletion:nil];
 	NSDictionary *request = TGAURequest(c, @"getCountries");
 	XCTAssertNotNil(request);
+}
+
+#pragma mark - full login flows (Phone, Code, 2FA, QR, Email, Registration)
+
+- (void)testFullLoginFlow_PhoneToCodeToPasswordToReady {
+	TGClient *c = TGAUClient();
+	[[TGTransport shared] testSetAvailable:YES];
+
+	// 1. WaitPhoneNumber -> send phone number
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{@"@type" : @"authorizationStateWaitPhoneNumber"}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitPhoneNumber);
+	[[TGAccountStore shared] sendPhoneNumber:@"+491711234567"];
+	NSDictionary *phoneReq = TGAURequest(c, @"setAuthenticationPhoneNumber");
+	XCTAssertEqualObjects(phoneReq[@"phone_number"], @"+491711234567");
+
+	// 2. WaitCode -> inspect code_info and submit code
+	[c.outbox removeAllObjects];
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{
+			@"@type" : @"authorizationStateWaitCode",
+			@"code_info" : @{
+				@"phone_number" : @"+491711234567",
+				@"type" : @{@"@type" : @"authenticationCodeTypeTelegramMessage", @"length" : @5},
+				@"timeout" : @60
+			}
+		}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitCode);
+	XCTAssertEqual([c.codeInfo[@"type"][@"length"] integerValue], 5);
+	[[TGAccountStore shared] sendCode:@"54321"];
+	NSDictionary *codeReq = TGAURequest(c, @"checkAuthenticationCode");
+	XCTAssertEqualObjects(codeReq[@"code"], @"54321");
+
+	// 3. WaitPassword -> inspect hint/recovery and submit 2FA password
+	[c.outbox removeAllObjects];
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{
+			@"@type" : @"authorizationStateWaitPassword",
+			@"password_hint" : @"my-hint",
+			@"has_recovery_email_address" : @YES,
+			@"recovery_email_address_pattern" : @"a***@example.com"
+		}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitPassword);
+	XCTAssertEqualObjects(c.loginPasswordInfo[@"password_hint"], @"my-hint");
+	XCTAssertEqualObjects(c.loginPasswordInfo[@"recovery_email_address_pattern"], @"a***@example.com");
+	[[TGAccountStore shared] sendPassword:@"s3cr3t"];
+	NSDictionary *passReq = TGAURequest(c, @"checkAuthenticationPassword");
+	XCTAssertEqualObjects(passReq[@"password"], @"s3cr3t");
+
+	// 4. Ready
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{@"@type" : @"authorizationStateReady"}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateReady);
+	[[TGTransport shared] testSetAvailable:NO];
+}
+
+- (void)testFullLoginFlow_QRRequestRefreshGuardAndReady {
+	TGClient *c = TGAUClient();
+	[[TGTransport shared] testSetAvailable:YES];
+
+	// 1. From WaitPhoneNumber -> request QR
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{@"@type" : @"authorizationStateWaitPhoneNumber"}
+	}];
+	[[TGAccountStore shared] requestQrCodeAuthentication];
+	XCTAssertNotNil(TGAURequest(c, @"requestQrCodeAuthentication"));
+
+	// 2. TDLib sends WaitOtherDeviceConfirmation with link
+	[c.outbox removeAllObjects];
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{
+			@"@type" : @"authorizationStateWaitOtherDeviceConfirmation",
+			@"link" : @"tg://login?token=AQAB_first_token"
+		}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitOtherDeviceConfirmation);
+	XCTAssertEqualObjects(c.qrCodeLink, @"tg://login?token=AQAB_first_token");
+	XCTAssertTrue(TGQRCodeIsAuthTransferLink(c.qrCodeLink));
+
+	// 3. Second requestQrCodeAuthentication while already waiting is ignored (no "unexpected" error)
+	[[TGAccountStore shared] requestQrCodeAuthentication];
+	XCTAssertNil(TGAURequest(c, @"requestQrCodeAuthentication"));
+
+	// 4. TDLib refreshes token after 30s -> qrCodeLink updates
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{
+			@"@type" : @"authorizationStateWaitOtherDeviceConfirmation",
+			@"link" : @"tg://login?token=AQAB_refreshed_token"
+		}
+	}];
+	XCTAssertEqualObjects(c.qrCodeLink, @"tg://login?token=AQAB_refreshed_token");
+
+	// 5. Other device confirms -> Ready; calling requestQrCodeAuthentication in Ready is ignored
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{@"@type" : @"authorizationStateReady"}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateReady);
+	[c.outbox removeAllObjects];
+	[[TGAccountStore shared] requestQrCodeAuthentication];
+	XCTAssertNil(TGAURequest(c, @"requestQrCodeAuthentication"));
+	[[TGTransport shared] testSetAvailable:NO];
+}
+
+- (void)testFullLoginFlow_EmailAndRegistration {
+	TGClient *c = TGAUClient();
+
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{@"@type" : @"authorizationStateWaitEmailAddress"}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitEmailAddress);
+	[[TGAccountStore shared] sendEmailAddress:@"user@example.com"];
+	XCTAssertEqualObjects(TGAURequest(c, @"setAuthenticationEmailAddress")[@"email_address"],
+			@"user@example.com");
+
+	[c.outbox removeAllObjects];
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{
+			@"@type" : @"authorizationStateWaitEmailCode",
+			@"code_info" : @{@"email_address_pattern" : @"u***@example.com", @"length" : @6}
+		}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitEmailCode);
+	XCTAssertEqual([c.emailCodeInfo[@"code_info"][@"length"] integerValue], 6);
+	[[TGAccountStore shared] sendEmailCode:@"123456"];
+	XCTAssertEqualObjects(TGAURequest(c, @"checkAuthenticationEmailCode")[@"code"][@"code"], @"123456");
+
+	[c.outbox removeAllObjects];
+	[c handleUpdate:@{
+		@"@type" : @"updateAuthorizationState",
+		@"authorization_state" : @{
+			@"@type" : @"authorizationStateWaitRegistration",
+			@"terms_of_service" : @{@"text" : @{@"text" : @"Be nice."}}
+		}
+	}];
+	XCTAssertEqual(c.authState, TGAuthStateWaitRegistration);
+	XCTAssertEqualObjects(c.registrationTermsText, @"Be nice.");
+	[[TGAccountStore shared] registerWithFirstName:@"Dmytro" lastName:@"" completion:nil];
+	NSDictionary *regReq = TGAURequest(c, @"registerUser");
+	XCTAssertEqualObjects(regReq[@"first_name"], @"Dmytro");
+}
+
+- (void)testFullLoginFlow_PhoneRulesAndQRLinkParsing {
+	XCTAssertTrue(TGPhoneNumberLooksInternational(@"+491711234567"));
+	XCTAssertTrue(TGPhoneNumberLooksInternational(@"00380501234567"));
+	XCTAssertFalse(TGPhoneNumberLooksInternational(@"1711234567"));
+	XCTAssertEqual(TGPhoneCallingCodeLength(@"15551234567"), (NSUInteger)1);
+	XCTAssertEqual(TGPhoneCallingCodeLength(@"491711234567"), (NSUInteger)2);
+	XCTAssertEqual(TGPhoneCallingCodeLength(@"380501234567"), (NSUInteger)3);
+	XCTAssertTrue(TGQRCodeIsAuthTransferLink(@"tg://login?token=abc123"));
+	XCTAssertFalse(TGQRCodeIsAuthTransferLink(@"https://t.me/durov"));
+	XCTAssertEqualObjects(TGQRCodeUsername(@"https://t.me/durov"), @"durov");
 }
 
 @end

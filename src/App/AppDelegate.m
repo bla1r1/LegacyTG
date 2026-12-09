@@ -883,6 +883,17 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 			[weakSelf.loginVC showQRCodeStepWithLink:tg.qrCodeLink];
 			return;
 		}
+		// Already signed in (e.g. login screen opened for preview): never send
+		// requestQrCodeAuthentication to an authorized TDLib session.
+		if (tg.authState == TGAuthStateReady) {
+#if TG_DEV
+			[weakSelf.loginVC showQRCodeStepWithLink:@"tg://login?token=preview-session-already-authorized"];
+#else
+			[weakSelf.loginVC setBusy:NO];
+			[weakSelf showMainUI];
+#endif
+			return;
+		}
 		[[TGAccountStore shared] requestQrCodeAuthentication];
 	};
 	loginVC.onResetSession = ^{
