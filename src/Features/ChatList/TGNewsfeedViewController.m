@@ -19,6 +19,7 @@
 	self.title = @"Newsfeed";
 	[super viewDidLoad];
 	self.pageKind = TGPageKindList;
+	[self rebuild];
 	[self loadFeed];
 }
 
