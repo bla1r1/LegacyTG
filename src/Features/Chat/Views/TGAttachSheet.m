@@ -210,7 +210,7 @@ static NSString *const kTileIdentifier = @"tile";
 	[self.grid registerClass:[TGAttachTile class] forCellWithReuseIdentifier:kTileIdentifier];
 	[card addSubview:self.grid];
 
-	self.cameraGlyph = [TGIcons glyphNamed:@"video"
+	self.cameraGlyph = [TGIcons glyphNamed:@"camera"
 									colour:[[TGTheme shared] accentColour]
 									  side:kCameraGlyph];
 }
@@ -224,10 +224,14 @@ static NSString *const kTileIdentifier = @"tile";
 
 - (void)addToolbarToCard:(UIView *)card frame:(CGRect)frame {
 	self.toolbar = [[UIToolbar alloc] initWithFrame:frame];
+	TGTheme *theme = [TGTheme shared];
+	self.toolbar.barStyle = [theme isDark] ? UIBarStyleBlack : UIBarStyleDefault;
 	if ([self.toolbar respondsToSelector:@selector(setBarTintColor:)]){
-		self.toolbar.barTintColor = [[TGTheme shared] barColour];
+		self.toolbar.barTintColor = [theme barColour];
 		self.toolbar.translucent = NO;
-		self.toolbar.tintColor = [[TGTheme shared] barButtonColour];
+		self.toolbar.tintColor = [theme barButtonColour];
+	} else {
+		self.toolbar.tintColor = [theme barColour];
 	}
 	UIBarButtonItem *(^gap)(void) = ^{
 		return [TGBarItem flexibleSpace];
@@ -235,9 +239,10 @@ static NSString *const kTileIdentifier = @"tile";
 	UIBarButtonItem *more = [TGBarItem itemWithRole:TGBarRoleMore
 			target:self action:@selector(moreTapped)];
 	self.choiceItems = @[gap(),
-			[self itemWithGlyph:@"folder" choice:TGAttachChoiceGallery label:@"Gallery"], gap(),
-			[self itemWithGlyph:@"pin" choice:TGAttachChoiceLocation label:@"Location"], gap(),
-			[self itemWithGlyph:@"call" choice:TGAttachChoiceContact label:@"Contact"], gap(),
+			[self itemWithGlyph:@"gallery" choice:TGAttachChoiceGallery label:@"Gallery"], gap(),
+			[self itemWithGlyph:@"folder" choice:TGAttachChoiceDocument label:@"File"], gap(),
+			[self itemWithGlyph:@"location" choice:TGAttachChoiceLocation label:@"Location"], gap(),
+			[self itemWithGlyph:@"contacts" choice:TGAttachChoiceContact label:@"Contact"], gap(),
 			more, gap()];
 	self.timerItem = [TGBarItem itemWithTitle:TGLocalized(@"Timer") primary:NO
 			target:self action:@selector(timerTapped)];

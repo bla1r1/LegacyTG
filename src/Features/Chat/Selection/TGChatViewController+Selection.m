@@ -113,11 +113,15 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 
 	self.savedTitleView = self.navigationItem.titleView;
 	self.savedRightBarButtonItem = self.navigationItem.rightBarButtonItem;
+	self.savedRightBarButtonItems = self.navigationItem.rightBarButtonItems;
 
 	self.navigationItem.titleView = nil;
-	self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
+	UIBarButtonItem *cancel = [TGBarItem itemWithRole:TGBarRoleCancel
 			target:self action:@selector(exitEditMode)];
-	if (!self.reportReason)
+	self.navigationItem.rightBarButtonItems = @[cancel];
+	// Official ChatInterfaceStateNavigationButtons.swift: broadcast channels
+	// do not offer Clear All in selection mode.
+	if (!self.reportReason && !self.isChannel)
 		self.navigationItem.leftBarButtonItem = [TGBarItem itemWithTitle:@"Clear All" primary:NO
 				target:self action:@selector(clearHistoryFromSelection)];
 
@@ -158,7 +162,11 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 
 	self.navigationItem.leftBarButtonItem = nil;
 	self.navigationItem.titleView = self.savedTitleView;
-	self.navigationItem.rightBarButtonItem = self.savedRightBarButtonItem;
+	if (self.savedRightBarButtonItems.count)
+		self.navigationItem.rightBarButtonItems = self.savedRightBarButtonItems;
+	else
+		self.navigationItem.rightBarButtonItem = self.savedRightBarButtonItem;
+	self.savedRightBarButtonItems = nil;
 	self.title = nil;
 	[self.table reloadData];
 	[self layoutUnreadJumps];

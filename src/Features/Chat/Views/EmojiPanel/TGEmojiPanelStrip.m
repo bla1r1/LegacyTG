@@ -1,4 +1,5 @@
 #import "TGEmojiPanel.h"
+#import "TGLocalization.h"
 #import "TGEmojiData.h"
 #import "TGCapabilities.h"
 #import "TGTheme.h"
@@ -70,7 +71,7 @@ static const CGFloat kStripHeight = TGMetricEmojiStripHeight;   // categories / 
 			return out;
 		}
 		case TGEmojiPanelTabGIFs:
-			return @[@{@"title" : @"Saved"}, @{@"title" : @"Search"}];
+			return @[@{@"title" : TGLocalized(@"Saved")}, @{@"title" : TGLocalized(@"Search")}];
 	}
 	return @[];
 }

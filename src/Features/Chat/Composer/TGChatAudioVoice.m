@@ -95,7 +95,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		self.recordCancelSlideLabel = [[UILabel alloc] initWithFrame:
 				CGRectMake(kRecordSlideX, TGCenteredOrigin(bar.size.height, TGMetricLineRow),
 						bar.size.width - kRecordSlideRoom, TGMetricLineRow)];
-		self.recordCancelSlideLabel.text = @"Slide to cancel";
+		self.recordCancelSlideLabel.text = [NSString stringWithFormat:@"‹ %@", TGLocalized(@"Slide to cancel")];
 		self.recordCancelSlideLabel.font = TGFontBody();
 		self.recordCancelSlideLabel.textColor = [theme composerGlyphColour];
 		self.recordCancelSlideLabel.backgroundColor = [UIColor clearColor];
@@ -233,9 +233,17 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	self.table.scrollEnabled = YES;
 	self.recordPanel.userInteractionEnabled = YES;
 
+	CGRect bar = self.inputBar.frame;
+	CGFloat onceSide = TGMetricRow;
+	CGFloat lockedOnceY = bar.origin.y - onceSide - TGMetricPadMedium;
 	[UIView animateWithDuration:TGAnimationDurationNormal animations:^{
 		self.recordLockView.alpha = TGAlphaTransparent;
 		self.recordLockView.transform = CGAffineTransformMakeTranslation(0, -kRecordLockLift);
+		if (self.recordOnceButton) {
+			CGRect f = self.recordOnceButton.frame;
+			f.origin.y = lockedOnceY;
+			self.recordOnceButton.frame = f;
+		}
 	} completion:^(BOOL finished) {
 		[self.recordLockView removeFromSuperview];
 		self.recordLockView = nil;
@@ -277,13 +285,14 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 /// A tap that changed nothing a person could read would look like a dead button.
 - (void)showRecordModeHint {
 	UILabel *hint = [[UILabel alloc] init];
-	hint.text = self.videoNoteMode ? @"Hold to record video"
-								   : @"Hold to record voice. Tap for video.";
+	hint.text = self.videoNoteMode ? TGLocalized(@"Hold to record video")
+								   : TGLocalized(@"Hold to record voice. Tap for video.");
 	hint.font = TGFontCaption();
 	hint.textColor = [[TGTheme shared] onMediaColour];
 	hint.backgroundColor = [[TGTheme shared] mediaOverlayColour];
 	hint.textAlignment = NSTextAlignmentCenter;
 	hint.layer.cornerRadius = TGMetricCornerMedium;
+	hint.clipsToBounds = YES;
 	CGFloat width = [hint.text sizeWithFont:hint.font].width + TGDoubled(TGMetricPadLarge);
 	CGRect bar = self.inputBar.frame;
 	hint.frame = CGRectMake(bar.size.width - width - TGMetricPad,

@@ -406,6 +406,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 
 @property (nonatomic, strong) UIView *savedTitleView;
 @property (nonatomic, strong) UIBarButtonItem *savedRightBarButtonItem;
+@property (nonatomic, strong) NSArray *savedRightBarButtonItems;
 
 /// The secret chat behind this chat, 0 when it is not one. Its state is the
 /// header subtitle, and updates to it arrive while the chat is open.

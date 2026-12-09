@@ -80,7 +80,7 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 
 	self.searchBar = [[UISearchBar alloc] initWithFrame:
 			CGRectMake(0, 0, self.tableView.bounds.size.width, TGMetricRow)];
-	self.searchBar.placeholder = @"Search";
+	self.searchBar.placeholder = TGLocalized(@"Search");
 	self.searchBar.delegate = self;
 	self.searchBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[[TGTheme shared] styleSearchBar:self.searchBar];
@@ -116,15 +116,16 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 - (void)buildTitleView {
 	UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kPickerTitleWidth,
 			kPickerTitleHeight)];
-	UILabel *title = TGLabelWith(TGLabelBarTitle, CGRectMake(0, TGMetricBorderWidth,
+	CGFloat top = TGCenteredOrigin(kPickerTitleHeight, TGMetricLineRow + TGMetricLineMicro);
+	UILabel *title = TGLabelWith(TGLabelBarTitle, CGRectMake(0, top,
 			kPickerTitleWidth, TGMetricLineRow), nil);
-	title.text = @"Share";
+	title.text = TGLocalized(@"Share");
 	title.textAlignment = NSTextAlignmentCenter;
 	[box addSubview:title];
 
 	UILabel *subtitle = TGLabelWith(TGLabelBarSubtitle, CGRectMake(0,
-			TGMetricBorderWidth + TGMetricLineRow, kPickerTitleWidth, TGMetricLineMicro), nil);
-	subtitle.text = @"Select Chats";
+			top + TGMetricLineRow, kPickerTitleWidth, TGMetricLineMicro), nil);
+	subtitle.text = TGLocalized(@"Select Chats");
 	subtitle.textAlignment = NSTextAlignmentCenter;
 	[box addSubview:subtitle];
 	self.navigationItem.titleView = box;
@@ -181,17 +182,44 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 #pragma mark - what the table shows
 
 - (NSArray *)matchingChats {
-	// With no query the sheet shows the people this account talks to most,
-	// which is official's recent list; typing searches the whole chat list.
-	NSArray *base = self.query.length
-			? self.chats
-			: (self.recentChats.count ? self.recentChats : self.chats);
+	// Official ShareScreen lists Saved Messages first (unless already in it),
+	// then recent peers, then the rest of the chat list, deduplicated.
 	int64_t saved = [[TGMessageStore shared] savedMessagesChatId];
+	NSMutableArray *ordered = [NSMutableArray array];
+	NSMutableSet *seen = [NSMutableSet set];
+	void (^append)(NSDictionary *) = ^(NSDictionary *chat) {
+		if (![chat isKindOfClass:NSDictionary.class])
+			return;
+		NSNumber *cid = chat[@"id"];
+		if (![cid isKindOfClass:NSNumber.class])
+			return;
+		int64_t chatId = cid.longLongValue;
+		if (chatId == self.sourceChatId || [seen containsObject:cid])
+			return;
+		[seen addObject:cid];
+		[ordered addObject:chat];
+	};
+
+	if (saved != 0 && saved != self.sourceChatId) {
+		for (NSDictionary *chat in self.chats) {
+			if ([chat[@"id"] longLongValue] == saved || [chat[@"isSaved"] boolValue]) {
+				append(chat);
+				break;
+			}
+		}
+	}
+	if (!self.query.length) {
+		for (NSDictionary *chat in self.recentChats)
+			append(chat);
+	}
+	for (NSDictionary *chat in self.chats)
+		append(chat);
+
+	if (!self.query.length)
+		return ordered;
+
 	NSMutableArray *matches = [NSMutableArray array];
-	for (NSDictionary *chat in base) {
-		int64_t chatId = [chat[@"id"] longLongValue];
-		if (chatId == self.sourceChatId || chatId == saved)
-			continue;
+	for (NSDictionary *chat in ordered) {
 		NSString *title = chat[@"title"] ?: @"";
 		NSString *username = chat[@"username"] ?: @"";
 		if (TGUIFormatChatMatches(title, self.query) ||
@@ -205,9 +233,11 @@ static const CGFloat kPickerPanelHeight = TGMetricRow;
 	NSUInteger count = self.selectedChatIds.count;
 	self.sendButton.enabled = count > 0;
 	self.sendButton.alpha = count > 0 ? TGAlphaOpaque : TGAlphaDisabled;
-	self.sendCountLabel.text = count > 0 ? [NSString stringWithFormat:@"%lu",
-			(unsigned long)count] : @"";
-	self.sendCountLabel.hidden = count == 0;
+	NSString *label = count > 1
+			? [NSString stringWithFormat:@"%@ (%lu)", TGLocalized(@"Send"), (unsigned long)count]
+			: TGLocalized(@"Send");
+	[self.sendButton setTitle:label forState:UIControlStateNormal];
+	self.sendCountLabel.hidden = YES;
 	[self updateEmptyState];
 }
 

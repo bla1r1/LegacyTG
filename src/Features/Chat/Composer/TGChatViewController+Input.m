@@ -858,7 +858,8 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 }
 
 /// The hold's menu, also reachable from the dev URL handler so a script can
-/// check the send options without a finger.
+/// check the send options without a finger. Matches official Telegram's
+/// Send button hold popup: anchored to the Send button, gated by chat kind.
 - (void)showSendOptionsSheet {
 	NSString *text = [self.input.text stringByTrimmingCharactersInSet:
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -871,47 +872,46 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 	if (self.editingId != 0)
 		return;
 
+	BOOL isSaved = self.chatId > 0 &&
+			self.chatId == [[TGMessageStore shared].me[@"id"] longLongValue];
+	BOOL isPrivatePeer = !self.isGroup && !self.isChannel && !self.secretChatId &&
+			self.chatId > 0 && !isSaved;
+
+	NSMutableArray *items = [NSMutableArray array];
+	NSMutableArray *actions = [NSMutableArray array];
+	void (^add)(NSString *, NSString *, NSString *) = ^(NSString *title, NSString *icon, NSString *key) {
+		[items addObject:@{@"title": title, @"icon": icon, @"destructive": @NO}];
+		[actions addObject:key];
+	};
+
+	if (!isSaved)
+		add(TGLocalized(@"Send Without Sound"), @"mute", @"silent");
+	add(isSaved ? TGLocalized(@"Set a Reminder") : TGLocalized(@"Schedule Message"),
+			@"recent", @"schedule");
+	if (isPrivatePeer) {
+		add(TGLocalized(@"Send When Online"), @"contacts", @"online");
+		add(TGLocalized(@"Add an animated effect"), @"react", @"effect");
+	}
+	add(TGLocalized(@"Format"), @"edit", @"format");
+
 	__weak typeof(self) weakSelf = self;
-	NSMutableArray *choices = [@[
-		@"Format",
-		@"Create with AI",
-		@"Send Without Sound",
-		@"Schedule Message",
-		@"Send When Online",
-		@"Preview"
-	] mutableCopy];
-	// Official offers effects in private chats only.
-	BOOL effects = !self.isGroup && !self.isChannel && !self.secretChatId && self.chatId > 0 &&
-			self.chatId != [[TGMessageStore shared].me[@"id"] longLongValue];
-	if (effects)
-		[choices addObject:@"Add an animated effect"];
-	[TGAlertSheet showChoices:choices
-						title:nil
-			 destructiveIndex:-1
-					   inView:self.navigationController.view ?: self.view
-					 onChoice:^(NSInteger index){
-		if (index == 0)
-			[weakSelf showFormattingSheet];
-		else if (index == 1){
-			TGAiComposeViewController *vc = [[TGAiComposeViewController alloc] init];
-			vc.chatId = weakSelf.chatId;
-			vc.chatTitle = weakSelf.chatTitle;
-			vc.initialText = weakSelf.input.text ?: @"";
-			vc.onApply = ^(NSString *text){
-				[weakSelf applyComposerText:text];
-			};
-			vc.hidesBottomBarWhenPushed = YES;
-			[weakSelf.navigationController pushViewController:vc animated:YES];
-		} else if (index == 2)
+	[TGPresent showMenu:items
+			   fromView:self.sendButton
+		   onController:self
+			   onChoice:^(NSInteger index, NSString *title){
+		if (index < 0 || index >= (NSInteger)actions.count)
+			return;
+		NSString *key = actions[(NSUInteger)index];
+		if ([key isEqualToString:@"silent"])
 			[weakSelf sendHeldTextSilently];
-		else if (index == 3)
+		else if ([key isEqualToString:@"schedule"])
 			[weakSelf holdScheduledSheet];
-		else if (index == 4)
+		else if ([key isEqualToString:@"online"])
 			[weakSelf sendHeldText:[TGMessageStore scheduledWhenOnline]];
-		else if (index == 5)
-			[weakSelf previewFormattingOfText:text];
-		else
+		else if ([key isEqualToString:@"effect"])
 			[weakSelf pickMessageEffect];
+		else if ([key isEqualToString:@"format"])
+			[weakSelf showFormattingSheet];
 	}];
 }
 
@@ -1047,8 +1047,17 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 
 	UIToolbar *bar = [[UIToolbar alloc] initWithFrame:
 			CGRectMake(0, 0, card.bounds.size.width, kBar)];
+	TGTheme *theme = [TGTheme shared];
+	bar.barStyle = [theme isDark] ? UIBarStyleBlack : UIBarStyleDefault;
+	if ([bar respondsToSelector:@selector(setBarTintColor:)]){
+		bar.barTintColor = [theme barColour];
+		bar.translucent = NO;
+		bar.tintColor = [theme barButtonColour];
+	} else {
+		bar.tintColor = [theme barColour];
+	}
 	bar.items = @[
-		[TGBarItem plainItemWithTitle:@"Cancel" target:sheet action:@selector(dismiss)],
+		[TGBarItem plainItemWithTitle:TGLocalized(@"Cancel") target:sheet action:@selector(dismiss)],
 		[TGBarItem flexibleSpace],
 	];
 	[card addSubview:bar];
@@ -1069,7 +1078,7 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 	online.frame = CGRectMake(0, kBar + kPicker + TGHalf(kBar),
 			card.bounds.size.width, TGHalf(kBar));
 	online.titleLabel.font = TGFontCaption();
-	[online setTitle:@"Send When Online" forState:UIControlStateNormal];
+	[online setTitle:TGLocalized(@"Send When Online") forState:UIControlStateNormal];
 	[online setTitleColor:[[TGTheme shared] accentColour] forState:UIControlStateNormal];
 	[online addTarget:self action:@selector(scheduleWhenOnline:)
 	 forControlEvents:UIControlEventTouchUpInside];
@@ -1206,6 +1215,13 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 		   CGAffineTransformIsIdentity(self.stickerPanel.transform);
 }
 
+- (void)updateStickerButtonIcon {
+	BOOL open = [self stickerPanelShown];
+	[self.stickerButton setImage:(open ? [TGIcons botKeyboard] : [TGIcons sticker])
+						forState:UIControlStateNormal];
+	[TGIcons tintButton:self.stickerButton colour:[[TGTheme shared] secondaryTextColour]];
+}
+
 - (void)hideStickerPanel {
 	if (![self stickerPanelShown])
 		return;
@@ -1222,7 +1238,10 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 			return;
 		panel.hidden = YES;
 		panel.transform = CGAffineTransformIdentity;
+		[me updateStickerButtonIcon];
 	}];
+	[self.stickerButton setImage:[TGIcons sticker] forState:UIControlStateNormal];
+	[TGIcons tintButton:self.stickerButton colour:[[TGTheme shared] secondaryTextColour]];
 	// The keyboard may be on its way up in place of the panel; it moves the
 	// bar itself then.
 	if (![self.input isFirstResponder])
@@ -1272,6 +1291,7 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 	[UIView animateWithDuration:TGAnimationDurationMedium animations:^{
 		self.stickerPanel.transform = CGAffineTransformIdentity;
 	}];
+	[self updateStickerButtonIcon];
 	[self shiftForKeyboardHeight:height];
 }
 

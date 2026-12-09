@@ -161,19 +161,21 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	}
 
 	CGRect b = self.view.bounds;
-	self.chatSearchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, b.size.width, TGMetricRow)];
+	CGFloat barW = MIN(240.0f, b.size.width - TGMetricRow - TGMetricPadLarge);
+	self.chatSearchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, barW, TGMetricRow)];
 	[[TGTheme shared] styleNavigationSearchBar:self.chatSearchBar];
 	self.chatSearchBar.delegate = self;
 	self.chatSearchBar.placeholder = @"Search in chat";
-	self.chatSearchBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	self.searchSavedTitleView = self.navigationItem.titleView;
 	self.searchSavedRightItems = self.navigationItem.rightBarButtonItems
 			?: (self.navigationItem.rightBarButtonItem ? @[self.navigationItem.rightBarButtonItem] : nil);
 	self.navigationItem.rightBarButtonItems = nil;
 	self.navigationItem.rightBarButtonItem = [TGBarItem itemWithRole:TGBarRoleCancel
 			target:self action:@selector(endChatSearch)];
+	// Custom leftBarButtonItem replaces Back cleanly on iOS 6 without overlap.
 	[self.navigationItem setHidesBackButton:YES animated:NO];
-	self.navigationItem.titleView = self.chatSearchBar;
+	self.navigationItem.titleView = nil;
+	self.navigationItem.leftBarButtonItem = [TGBarItem itemWithView:self.chatSearchBar];
 	[self.chatSearchBar setShowsCancelButton:NO animated:NO];
 	[self.chatSearchBar becomeFirstResponder];
 
@@ -184,8 +186,13 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 	[self setActiveSearchDateDays:0];
 	objc_setAssociatedObject(self, &kTGSearchSavedHeaderKey, self.table.tableHeaderView, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	UIScrollView *strip = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, b.size.width, TGMetricRow)];
+	strip.backgroundColor = [[TGTheme shared] cardBackgroundColour];
 	strip.showsHorizontalScrollIndicator = NO;
 	strip.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(0, TGMetricRow - TGMetricHairline, b.size.width, TGMetricHairline)];
+	sep.backgroundColor = [[TGTheme shared] separatorColour];
+	sep.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	[strip addSubview:sep];
 	objc_setAssociatedObject(self, &kTGSearchChipBarKey, strip, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	[self rebuildSearchChips];
 	self.table.tableHeaderView = strip;
@@ -209,6 +216,7 @@ static NSArray *TGChatSearchFilterSpecs(void) {
 		[self.table reloadData];
 	}
 
+	self.navigationItem.leftBarButtonItem = nil;
 	self.navigationItem.titleView = self.searchSavedTitleView;
 	self.searchSavedTitleView = nil;
 	self.navigationItem.rightBarButtonItem = nil;

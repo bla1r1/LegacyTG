@@ -1,5 +1,6 @@
 #import "TGObservers.h"
 #import "TGEmojiPanel.h"
+#import "TGLocalization.h"
 #import "TGEmojiData.h"
 #import "TGCapabilities.h"
 #import "TGEmojiStore.h"
@@ -118,7 +119,7 @@ void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab) {
 	self.tabsLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.tabs addSubview:self.tabsLine];
 
-	NSArray *titles = @[@"Emoji", @"Stickers", @"GIFs"];
+	NSArray *titles = @[TGLocalized(@"Emoji"), TGLocalized(@"Stickers"), TGLocalized(@"GIFs")];
 	NSMutableArray *buttons = [NSMutableArray array];
 	CGFloat tabW = TGMetricPersonRow;
 	CGFloat x = TGCenteredOrigin(w, tabW * titles.count);

@@ -1,5 +1,6 @@
 #import "TGRecordBar.h"
 #import "TGChatActionMenuModel.h"
+#import "TGLocalization.h"
 #import "TGIcons.h"
 #import "TGStyle.h"
 #import "TGTheme.h"
@@ -62,7 +63,9 @@ static const CGFloat kRecordCancelH = 32.0f;
 		self.cancelButton = [UIButton buttonWithType:UIButtonTypeCustom];
 		self.cancelButton.frame = CGRectMake(TGCenteredOrigin(width, kRecordCancelW),
 				TGCenteredOrigin(height, kRecordCancelH), kRecordCancelW, kRecordCancelH);
-		[self.cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
+		self.cancelButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin |
+				UIViewAutoresizingFlexibleRightMargin;
+		[self.cancelButton setTitle:TGLocalized(@"Cancel") forState:UIControlStateNormal];
 		[self.cancelButton setTitleColor:[theme composerAccentColour] forState:UIControlStateNormal];
 		self.cancelButton.titleLabel.font = TGFontRow();
 		[self addSubview:self.cancelButton];
