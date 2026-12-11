@@ -11,7 +11,6 @@
 /// "totalCount" and "notifications" - rows with "id", "date", "silent", "kind"
 /// and the text to draw. Kept by the four updateNotification* branches, so the
 /// screen never has to rebuild the list from raw TDLib records.
-@property (nonatomic, readonly) NSArray *activeNotificationGroups;
 @property (nonatomic, readonly) BOOL haveDelayedNotifications;
 @property (nonatomic, readonly) BOOL haveUnreceivedNotifications;
 /// Delayed or unreceived notifications are outstanding; the screen shows a

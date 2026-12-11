@@ -24,8 +24,7 @@
 /// TDLib sent them. Each group is "id", "type", "chatId", "chatTitle",
 /// "totalCount" and "notifications"; each notification is "id", "date",
 /// "isSilent", "kind" and "text". Empty while Telegram has none, which is
-/// the normal state when APNs is drawing them.
-@property (nonatomic, readonly) NSArray *activeNotificationGroups;
+/// the normal state when APNs is drawing them. (Exposed via TGSettingsStore.)
 
 /// Removes one notification from TDLib's local list. The group id and the
 /// notification id are the pair removeNotification requires; the screen

@@ -20,8 +20,4 @@
                      comment:(NSString *)comment
                   completion:(void (^)(BOOL ok, NSString *error))completion;
 
-/// SuggestedAction objects from updateSuggestedActions. Rows keep Telegram's
-/// object under "action" and add a readable "title".
-@property (nonatomic, readonly) NSArray *suggestedActions;
-
 @end

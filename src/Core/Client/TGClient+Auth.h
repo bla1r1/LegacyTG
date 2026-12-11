@@ -17,8 +17,7 @@
 /// arrive while the app is closed. `sandbox` has to match the certificate
 /// the build was signed against, or nothing is ever delivered.
 /// The id registerDevice answered with: this account's push identity, which
-/// every notification addressed to it carries.
-@property (nonatomic, readonly) int64_t pushReceiverId;
+/// every notification addressed to it carries. (Exposed via TGAccountStore.)
 
 /// A notification that arrived while the app was running: TDLib turns it
 /// into the ordinary updates.
@@ -110,9 +109,6 @@
 /// what is pending instead of asking for an id the user cannot know.
 - (void)noteApplicationVerificationWithId:(int64_t)verificationId
 									nonce:(NSString *)nonce;
-
-@property (nonatomic, readonly) int64_t pendingApplicationVerificationId;
-@property (nonatomic, readonly, copy) NSString *pendingApplicationVerificationNonce;
 
 /// Hands the verification service's token back for the pending request.
 @end

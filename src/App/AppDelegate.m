@@ -974,7 +974,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	// this client's to process, and the id says so before the updates land.
 	[[TGAccountStore shared] pushReceiverOfPayload:userInfo
 								  completion:^(BOOL ok, int64_t receiverId){
-		int64_t mine = [TGClient shared].pushReceiverId;
+		int64_t mine = [TGAccountStore shared].pushReceiverId;
 		// Only a definite answer for a different account skips the payload;
 		// an id TDLib could not read is still worth handing over.
 		if (ok && mine && receiverId && mine != receiverId)

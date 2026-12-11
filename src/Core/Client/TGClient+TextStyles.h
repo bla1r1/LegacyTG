@@ -9,8 +9,7 @@
 
 /// The styles this account may use, kept live by updateTextCompositionStyles.
 /// Each entry: "name", "title", "emojiId", "isCustom", "isCreator",
-/// "installCount", "prompt", "creatorUserId".
-@property (nonatomic, readonly) NSArray *textCompositionStyles;
+/// "installCount", "prompt", "creatorUserId". (Exposed via TGTextStylesStore.)
 
 /// Creates a style. TDLib answers the whole object, so the screen does not
 /// wait for the update to draw it.

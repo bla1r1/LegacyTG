@@ -28,13 +28,10 @@ import re
 import sys
 
 LIT = re.compile(r'@"((?:[^"\\]|\\.)*)"')
-CONTEXT = re.compile(
-    r'(title|text|placeholder|message|subtitle|header|footer|label|caption|'
-    r'toast|status|button|action|confirm|alert|row|section|menu|empty|hint|'
-    r'prompt)', re.I)
 SKIP_LINE = re.compile(
-    r'NSLog|TGLocalized|#import|@selector|@"@type"|@"@extra"|TGPerf|assert|'
-    r'NSAssert', re.I)
+    r'\b(NSLog|TGPerf|assert|NSAssert|NSCAssert|NSParameterAssert)\b|'
+    r'#\s*(?:import|include|pragma)|@selector|@"@type"|@"@extra"|'
+    r'dispatch_queue_create', re.I)
 SKIP_STRING = re.compile(
     r'^(%[\d$@\.\-+lhd]*[a-zA-Z@]?|[-+]?[\d.,:/\s%()]+|'
     r'[a-z0-9_.-]+://|@?[\w./-]+\.'
@@ -78,85 +75,104 @@ def load(path):
     return data, folded
 
 
-def is_display_literal(line, start):
-    """A title/text literal, not an action key or a title comparator."""
+def strip_comments(text):
+    """Strip C/ObjC comments while preserving string literals and line numbers."""
+    def repl(match):
+        token = match.group(0)
+        if token.startswith(('"', '@"')):
+            return token
+        return re.sub(r'[^\n]', ' ', token)
+    return re.sub(r'@?"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', repl, text, flags=re.S)
+
+
+def is_display_literal(line, start, end):
+    """A UI copy literal, not a dictionary/lookup key or technical selector arg."""
     before = line[:start]
+    after = line[end:]
+    if re.search(r'\[\s*$', before) and re.match(r'^\s*\]', after):
+        return False
     if re.search(r'@"(action|icon|key|type|id|identifier|reuse)"\s*:\s*$', before):
         return False
-    if re.search(r'(isEqualToString|hasPrefix|hasSuffix|action|selector)\s*:\s*$', before):
+    if re.search(r'\bTGLocalized(?:Key|Gender)\s*\(\s*$', before):
+        return False
+    if re.search(
+        r'(isEqualToString|hasPrefix|hasSuffix|rangeOfString|'
+        r'componentsSeparatedByString|objectForKey|forKey|valueForKey|'
+        r'valueForKeyPath|stringForKey|boolForKey|integerForKey|doubleForKey|'
+        r'removeObjectForKey|imageNamed|glyphNamed|iconNamed|fontWithName|'
+        r'dequeueReusableCellWithIdentifier|forCellReuseIdentifier|'
+        r'postNotificationName|addObserverForName|setDateFormat|dateFormat|'
+        r'regularExpressionWithPattern|predicateWithFormat|URLWithString|'
+        r'action|selector)\s*:\s*$',
+        before,
+    ):
         return False
     return True
 
 
-def strings_in(path):
-    for number, line in enumerate(path.read_text(errors="ignore").splitlines(), 1):
-        if SKIP_LINE.search(line) or not CONTEXT.search(line):
+def _extract_strings(path, skip_dev=False):
+    clean = strip_comments(path.read_text(errors="ignore"))
+    # (is_dev_condition, skip_this_branch)
+    dev_stack = []
+    for number, line in enumerate(clean.splitlines(), 1):
+        stripped = line.strip()
+        if skip_dev:
+            if re.match(r"#\s*if\s+!\s*(?:defined\(\s*TG_DEV\s*\)|TG_DEV\b)", stripped):
+                dev_stack.append((True, False))
+                continue
+            if (re.match(r"#\s*if\s+(?:defined\(\s*TG_DEV\s*\)|TG_DEV\b)", stripped) or
+                    re.match(r"#\s*ifdef\s+TG_DEV\b", stripped)):
+                dev_stack.append((True, True))
+                continue
+            if re.match(r"#\s*ifndef\s+TG_DEV\b", stripped):
+                dev_stack.append((True, False))
+                continue
+            if re.match(r"#\s*if\b", stripped):
+                parent = dev_stack[-1][1] if dev_stack else False
+                dev_stack.append((False, parent))
+                continue
+            if re.match(r"#\s*elif\b", stripped):
+                if dev_stack:
+                    is_dev_cond, _ = dev_stack[-1]
+                    if re.match(r"#\s*elif\s+!\s*(?:defined\(\s*TG_DEV\s*\)|TG_DEV\b)", stripped):
+                        dev_stack[-1] = (True, False)
+                    elif re.match(r"#\s*elif\s+(?:defined\(\s*TG_DEV\s*\)|TG_DEV\b)", stripped):
+                        dev_stack[-1] = (True, True)
+                    elif is_dev_cond:
+                        dev_stack[-1] = (True, False)
+                continue
+            if re.match(r"#\s*else\b", stripped):
+                if dev_stack:
+                    is_dev_cond, skip = dev_stack[-1]
+                    dev_stack[-1] = (is_dev_cond, (not skip) if is_dev_cond else skip)
+                continue
+            if re.match(r"#\s*endif\b", stripped):
+                if dev_stack:
+                    dev_stack.pop()
+                continue
+            if any(skip for _, skip in dev_stack):
+                continue
+        if SKIP_LINE.search(line):
             continue
         for match in LIT.finditer(line):
-            if not is_display_literal(line, match.start()):
+            if not is_display_literal(line, match.start(), match.end()):
                 continue
             text = decode_literal(match.group(1))
             if len(text) < 3 or SKIP_STRING.search(text):
                 continue
-            if " " not in text and not text[:1].isupper():
+            in_localized = bool(re.search(r'\bTGLocalized\w*\s*\([^)]*$', line[:match.start()]))
+            if not in_localized and " " not in text and not text[:1].isupper():
                 continue
             yield number, text
+
+
+def strings_in(path):
+    return _extract_strings(path, skip_dev=False)
 
 
 def strings_in_source(path):
-    """Like strings_in, but skips comments and #if TG_DEV regions."""
-    lines = path.read_text(errors="ignore").splitlines()
-    # (is_dev_condition, skip_this_branch)
-    dev_stack = []
-    in_comment = False
-    for number, line in enumerate(lines, 1):
-        stripped = line.strip()
-        if in_comment:
-            if "*/" in stripped:
-                in_comment = False
-            continue
-        if stripped.startswith("/*"):
-            if "*/" not in stripped:
-                in_comment = True
-            continue
-        if stripped.startswith("//") or stripped.startswith("*"):
-            continue
-        if re.match(r"#\s*if\s+!\s*TG_DEV\b", stripped):
-            dev_stack.append((True, False))
-            continue
-        if (re.match(r"#\s*if\s+TG_DEV\b", stripped) or
-                re.match(r"#\s*ifdef\s+TG_DEV\b", stripped)):
-            dev_stack.append((True, True))
-            continue
-        if re.match(r"#\s*ifndef\s+TG_DEV\b", stripped):
-            dev_stack.append((True, False))
-            continue
-        if re.match(r"#\s*if\b", stripped):
-            parent = dev_stack[-1][1] if dev_stack else False
-            dev_stack.append((False, parent))
-            continue
-        if re.match(r"#\s*else\b", stripped):
-            if dev_stack:
-                is_dev, skip = dev_stack[-1]
-                dev_stack[-1] = (is_dev, (not skip) if is_dev else skip)
-            continue
-        if re.match(r"#\s*endif\b", stripped):
-            if dev_stack:
-                dev_stack.pop()
-            continue
-        if any(skip for _, skip in dev_stack):
-            continue
-        if SKIP_LINE.search(line) or not CONTEXT.search(line):
-            continue
-        for match in LIT.finditer(line):
-            if not is_display_literal(line, match.start()):
-                continue
-            text = decode_literal(match.group(1))
-            if len(text) < 3 or SKIP_STRING.search(text):
-                continue
-            if " " not in text and not text[:1].isupper():
-                continue
-            yield number, text
+    """Like strings_in, but also skips #if TG_DEV regions."""
+    return _extract_strings(path, skip_dev=True)
 
 
 REVIEWED_NO_EQUIVALENT = {
@@ -215,9 +231,11 @@ DEV_FILE_HINTS = (
 
 
 def is_dev(path):
-    return ("/Dev/" in str(path) or path.name.startswith("TGDev") or
+    posix = path.as_posix()
+    return ("/Dev/" in posix or "/Bridge/" in posix or "/CallEngine/" in posix or
+            path.name.startswith("TGDev") or
             any(hint in path.name for hint in DEV_FILE_HINTS) or
-            str(path).endswith("AppDelegate+URL.m"))
+            posix.endswith("AppDelegate+URL.m"))
 
 
 def is_noise(text):

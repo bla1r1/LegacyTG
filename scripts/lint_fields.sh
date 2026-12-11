@@ -4,7 +4,7 @@
 # Data we had and did not draw is the commonest parity gap: "12 Comments"
 # without its arrow, a track with no time, an online dot that never expires
 # because userStatusOnline.expires is not read. This walks every object type
-# reachable (four levels deep) from a request we send or an update we handle
+# reachable (to full depth) from a request we send or an update we handle
 # in td_api.tl, and lists each field whose name appears nowhere in src/ as a
 # string literal.
 #
@@ -42,19 +42,36 @@ for line in funcs.splitlines():
     if m:
         ret[m.group(1)] = m.group(3)
 
-src = '\n'.join(open(f, errors='ignore').read()
+def strip_comments(text):
+    def repl(m):
+        s = m.group(0)
+        return s if s.startswith(('"', '@"')) else ''
+    return re.sub(r'@?"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', repl, text, flags=re.S)
+
+src = '\n'.join(strip_comments(open(f, errors='ignore').read())
                 for f in glob.glob('src/**/*.m', recursive=True) + glob.glob('src/**/*.mm', recursive=True)
                 if '/Bridge/' not in f)
 read = set(re.findall(r'"([a-z][a-z0-9_]*)"', src))
-roots = set(re.findall(r'@"@type"\s*:\s*@"(\w+)"', src)) | set(re.findall(r'"(update\w+)"', src))
 
-# A type keeps the shallowest depth it was reached at, so a long first path
-# cannot hide what a short one would have walked into.
-seen, unread = {}, set()
-def walk(c, depth):
-    if c not in cons or depth > 3 or seen.get(c, 99) <= depth:
+upd_hdr = strip_comments(open('src/Core/Support/TGUpdateType.h', errors='ignore').read())
+ignored_updates = set()
+m_ign = re.search(r'^#define TG_IGNORED_UPDATES\(X\)', upd_hdr, re.M)
+if m_ign:
+    macro_lines = []
+    for line in upd_hdr[m_ign.start():].splitlines():
+        macro_lines.append(line)
+        if not line.rstrip().endswith('\\'):
+            break
+    ignored_updates = set(re.findall(r'"(update[A-Za-z0-9_]+)"', '\n'.join(macro_lines)))
+handled_updates = set(re.findall(r'"(update[A-Za-z0-9_]+)"', upd_hdr)) - ignored_updates
+
+roots = (set(re.findall(r'"([a-z][A-Za-z0-9_]*)"', src)) & set(ret)) | handled_updates
+
+seen, unread = set(), set()
+def walk(c):
+    if c not in cons or c in seen:
         return
-    seen[c] = depth
+    seen.add(c)
     for name, typ in cons[c]:
         if name not in read:
             unread.add(c + '.' + name)
@@ -62,13 +79,13 @@ def walk(c, depth):
         # case, one constructor by name.
         t = re.sub(r'vector<|>', '', typ)
         for sub in bytype.get(t, []) + ([t] if t in cons else []):
-            walk(sub, depth + 1)
+            walk(sub)
 for t in sorted(roots):
     if t in ret:
         for c in bytype.get(ret[t], []):
-            walk(c, 0)
+            walk(c)
     elif t in cons:
-        walk(t, 0)
+        walk(t)
 
 lines, listed, bad = [], {}, []
 for n, line in enumerate(open(LIST).read().splitlines(), 1):

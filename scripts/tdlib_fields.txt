@@ -141,6 +141,7 @@ skip  -         tonConnectSession.dapp_client_id  TON wallet is not offered
 skip  -         tonConnectSession.manifest  TON wallet is not offered
 skip  -         tonConnectSession.wallet_client_id  TON wallet is not offered
 skip  -         tonNft.collection_address  TON wallet is not offered
+skip  -         tonNftAttribute.trait_type  TON wallet is not offered
 skip  -         tonWalletCard.background_nft_address  TON wallet is not offered
 skip  -         tonWalletCardSticker.nft  TON wallet is not offered
 skip  -         tonWalletGaslessTransfersInfo.relayer_address  TON wallet is not offered

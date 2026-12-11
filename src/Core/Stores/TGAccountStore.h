@@ -70,6 +70,7 @@ FOUNDATION_EXPORT NSString *TGAccountStoreDefaultsKey(NSString *base);
 	- (void)countriesWithCompletion:(void (^)(NSArray *countries))completion;
 	- (void)countryForCode:(NSString *)code completion:(void (^)(NSDictionary *country))completion;
 	- (void)countryCodeWithCompletion:(void (^)(NSString *code))completion;
+	@property (nonatomic, readonly) int64_t pushReceiverId;
 	- (void)registerPushToken:(NSString *)token sandbox:(BOOL)sandbox completion:(void (^)(BOOL ok))completion;
 	- (void)processPushPayload:(NSDictionary *)payload;
 	- (void)pushReceiverOfPayload:(NSDictionary *)payload completion:(void (^)(BOOL ok, int64_t receiverId))completion;
