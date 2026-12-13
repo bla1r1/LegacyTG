@@ -1,16 +1,16 @@
 Origin: LegacyTG
 Label: LegacyTG
 Suite: stable
-Version: 2.2-8
+Version: 3.0-9
 Codename: ios
 Architectures: iphoneos-arm
 Components: main
 Description: LegacyTG: Telegram for iOS 6.0-12.5.7 on old iPhones and iPads.
 MD5Sum:
- 9c5775e9cc3938fa1d23afa538136cde 2092 Packages
- e68a27cd38e7c0c84bc784923a96c564 1100 Packages.bz2
- 87fff31ecd9f07014a584cc8c6575e84 971 Packages.gz
+ 58569231127ddda596fe7b2585cd97fe 2092 Packages
+ c5264b49fe4dd67529c278344bc9fc54 1098 Packages.bz2
+ d9df9ca668b4c43e5a533292607cbfa9 973 Packages.gz
 SHA256:
- 025989bf71058fe2aaaffe4964f39a0b5d4b0cbfd9da265ff1881bf8b167185f 2092 Packages
- 3557d9efb8c346aaa7b53cb285f1d458bd5bd61ebb2ca1eab5380ca37729e244 1100 Packages.bz2
- e2b3600b780d3ee6ec919b9c7541bd3f8c68ace028c7e9575fe15f948eaba267 971 Packages.gz
+ 8d53a4d3e13502b726e52e2cf480736672d780f643b24e7c6df98979ab0d1735 2092 Packages
+ 6399c563ffd1bc77915cd8f5926dfba6095cb5fb044aaced4808b54e109110fb 1098 Packages.bz2
+ a6ca016765fcfdcee50c1c5559ff75afb3112e4e80e84f94964c599a8522f461 973 Packages.gz

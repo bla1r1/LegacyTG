@@ -176,7 +176,53 @@ summary {
   <div class="card">
     <h2>Changelog</h2>
     <!--changelog-->
-<h3>2.2 (8) - 2026-12-05</h3>
+<h3>3.0 (9) - 2026-12-13</h3>
+<ul>
+<li>Group calls and video chats carry sound over Telegram&#x27;s SFU: join, mute, speaker, per-participant volume and the speaking indicator (up to 6 voices mixed on Vintage, 12 elsewhere).</li>
+<li>The group call screen is redrawn after official&#x27;s VideoChatScreen: black, video tiles on top, the people on a dark card, one row of 56 pt speaker / video / microphone / leave controls in official&#x27;s colours. Invites, the invite link, call messages and End Video Chat are in &quot;...&quot;.</li>
+<li>Others are heard in group calls: SRTP decrypted the header extension the SFU puts on every packet, so every voice was dropped. A muted listener also keeps sending silence, or the SFU stopped sending them the others.</li>
+<li>Opening a video chat (the bar over the chat, the card in it) joins it at once; there is no second Join. The screen closes when the call ends, when you are removed, or on leave, as a private call&#x27;s does.</li>
+<li>Tapping a person opens official&#x27;s context menu: volume slider (0–200%), Mute / Allow to Speak, Mute for Me, Send Message or Open Group / Channel, Remove. The separate participants page is gone. The line under a name is official&#x27;s: this is you, speaking, the bio, listening.</li>
+<li>The camera works in group calls on every device that makes private video calls, through official&#x27;s Video Preview (front or back camera, Continue). Other people&#x27;s video is not shown yet.</li>
+<li>A chat with a running video chat shows a strip under the bar (title, &quot;N participants&quot; or &quot;Tap to join&quot;, Join), so the call opens from the chat.</li>
+<li>Private video calls: switching the camera keeps the frame-rate cap and no longer shows a stale frame.</li>
+<li>Live stories: a full-screen live view with the camera preview, the broadcast, live comments and paid pins.</li>
+<li>Paginated call history.</li>
+<li>The topic list has official&#x27;s header: the group&#x27;s name and member count (tap for Group Info), the group picture on the right and a &quot;...&quot; menu with Group Info, Add Member, New Topic and Show / Hide General Topic.</li>
+<li>Topics have their coloured bubble icons; the latest topics show in the chat list preview.</li>
+<li>Topic Info: tap a topic&#x27;s title or icon for its own page with the icon, &quot;in &lt;group&gt;&quot;, Mute, Search, its link and only that topic&#x27;s media.</li>
+<li>A topic&#x27;s chat keeps the topic&#x27;s name in the bar instead of switching to the group&#x27;s.</li>
+<li>The topic list opens on the last list seen while Telegram answers (7 s on a cold iPod touch 4 before).</li>
+<li>Forward is redrawn as official: Chats and Contacts, folders, Select to send to several chats; contacts show their saved names.</li>
+<li>Attachments: captions, albums, &quot;send as file&quot;, video badges and spoilers; a hold menu on the send and voice buttons; voice notes can be paused and previewed before sending; round video gestures.</li>
+<li>Composer autocomplete, inline emoji search and skin tones; Create Link in text formatting; caption translation.</li>
+<li>In-chat search: a search bar in the navigation bar and filter chips that stay put.</li>
+<li>Several pinned messages in one bar, Save and Share in the message menu, a separator above Delete in the hold menu, iOS 8+ and 11+ swipes.</li>
+<li>Message cards as official&#x27;s: gifts, upgraded gifts, suggested photos, wallpapers, birthdays, story mentions, giveaways, stake dice, contacts, calls, games and invoices; rich messages expand with Show more; translation, effects, paid media and Stars checkout, payment receipts, one-shot location.</li>
+<li>Read ticks: own messages showed one tick forever; they show read again. Reactions under own messages sit at the bubble&#x27;s right edge.</li>
+<li>Round notes: the unplayed dot moved into the duration plate.</li>
+<li>Reaction and poll badges, media thumbnails, New Secret Chat, the archive row on top of All chats, a hold peek card on iOS 6-12.</li>
+<li>Global search filters by Archive and Folder; Mark as Not Spam; monoforum routing.</li>
+<li>The folder strip keeps its scroll across a switch; the in-app banner shows the chat&#x27;s photo.</li>
+<li>The News tab (Added and For You) where Telegram turns it on for the account.</li>
+<li>Communities: lists, member counts and every admin action.</li>
+<li>Gifts and Stars: resale, auctions, upgrades, refunds, gifting and reactions; Premium plans and Stars transaction pages; Affiliate Program for bots; giveaways can be joined and prepaid ones launched.</li>
+<li>Four account slots for every account, a full account switcher and per-account log out; an upload in flight survives a switch.</li>
+<li>Profile headers, tabs, audio rows and collectible usernames; shared media calendar and selection.</li>
+<li>Notification exceptions by category, reaction notifications, in-app alert options and New Contacts.</li>
+<li>Passcode with Touch ID and data wipe, per-chat cache controls, storage, autosave, privacy and appearance options.</li>
+<li>Background Preview (blurred, motion, dimming) for every way to set a wallpaper; the wallpaper grid loads again.</li>
+<li>Sticker pack search and previews, live photos, link preview thumbnails.</li>
+<li>In-app browser with its own TLS 1.2/1.3 (OpenSSL), downloads, and CSS and JavaScript (up to ES2023) lowered for the old WebKit, so modern sites open on iOS 6.</li>
+<li>TDLib 1.8.72.</li>
+<li>A crash when a forum&#x27;s topics changed right after its screen closed (iOS 6), and the same pattern in 20 other screens.</li>
+<li>Holding a channel in the chat list no longer crashes the app.</li>
+<li>Sign-in: QR login survives unexpected states; all sign-in screens polished.</li>
+<li>Push notifications open the account they were sent to.</li>
+<li>Sticker packs by name, story links and the secret chat screenshot notice reach Telegram again.</li>
+<li>Card and external checkout are turned off on iOS 6, where their pages do not load safely.</li>
+</ul>
+<details><summary>2.2 (8) - 2026-12-05</summary>
 <ul>
 <li>Profile editing: name, bio, username, birthday and personal channel; a new avatar from a photo, a trimmed video or an emoji on a background; the profile photo pager and grid.</li>
 <li>Bot pages: the bot profile with its &quot;...&quot; menu, description limit and locked username; report flow, gift collections and Change Number.</li>
@@ -205,6 +251,7 @@ summary {
 <li>Notifications and media: per-scope custom notification sound picker, <code>Names on Lock Screen</code> toggle, live/motion photo (<code>content.video</code>) metadata extraction, and throttled <code>AVAssetImageGenerator</code> scrub preview frames in the video viewer.</li>
 <li>Error mapping and dev gating: unified <code>TGErrorText</code> mapper translates raw TDLib error codes (<code>PHONE_CODE_INVALID</code>, <code>Bad Request: ...</code>) into user-facing sentences with <code>&quot;Telegram refused that.&quot;</code> fallback; diagnostic consoles (<code>File Tools</code>, <code>Active Notifications</code>, <code>TDLib State</code>, <code>Stars</code> console, call diagnostics) gated behind <code>TG_DEV</code>.</li>
 </ul>
+</details>
 <details><summary>2.1 (7) - 2026-11-25</summary>
 <ul>
 <li>Quote selection: select a span of text inside a message bubble and reply quoting that fragment (<code>inputTextQuote</code>).</li>
