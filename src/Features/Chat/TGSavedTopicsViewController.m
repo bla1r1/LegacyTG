@@ -6,6 +6,7 @@
 // screen reads that array. A row's id is a message thread id, so a tap
 // opens the Saved chat at the topic the same way forum topics open.
 #import "TGObservers.h"
+#import "TGPerformLater.h"
 #import "TGSavedTopicsViewController.h"
 #import "TGAlertSheet.h"
 #import "TGChatViewController.h"
@@ -87,9 +88,7 @@ static NSString *TGSavedTopicDateText(NSNumber *stamp) {
 
 - (void)topicsChanged:(NSNotification *)note {
 	self.loaded = YES;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(reloadRows) object:nil];
-	[self performSelector:@selector(reloadRows) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(reloadRows), 0.3, nil);
 }
 
 - (void)viewWillAppear:(BOOL)animated {

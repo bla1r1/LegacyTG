@@ -3,6 +3,7 @@
 // still thumbnail of each, decoded off the main thread at the size asked for.
 //
 #import "TGCustomEmojiStore.h"
+#import "TGPerformLater.h"
 #include <pthread.h>
 #import <TargetConditionals.h>
 #import "TGClient.h"
@@ -383,9 +384,7 @@ static int64_t TGPictureCacheKey(int64_t emojiId, CGFloat side) {
 	self.paths[key] = path;
 	if (![self.knownPaths[[key stringValue]] isEqualToString:path]){
 		self.knownPaths[[key stringValue]] = path;
-		[NSObject cancelPreviousPerformRequestsWithTarget:self
-				selector:@selector(saveKnownPaths) object:nil];
-		[self performSelector:@selector(saveKnownPaths) withObject:nil afterDelay:2.0];
+		TGPerformLater(self, @selector(saveKnownPaths), 2.0, nil);
 	}
 	for (NSNumber *side in [self.wanted[key] copy])
 		[self decodePath:path forId:emojiId side:side.floatValue];

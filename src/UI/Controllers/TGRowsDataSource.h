@@ -49,6 +49,10 @@ UITableViewCell *TGHostRowCellFor(UITableView *tableView, NSDictionary *row);
 /// object without a table (to prepare sections) and attach it later.
 - (instancetype)initWithTableView:(UITableView *)tableView;
 
+/// Rows drawn straight on a dark screen (the group call): no card behind
+/// them, light names, the muted line in the call's subtitle grey.
+@property (nonatomic, assign) BOOL darkSurface;
+
 - (void)reloadRows;
 - (NSDictionary *)rowAtIndexPath:(NSIndexPath *)indexPath;
 

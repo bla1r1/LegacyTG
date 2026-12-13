@@ -108,6 +108,26 @@ UIColor *TGColourSecretKey(NSInteger index) {
 							blue:(c & 0xFF) / 255.0f alpha:1.0f];
 }
 
+UIColor *TGColourVideoChat(TGVideoChatColour role) {
+	static const uint32_t rgb[] = {
+		0x000000, 0, 0x25272E, 0x21477D, 0x34C659, 0x330D0B, 0xFF3B30,
+		0x55B3F8, 0x55ADFE, 0x33C659, 0x0BA8A5, 0x3252EF, 0xC64688,
+		0x33C758, 0x42A2FF, 0xFFFFFF, 0, 0, 0x4F5352,
+	};
+	switch (role){
+		case TGVideoChatPanel:     return [UIColor colorWithWhite:0.1f alpha:1.0f];
+		case TGVideoChatSecondary: return [UIColor colorWithWhite:1.0f alpha:0.5f];
+		case TGVideoChatGlyphIdle: return [UIColor colorWithWhite:1.0f alpha:0.4f];
+		default: break;
+	}
+	if (role < 0 || role >= (NSInteger)(sizeof(rgb) / sizeof(rgb[0])))
+		return [UIColor whiteColor];
+	uint32_t c = rgb[role];
+	UIColor *colour = [UIColor colorWithRed:((c >> 16) & 0xFF) / 255.0f green:((c >> 8) & 0xFF) / 255.0f
+									   blue:(c & 0xFF) / 255.0f alpha:1.0f];
+	return role == TGVideoChatControl ? [colour colorWithAlphaComponent:0.72f] : colour;
+}
+
 UIColor *TGColourLink(void) {
 	return [UIColor colorWithRed:0.18f green:0.54f blue:0.92f alpha:1.0f];
 }

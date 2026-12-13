@@ -808,4 +808,16 @@ static NSDictionary *TGProps(NSDictionary *extra) {
 	XCTAssertTrue([docActions containsObject:@"Save"]);
 }
 
+#pragma mark - video chat strip
+
+- (void)testCallPanel_OfficialTitleAndCount {
+	NSDictionary *t = TGChatCallPanelTexts(@{@"title" : @"", @"participantCount" : @3}, NO);
+	XCTAssertEqualObjects(t[@"title"], @"Voice Chat");
+	XCTAssertEqualObjects(t[@"subtitle"], @"3 participants");
+	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"participantCount" : @1}, NO)[@"subtitle"], @"1 participant");
+	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"participantCount" : @0}, YES)[@"title"], @"Live Stream");
+	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"participantCount" : @0}, YES)[@"subtitle"], @"Tap to join");
+	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"title" : @"Standup"}, NO)[@"title"], @"Standup");
+}
+
 @end

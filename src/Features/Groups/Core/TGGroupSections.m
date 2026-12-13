@@ -319,14 +319,6 @@
 		[sections addObject:TGSection(header, nil, people)];
 	}
 
-	// ── calls ───────────────────────────────────────────────────────────
-	[sections addObject:TGSection(TGLocalized(@"Calls"), nil, @[
-		[self valueRow:TGLocalized(@"Group Call") detail:nil
-				action:@"groupCall" opens:YES destructive:NO disabled:NO],
-		[self valueRow:TGLocalized(@"Video Chat") detail:nil
-				action:@"videoChat" opens:YES destructive:NO disabled:NO],
-	])];
-
 	// ── what the group does ─────────────────────────────────────────────
 	if (supergroup && manager){
 		BOOL canBehaviour = self.canChangeInfo;

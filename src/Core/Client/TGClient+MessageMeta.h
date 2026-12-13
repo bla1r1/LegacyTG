@@ -34,6 +34,13 @@
 /// the number a profile tab shows in its subtitle. `filterType` is a TDLib
 /// filter name ("searchMessagesFilterPhotoAndVideo", ...); nil means the
 /// whole chat.
+/// TDLib's MessageTopic for one forum topic, for any request that takes a
+/// topic_id (search, counts).
+FOUNDATION_EXPORT NSDictionary *TGForumMessageTopic(int64_t topicId);
+- (void)messageCountInChat:(int64_t)chatId
+					 topic:(int64_t)topicId
+					filter:(NSString *)filterType
+				completion:(void (^)(NSInteger count))completion;
 - (void)messageCountInChat:(int64_t)chatId
 					filter:(NSString *)filterType
 				completion:(void (^)(NSInteger count))completion;

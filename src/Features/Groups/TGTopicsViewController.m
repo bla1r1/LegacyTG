@@ -1,4 +1,5 @@
 #import "TGTopicsViewController.h"
+#import "TGPerformLater.h"
 #import "TGAlertSheet.h"
 #import "TGChatViewController.h"
 #import "TGEmptyView.h"
@@ -18,6 +19,11 @@
 #import "TGGroupLogic.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGProfileStore.h"
+#import "TGPeerStore.h"
+#import "TGStatusText.h"
+#import "TGProfileViewController.h"
+#import "TGContactsViewController.h"
 
 /// A topic row is a chat row in miniature: a coloured icon made from the
 /// topic's own id, the name, the last message, the time and the unread count.
@@ -31,6 +37,11 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 @property (nonatomic, strong) NSArray *topics;
 @property (nonatomic, strong) TGEmptyView *emptyView;
 @property (nonatomic, assign) BOOL loaded;
+@property (nonatomic, strong) UIView *header;
+@property (nonatomic, strong) UIBarButtonItem *avatarItem;
+@property (nonatomic, strong) UIBarButtonItem *moreItem;
+@property (nonatomic, copy) NSDictionary *myStatus;
+@property (nonatomic, copy) NSDictionary *permissions;
 
 - (void)plusTapped;
 - (void)createTopicTapped;
@@ -78,12 +89,12 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 	  forControlEvents:UIControlEventValueChanged];
 	self.refreshControl = refresh;
 
-	// Making a topic is the one thing the list needs beyond its rows; the
-	// plus sits where a mail folder's compose sits.
+	// Official forum header (ChatListController updateForum): the group's
+	// name over its member count, a tap opening Group Info, and "..." with
+	// New Topic among the group actions. The avatar beside it opens the same
+	// info, as the chat header's does.
 	__weak typeof(self) weakSelf = self;
-	UIBarButtonItem *plus = [TGBarItem itemWithRole:TGBarRoleAdd
-			target:self action:@selector(plusTapped)];
-	self.navigationItem.rightBarButtonItem = plus;
+	[self buildHeader];
 
 	// A topic's lot holds in the row, and rows are not controls: the hold
 	// reaches what a tap cannot.
@@ -124,9 +135,7 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 	NSNumber *chatId = note.userInfo[@"chatId"];
 	if (chatId && [chatId longLongValue] != self.chatId)
 		return;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(reloadTopics) object:nil];
-	[self performSelector:@selector(reloadTopics) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(reloadTopics), 0.3, nil);
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -140,6 +149,14 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 }
 
 - (void)reloadTopics {
+	if (!self.loaded){
+		NSArray *saved = [[TGGroupStore shared] savedForumTopicsForChat:self.chatId];
+		if (saved.count){
+			self.topics = saved;
+			[self rebuildSections];
+			[self.tableView reloadData];
+		}
+	}
 	__weak typeof(self) weakSelf = self;
 	[[TGGroupStore shared] forumTopicsForChat:self.chatId completion:^(NSArray *topics){
 		TGTopicsViewController *me = weakSelf;
@@ -184,25 +201,87 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 /// The plus is the topics menu: a new topic, and the General topic's one
 /// switch. Hiding General is server state that also closes it, so the row
 /// names the direction it will take rather than a bare switch.
+- (void)buildHeader {
+	TGPeer *peer = [[TGPeerStore shared] peerForId:self.chatId];
+	NSString *title = self.chatTitle.length ? self.chatTitle : (peer.title ?: TGLocalized(@"Topics"));
+	self.header = [TGBarItem titleViewWithTitle:title subtitle:[self memberLine:peer.memberCount]
+										 target:self action:@selector(openGroupInfo)];
+	self.navigationItem.titleView = self.header;
+	CGFloat side = [TGBarItem avatarSide];
+	NSString *initials = peer.initials.length ? peer.initials : [TGIcons initialsForTitle:title];
+	self.avatarItem = [TGBarItem avatarItemWithImage:[TGIcons avatarWithInitials:initials
+			size:side colourId:self.chatId] label:@"Group Info"
+			target:self action:@selector(openGroupInfo)];
+	self.moreItem = [TGBarItem itemWithRole:TGBarRoleMore target:self action:@selector(plusTapped)];
+	self.navigationItem.rightBarButtonItems = @[self.avatarItem, self.moreItem];
+
+	__weak typeof(self) weakSelf = self;
+	UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:self.chatId side:side];
+	if (cached)
+		[TGBarItem setAvatar:cached onItem:self.avatarItem];
+	else
+		[[TGPeerStore shared] loadAvatarForPeer:self.chatId side:side completion:^(UIImage *photo){
+			[TGBarItem setAvatar:photo onItem:weakSelf.avatarItem];
+		}];
+	[[TGProfileStore shared] memberCountForChat:self.chatId completion:^(NSInteger count){
+		TGTopicsViewController *me = weakSelf;
+		if (me && count > 0)
+			[TGBarItem setSubtitle:[me memberLine:count] onTitleView:me.header];
+	}];
+	// The menu offers only what this account may do, as official's does.
+	int64_t meId = [[TGProfileStore shared].me[@"id"] longLongValue];
+	if (meId)
+		[[TGProfileStore shared] chatMember:meId inChat:self.chatId completion:^(NSDictionary *member){
+			weakSelf.myStatus = [member[@"status"] isKindOfClass:NSDictionary.class] ? member[@"status"] : nil;
+		}];
+	[[TGProfileStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
+		weakSelf.permissions = [chat[@"permissions"] isKindOfClass:NSDictionary.class]
+				? chat[@"permissions"] : nil;
+	}];
+}
+
+- (NSString *)memberLine:(NSInteger)count {
+	return count > 0 ? TGStatusGroupDigits(TGLocalizedPlural(@"%d member", @"%d members", count), count) : @"";
+}
+
+- (void)openGroupInfo {
+	TGProfileViewController *profile = [[TGProfileViewController alloc]
+			initWithChatId:self.chatId userId:0 title:self.chatTitle];
+	[self.navigationController pushViewController:profile animated:YES];
+}
+
+- (void)openAddMember {
+	TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
+	contacts.addingToChatId = self.chatId;
+	contacts.hidesBottomBarWhenPushed = YES;
+	[self.navigationController pushViewController:contacts animated:YES];
+}
+
 - (void)plusTapped {
 	NSDictionary *general = [self generalTopic];
 	// A hidden General topic is not in getForumTopics at all, so "no General
 	// row" means the only useful direction is to bring it back.
 	BOOL hidden = general ? [general[@"hidden"] boolValue] : YES;
-	NSString *generalTitle = hidden
-			? @"Show General Topic" : @"Hide General Topic";
+	NSArray *titles = TGForumMoreMenuTitles(TGForumCanInvite(self.myStatus, self.permissions),
+			TGForumCanCreateTopics(self.myStatus, self.permissions),
+			TGForumCanManageTopics(self.myStatus), hidden);
 	__weak typeof(self) weakSelf = self;
 	// An action menu on a bar button hangs under it (D31, group A), as
 	// official's forum menu does, rather than a sheet from the bottom.
-	[TGPresent showMenu:TGMenuItems(@[@"New Topic", generalTitle], -1)
-			fromBarItem:self.navigationItem.rightBarButtonItem
+	[TGPresent showMenu:TGMenuItems(titles, -1)
+			fromBarItem:self.moreItem
 				   side:TGBarSideRight
 		   onController:self
 			   onChoice:^(NSInteger index, NSString *title){
 		(void)title;
-		if (index == 0)
+		NSString *picked = index >= 0 && index < (NSInteger)titles.count ? titles[index] : nil;
+		if ([picked isEqualToString:@"Group Info"])
+			[weakSelf openGroupInfo];
+		else if ([picked isEqualToString:@"Add Member"])
+			[weakSelf openAddMember];
+		else if ([picked isEqualToString:@"New Topic"])
 			[weakSelf createTopicTapped];
-		else if (index == 1)
+		else if (picked)
 			[weakSelf setGeneralTopicHidden:!hidden];
 	}];
 }
@@ -450,6 +529,10 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 	NSMutableDictionary *row = TGPeerRow(@([topic[@"threadId"] longLongValue]),
 			name, preview, nil);
 	row[TGRowHeight] = @(TGMetricTopicRow);
+	// Official draws the topic's own bubble icon, not a person's circle; the
+	// General topic is "#".
+	row[TGRowAvatarImage] = [TGIcons topicIconWithTitle:[topic[@"general"] boolValue] ? @"#" : name
+			colour:[topic[@"colour"] intValue] side:TGMetricListAvatar];
 	row[TGRowPin] = @([topic[@"pinned"] boolValue]);
 	NSString *date = TGTopicDateText(topic[@"date"]);
 	if (date.length)
@@ -528,6 +611,7 @@ static NSString *TGTopicDateText(NSNumber *stamp) {
 	TGChatViewController *vc = [[TGChatViewController alloc] init];
 	vc.chatId = self.chatId;
 	vc.threadId = threadId;
+	vc.topicColour = [topic[@"colour"] intValue];
 	vc.chatTitle = topic[@"name"];
 	vc.isGroup = YES;
 	[self.navigationController pushViewController:vc animated:YES];

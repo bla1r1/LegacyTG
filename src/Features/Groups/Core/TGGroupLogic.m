@@ -363,3 +363,63 @@ BOOL TGCommunityCanAddChat(NSDictionary *community) {
 		return YES;
 	return [status isEqualToString:@"Administrator"] && [community[@"canEditChatList"] boolValue];
 }
+
+static NSString *TGForumStatusKind(NSDictionary *status) {
+	return [status isKindOfClass:NSDictionary.class] ? status[@"@type"] : nil;
+}
+
+static BOOL TGForumAdminRight(NSDictionary *status, NSString *right) {
+	NSString *kind = TGForumStatusKind(status);
+	if ([kind isEqualToString:@"chatMemberStatusCreator"])
+		return YES;
+	if (![kind isEqualToString:@"chatMemberStatusAdministrator"])
+		return NO;
+	NSDictionary *rights = status[@"rights"];
+	return [rights isKindOfClass:NSDictionary.class] && [rights[right] boolValue];
+}
+
+static BOOL TGForumPermission(NSDictionary *permissions, NSString *key) {
+	return [permissions isKindOfClass:NSDictionary.class] && [permissions[key] boolValue];
+}
+
+BOOL TGForumCanInvite(NSDictionary *status, NSDictionary *permissions) {
+	return TGForumAdminRight(status, @"can_invite_users")
+			|| TGForumPermission(permissions, @"can_invite_users");
+}
+
+BOOL TGForumCanManageTopics(NSDictionary *status) {
+	return TGForumAdminRight(status, @"can_manage_topics");
+}
+
+BOOL TGForumCanCreateTopics(NSDictionary *status, NSDictionary *permissions) {
+	return TGForumCanManageTopics(status)
+			|| TGForumPermission(permissions, @"can_create_topics");
+}
+
+NSArray *TGForumMoreMenuTitles(BOOL canInvite, BOOL canCreateTopics,
+		BOOL canManageTopics, BOOL generalHidden) {
+	NSMutableArray *titles = [NSMutableArray arrayWithObject:@"Group Info"];
+	if (canInvite)
+		[titles addObject:@"Add Member"];
+	if (canCreateTopics)
+		[titles addObject:@"New Topic"];
+	if (canManageTopics)
+		[titles addObject:generalHidden ? @"Show General Topic" : @"Hide General Topic"];
+	return titles;
+}
+
+NSDictionary *TGTopicMuteSettings(NSDictionary *current, BOOL mute) {
+	NSMutableDictionary *next = [current isKindOfClass:NSDictionary.class]
+			? [current mutableCopy] : [NSMutableDictionary dictionary];
+	next[@"@type"] = @"chatNotificationSettings";
+	next[@"use_default_mute_for"] = @NO;
+	// Official "Mute" with no duration is forever: TDLib's largest mute_for.
+	next[@"mute_for"] = @(mute ? INT32_MAX : 0);
+	return next;
+}
+
+BOOL TGTopicIsMuted(NSDictionary *settings) {
+	return [settings isKindOfClass:NSDictionary.class]
+			&& ![settings[@"use_default_mute_for"] boolValue]
+			&& [settings[@"mute_for"] integerValue] > 0;
+}

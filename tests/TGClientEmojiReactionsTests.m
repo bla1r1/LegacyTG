@@ -6,6 +6,7 @@
 // answer lands in the field the row draws, and that the two settings writes
 // keep the parts of their TDLib record this app does not show.
 #import "TGTestRunner.h"
+#import "TGChatPageCache.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStoreTestSupport.h"
@@ -331,6 +332,24 @@ static NSDictionary *stickerER(NSInteger fileId, NSString *emoji) {
 
 	XCTAssertEqual(got.count, 1);
 	XCTAssertEqualObjects(got[0][@"unreadReactions"], @(3));
+}
+
+// TDLib asks the server for topics every time; a cold iPod touch 4 waited
+// 7 s on an empty forum. The answer is kept, so the next open starts on it.
+- (void)testForumTopics_TheLastListIsKeptForTheNextOpen {
+	TGClient *c = ER();
+	[[NSFileManager defaultManager] removeItemAtPath:[[TGChatPageCache directoryForAccount:1001]
+			stringByAppendingPathComponent:@"topics-79.json"] error:NULL];
+	XCTAssertNil([[TGGroupStore shared] savedForumTopicsForChat:79]);
+	[[TGGroupStore shared] forumTopicsForChat:79 completion:nil];
+	answerER(c, plainER(@{@"@type" : @"forumTopics",
+		@"topics" : @[@{@"@type" : @"forumTopic",
+			@"info" : @{@"@type" : @"forumTopicInfo", @"message_thread_id" : @(12), @"name" : @"News"},
+			@"unread_count" : @(0), @"is_pinned" : @NO}],
+		@"total_count" : @(1)}));
+	NSArray *saved = [[TGGroupStore shared] savedForumTopicsForChat:79];
+	XCTAssertEqual(saved.count, (NSUInteger)1);
+	XCTAssertEqualObjects(saved[0][@"name"], @"News");
 }
 
 @end

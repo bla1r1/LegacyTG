@@ -1,5 +1,66 @@
 # Changelog
 
+## 3.0 (9) - 2026-12-13
+
+### Calls
+- Group calls and video chats carry sound over Telegram's SFU: join, mute, speaker, per-participant volume and the speaking indicator (up to 6 voices mixed on Vintage, 12 elsewhere).
+- The group call screen is redrawn after official's VideoChatScreen: black, video tiles on top, the people on a dark card, one row of 56 pt speaker / video / microphone / leave controls in official's colours. Invites, the invite link, call messages and End Video Chat are in "...".
+- Others are heard in group calls: SRTP decrypted the header extension the SFU puts on every packet, so every voice was dropped. A muted listener also keeps sending silence, or the SFU stopped sending them the others.
+- Opening a video chat (the bar over the chat, the card in it) joins it at once; there is no second Join. The screen closes when the call ends, when you are removed, or on leave, as a private call's does.
+- Tapping a person opens official's context menu: volume slider (0–200%), Mute / Allow to Speak, Mute for Me, Send Message or Open Group / Channel, Remove. The separate participants page is gone. The line under a name is official's: this is you, speaking, the bio, listening.
+- The camera works in group calls on every device that makes private video calls, through official's Video Preview (front or back camera, Continue). Other people's video is not shown yet.
+- A chat with a running video chat shows a strip under the bar (title, "N participants" or "Tap to join", Join), so the call opens from the chat.
+- Private video calls: switching the camera keeps the frame-rate cap and no longer shows a stale frame.
+- Live stories: a full-screen live view with the camera preview, the broadcast, live comments and paid pins.
+- Paginated call history.
+
+### Forums
+- The topic list has official's header: the group's name and member count (tap for Group Info), the group picture on the right and a "..." menu with Group Info, Add Member, New Topic and Show / Hide General Topic.
+- Topics have their coloured bubble icons; the latest topics show in the chat list preview.
+- Topic Info: tap a topic's title or icon for its own page with the icon, "in <group>", Mute, Search, its link and only that topic's media.
+- A topic's chat keeps the topic's name in the bar instead of switching to the group's.
+- The topic list opens on the last list seen while Telegram answers (7 s on a cold iPod touch 4 before).
+
+### Chats
+- Forward is redrawn as official: Chats and Contacts, folders, Select to send to several chats; contacts show their saved names.
+- Attachments: captions, albums, "send as file", video badges and spoilers; a hold menu on the send and voice buttons; voice notes can be paused and previewed before sending; round video gestures.
+- Composer autocomplete, inline emoji search and skin tones; Create Link in text formatting; caption translation.
+- In-chat search: a search bar in the navigation bar and filter chips that stay put.
+- Several pinned messages in one bar, Save and Share in the message menu, a separator above Delete in the hold menu, iOS 8+ and 11+ swipes.
+- Message cards as official's: gifts, upgraded gifts, suggested photos, wallpapers, birthdays, story mentions, giveaways, stake dice, contacts, calls, games and invoices; rich messages expand with Show more; translation, effects, paid media and Stars checkout, payment receipts, one-shot location.
+- Read ticks: own messages showed one tick forever; they show read again. Reactions under own messages sit at the bubble's right edge.
+- Round notes: the unplayed dot moved into the duration plate.
+
+### Chat list and search
+- Reaction and poll badges, media thumbnails, New Secret Chat, the archive row on top of All chats, a hold peek card on iOS 6-12.
+- Global search filters by Archive and Folder; Mark as Not Spam; monoforum routing.
+- The folder strip keeps its scroll across a switch; the in-app banner shows the chat's photo.
+
+### News, communities, Stars
+- The News tab (Added and For You) where Telegram turns it on for the account.
+- Communities: lists, member counts and every admin action.
+- Gifts and Stars: resale, auctions, upgrades, refunds, gifting and reactions; Premium plans and Stars transaction pages; Affiliate Program for bots; giveaways can be joined and prepaid ones launched.
+
+### Profiles, settings and accounts
+- Four account slots for every account, a full account switcher and per-account log out; an upload in flight survives a switch.
+- Profile headers, tabs, audio rows and collectible usernames; shared media calendar and selection.
+- Notification exceptions by category, reaction notifications, in-app alert options and New Contacts.
+- Passcode with Touch ID and data wipe, per-chat cache controls, storage, autosave, privacy and appearance options.
+- Background Preview (blurred, motion, dimming) for every way to set a wallpaper; the wallpaper grid loads again.
+- Sticker pack search and previews, live photos, link preview thumbnails.
+
+### Browser
+- In-app browser with its own TLS 1.2/1.3 (OpenSSL), downloads, and CSS and JavaScript (up to ES2023) lowered for the old WebKit, so modern sites open on iOS 6.
+
+### Client and fixes
+- TDLib 1.8.72.
+- A crash when a forum's topics changed right after its screen closed (iOS 6), and the same pattern in 20 other screens.
+- Holding a channel in the chat list no longer crashes the app.
+- Sign-in: QR login survives unexpected states; all sign-in screens polished.
+- Push notifications open the account they were sent to.
+- Sticker packs by name, story links and the secret chat screenshot notice reach Telegram again.
+- Card and external checkout are turned off on iOS 6, where their pages do not load safely.
+
 ## 2.2 (8) - 2026-12-05
 
 ### Profile and bots

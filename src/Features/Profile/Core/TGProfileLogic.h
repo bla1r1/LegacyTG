@@ -92,6 +92,8 @@ FOUNDATION_EXPORT NSArray *TGProfileMemberRows(NSArray *members, void (^add)(voi
 /// requestCount. What a channel's administrator manages is the "management"
 /// section.
 FOUNDATION_EXPORT NSArray *TGProfileGroupInfoRows(NSDictionary *info);
+/// Topic Info's card: the topic's link, as official's (t.me/group/123).
+FOUNDATION_EXPORT NSArray *TGProfileTopicInfoRows(NSString *link);
 
 /// No info row carries a leading glyph in the official card. Kept as a named
 /// rule so a row kind cannot quietly grow one again.

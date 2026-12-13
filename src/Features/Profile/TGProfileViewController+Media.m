@@ -58,6 +58,12 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 }
 
 - (void)loadMedia {
+	if (self.topicId){
+		// A topic has its shared media and nothing of the group's own.
+		[self waitForTabs:[TGProfileFilteredTabKinds() arrayByAddingObject:@"details"]];
+		[self fetchAllMediaCounts];
+		return;
+	}
 	[self waitForTabs:[TGProfileFilteredTabKinds() arrayByAddingObjectsFromArray:
 			self.userId ? @[@"stories", @"gifts", @"details", @"similar"]
 					: @[@"stories", @"gifts", @"details", @"members", @"similar"]]];
@@ -75,7 +81,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			[self tabAnswered:kind];
 			continue;
 		}
-		[[TGProfileStore shared] messageCountInChat:self.chatId
+		[[TGProfileStore shared] messageCountInChat:self.chatId topic:self.topicId
 									   filter:TGProfileTabFilter(kind)
 								   completion:^(NSInteger count){
 			TGProfileViewController *me = weakSelf;
@@ -125,7 +131,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 		else if ([kind isEqualToString:@"gifts"])
 			me.gifts = safe;
 		if (filterForCount)
-			[[TGProfileStore shared] messageCountInChat:me.chatId filter:filterForCount
+			[[TGProfileStore shared] messageCountInChat:me.chatId topic:me.topicId filter:filterForCount
 									   completion:^(NSInteger count){
 				if (count >= 0)
 					me.mediaCounts[kind] = @(count);
@@ -178,7 +184,8 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 			[self.loadingMediaKinds removeObject:kind];
 			return;
 		}
-		[[TGProfileStore shared] mediaInChat:self.chatId filter:filterForCount completion:done];
+		[[TGProfileStore shared] mediaInChat:self.chatId topic:self.topicId filter:filterForCount
+							   fromMessageId:0 offset:0 limit:60 completion:done];
 	}
 }
 
@@ -210,7 +217,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	BOOL own = self.isOwnProfile;
 	BOOL ownPublic = own && ![self showsSavedMessages];
 	NSMutableSet *extra = [NSMutableSet set];
-	if (!self.userId && !self.isChannel && self.members.count && TGProfileMembersAreTab(self.memberCount))
+	if (!self.userId && !self.topicId && !self.isChannel && self.members.count && TGProfileMembersAreTab(self.memberCount))
 		[extra addObject:@"members"];
 	if ([self.mediaCounts[@"polls"] integerValue] > 0)
 		[extra addObject:@"polls"];
@@ -958,7 +965,8 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 	if (!lastId) return;
 	self.isLoadingMoreMedia = YES;
 	__weak typeof(self) weakProfile = self;
-	[[TGProfileStore shared] mediaInChat:self.chatId filter:filter fromMessageId:lastId limit:60 completion:^(NSArray *more){
+	[[TGProfileStore shared] mediaInChat:self.chatId topic:self.topicId filter:filter fromMessageId:lastId
+								  offset:0 limit:60 completion:^(NSArray *more){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			TGProfileViewController *me = weakProfile;
 			if (!me) return;

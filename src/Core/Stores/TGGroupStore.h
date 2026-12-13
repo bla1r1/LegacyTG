@@ -24,6 +24,10 @@ FOUNDATION_EXPORT NSString *TGGroupMemberStatusName(NSDictionary *status);
 + (instancetype)shared;
 
 - (void)forumTopicsForChat:(int64_t)chatId completion:(void (^)(NSArray *))completion;
+/// The list this account last saw for the forum, from disk, or nil. TDLib
+/// asks the server for topics every time (7 s on a cold iPod touch 4), so
+/// the list opens on this and the answer replaces it.
+- (NSArray *)savedForumTopicsForChat:(int64_t)chatId;
 
 /// The offsets of the page after `result` (a TDLib forumTopics), or nil when
 /// it was the last: a page shorter than `pageSize` or zero next offsets.

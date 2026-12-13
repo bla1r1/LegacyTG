@@ -22,6 +22,7 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGDevScreenRoute.h"
+#import "TGGroupCallViewController.h"
 #import "TGPopupMenu.h"
 #import "TGSheet.h"
 #import "TGProfileStore.h"
@@ -354,6 +355,19 @@
 		return YES;
 	}
 
+	// itglegacy://groupcall/<chat id> - the chat's video chat screen, which
+	// vc/ leaves out because it needs the chat's call looked up first.
+	if ([host isEqualToString:@"groupcall"]){
+		int64_t chatId = [[url.path substringFromIndex:MIN(url.path.length, 1)] longLongValue];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			UITabBarController *tabs = [self activeTabBarController];
+			UINavigationController *nc = tabs.viewControllers[tabs.selectedIndex];
+			TGGroupCallViewController *call = [[TGGroupCallViewController alloc] initWithChatId:chatId groupCallId:0];
+			call.hidesBottomBarWhenPushed = YES;
+			[nc pushViewController:call animated:NO];
+		});
+		return YES;
+	}
 	if ([host isEqualToString:@"vc"]){
 		NSArray *parts = [url.path componentsSeparatedByString:@"/"];
 		NSString *name = parts.count > 1 ? parts[1] : @"";

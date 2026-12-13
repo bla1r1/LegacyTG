@@ -7,6 +7,7 @@
 // a page per exception, swipe to delete and Delete All Exceptions.
 //
 #import "TGNotificationCategoryViewController.h"
+#import "TGPerformLater.h"
 #import "TGLocalization.h"
 #import "TGRows.h"
 #import "TGSettingsFormatting.h"
@@ -60,9 +61,7 @@
 }
 
 - (void)notificationSettingsChanged {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(load) object:nil];
-	[self performSelector:@selector(load) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(load), 0.3, nil);
 }
 
 - (void)load {

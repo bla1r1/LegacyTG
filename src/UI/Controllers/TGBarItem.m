@@ -80,6 +80,72 @@
 	return [[UIBarButtonItem alloc] initWithCustomView:view];
 }
 
++ (CGFloat)avatarSide {
+	return TGMetricBarAvatar;
+}
+
++ (UIBarButtonItem *)avatarItemWithImage:(UIImage *)image
+								   label:(NSString *)label
+								  target:(id)target
+								  action:(SEL)action {
+	CGFloat side = [self avatarSide];
+	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+	button.frame = CGRectMake(0, 0, side, side);
+	// No clip: the bar is recomposited every frame of a scroll and a rounded
+	// clip there is an offscreen pass; avatar images come round already.
+	[button setImage:image forState:UIControlStateNormal];
+	[button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+	button.accessibilityLabel = TGLocalized(label);
+	return [self itemWithView:button];
+}
+
++ (void)setAvatar:(UIImage *)image onItem:(UIBarButtonItem *)item {
+	if (image && [item.customView isKindOfClass:UIButton.class])
+		[(UIButton *)item.customView setImage:image forState:UIControlStateNormal];
+}
+
+static const NSInteger kTitleSubtitleTag = 2;
+
++ (UIView *)titleViewWithTitle:(NSString *)title
+					  subtitle:(NSString *)subtitle
+						target:(id)target
+						action:(SEL)action {
+	CGFloat width = TGMetricBarTitleWidth, height = TGMetricListAvatar;
+	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height)];
+	TGTheme *theme = [TGTheme shared];
+	UILabel *name = [[UILabel alloc] initWithFrame:CGRectMake(0, TGMetricBorderWidth,
+			width, TGMetricLineRow)];
+	name.text = title;
+	name.font = TGFontHeader();
+	name.textColor = [theme barTitleColour];
+	name.backgroundColor = [UIColor clearColor];
+	name.textAlignment = NSTextAlignmentCenter;
+	name.shadowColor = [theme navBarTextShadowColour];
+	name.shadowOffset = TGMetricShadowOffsetNav;
+	[header addSubview:name];
+	UILabel *line = [[UILabel alloc] initWithFrame:CGRectMake(0,
+			TGMetricBorderWidth + TGMetricLineRow, width, TGMetricLineMicro)];
+	line.tag = kTitleSubtitleTag;
+	line.text = subtitle;
+	line.font = TGFontMeta();
+	line.textColor = [theme barSubtitleColour];
+	line.backgroundColor = [UIColor clearColor];
+	line.textAlignment = NSTextAlignmentCenter;
+	[header addSubview:line];
+	if (target) {
+		header.userInteractionEnabled = YES;
+		[header addGestureRecognizer:[[UITapGestureRecognizer alloc]
+				initWithTarget:target action:action]];
+	}
+	return header;
+}
+
++ (void)setSubtitle:(NSString *)subtitle onTitleView:(UIView *)view {
+	UILabel *line = (UILabel *)[view viewWithTag:kTitleSubtitleTag];
+	if ([line isKindOfClass:UILabel.class])
+		line.text = subtitle;
+}
+
 + (UIBarButtonItem *)activityItem {
 	UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
 			initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];

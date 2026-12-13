@@ -49,6 +49,11 @@ int TGGroupCallMixerActiveSlotCount(TGGroupCallMixer *mixer);
 /// Computes RMS amplitude (0..32767) of a mono PCM frame (used for local VAD).
 int TGGroupCallMixerComputeRms(const int16_t *pcm, size_t count);
 
+/// The microphone frame to send. Muted still sends, as silence: Telegram's
+/// SFU stops forwarding the others' audio to an endpoint that sends nothing,
+/// so a muted listener heard no one. Returns the frame's RMS (0 when muted).
+int TGGroupCallMixerMicFrame(int16_t *pcm, size_t count, int muted);
+
 #ifdef __cplusplus
 }
 #endif

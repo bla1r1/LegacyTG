@@ -24,4 +24,7 @@
 /// Repaints from the row the cell last drew.
 - (void)applyTheme;
 
+/// Light name and the call's grey line, for rows on a dark screen.
+- (void)applyDarkSurfaceForRow:(NSDictionary *)row;
+
 @end

@@ -94,7 +94,9 @@ static CGFloat TGProfileDetailRowHeight(NSDictionary *row, CGFloat width) {
 			channel[@"avatar"] = avatar;
 		fixture[@"personalChannel"] = channel;
 	}
-	fixture[@"members"] = self.members ?: @[];
+	// Topic Info lists the topic, not the group's people (official hides
+	// them in a thread's info).
+	fixture[@"members"] = self.topicId ? @[] : (self.members ?: @[]);
 	fixture[@"memberCount"] = @(self.memberCount);
 	fixture[@"isChannel"] = @(self.isChannel);
 	NSArray *tabs = [self currentMediaTabs];

@@ -125,4 +125,70 @@
 	XCTAssertNil(unmuted[TGRowTrailingImage]);
 }
 
+- (void)testCallScreen_JoinsOnOpenAndClosesWhenTheCallEnds {
+	NSDictionary *live = @{@"isActive" : @YES, @"isJoined" : @NO};
+	XCTAssertEqual(TGGroupCallNextStep(live, NO, NO), TGGroupCallStepJoin);
+	XCTAssertEqual(TGGroupCallNextStep(live, YES, NO), TGGroupCallStepNone);
+	XCTAssertEqual(TGGroupCallNextStep(@{@"isActive" : @YES, @"isJoined" : @YES}, YES, YES), TGGroupCallStepNone);
+	// Ended while you were in it: out, as a private call closes.
+	XCTAssertEqual(TGGroupCallNextStep(@{@"isActive" : @NO}, YES, YES), TGGroupCallStepClose);
+	// Removed from a call that goes on.
+	XCTAssertEqual(TGGroupCallNextStep(live, YES, YES), TGGroupCallStepClose);
+	// A dropped connection joins again.
+	XCTAssertEqual(TGGroupCallNextStep(@{@"isActive" : @YES, @"needRejoin" : @YES}, YES, YES), TGGroupCallStepJoin);
+	// A scheduled call waits; an old ended call opened from a card stays.
+	XCTAssertEqual(TGGroupCallNextStep(@{@"isActive" : @NO, @"scheduledStartDate" : @(5)}, NO, NO), TGGroupCallStepNone);
+	XCTAssertEqual(TGGroupCallNextStep(@{@"isActive" : @NO}, NO, NO), TGGroupCallStepNone);
+}
+
+static NSArray *TGMenuActions(NSArray *items) {
+	NSMutableArray *actions = [NSMutableArray array];
+	for (NSDictionary *item in items)
+		[actions addObject:item[@"action"]];
+	return actions;
+}
+
+- (void)testParticipantMenu_OfficialItemsNoProfilePage {
+	NSDictionary *other = @{@"userId" : @(5), @"volumeLevel" : @(5000),
+			@"canBeMutedForAllUsers" : @YES, @"canBeMutedForCurrentUser" : @YES};
+	NSArray *admin = TGGroupCallParticipantMenu(other, YES, NO);
+	XCTAssertEqualObjects(TGMenuActions(admin), (@[@"volume", @"mute", @"muteForMe", @"message", @"remove"]));
+	XCTAssertEqualObjects(admin[0][@"slider"], @(0.5));
+	XCTAssertEqualObjects(TGMenuActions(TGGroupCallParticipantMenu(other, NO, NO)),
+			(@[@"volume", @"mute", @"muteForMe", @"message"]));
+
+	NSDictionary *mutedForMe = @{@"userId" : @(5), @"isMutedForCurrentUser" : @YES,
+			@"canBeUnmutedForCurrentUser" : @YES};
+	XCTAssertEqualObjects(TGMenuActions(TGGroupCallParticipantMenu(mutedForMe, NO, NO)),
+			(@[@"unmuteForMe", @"message"]));
+
+	NSDictionary *channel = @{@"chatId" : @(-100), @"canBeUnmutedForAllUsers" : @YES,
+			@"isMutedForAllUsers" : @YES};
+	NSArray *items = TGGroupCallParticipantMenu(channel, YES, YES);
+	XCTAssertEqualObjects(TGMenuActions(items), (@[@"unmute", @"openChat"]));
+	XCTAssertEqualObjects(items[1][@"title"], @"Open Channel");
+
+	NSDictionary *me = @{@"userId" : @(1), @"isCurrentUser" : @YES, @"isHandRaised" : @YES};
+	XCTAssertEqualObjects(TGMenuActions(TGGroupCallParticipantMenu(me, YES, NO)), (@[@"hand"]));
+}
+
+- (void)testParticipantDetail_OfficialLines {
+	XCTAssertEqualObjects(TGGroupCallParticipantDetail(@{@"isCurrentUser" : @YES}), @"this is you");
+	XCTAssertEqualObjects(TGGroupCallParticipantDetail(@{@"isSpeaking" : @YES}), @"speaking");
+	XCTAssertEqualObjects(TGGroupCallParticipantDetail(@{@"isSpeaking" : @YES, @"volumeLevel" : @(5000)}),
+			@"50% speaking");
+	XCTAssertEqualObjects(TGGroupCallParticipantDetail(@{@"bio" : @"hi"}), @"hi");
+	XCTAssertEqualObjects(TGGroupCallParticipantDetail(@{}), @"listening");
+}
+
+- (void)testStartVideoChat_OnlyOwnerOrVideoChatAdmin {
+	XCTAssertTrue(TGGroupCallCanStart(@{@"@type" : @"chatMemberStatusCreator", @"is_member" : @YES}));
+	XCTAssertTrue(TGGroupCallCanStart(@{@"@type" : @"chatMemberStatusAdministrator",
+			@"rights" : @{@"can_manage_video_chats" : @YES}}));
+	XCTAssertFalse(TGGroupCallCanStart(@{@"@type" : @"chatMemberStatusAdministrator",
+			@"rights" : @{@"can_manage_video_chats" : @NO}}));
+	XCTAssertFalse(TGGroupCallCanStart(@{@"@type" : @"chatMemberStatusMember"}));
+	XCTAssertFalse(TGGroupCallCanStart(nil));
+}
+
 @end

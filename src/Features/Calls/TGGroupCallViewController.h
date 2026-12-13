@@ -6,10 +6,11 @@
 // duration of the session. Every control sends the matching group-call
 // request and redraws from the answer or from updateGroupCall.
 //
-// There is no group-call media engine in this client. Joining returns the
-// tgcalls payload and the screen says so; it does not pretend to carry audio
-// or video. Participants, messages, stream metadata and the data channel are
-// still real, because those are server-side.
+// Audio and the camera go through TGGroupCallEngine (ICE, DTLS, SRTP, Opus,
+// VP8). The camera is offered where a private video call is
+// (TGCapabilities canEncodeVideoCall). Incoming video is one picture: the
+// SFU's per-endpoint video requests need an SCTP data channel this engine
+// does not have yet.
 //
 #import <UIKit/UIKit.h>
 

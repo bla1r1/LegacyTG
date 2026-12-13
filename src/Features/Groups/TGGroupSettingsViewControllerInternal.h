@@ -133,8 +133,6 @@
 - (void)editPhoto;
 - (void)chooseGroupType;
 - (void)confirmUpgrade;
-- (void)openGroupCall;
-- (void)openVideoChatSetup;
 - (void)editUsername;
 - (void)removeUsername;
 - (void)disableAllUsernames;

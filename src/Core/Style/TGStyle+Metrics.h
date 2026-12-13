@@ -136,6 +136,11 @@ static const CGFloat TGMetricServiceCardButtonPad = 19.0f;
 static const CGFloat TGMetricServiceCardInset   = 13.0f;
 /// The picture on a list row - chats, contacts, search, the forward picker.
 static const CGFloat TGMetricListAvatar = 40.0f;
+/// A two-line title in the navigation bar (chat, forum): wide enough for a
+/// name, narrow enough to leave a bar slot on each side of a 320 pt screen.
+static const CGFloat TGMetricBarTitleWidth = 140.0f;
+/// A peer's avatar on the bar: official's 42 of a 56 header, scaled to 44.
+static const CGFloat TGMetricBarAvatar = 37.0f;
 /// Text from the side of the screen (UIKit's own separator inset).
 static const CGFloat TGMetricGutter     = 15.0f;
 /// The gap around a card floating over a dimmed screen.
@@ -408,6 +413,14 @@ static const CGFloat TGMetricStampTicksRoom     = 18.0f;
 static const CGFloat TGMetricPollDotSide        = 16.0f;
 static const CGFloat TGMetricCallControlSide    = 34.0f;
 static const CGFloat TGMetricCallGlyphSide      = 28.0f;
+/// Official VideoChatScreen: every round control, the microphone included,
+/// is 56 pt with at most 33 pt between; the room they take at the bottom; a
+/// video tile is at most 180 pt high; the camera preview's white button.
+static const CGFloat TGMetricGroupCallButton    = 56.0f;
+static const CGFloat TGMetricGroupCallGapMax    = 33.0f;
+static const CGFloat TGMetricGroupCallControls  = 130.0f;
+static const CGFloat TGMetricGroupCallVideo     = 180.0f;
+static const CGFloat TGMetricGroupCallAvatar    = 64.0f;
 
 static const CGFloat TGMetricPlayerThumbSide    = 8.0f;
 static const CGFloat TGMetricRecordDotSide      = 9.0f;

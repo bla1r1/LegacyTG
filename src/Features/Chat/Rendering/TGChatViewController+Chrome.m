@@ -4,6 +4,7 @@
 // button, swipe to reply, and the animated "typing".
 //
 #import "TGDateFormat.h"
+#import "TGPerformLater.h"
 #import "TGTextDraw.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGNameWithStatus.h"
@@ -780,10 +781,15 @@ static UIImage *TGJumpChevron(UIColor *colour) {
 	// it, and the table clears both. The pinned code also adjusts the inset
 	// when it appears and leaves; writing the sum here keeps the two from
 	// counting each other twice.
+	// A running video chat's strip sits above the pinned one, as official
+	// stacks its accessory panels.
+	CGFloat callH = self.callBarView ? kPinnedBanner : TGMetricZero;
+	if (self.callBarView)
+		self.callBarView.frame = CGRectMake(0, 0, self.view.bounds.size.width, kPinnedBanner);
 	BOOL hasPinned = self.pinnedBannerView && !self.pinnedBannerView.hidden;
-	CGFloat pinnedH = hasPinned ? kPinnedBanner : TGMetricZero;
+	CGFloat pinnedH = callH + (hasPinned ? kPinnedBanner : TGMetricZero);
 	if (self.pinnedBannerView)
-		self.pinnedBannerView.frame = CGRectMake(0, 0,
+		self.pinnedBannerView.frame = CGRectMake(0, callH,
 				self.view.bounds.size.width, kPinnedBanner);
 	BOOL hasActionBar = self.actionBarView && !self.actionBarView.hidden;
 	CGFloat actionH = hasActionBar ? kComposeBannerHeight : TGMetricZero;
@@ -956,8 +962,7 @@ static UIImage *TGJumpChevron(UIColor *colour) {
 }
 
 - (void)chromeDidStopScrolling {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(fadeFloatingDate) object:nil];
-	[self performSelector:@selector(fadeFloatingDate) withObject:nil afterDelay:1.0];
+	TGPerformLater(self, @selector(fadeFloatingDate), 1.0, nil);
 }
 
 - (void)fadeFloatingDate {
@@ -1404,7 +1409,9 @@ static UIImage *TGChatLockImage(CGFloat side, UIColor *colour) {
 		statusId = [[TGMessageStore shared] emojiStatusIdForChat:self.chatId];
 	}
 
-	NSString *liveTitle = [[TGMessageStore shared] titleForChat:self.chatId];
+	// A topic or a Saved Messages tag is named by its own title; the chat's
+	// live name used to replace it once the record arrived.
+	NSString *liveTitle = self.threadId ? nil : [[TGMessageStore shared] titleForChat:self.chatId];
 	NSString *rawTitle = liveTitle.length ? liveTitle
 			: (self.chatTitle ?: (self.titleNameLabel.text ?: @""));
 	if (rawTitle.length && ![rawTitle isEqualToString:self.chatTitle])

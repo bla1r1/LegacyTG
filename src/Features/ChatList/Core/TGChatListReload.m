@@ -1,4 +1,5 @@
 #import "TGCustomEmojiStore.h"
+#import "TGPerformLater.h"
 #import "TGLocalization.h"
 #import "TGNameWithStatus.h"
 #import "TGChatListViewControllerInternal.h"
@@ -381,8 +382,7 @@
 }
 
 - (void)reloadTableDebounced {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadTableKeepingSelection) object:nil];
-	[self performSelector:@selector(reloadTableKeepingSelection) withObject:nil afterDelay:0.05];
+	TGPerformLater(self, @selector(reloadTableKeepingSelection), 0.05, nil);
 }
 
 /// reloadData drops the selection; on the iPad the open chat's row lost its

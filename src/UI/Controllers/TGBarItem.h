@@ -47,6 +47,26 @@
 /// story ring) or an empty view that holds a side free.
 + (UIBarButtonItem *)itemWithView:(UIView *)view;
 
+/// A peer's round picture on the bar (official chat and forum headers);
+/// tapping it opens the peer's info. `image` may be the initials
+/// placeholder: setAvatar:onItem: swaps the photo in once it loads.
++ (UIBarButtonItem *)avatarItemWithImage:(UIImage *)image
+								   label:(NSString *)label
+								  target:(id)target
+								  action:(SEL)action;
++ (void)setAvatar:(UIImage *)image onItem:(UIBarButtonItem *)item;
+/// The avatar's side, for the screen to ask the photo at that size.
++ (CGFloat)avatarSide;
+
+/// Two centred lines in the bar: a chat's name over its member count, as
+/// official's ChatTitleComponent. A tap runs `action` (official opens the
+/// peer's info there); target nil makes it inert.
++ (UIView *)titleViewWithTitle:(NSString *)title
+					  subtitle:(NSString *)subtitle
+						target:(id)target
+						action:(SEL)action;
++ (void)setSubtitle:(NSString *)subtitle onTitleView:(UIView *)view;
+
 /// A spinner in the bar while a Done is being saved (official .activity).
 + (UIBarButtonItem *)activityItem;
 

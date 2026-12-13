@@ -24,6 +24,8 @@
 #import "TGStoryComposerViewController.h"
 #import "TGURLSafety.h"
 #import "TGProfileLogic.h"
+#import "TGPeerStore.h"
+#import "TGGroupStore.h"
 #import "TGAffiliateSetupViewController.h"
 #import "TGBackgroundsViewController.h"
 #import "TGGroupLogic.h"
@@ -95,6 +97,8 @@
 		[self leaveChatTapped];
 	} else if ([action isEqualToString:@"add"]){
 		[self addMemberTapped];
+	} else if ([action hasSuffix:@"mute"] && self.topicId){
+		[self toggleTopicMute];
 	} else if ([action hasSuffix:@"mute"]){
 		self.muted = !self.muted;
 		[[TGProfileStore shared] setChat:self.chatId muted:self.muted];
@@ -240,8 +244,39 @@
 
 /// The "more" menu from the current client, minus what this app cannot do:
 /// no secret chats, no gifts.
+/// Mute and Unmute on Topic Info change the topic, not the group.
+- (void)toggleTopicMute {
+	NSDictionary *next = TGTopicMuteSettings(self.topicInfo[@"notificationSettings"], ![self topicMuted]);
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] setForumTopicNotificationSettings:next topic:self.topicId inChat:self.chatId
+												  completion:^(BOOL ok, NSString *error){
+		TGProfileViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!ok){
+			[TGAlertSheet showMessage:error ?: @"An error occurred." title:@"Notifications" inView:me.view];
+			return;
+		}
+		NSMutableDictionary *info = [me.topicInfo mutableCopy] ?: [NSMutableDictionary dictionary];
+		info[@"notificationSettings"] = next;
+		me.topicInfo = info;
+		[me buildHeader];   // the tile says the opposite now
+	}];
+}
+
 - (void)showMoreMenuFrom:(UIView *)tile {
 	NSMutableArray *items = [NSMutableArray array];
+	if (self.topicId){
+		// A topic's More: its link, and the group it belongs to.
+		[items addObject:@{@"title" : @"Copy Link", @"icon" : @"link"}];
+		[items addObject:@{@"title" : @"Group Info", @"icon" : @"info"}];
+		__weak typeof(self) weakSelf = self;
+		[TGPresent showMenu:items fromView:tile onController:self
+				   onChoice:^(NSInteger index, NSString *title){
+			[weakSelf runTopicMoreAction:title];
+		}];
+		return;
+	}
 	// Emoji status, profile audio, direct messages and stake dice: one
 	// category answers the rows and the tap so this menu stays a menu.
 	[items addObjectsFromArray:[self tier2MoreItems]];
@@ -283,7 +318,6 @@
 								   @"icon" : @"percent"}];
 		}
 		if (!self.isChannel) {
-			[items addObject:@{@"title" : @"Calls", @"icon" : @"videoChat"}];
 			[items addObject:@{@"title" : @"View as Topics", @"icon" : @"topics"}];
 		}
 	}
@@ -332,6 +366,21 @@
 			   onChoice:^(NSInteger index, NSString *title){
 		[weakSelf runMoreAction:title];
 	}];
+}
+
+- (void)runTopicMoreAction:(NSString *)title {
+	if ([title isEqualToString:@"Copy Link"]){
+		if (!self.topicLink.length){
+			[TGAlertSheet showMessage:@"An error occurred." title:@"Copy Link" inView:self.view];
+			return;
+		}
+		[UIPasteboard generalPasteboard].string = self.topicLink;
+		[TGAlertSheet showMessage:self.topicLink title:@"Link copied to clipboard." inView:self.view];
+	} else if ([title isEqualToString:@"Group Info"]){
+		TGProfileViewController *group = [[TGProfileViewController alloc]
+				initWithChatId:self.chatId userId:0 title:[[TGPeerStore shared] peerForId:self.chatId].title];
+		[self.navigationController pushViewController:group animated:YES];
+	}
 }
 
 /// Official's report sheet, named by what is reported. Some reasons want the
@@ -613,13 +662,6 @@
 		return;
 	}
 
-	if ([title isEqualToString:@"Calls"]){
-		TGGroupCallViewController *screen = [[TGGroupCallViewController alloc]
-				initWithChatId:self.chatId groupCallId:0];
-		screen.hidesBottomBarWhenPushed = YES;
-		[TGPresent openController:screen from:self];
-		return;
-	}
 	if ([title isEqualToString:@"Group Settings"] ||
 			[title isEqualToString:@"Channel Settings"]){
 		// Build through the runtime class name so a build that somehow lost

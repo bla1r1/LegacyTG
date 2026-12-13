@@ -9,8 +9,6 @@
 #import "TGMemberCell.h"
 #import "TGProfileViewController.h"
 #import "TGIcons.h"
-#import "TGGroupCallViewController.h"
-#import "TGVideoChatSetupViewController.h"
 #import "TGAntiSpamViewController.h"
 #import "TGGroupSettingsViewController.h"
 #import "TGGroupSwitch.h"
@@ -58,34 +56,6 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 @implementation TGGroupSettingsViewController (TGGroupIdentity)
 
 #pragma mark - identity
-
-- (void)openGroupCall {
-	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
-		TGGroupSettingsViewController *me = weakSelf;
-		if (!me)
-			return;
-		int32_t callId = [chat[@"video_chat"][@"group_call_id"] intValue];
-		TGGroupCallViewController *screen = [[TGGroupCallViewController alloc]
-				initWithChatId:me.chatId groupCallId:callId];
-		screen.hidesBottomBarWhenPushed = YES;
-		[me.navigationController pushViewController:screen animated:YES];
-	}];
-}
-
-- (void)openVideoChatSetup {
-	__weak typeof(self) weakSelf = self;
-	[[TGProfileStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
-		TGGroupSettingsViewController *me = weakSelf;
-		if (!me)
-			return;
-		int32_t callId = [chat[@"video_chat"][@"group_call_id"] intValue];
-		TGVideoChatSetupViewController *screen = [[TGVideoChatSetupViewController alloc]
-				initWithChatId:me.chatId groupCallId:callId];
-		screen.hidesBottomBarWhenPushed = YES;
-		[me.navigationController pushViewController:screen animated:YES];
-	}];
-}
 
 /// Whoever may change the info gets official's edit form: the picture, the name
 /// and the description on top, saved by Done.

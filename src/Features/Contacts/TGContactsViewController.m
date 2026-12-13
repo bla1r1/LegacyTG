@@ -1,4 +1,5 @@
 #import "TGObservers.h"
+#import "TGPerformLater.h"
 #import <AddressBook/AddressBook.h>
 #import "TGContactsViewController.h"
 #import "TGAccountStore.h"
@@ -494,8 +495,7 @@ static NSArray *TGContactSections(NSArray *users) {
 }
 
 - (void)reloadTableDebounced {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadTableWhenStill) object:nil];
-	[self performSelector:@selector(reloadTableWhenStill) withObject:nil afterDelay:0.05];
+	TGPerformLater(self, @selector(reloadTableWhenStill), 0.05, nil);
 }
 
 - (void)reloadTableWhenStill {

@@ -194,6 +194,12 @@ typedef NS_ENUM(NSInteger, TGFileDiscState) {
 /// Extracts safe 1-2 character initials for avatars, skipping emojis and symbols.
 + (NSString *)initialsForTitle:(NSString *)title;
 
+/// A forum topic's default icon, official generateTopicIcon: the speech
+/// bubble filled with the gradient topicIconColors gives `colour` (TDLib's
+/// forumTopicIcon.color) and the title's first letter in white. The General
+/// topic draws "#" the same way.
++ (UIImage *)topicIconWithTitle:(NSString *)title colour:(int32_t)colour side:(CGFloat)side;
+
 /// Circular avatar with initials, for chats and contacts without a photo.
 + (UIImage *)avatarWithInitials:(NSString *)initials
                            size:(CGFloat)size

@@ -1,4 +1,5 @@
 #import "TGCustomEmojiStore.h"
+#import "TGPerformLater.h"
 #import "TGNameWithStatus.h"
 #import "TGChatListViewControllerInternal.h"
 #import "TGPerf.h"
@@ -199,10 +200,7 @@
 		return;
 	if ([TGCapabilities pauseUpdatesDuringScrollWanted]){
 		[[TGChatListStore shared] setUpdatesHeld:YES];
-		[NSObject cancelPreviousPerformRequestsWithTarget:self
-				selector:@selector(releaseUpdatesWhenStill) object:nil];
-		[self performSelector:@selector(releaseUpdatesWhenStill) withObject:nil
-				   afterDelay:0.25 inModes:@[ NSRunLoopCommonModes ]];
+		TGPerformLater(self, @selector(releaseUpdatesWhenStill), 0.25, @[ NSRunLoopCommonModes ]);
 	}
 	// Pulling the list down unfolds the stories; walking the list collapses
 	// them again, which is the header's compact state.

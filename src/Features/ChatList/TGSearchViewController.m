@@ -2,6 +2,7 @@
 // TGSearchViewController - search controller for chats and messages.
 //
 #import "TGObservers.h"
+#import "TGPerformLater.h"
 #import "TGSearchViewController.h"
 #import "TGLocalization.h"
 #import "TGChatViewController.h"
@@ -832,10 +833,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 /// The wait is one query per typed word rather than one per key.
 - (void)searchPublicPostsForQuery:(NSString *)query {
 	self.pendingPublicQuery = query;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(flushPublicSearch) object:nil];
-	[self performSelector:@selector(flushPublicSearch)
-			   withObject:nil afterDelay:0.4];
+	TGPerformLater(self, @selector(flushPublicSearch), 0.4, nil);
 }
 
 - (void)flushPublicSearch {

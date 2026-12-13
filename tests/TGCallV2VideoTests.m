@@ -967,4 +967,27 @@ static void h264Decoded(void *ref, void *frame, OSStatus status, VTDecodeInfoFla
                  @"the user's P2P setting keeps our addresses from the peer");
 }
 
+/// The SFU's packets carry a header extension, which SRTP leaves clear.
+- (void)testSrtpLeavesTheHeaderExtensionClear {
+    uint8_t key[16] = {1}, salt[14] = {2};
+    TGSrtpContext sender, receiver;
+    TGSrtpContextInit(&sender, key, salt);
+    TGSrtpContextInit(&receiver, key, salt);
+    uint8_t p[64];
+    memset(p, 0, sizeof(p));
+    p[0] = 0x90; p[1] = 111; p[3] = 5; p[11] = 9;
+    // 0xBEDE, one word: audio level.
+    p[12] = 0xBE; p[13] = 0xDE; p[14] = 0; p[15] = 1; p[16] = 0x10; p[17] = 0x7F;
+    p[20] = 0xF8; p[21] = 0xAB;
+    size_t len = 0, plain = 0;
+    XCTAssertEqual(TGSrtpProtect(&sender, p, 30, sizeof(p), &len), 0);
+    XCTAssertEqual(p[13], 0xDE);
+    XCTAssertEqual(p[15], 1);
+    XCTAssertEqual(p[17], 0x7F);
+    XCTAssertEqual(TGSrtpUnprotect(&receiver, p, len, &plain), 0);
+    XCTAssertEqual(plain, (size_t)30);
+    XCTAssertEqual(p[20], 0xF8);
+    XCTAssertEqual(p[21], 0xAB);
+}
+
 @end

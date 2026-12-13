@@ -75,6 +75,8 @@
 	[self buildHeader];
 	[self rebuildSections];
 	[self loadDetails];
+	if (self.topicId)
+		[self loadTopicInfo];
 	[self loadMedia];
 
 	// A tap opens who they are; a hold keeps the member sheet that used to

@@ -643,16 +643,16 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Join request rows | `done` | ``src/Features/Groups/Core/TGGroupPermissions.m`` | Face, name, bio and the date. |
 | Invite-link rows | `done` | ``src/Features/Groups/Core/TGGroupInvites.m`` | Permanent, additional and revoked links in their own sections (`TGInviteLinkSubtitle`). |
 | Group history screen | `done` | ``src/Features/Groups/Core/TGGroupEditPages.m`` | Visible / Hidden page. |
-| Group call entry | `done` | ``src/Features/Groups/Core/TGGroupIdentity.m`` | Opens `TGGroupCallViewController` with the chat's call id. |
+| Group call entry | `done` | ``Features/Chat/Core/TGChatViewPinned.m`` | The strip under the chat's bar and the card in the chat open `TGGroupCallViewController`, which joins at once; the profile header's voice tile for owners and video-chat admins. |
 | Video chat setup | `done` | ``src/Features/Groups/Core/TGGroupIdentity.m`` | Create/schedule, RTMP, recording, screen sharing, participants. |
-| Group-call audio | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Calls/TGGroupCallViewController.m`` | SFU join payload (`TGGroupCallSignaling`), ICE + DTLS-SRTP multi-SSRC demux (`TGGroupCallSrtp`), bounded Opus mixer (`TGGroupCallMixer`: 6 slots on Vintage/Legacy, 12 on Modern/Full), `VoiceProcessingIO` AudioUnit, local VAD speaking indicator, and per-participant mute/volume. |
+| Group-call audio | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Calls/TGGroupCallViewController.m`` | SFU join payload (`TGGroupCallSignaling`), ICE + DTLS-SRTP multi-SSRC demux (`TGGroupCallSrtp`), bounded Opus mixer (`TGGroupCallMixer`: 6 slots on Vintage/Legacy, 12 on Modern/Full), `VoiceProcessingIO` AudioUnit, local VAD speaking indicator, and per-participant mute/volume. SRTP leaves the RTP header extension clear (RFC 3711); muted sends silence, or the SFU stops forwarding the others. |
 | Leave group | `done` | ``src/Features/Groups/Core/TGGroupSwitches.m`` | With confirmation. |
 | Delete group for everyone | `done` | ``src/Features/Groups/Core/TGGroupActions.m`` | Owner-only path. |
 | Clear history by date | `done` | ``src/Features/Groups/Core/TGGroupTools.m`` | Date picker, then `deleteChatMessagesByDate`. |
 | Group sticker set | `done` | ``src/Features/Groups/Core/TGGroupTools.m`` | Pack picker for group stickers or custom emoji. |
 | Group location | `done` | ``Features/Chat/TGChatToolsViewController.m`` | `setLocation` with map point. |
 | Chat Tools | `done` | ``src/Features/Groups/Core/TGGroupTools.m`` | Event log, statistics, similar chats, moderation and appearance. |
-| Group calls tab entry | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | "Calls" row in the group profile menu. |
+| Group calls tab entry | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Removed: official has no Calls row in the group profile. |
 | View with Topics entry | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | "View with Topics" pushes the topic list. |
 | Import migration history | `done` | ``src/Features/Groups/Core/TGGroupTools.m`` | Reads a Telegram export from Documents. |
 | Communities | `done` | ``Features/Groups/TGCommunitiesViewController.m`, `src/Features/Groups/Core/TGGroupEditPages.m`, `Features/Profile/TGProfileViewController.m`` | Group Settings has "Add Group to a Community", which opens Community: Create Community, then ADD TO AN EXISTING COMMUNITY with the communities this account may add to ("N chats"). A group already in one shows the community and the red "Remove Group from Community". The profile shows the community and "added to a community" draws as a card with View. |
@@ -760,16 +760,16 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Optional Calls tab | `done` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Switch in Recent Calls; `RootViewController` builds the tab when enabled. |
 | Call log and debug diagnostics | `dev-only` | ``src/Features/Settings/Pages/TGSettingsPagesCore.m`` | Inside `#if TG_DEV`; the release list has no diagnostics. |
 | Clear call history | `done` | ``Features/Settings/TGSettingsViewController+NetworkPages.m`` | Account-wide `clearAllCallMessages`. |
-| Group call screen | `done` | ``Features/Calls/TGGroupCallViewController.m`` | State, duration, participants, messages, tools. |
+| Group call screen | `done` | ``Features/Calls/TGGroupCallViewController.m`` | Official VideoChatScreen layout: video tiles over the people in one scrolling page, 56 pt speaker / video / mic / leave, participant context menu with a volume slider, Video Preview before the camera, closes when the call ends; Start Now only with the right to manage video chats. Others' video is not shown (no SCTP data channel). |
 | Join / leave a group call | `done` | ``Features/Calls/TGGroupCallViewController.m`` | Join returns the payload; Leave clears it. |
 | End a group call | `done` | ``Features/Calls/TGGroupCallViewController.m`` | Confirmed end for the owner/admin. |
 | Group-call participant list | `done` | ``Features/Calls/TGGroupCallViewController.m`` | Avatars, speaking, hand, mute, video, volume state. |
-| Participant mute / volume / hand / ban | `done` | ``Features/Calls/TGGroupCallParticipantsViewController.m`` | Per-person actions gated by the server flags. |
+| Participant mute / volume / message / remove | `done` | ``Features/Calls/TGGroupCallViewController.m``, ``Features/Calls/TGGroupCallParticipantCell.m`` | Official's context menu on the row: volume slider 0–200%, Mute / Allow to Speak, Mute for Me, Send Message or Open Group/Channel, Remove; gated by TDLib's can_* flags. The separate participants page is gone. |
 | Invite participants | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | `inviteVideoChatParticipants`, one or many. |
 | Invite link and revoke | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Get, copy, revoke. |
 | Decline an invitation | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Takes the invitation message id. |
 | Group-call messages | `done` | ``Features/Calls/TGCallMessagesViewController.m`` | Send, list, delete one, delete all from a sender. |
-| Group-call audio | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Calls/TGGroupCallViewController.m``, ``Features/Calls/TGGroupCallParticipantsViewController.m`` | Builds the SFU join payload (`audio_source_id`, ICE ufrag/pwd, DTLS SHA-256 fingerprint), connects ICE + DTLS + multi-SSRC SRTP + Opus mixer (`TGGroupCallMixer`) over `VoiceProcessingIO`, syncs per-participant mute and volume (25–200%), and reports local speaking state. |
+| Group-call audio | `done` | ``CallEngine/GroupCall/TGGroupCallEngine.mm``, ``Features/Calls/TGGroupCallViewController.m`` | Builds the SFU join payload (`audio_source_id`, ICE ufrag/pwd, DTLS SHA-256 fingerprint), connects ICE + DTLS + multi-SSRC SRTP + Opus mixer (`TGGroupCallMixer`) over `VoiceProcessingIO`, syncs per-participant mute and volume (25–200%), and reports local speaking state. |
 | Create a video chat | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Title, start date, video or RTMP. |
 | Create a standalone group call | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | `createGroupCall` without a chat binding. |
 | Schedule a video chat | `done` | ``Features/Calls/TGVideoChatSetupViewController.m`` | Start Scheduled before the call begins. |

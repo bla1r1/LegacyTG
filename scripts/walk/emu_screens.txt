@@ -129,7 +129,6 @@ group-topics        chat/tdlibchat vc/TGSavedTopicsViewController/current
 group-dice          chat/tdlibchat vc/TGDiceViewController/current
 group-checklist     chat/tdlibchat vc/TGChecklistViewController/current
 group-vchat-setup   chat/tdlibchat vc/TGVideoChatSetupViewController/current
-group-call-list     chat/tdlibchat vc/TGGroupCallParticipantsViewController/current
 group-games         chat/tdlibchat vc/TGGameScoresViewController/current
 group-dm-topics     chat/tdlibchat vc/TGDMTopicsViewController/current
 

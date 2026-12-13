@@ -422,4 +422,43 @@
 	XCTAssertNil(TGUsernameFromText(nil));
 }
 
+#pragma mark - forum header and topic info
+
+- (void)testForumMenu_OfficialOrderAndOnlyWhatTheAccountMayDo {
+	NSDictionary *member = @{@"@type" : @"chatMemberStatusMember"};
+	NSDictionary *open = @{@"can_invite_users" : @YES, @"can_create_topics" : @YES};
+	XCTAssertEqualObjects(TGForumMoreMenuTitles(TGForumCanInvite(member, open),
+			TGForumCanCreateTopics(member, open), TGForumCanManageTopics(member), NO),
+			(@[@"Group Info", @"Add Member", @"New Topic"]));
+	XCTAssertEqualObjects(TGForumMoreMenuTitles(TGForumCanInvite(member, @{}),
+			TGForumCanCreateTopics(member, @{}), TGForumCanManageTopics(member), NO),
+			(@[@"Group Info"]));
+	NSDictionary *admin = @{@"@type" : @"chatMemberStatusAdministrator",
+			@"rights" : @{@"can_manage_topics" : @YES}};
+	XCTAssertEqualObjects(TGForumMoreMenuTitles(TGForumCanInvite(admin, @{}),
+			TGForumCanCreateTopics(admin, @{}), TGForumCanManageTopics(admin), YES),
+			(@[@"Group Info", @"New Topic", @"Show General Topic"]));
+	NSDictionary *owner = @{@"@type" : @"chatMemberStatusCreator"};
+	XCTAssertTrue(TGForumCanInvite(owner, nil));
+	XCTAssertTrue(TGForumCanManageTopics(owner));
+}
+
+- (void)testTopicMute_ChangesOnlyTheMuteAndStopsFollowingTheChat {
+	NSDictionary *current = @{@"use_default_mute_for" : @YES, @"mute_for" : @0, @"show_preview" : @NO};
+	NSDictionary *muted = TGTopicMuteSettings(current, YES);
+	XCTAssertTrue(TGTopicIsMuted(muted));
+	XCTAssertEqualObjects(muted[@"show_preview"], @NO);
+	XCTAssertEqualObjects(muted[@"use_default_mute_for"], @NO);
+	XCTAssertFalse(TGTopicIsMuted(TGTopicMuteSettings(muted, NO)));
+	XCTAssertFalse(TGTopicIsMuted(current));
+}
+
+- (void)testTopicInfoRows_TheLinkOnly {
+	NSArray *rows = TGProfileTopicInfoRows(@"https://t.me/somegroup/12");
+	XCTAssertEqual(rows.count, (NSUInteger)1);
+	XCTAssertEqualObjects(rows[0][@"label"], @"Link");
+	XCTAssertEqualObjects(rows[0][@"value"], @"https://t.me/somegroup/12");
+	XCTAssertEqual(TGProfileTopicInfoRows(nil).count, (NSUInteger)0);
+}
+
 @end

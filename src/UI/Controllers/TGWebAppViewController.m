@@ -1,4 +1,5 @@
 #import "TGWebAppViewController.h"
+#import "TGPerformLater.h"
 #import "TGWebAppEvents.h"
 #import "TGAlertSheet.h"
 #import "TGBarItem.h"
@@ -221,8 +222,7 @@ static const NSTimeInterval kRevealAfter = 10.0;
 	[_inject invalidate];
 	_inject = [NSTimer scheduledTimerWithTimeInterval:kInjectInterval target:self
 			selector:@selector(injectBridge) userInfo:nil repeats:YES];
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reveal) object:nil];
-	[self performSelector:@selector(reveal) withObject:nil afterDelay:kRevealAfter];
+	TGPerformLater(self, @selector(reveal), kRevealAfter, nil);
 }
 
 - (void)injectBridge {

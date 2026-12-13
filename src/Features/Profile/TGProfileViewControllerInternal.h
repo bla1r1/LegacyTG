@@ -169,6 +169,9 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 /// The status line is "support", "bot" or "N users", never a last seen.
 @property (nonatomic, assign) BOOL isSupport;
 @property (nonatomic, assign) BOOL isForum;
+/// The forum topic this card is about (TGGroupStore forumTopic: record).
+@property (nonatomic, copy) NSDictionary *topicInfo;
+@property (nonatomic, copy) NSString *topicLink;
 @property (nonatomic, assign) BOOL isDeletedUser;
 /// Their last seen is approximate because ours is hidden from them.
 @property (nonatomic, assign) BOOL statusHiddenByUs;
@@ -399,6 +402,8 @@ static const CGFloat   kStoryGridGap   = TGMetricCollageGap;
 - (NSArray *)basicDetailsRows;
 - (NSArray *)fullDetailsRowsWithBio:(NSString *)bio birthday:(NSString *)birthday;
 - (NSArray *)groupDetailsRows;
+- (void)loadTopicInfo;
+- (BOOL)topicMuted;
 - (void)fetchPersonalChannel:(int64_t)chatId;
 - (void)checkAndCompositeSimilarChannelsAvatars;
 - (void)loadAvatarForChatId:(int64_t)chatId kind:(NSString *)kind;

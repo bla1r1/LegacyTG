@@ -178,6 +178,16 @@ void TGGroupCallMixerPutPacket(TGGroupCallMixer *m, uint32_t ssrc,
 	pthread_mutex_unlock(&m->lock);
 }
 
+int TGGroupCallMixerMicFrame(int16_t *pcm, size_t count, int muted) {
+	if (!pcm)
+		return 0;
+	if (muted) {
+		memset(pcm, 0, count * sizeof(int16_t));
+		return 0;
+	}
+	return TGGroupCallMixerComputeRms(pcm, count);
+}
+
 int TGGroupCallMixerComputeRms(const int16_t *pcm, size_t count) {
 	if (!pcm || count == 0) return 0;
 	double sum = 0.0;

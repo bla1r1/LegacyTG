@@ -1,5 +1,6 @@
 #import "UIImage+WebP.h"
 #import "TGTextDraw.h"
+#import "TGSVGPath.h"
 #import "TGIconsInternal.h"
 #import "TGStyle.h"
 #import "TGDevice.h"
@@ -839,6 +840,85 @@ dispatch_semaphore_t TGIconsDecodeGate(void) {
 	UIGraphicsEndImageContext();
 	TGIconsSetCached(key, res);
 	return res;
+}
+
+/// Official topicIconColors: the six colours TDLib hands out, top and
+/// bottom of the fill and of the 1 pt rim; anything else is the blue.
+static void TGTopicIconColours(int32_t colour, uint32_t fill[2], uint32_t rim[2]) {
+	static const uint32_t kTable[6][5] = {
+		{0x6FB9F0, 0x6FB9F0, 0x0261E4, 0x026CB5, 0x064BB7},
+		{0xFFD67E, 0xFFD67E, 0xFC8601, 0xDA9400, 0xFA5F00},
+		{0xCB86DB, 0xCB86DB, 0x9338AF, 0x812E98, 0x6F2B87},
+		{0x8EEE98, 0x8EEE98, 0x02B504, 0x02A01B, 0x009716},
+		{0xFF93B2, 0xFF93B2, 0xE23264, 0xFC447A, 0xC80C46},
+		{0xFB6F5F, 0xFB6F5F, 0xD72615, 0xDC1908, 0xB61506},
+	};
+	NSUInteger row = 0;
+	for (NSUInteger i = 0; i < 6; i++)
+		if (kTable[i][0] == (uint32_t)colour)
+			row = i;
+	fill[0] = kTable[row][1]; fill[1] = kTable[row][2];
+	rim[0] = kTable[row][3]; rim[1] = kTable[row][4];
+}
+
+static void TGTopicGradient(CGContextRef ctx, const uint32_t c[2], CGFloat height) {
+	CGFloat comps[8] = {
+		((c[0] >> 16) & 0xFF) / 255.0f, ((c[0] >> 8) & 0xFF) / 255.0f, (c[0] & 0xFF) / 255.0f, 1,
+		((c[1] >> 16) & 0xFF) / 255.0f, ((c[1] >> 8) & 0xFF) / 255.0f, (c[1] & 0xFF) / 255.0f, 1,
+	};
+	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+	CGGradientRef grad = CGGradientCreateWithColorComponents(space, comps, NULL, 2);
+	CGContextDrawLinearGradient(ctx, grad, CGPointZero, CGPointMake(0, height), 0);
+	CGGradientRelease(grad);
+	CGColorSpaceRelease(space);
+}
+
++ (UIImage *)topicIconWithTitle:(NSString *)title colour:(int32_t)colour side:(CGFloat)side {
+	NSString *letter = title.length
+			? [title substringWithRange:[title rangeOfComposedCharacterSequenceAtIndex:0]] : @"#";
+	NSString *key = [NSString stringWithFormat:@"topic_%@_%d_%.1f", letter, colour, side];
+	UIImage *cached = TGIconsGetCached(key);
+	if (cached)
+		return cached;
+	// generateTopicIcon draws in a 32 pt box, the bubble 28 pt of it.
+	static const char *kBubble = "M24.1835,4.71703 C21.7304,2.42169 18.2984,0.995605 14.5,0.995605 "
+			"C7.04416,0.995605 1.0,6.49029 1.0,13.2683 C1.0,17.1341 2.80572,20.3028 5.87839,22.5523 "
+			"C6.27132,22.84 6.63324,24.4385 5.75738,25.7811 C5.39922,26.3301 5.00492,26.7573 4.70138,27.0861 "
+			"C4.26262,27.5614 4.01347,27.8313 4.33716,27.967 C4.67478,28.1086 6.66968,28.1787 8.10952,27.3712 "
+			"C9.23649,26.7392 9.91903,26.1087 10.3787,25.6842 C10.7588,25.3331 10.9864,25.1228 11.187,25.1688 "
+			"C11.9059,25.3337 12.6478,25.4461 13.4075,25.5015 C13.7888,25.5284 14.1428,25.5411 14.5,25.5411 "
+			"C21.9558,25.5411 28.0,20.0464 28.0,13.2683 C28.0,9.94336 26.5455,6.92722 24.1835,4.71703 Z";
+	uint32_t fill[2], rim[2];
+	TGTopicIconColours(colour, fill, rim);
+	CGFloat inset = side / 32.0f * 2.0f;
+	CGPathRef bubble = TGSVGPathCreate(kBubble, 29, 29, CGRectInset(CGRectMake(0, 0, side, side), inset, inset));
+	UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, TGMainScreenScale());
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	if (bubble) {
+		CGContextSaveGState(ctx);
+		CGContextAddPath(ctx, bubble);
+		CGContextClip(ctx);
+		TGTopicGradient(ctx, fill, side);
+		CGContextRestoreGState(ctx);
+		CGContextSaveGState(ctx);
+		CGContextAddPath(ctx, bubble);
+		CGContextSetLineWidth(ctx, side / 32.0f);
+		CGContextReplacePathWithStrokedPath(ctx);
+		CGContextClip(ctx);
+		TGTopicGradient(ctx, rim, side);
+		CGContextRestoreGState(ctx);
+		CGPathRelease(bubble);
+	}
+	UIFont *font = TGFontBoldAtSize(roundf(15.0f * side / 32.0f));
+	CGSize textSize = TGLineTextSize(letter, font);
+	// Official lifts the letter by 5% into the bubble's body, off its tail.
+	CGRect textRect = CGRectMake((side - textSize.width) / 2.0f,
+			(side - textSize.height) / 2.0f - side * 0.05f, textSize.width, textSize.height);
+	TGDrawText(letter, textRect, font, [UIColor whiteColor], NSTextAlignmentCenter, nil);
+	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+	UIGraphicsEndImageContext();
+	TGIconsSetCached(key, image);
+	return image;
 }
 
 @end

@@ -41,6 +41,7 @@
 #import "TGMessageLayout.h"
 #import "TGBubbleCell.h"
 #import "TGChatViewControllerInternal.h"
+#import "TGCallStore.h"
 #import "TGMessageStreamStore.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
@@ -411,6 +412,9 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 	}];
 
 	[self loadPinnedMessage];
+	[self refreshCallBar];
+	[nc addObserver:self selector:@selector(groupCallChangedForBar:)
+			   name:TGGroupCallChangedNotification object:nil];
 
 	if (self.chatId == [[TGMessageStore shared] savedMessagesChatId]) {
 		subtitle.hidden = YES;
@@ -423,8 +427,11 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 
 - (void)chatBackgroundInfoChanged:(NSNotification *)note {
-	if ([note.userInfo[@"id"] longLongValue] == self.chatId)
-		[self applyChatWallpaper];
+	if ([note.userInfo[@"id"] longLongValue] != self.chatId)
+		return;
+	[self applyChatWallpaper];
+	// updateChatVideoChat lands here too: a call started or ended.
+	[self refreshCallBar];
 }
 
 /// Official's Motion: the picture follows the phone's tilt by 16 pt, so it

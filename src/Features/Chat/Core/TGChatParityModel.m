@@ -360,3 +360,15 @@ NSString *TGSecretKeyHex(NSData *keyHash) {
 	}
 	return out;
 }
+
+NSDictionary *TGChatCallPanelTexts(NSDictionary *call, BOOL channel) {
+	NSString *title = [call[@"title"] isKindOfClass:NSString.class] ? call[@"title"] : @"";
+	if (!title.length)
+		title = TGLocalized(channel ? @"Live Stream" : @"Voice Chat");
+	NSInteger count = [call[@"participantCount"] integerValue];
+	NSString *subtitle = count > 0
+			? TGLocalizedPlural(@"%d participant", @"%d participants", count)
+			: TGLocalized(@"Tap to join");
+	return @{@"title" : title, @"subtitle" : subtitle};
+}
+

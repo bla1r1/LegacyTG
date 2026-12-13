@@ -29,6 +29,32 @@ UIColor *TGColourAccentName(NSInteger accentId, NSArray *accentColors, BOOL dark
 /// colour, what official's colour picker shows. Nil when the id is unknown.
 UIColor *TGColourProfileAccent(NSInteger accentId, NSArray *profileAccentColors, BOOL dark);
 
+/// Official's video chat screen is dark in every theme (VideoChatScreen,
+/// VideoChatActionButtonComponent, VideoChatMicButtonComponent): these are
+/// its colours, not the theme's.
+typedef NS_ENUM(NSInteger, TGVideoChatColour) {
+	TGVideoChatBackground,      ///< 000000
+	TGVideoChatPanel,           ///< white 0.1, the people's card and the tiles
+	TGVideoChatControl,         ///< 25272E at 0.72, a round control that is off
+	TGVideoChatControlMuted,    ///< 21477D, on while the microphone is off
+	TGVideoChatControlLive,     ///< 34C659, on while you talk
+	TGVideoChatLeave,           ///< 330D0B
+	TGVideoChatLeaveGlyph,      ///< FF3B30, also a microphone an admin turned off
+	TGVideoChatDiscMutedTop,    ///< 55B3F8
+	TGVideoChatDiscMutedBottom, ///< 55ADFE
+	TGVideoChatDiscLiveTop,     ///< 33C659
+	TGVideoChatDiscLiveBottom,  ///< 0BA8A5
+	TGVideoChatDiscForcedTop,   ///< 3252EF, muted by an admin or scheduled
+	TGVideoChatDiscForcedBottom,///< C64688
+	TGVideoChatSpeaking,        ///< 33C758
+	TGVideoChatAccent,          ///< 42A2FF, "this is you"
+	TGVideoChatText,            ///< white
+	TGVideoChatSecondary,       ///< white 0.5, "listening", a bio
+	TGVideoChatGlyphIdle,       ///< white 0.4, a quiet microphone
+	TGVideoChatButtonText,      ///< 4F5352, on the camera preview's white button
+};
+UIColor *TGColourVideoChat(TGVideoChatColour role);
+
 #pragma mark - Classic theme roles
 
 /// The chat roles Classic uses when no imported theme is active. TGTheme's

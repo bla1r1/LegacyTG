@@ -1,6 +1,7 @@
 //
 // TGGroupStore+Topics.m - copied from TGClient+ChatMembers.mm for the group store.
 //
+#import "TGChatPageCache.h"
 #import "TGGroupStore.h"
 #import "TGErrorText.h"
 #import "TGClient.h"
@@ -281,9 +282,35 @@ static NSDictionary *TGGForumTopicRow(NSDictionary *topic) {
 static const NSInteger TGForumTopicPageSize = 100;
 static const NSInteger TGForumTopicPagesMax = 10;
 
+static NSString *TGForumTopicsPath(int64_t chatId) {
+	int64_t account = [[TGClient shared].me[@"id"] longLongValue];
+	if (!account || !chatId)
+		return nil;
+	return [[TGChatPageCache directoryForAccount:account] stringByAppendingPathComponent:
+			[NSString stringWithFormat:@"topics-%lld.json", chatId]];
+}
+
+- (NSArray *)savedForumTopicsForChat:(int64_t)chatId {
+	NSString *path = TGForumTopicsPath(chatId);
+	NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
+	id topics = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+	return [topics isKindOfClass:NSArray.class] ? topics : nil;
+}
+
 - (void)forumTopicsForChat:(int64_t)chatId completion:(void (^)(NSArray *))completion {
 	NSMutableArray *out = [NSMutableArray array];
-	[self forumTopicsForChat:chatId offset:nil page:0 into:out completion:completion];
+	[self forumTopicsForChat:chatId offset:nil page:0 into:out completion:^(NSArray *topics){
+		NSString *path = TGForumTopicsPath(chatId);
+		// Topic rows carry only JSON values; one that does not is skipped,
+		// never half-written.
+		if (path && topics.count && [NSJSONSerialization isValidJSONObject:topics]){
+			NSData *data = [NSJSONSerialization dataWithJSONObject:topics options:0 error:NULL];
+			[[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent]
+									  withIntermediateDirectories:YES attributes:nil error:NULL];
+			[data writeToFile:path atomically:YES];
+		}
+		if (completion) completion(topics);
+	}];
 }
 
 - (void)forumTopicsForChat:(int64_t)chatId

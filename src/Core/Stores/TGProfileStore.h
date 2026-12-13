@@ -191,6 +191,13 @@ extern NSString *const TGProfilePhotosChangedNotification;
 - (void)messageCountInChat:(int64_t)chatId
 					filter:(NSString *)filterType
 				completion:(void (^)(NSInteger count))completion;
+/// The same for one forum topic (Topic Info's shared media); 0 = whole chat.
+- (void)messageCountInChat:(int64_t)chatId topic:(int64_t)topicId
+					filter:(NSString *)filterType
+				completion:(void (^)(NSInteger count))completion;
+- (void)mediaInChat:(int64_t)chatId topic:(int64_t)topicId filter:(NSString *)filter
+	  fromMessageId:(int64_t)fromMessageId offset:(NSInteger)offset limit:(NSInteger)limit
+		 completion:(void (^)(NSArray *messages))completion;
 
 - (void)myAccentColoursWithCompletion:(void (^)(NSInteger accentId,
 											   NSInteger profileAccentId,

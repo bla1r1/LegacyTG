@@ -202,9 +202,9 @@ static void TGPeerRowAppendVerified(NSMutableAttributedString *name, UIFont *fon
 		subtitle = nil;
 	self.subtitleLabel.hidden = (subtitle.length == 0);
 	if (subtitle.length) {
-		UIColor *subColour = TGPeerRowSubtitleColour(
-				[row[TGRowOnline] boolValue], [theme accentColour],
-				[theme secondaryTextColour]);
+		UIColor *subColour = [row[TGRowDetailColour] isKindOfClass:UIColor.class] ? row[TGRowDetailColour]
+				: TGPeerRowSubtitleColour([row[TGRowOnline] boolValue], [theme accentColour],
+						[theme secondaryTextColour]);
 		NSAttributedString *styled = TGEmojiAttributedText(subtitle, self.subtitleLabel.font);
 		if (styled) {
 			NSMutableAttributedString *mStyled = [styled mutableCopy];
@@ -492,6 +492,14 @@ static void TGPeerRowAppendVerified(NSMutableAttributedString *name, UIFont *fon
 					size.width, size.height);
 		}
 	}
+}
+
+- (void)applyDarkSurfaceForRow:(NSDictionary *)row {
+	TGTheme *theme = [TGTheme shared];
+	if (!row[TGRowTitleColour])
+		self.nameLabel.textColor = [theme onMediaColour];
+	if (![row[TGRowOnline] boolValue] && !row[TGRowDetailColour])
+		self.subtitleLabel.textColor = [theme callSubtitleColour];
 }
 
 @end

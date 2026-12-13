@@ -388,8 +388,15 @@ return [[TGMessageStore shared] isChatMuted:chatId];
 
 - (void)mediaInChat:(int64_t)chatId filter:(NSString *)filter fromMessageId:(int64_t)fromMessageId
 			 offset:(NSInteger)offset limit:(NSInteger)limit completion:(void (^)(NSArray *messages))completion {
+	[self mediaInChat:chatId topic:0 filter:filter fromMessageId:fromMessageId offset:offset
+				limit:limit completion:completion];
+}
+
+- (void)mediaInChat:(int64_t)chatId topic:(int64_t)topicId filter:(NSString *)filter
+	  fromMessageId:(int64_t)fromMessageId offset:(NSInteger)offset limit:(NSInteger)limit
+		 completion:(void (^)(NSArray *messages))completion {
 	NSInteger batchLimit = limit > 0 ? MIN(limit, 100) : 60;
-	[[TGClient shared] request:@{
+	NSMutableDictionary *req = [@{
 		@"@type"           : @"searchChatMessages",
 		@"chat_id"         : @(chatId),
 		@"query"           : @"",
@@ -397,7 +404,10 @@ return [[TGMessageStore shared] isChatMuted:chatId];
 		@"offset"          : @(offset),
 		@"limit"           : @(batchLimit),
 		@"filter"          : @{@"@type" : filter ?: @"searchMessagesFilterPhotoAndVideo"},
-	} completion:^(NSDictionary *result){
+	} mutableCopy];
+	if (topicId)
+		req[@"topic_id"] = TGForumMessageTopic(topicId);
+	[[TGClient shared] request:req completion:^(NSDictionary *result){
 		NSMutableArray *out = [NSMutableArray array];
 		for (NSDictionary *m in result[@"messages"]){
 			NSDictionary *flat = TGFlattenMessage(m);
@@ -481,6 +491,11 @@ return [[TGMessageStore shared] isChatMuted:chatId];
 
 - (void)messageCountInChat:(int64_t)chatId filter:(NSString *)filterType completion:(void (^)(NSInteger count))completion {
 [[TGMessageStore shared] messageCountInChat:chatId filter:filterType completion:completion];
+}
+
+- (void)messageCountInChat:(int64_t)chatId topic:(int64_t)topicId filter:(NSString *)filterType
+				completion:(void (^)(NSInteger count))completion {
+	[[TGClient shared] messageCountInChat:chatId topic:topicId filter:filterType completion:completion];
 }
 
 

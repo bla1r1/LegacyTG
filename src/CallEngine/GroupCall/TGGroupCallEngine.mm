@@ -570,20 +570,9 @@ static void *TGGroupEncodeThread(void *ctx) {
 		memcpy(frame, _inputPCM.bytes, kGroupPCMBytes);
 		[_inputPCM replaceBytesInRange:NSMakeRange(0, kGroupPCMBytes) withBytes:NULL length:0];
 
-		if (self.muted) {
-			if (_localSpeaking) {
-				_localSpeaking = NO;
-				_speechHangoverFrames = 0;
-				__weak __typeof__(self) weakSelf = self;
-				dispatch_async(dispatch_get_main_queue(), ^{
-					if (weakSelf.onLocalSpeakingChanged)
-						weakSelf.onLocalSpeakingChanged(NO);
-				});
-			}
-			continue;
-		}
-
-		int rms = TGGroupCallMixerComputeRms(frame, kGroupFrameSamples);
+		// Muted sends silence rather than nothing, or the SFU stops sending
+		// us the others.
+		int rms = TGGroupCallMixerMicFrame(frame, kGroupFrameSamples, self.muted ? 1 : 0);
 		BOOL speechNow = (rms > 350);
 		if (speechNow) {
 			_speechHangoverFrames = 15; // ~300 ms hangover

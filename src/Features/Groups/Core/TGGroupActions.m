@@ -88,8 +88,6 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 	if ([action isEqualToString:@"welcome"])      { [self showWelcomeMessages]; return; }
 	if ([action isEqualToString:@"joinRequests"]) { [self showJoinRequests]; return; }
 	if ([action isEqualToString:@"chatTools"])    { [self openChatTools]; return; }
-	if ([action isEqualToString:@"groupCall"])    { [self openGroupCall]; return; }
-	if ([action isEqualToString:@"videoChat"])    { [self openVideoChatSetup]; return; }
 	if ([action isEqualToString:@"directMessages"]){ [self chooseDirectMessages]; return; }
 	if ([action isEqualToString:@"import"])       { [self importMessages]; return; }
 	if ([action isEqualToString:@"sendAs"])       { [self showSendAs]; return; }

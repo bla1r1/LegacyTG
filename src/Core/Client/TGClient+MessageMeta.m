@@ -7,6 +7,10 @@
 //
 #import "TGClientInternal.h"
 
+NSDictionary *TGForumMessageTopic(int64_t topicId) {
+	return @{@"@type" : @"messageTopicForum", @"forum_topic_id" : @((int32_t)topicId)};
+}
+
 @implementation TGClient (MessageMeta)
 #pragma mark - facts a screen asks for
 
@@ -108,10 +112,20 @@
 - (void)messageCountInChat:(int64_t)chatId
 					filter:(NSString *)filterType
 				completion:(void (^)(NSInteger count))completion {
-	[self request:@{@"@type" : @"getChatMessageCount",
+	[self messageCountInChat:chatId topic:0 filter:filterType completion:completion];
+}
+
+- (void)messageCountInChat:(int64_t)chatId
+					 topic:(int64_t)topicId
+					filter:(NSString *)filterType
+				completion:(void (^)(NSInteger count))completion {
+	NSMutableDictionary *req = [@{@"@type" : @"getChatMessageCount",
 					@"chat_id" : @(chatId),
 					@"filter" : @{@"@type" : filterType ?: @"searchMessagesFilterEmpty"},
-					@"return_local" : @NO}
+					@"return_local" : @NO} mutableCopy];
+	if (topicId)
+		req[@"topic_id"] = TGForumMessageTopic(topicId);
+	[self request:req
 	   completion:^(NSDictionary *result){
 		if (!completion)
 			return;

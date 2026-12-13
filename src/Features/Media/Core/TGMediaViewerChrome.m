@@ -313,6 +313,10 @@ static const NSTimeInterval kChromeStays = 3.5;
 					 forState:UIControlStateNormal];
 	self.playButton.accessibilityLabel = TGLocalized(playing ? @"Pause" : @"Play");
 	[self refreshTransport];
+	// The cancel may drop the last retain on a closed viewer; the rest of
+	// this method still messages self (see TGPerformLater.h).
+	__attribute__((objc_precise_lifetime)) id keep = self;
+	(void)keep;
 	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideChromeWhilePlaying)
 											   object:nil];
 	if (playing)

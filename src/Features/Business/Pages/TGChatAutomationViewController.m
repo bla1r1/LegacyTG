@@ -1,4 +1,5 @@
 #import "TGChatAutomationViewController.h"
+#import "TGPerformLater.h"
 #import "TGAlertSheet.h"
 #import "TGBarItem.h"
 #import "TGChatAutomation.h"
@@ -161,10 +162,11 @@
 /// One request a pause in typing, not one a keystroke.
 - (void)typedName:(NSString *)text {
 	self.typed = text ?: @"";
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(search) object:nil];
 	[self showFound:nil status:nil];
 	if (TGUsernameFromText(self.typed))
-		[self performSelector:@selector(search) withObject:nil afterDelay:0.5];
+		TGPerformLater(self, @selector(search), 0.5, nil);
+	else
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(search) object:nil];
 }
 
 - (void)search {

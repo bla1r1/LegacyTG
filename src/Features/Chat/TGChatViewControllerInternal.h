@@ -180,6 +180,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)refreshActionBar;
 - (void)blockActionBarUser;
 - (void)openProfile;
+- (BOOL)isForumTopic;
 - (void)headerHeld:(UILongPressGestureRecognizer *)hold;
 - (void)titleHeld:(UILongPressGestureRecognizer *)hold;
 @property (nonatomic, strong) UISearchBar *chatSearchBar;
@@ -374,6 +375,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (BOOL)botKeyboardShown;
 - (void)toggleBotKeyboard;
 @property (nonatomic, strong) UIView *pinnedBannerView;
+/// The video chat strip above the pinned one; nil when the chat has no call.
+@property (nonatomic, strong) UIView *callBarView;
+@property (nonatomic, assign) int32_t callBarCallId;
 @property (nonatomic, strong) UIView *pinnedBannerHair;
 @property (nonatomic, assign) BOOL isEditingMessages;
 /// Where the last finger came down on the table. didSelectRowAtIndexPath
@@ -624,6 +628,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)payInvoiceOfMessage:(NSDictionary *)m;
 /// A video chat card's Join: the group call screen joins on open.
 - (void)openVideoChat:(int32_t)groupCallId;
+- (void)refreshCallBar;
+- (void)groupCallChangedForBar:(NSNotification *)note;
 @end
 
 @interface TGChatViewController (TGChatViewTaps)

@@ -1,4 +1,5 @@
 #import "TGChatViewControllerInternal.h"
+#import "TGPerformLater.h"
 #import "TGDevice.h"
 #import "TGLocalization.h"
 #import "TGVideoNoteRecorder.h"
@@ -46,11 +47,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	[self checkInlineBotQuery];
 	// Asked after the typing settles rather than per keystroke: one request
 	// per link, and the answer is thrown away if the text moved on.
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-											 selector:@selector(refreshLinkPreview)
-											   object:nil];
-	[self performSelector:@selector(refreshLinkPreview) withObject:nil
-			   afterDelay:0.7];
+	TGPerformLater(self, @selector(refreshLinkPreview), 0.7, nil);
 	BOOL hasText = self.input.text.length > 0;
 	UIButton *coming = hasText ? self.sendButton : self.micButton;
 	UIButton *going = hasText ? self.micButton : self.sendButton;

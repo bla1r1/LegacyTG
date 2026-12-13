@@ -82,6 +82,7 @@ CGFloat TGRowsDataSourceHeight(NSDictionary *row, CGFloat width) {
 
 #import "TGRowCell.h"
 #import "TGPeerRowCell.h"
+#import "TGTheme.h"
 #import "TGFieldRowCell.h"
 
 /// The chart row: one image view inset to the card's text column.
@@ -290,7 +291,16 @@ heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 		[(TGRowCell *)cell applyAppendedOptions:row];
 	}
 	[self applyRowExtrasToCell:cell row:row];
+	if (self.darkSurface)
+		[self darkenCell:cell row:row];
 	return cell;
+}
+
+- (void)darkenCell:(UITableViewCell *)cell row:(NSDictionary *)row {
+	cell.backgroundColor = [UIColor clearColor];
+	cell.backgroundView = nil;
+	if ([cell isKindOfClass:TGPeerRowCell.class])
+		[(TGPeerRowCell *)cell applyDarkSurfaceForRow:row];
 }
 
 - (void)tableView:(UITableView *)tableView

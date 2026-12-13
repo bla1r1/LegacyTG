@@ -22,6 +22,8 @@
 @property (nonatomic, assign) BOOL canManageDirectMessages;
 /// Non-zero when this is one topic of a forum supergroup.
 @property (nonatomic, assign) int64_t threadId;
+/// The topic's forumTopicIcon colour, for its bubble in the bar; 0 is blue.
+@property (nonatomic, assign) int32_t topicColour;
 /// The message a link opened this chat to show: scrolled to on the first
 /// load, fetched around if the first page does not carry it.
 @property (nonatomic, assign) int64_t initialMessageId;

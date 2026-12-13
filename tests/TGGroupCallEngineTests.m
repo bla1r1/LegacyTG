@@ -284,4 +284,16 @@ static NSData *TGTestEncodeSineOpus(OpusEncoder *enc, float freqHz, float amplit
 	XCTAssertFalse(player.playing);
 }
 
+- (void)testMutedMicStillSendsSilence {
+	int16_t frame[960];
+	for (int i = 0; i < 960; i++)
+		frame[i] = (int16_t)((i % 2) ? 8000 : -8000);
+	XCTAssertTrue(TGGroupCallMixerMicFrame(frame, 960, 0) > 350);
+	XCTAssertEqual(frame[1], 8000);
+	// Muted: the frame goes out as silence, not dropped.
+	XCTAssertEqual(TGGroupCallMixerMicFrame(frame, 960, 1), 0);
+	XCTAssertEqual(frame[1], 0);
+	XCTAssertEqual(frame[959], 0);
+}
+
 @end

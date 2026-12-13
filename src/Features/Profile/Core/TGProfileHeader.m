@@ -7,6 +7,9 @@
 #import "TGProfileHeaderView.h"
 #import "TGProfileAudioViewController.h"
 #import "TGProfileLogic.h"
+#import "TGGroupLogic.h"
+#import "TGGroupStore.h"
+#import "TGPeerStore.h"
 #import "TGLocalization.h"
 #import "TGStatusText.h"
 #import "TGAlertSheet.h"
@@ -19,6 +22,16 @@
 	if (self.isOwnProfile)
 		return @[];
 	NSMutableArray *tiles = [NSMutableArray array];
+	if (self.topicId){
+		// Official topic info: Mute, Search (from the topic's chat), More.
+		BOOL muted = [self topicMuted];
+		[tiles addObject:@{@"glyph" : muted ? @"unmute" : @"mute",
+				@"title" : muted ? @"Unmute" : @"Mute", @"key" : muted ? @"unmute" : @"mute"}];
+		if (self.onSearchTapped)
+			[tiles addObject:@{@"glyph" : @"search", @"title" : @"Search", @"key" : @"search"}];
+		[tiles addObject:@{@"glyph" : @"more", @"title" : @"More", @"key" : @"more"}];
+		return tiles;
+	}
 	if (self.userId){
 		NSDictionary *faces = @{
 			@"message" : @[@"chat", @"Message"],
@@ -112,8 +125,15 @@
 		model[TGProfileHeaderCoverBottomColour] = cover[@"bottomColour"];
 	if (cover[@"symbolColour"])
 		model[TGProfileHeaderCoverSymbolColour] = cover[@"symbolColour"];
-	if (self.isForum)
+	if (self.isForum && !self.topicId)
 		model[TGProfileHeaderForum] = @YES;
+	if (self.topicId){
+		// The topic's own name and bubble, not the group's.
+		NSString *topicName = self.topicInfo[@"name"] ?: self.name ?: @"";
+		model[TGProfileHeaderName] = topicName;
+		self.avatarImage = [TGIcons topicIconWithTitle:[self.topicInfo[@"general"] boolValue] ? @"#" : topicName
+				colour:[self.topicInfo[@"colour"] intValue] side:TGMetricProfileHeaderAvatar];
+	}
 	if (marks[@"tag"])
 		model[TGProfileHeaderTag] = [TGLocalized(marks[@"tag"]) uppercaseString];
 	if (self.emojiStatusImage && hasStatus)
@@ -207,6 +227,9 @@
 	} else if (self.userId){
 		[self statusLabelOwnerChanged:nil];
 		[self refreshPresence];
+	} else if (self.topicId){
+		[self updateGroupStatus];
+		return;
 	} else {
 		[self updateGroupStatus];
 		[[TGPeerStore shared] refreshPeerForId:self.chatId
@@ -239,6 +262,9 @@
 }
 
 - (void)loadForumAvatar {
+	// Topic Info shows the topic's bubble, never the group's picture.
+	if (self.topicId)
+		return;
 	__weak typeof(self) weakSelf = self;
 	[[TGProfileStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
 		NSDictionary *photo = [chat[@"photo"] isKindOfClass:NSDictionary.class] ? chat[@"photo"] : nil;
@@ -313,6 +339,13 @@
 - (void)updateGroupStatus {
 	if (self.userId)
 		return;
+	if (self.topicId){
+		// PeerInfo.TopicHeaderLocation: where the topic lives.
+		NSString *group = [[TGPeerStore shared] peerForId:self.chatId].title ?: @"";
+		self.restingStatus = TGLocalizedFormat(@"in %@", group);
+		[self statusLabelOwnerChanged:nil];
+		return;
+	}
 	if (self.memberCount <= 0){
 		self.restingStatus = TGLocalized(self.isChannel ? @"channel" : @"group");
 		[self statusLabelOwnerChanged:nil];
@@ -405,6 +438,33 @@
 			me.stickerAvatarColours = colours;
 			[me.headerView playAvatarSticker:path colours:colours];
 		});
+	}];
+}
+
+- (BOOL)topicMuted {
+	return TGTopicIsMuted(self.topicInfo[@"notificationSettings"]);
+}
+
+/// One getForumTopic and the topic's link; the card redraws when each lands.
+- (void)loadTopicInfo {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] forumTopic:self.topicId inChat:self.chatId completion:^(NSDictionary *info){
+		TGProfileViewController *me = weakSelf;
+		if (!me || !info)
+			return;
+		me.topicInfo = info;
+		me.details = [me groupDetailsRows];
+		[me buildHeader];
+		[me reloadTableDebounced];
+	}];
+	[[TGGroupStore shared] forumTopicLinkForTopic:self.topicId inChat:self.chatId
+									   completion:^(NSString *link){
+		TGProfileViewController *me = weakSelf;
+		if (!me || !link.length)
+			return;
+		me.topicLink = link;
+		me.details = [me groupDetailsRows];
+		[me reloadTableDebounced];
 	}];
 }
 

@@ -1175,3 +1175,10 @@ NSArray *TGProfileChatTiles(NSDictionary *flags) {
 		[keys removeObject:@"leave"];
 	return keys;
 }
+
+NSArray *TGProfileTopicInfoRows(NSString *link) {
+	NSString *shown = TGProfileShortLinkText(link);
+	if (!shown.length)
+		return @[];
+	return @[@{@"kind" : @"invite", @"label" : @"Link", @"value" : shown}];
+}

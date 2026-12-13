@@ -1,4 +1,5 @@
 #import "TGObservers.h"
+#import "TGPerformLater.h"
 #import "TGEmojiPanel.h"
 #import "TGLocalization.h"
 #import "TGEmojiData.h"
@@ -169,9 +170,7 @@ void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab) {
 /// out the burst. The emoji tab reads the custom emoji packs.
 - (void)stickerListsChanged {
 	self.customEmojiLoaded = NO;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(reselectCurrentTab) object:nil];
-	[self performSelector:@selector(reselectCurrentTab) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(reselectCurrentTab), 0.3, nil);
 }
 
 - (void)reselectCurrentTab {

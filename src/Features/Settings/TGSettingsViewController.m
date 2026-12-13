@@ -1,4 +1,5 @@
 #import "TGObservers.h"
+#import "TGPerformLater.h"
 #import "TGSettingsViewController.h"
 #import "TGTheme.h"
 #import "TGThemeFile.h"
@@ -456,9 +457,7 @@
 	if (self.page != TGSettingsPageNotifications &&
 		self.page != TGSettingsPageNotificationSounds)
 		return;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(loadForPage) object:nil];
-	[self performSelector:@selector(loadForPage) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(loadForPage), 0.3, nil);
 }
 
 /// updateAutosaveSettings moves one scope at a time and a client change can
@@ -467,9 +466,7 @@
 - (void)autosaveSettingsChanged {
 	if (self.page != TGSettingsPageAutosave && self.page != TGSettingsPageData)
 		return;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(loadForPage) object:nil];
-	[self performSelector:@selector(loadForPage) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(loadForPage), 0.3, nil);
 }
 
 /// A privacy rule flipped here or on another client; a reset moves several
@@ -477,9 +474,7 @@
 - (void)privacyRulesChanged {
 	if (self.page != TGSettingsPagePrivacy)
 		return;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(loadForPage) object:nil];
-	[self performSelector:@selector(loadForPage) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(loadForPage), 0.3, nil);
 }
 
 - (void)recentCallsFilterChanged:(UISegmentedControl *)sender {
@@ -493,9 +488,7 @@
 - (void)downloadsChanged {
 	if (self.page != TGSettingsPageDownloads)
 		return;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(loadForPage) object:nil];
-	[self performSelector:@selector(loadForPage) withObject:nil afterDelay:0.3];
+	TGPerformLater(self, @selector(loadForPage), 0.3, nil);
 }
 
 - (void)loadForPage {

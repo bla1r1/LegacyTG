@@ -48,6 +48,49 @@ static TGPopupMenu *sOpenMenu = nil;
 }
 @end
 
+/// A volume row (official's VoiceChatVolumeContextItem): `slider` is the
+/// value 0-2 (200%), `onSlide` gets it when the finger lifts. The menu stays
+/// open, as official's does.
+@interface TGPopupSlider : UISlider
+@property (nonatomic, copy) void (^onSlide)(CGFloat value);
+@property (nonatomic, strong) UILabel *valueLabel;
+@end
+
+@implementation TGPopupSlider
+- (void)moved {
+	self.valueLabel.text = [NSString stringWithFormat:@"%d%%", (int)lroundf(self.value * 100.0f)];
+}
+- (void)lifted {
+	if (self.onSlide)
+		self.onSlide(self.value);
+}
+@end
+
+static UIView *TGPopupSliderRow(NSDictionary *item, CGRect frame, TGTheme *theme) {
+	UIView *row = [[UIView alloc] initWithFrame:frame];
+	CGFloat labelW = TGMetricButtonHeight;
+	TGPopupSlider *slider = [[TGPopupSlider alloc] initWithFrame:CGRectMake(kMenuGlyphX, 0,
+			frame.size.width - kMenuGlyphX - labelW - TGMetricPadSmall, frame.size.height)];
+	slider.minimumValue = 0.0f;
+	slider.maximumValue = 2.0f;
+	slider.value = [item[@"slider"] floatValue];
+	slider.minimumTrackTintColor = [theme accentColour];
+	slider.onSlide = item[@"onSlide"];
+	UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(CGRectGetMaxX(slider.frame) + TGMetricPadSmall,
+			0, labelW, frame.size.height)];
+	label.font = TGFontRow();
+	label.backgroundColor = [UIColor clearColor];
+	label.textColor = [theme calloutTextColour];
+	slider.valueLabel = label;
+	[slider moved];
+	[slider addTarget:slider action:@selector(moved) forControlEvents:UIControlEventValueChanged];
+	[slider addTarget:slider action:@selector(lifted)
+			forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+	[row addSubview:slider];
+	[row addSubview:label];
+	return row;
+}
+
 @implementation TGPopupMenu
 
 + (void)liftedRoomForItems:(NSArray *)items
@@ -506,6 +549,11 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 			}
 		}
 
+		if (item[@"slider"]){
+			[rowParent addSubview:TGPopupSliderRow(item, CGRectMake(0, currentY, kMenuCardW, rowH), theme)];
+			currentY += rowH;
+			continue;
+		}
 		UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
 		row.frame = CGRectMake(0, currentY, kMenuCardW, rowH);
 		row.tag = (NSInteger)i;

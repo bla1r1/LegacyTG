@@ -16,6 +16,7 @@
 #import "TGAccountStore.h"
 #import "TGSessionsStore.h"
 #import "TGDownloadStore.h"
+#import "TGProfileStore.h"
 
 @interface TGClientMiscTests : XCTestCase @end
 
@@ -515,6 +516,29 @@ static void answerMisc(TGClient *c, NSString *type, NSDictionary *answer) {
 	answerMisc(c, @"getPollOptionProperties", @{@"@type" : @"error",
 			@"code" : @400, @"message" : @"Poll option not found"});
 	XCTAssertEqualObjects(failure, @"Poll option not found");
+}
+
+#pragma mark - topic info
+
+// Topic Info's shared media and its counts are the topic's: a request
+// without topic_id listed the whole group's media under one topic.
+- (void)testTopicMedia_SearchAndCountCarryTheForumTopic {
+	TGClient *c = MiscClient();
+	[[TGProfileStore shared] mediaInChat:-1001 topic:7 filter:@"searchMessagesFilterDocument"
+						   fromMessageId:0 offset:0 limit:60 completion:nil];
+	[[TGProfileStore shared] messageCountInChat:-1001 topic:7
+										 filter:@"searchMessagesFilterDocument" completion:nil];
+	NSDictionary *search = lastMisc(c, @"searchChatMessages");
+	NSDictionary *count = lastMisc(c, @"getChatMessageCount");
+	XCTAssertEqualObjects(search[@"topic_id"][@"@type"], @"messageTopicForum");
+	XCTAssertEqualObjects(search[@"topic_id"][@"forum_topic_id"], @7);
+	XCTAssertEqualObjects(count[@"topic_id"][@"forum_topic_id"], @7);
+}
+
+- (void)testWholeChatMedia_SendsNoTopic {
+	TGClient *c = MiscClient();
+	[[TGProfileStore shared] mediaInChat:-1001 filter:nil completion:nil];
+	XCTAssertNil(lastMisc(c, @"searchChatMessages")[@"topic_id"]);
 }
 
 @end

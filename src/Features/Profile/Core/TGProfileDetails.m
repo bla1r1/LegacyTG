@@ -1,4 +1,5 @@
 #import "TGWebAppAccess.h"
+#import "TGPerformLater.h"
 #import "TGChatListStore.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGProfileStore.h"
@@ -97,6 +98,8 @@
 /// The community is its own section before the card, so the card keeps only
 /// the link, the description and Settings.
 - (NSArray *)groupDetailsRows {
+	if (self.topicId)
+		return [self unfoldedRows:TGProfileTopicInfoRows(self.topicLink)];
 	return [self unfoldedRows:TGProfileGroupInfoRows(@{
 		@"canRestrict"     : @([self isOwner] || [self.myRights[@"can_restrict_members"] boolValue]),
 		@"administratorCount" : @(self.administratorCount),
@@ -226,8 +229,7 @@
 }
 
 - (void)reloadTableDebounced {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(doReloadTable) object:nil];
-	[self performSelector:@selector(doReloadTable) withObject:nil afterDelay:0.05];
+	TGPerformLater(self, @selector(doReloadTable), 0.05, nil);
 }
 
 - (void)doReloadTable {

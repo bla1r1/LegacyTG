@@ -1,4 +1,5 @@
 #import "TGGroupSettingsViewController.h"
+#import "TGPerformLater.h"
 #import "TGPeerStore.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
@@ -264,8 +265,7 @@ static NSDictionary *TGSection(NSString *header, NSString *footer, NSArray *rows
 }
 
 - (void)reloadTableDebounced {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(doReloadTable) object:nil];
-	[self performSelector:@selector(doReloadTable) withObject:nil afterDelay:0.05];
+	TGPerformLater(self, @selector(doReloadTable), 0.05, nil);
 }
 
 - (void)doReloadTable {

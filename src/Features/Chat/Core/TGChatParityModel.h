@@ -125,6 +125,13 @@ void TGChatNavigationButtonOffsets(BOOL down, NSInteger mentions, NSInteger reac
 		NSInteger pollVotes, CGFloat pitch, CGFloat *mentionsY, CGFloat *reactionsY,
 		CGFloat *pollVotesY);
 
+/// The video chat strip over a group's messages (official
+/// GroupCallNavigationAccessoryPanel): @{title, subtitle} from the call
+/// record (TGCallStore groupCall:). Its own title when it has one, else
+/// Voice Chat, or Live Stream in a channel; "N participants", or
+/// "Tap to join" while nobody is in.
+NSDictionary *TGChatCallPanelTexts(NSDictionary *call, BOOL channel);
+
 #ifdef __cplusplus
 }
 #endif

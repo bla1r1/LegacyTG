@@ -1,4 +1,5 @@
 #import "TGPerf.h"
+#import "TGPerformLater.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
 #import "TGTheme.h"
@@ -119,10 +120,7 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 			[bubble.lottie stop];
 		}
 	}
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(resumeGifAutoplayAfterScrolling) object:nil];
-	[self performSelector:@selector(resumeGifAutoplayAfterScrolling)
-			withObject:nil afterDelay:TGAnimationDurationNormal];
+	TGPerformLater(self, @selector(resumeGifAutoplayAfterScrolling), TGAnimationDurationNormal, nil);
 }
 
 /// One GIF at most on Vintage, and only the row nearest the middle of the

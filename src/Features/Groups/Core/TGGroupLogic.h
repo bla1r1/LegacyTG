@@ -115,3 +115,19 @@ FOUNDATION_EXPORT NSInteger TGGroupAdminCount(NSDictionary *fullInfo, NSInteger 
 /// A chat can be added to this community by its owner, or by an admin who
 /// may edit the chat list (addCommunityChat's rule).
 FOUNDATION_EXPORT BOOL TGCommunityCanAddChat(NSDictionary *community);
+
+/// Who may invite and who may make or manage topics in a forum, from the
+/// chatMember status (creator, administrator rights) and the chat's own
+/// permissions, which is where a plain member's rights live.
+FOUNDATION_EXPORT BOOL TGForumCanInvite(NSDictionary *status, NSDictionary *permissions);
+FOUNDATION_EXPORT BOOL TGForumCanCreateTopics(NSDictionary *status, NSDictionary *permissions);
+FOUNDATION_EXPORT BOOL TGForumCanManageTopics(NSDictionary *status);
+/// The forum header's "..." menu in official openMoreMenu order: Group Info,
+/// Add Member, New Topic; Show/Hide General (ours, managers only) last.
+/// A topic's notification settings with Mute or Unmute applied: everything
+/// else kept as the record has it, the mute no longer following the chat.
+FOUNDATION_EXPORT NSDictionary *TGTopicMuteSettings(NSDictionary *current, BOOL mute);
+/// The topic is muted when its own mute_for runs, not the chat's default.
+FOUNDATION_EXPORT BOOL TGTopicIsMuted(NSDictionary *settings);
+FOUNDATION_EXPORT NSArray *TGForumMoreMenuTitles(BOOL canInvite, BOOL canCreateTopics,
+		BOOL canManageTopics, BOOL generalHidden);

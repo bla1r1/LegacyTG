@@ -20,6 +20,11 @@
 /// then offers to delete or report the reaction instead of blocking.
 @property (nonatomic, copy) NSDictionary *sourceReaction;
 
+/// Topic Info (official PeerInfoScreen for a forum thread): the topic's icon
+/// and name over "in <group>", Mute/Search/More, its link and the media
+/// shared in that topic only. Zero is the whole chat.
+@property (nonatomic, assign) int64_t topicId;
+
 - (instancetype)initWithChatId:(int64_t)chatId
                       userId:(int64_t)userId
                        title:(NSString *)title;

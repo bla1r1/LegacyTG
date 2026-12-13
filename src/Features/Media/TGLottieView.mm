@@ -3,6 +3,7 @@
 // TGLottieRender in the background, WebM through TGWebMDecoder.
 //
 #import "TGAppActivity.h"
+#import "TGPerformLater.h"
 #import "TGLottieSupport.h"
 #import "TGLottieRender.h"
 #import "TGTLottie.h"
@@ -798,11 +799,8 @@ static BOOL sBuildsDeferred = NO;
 - (void)armOnceTimer {
 	if (!self.once)
 		return;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(finishOnce) object:nil];
 	NSTimeInterval loop = self.webMPlayer.duration;
-	[self performSelector:@selector(finishOnce) withObject:nil
-			   afterDelay:loop > 0.2 ? loop : 3.0];
+	TGPerformLater(self, @selector(finishOnce), loop > 0.2 ? loop : 3.0, nil);
 }
 
 - (void)finishOnce {

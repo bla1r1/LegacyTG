@@ -1,4 +1,5 @@
 #import "TGStatusText.h"
+#import "TGPerformLater.h"
 #import "TGPerf.h"
 #import "TGChatCellLogic.h"
 #import "TGLocalization.h"
@@ -179,9 +180,7 @@ static const double kTGHoldBottomSeconds = 6.0;
 	if (ids.count && ![self visibleRowsShowCustomEmoji:ids])
 		return;
 	// A screenful of emoji lands as a burst: one redraw for all of it.
-	[NSObject cancelPreviousPerformRequestsWithTarget:self
-			selector:@selector(redrawVisibleRows) object:nil];
-	[self performSelector:@selector(redrawVisibleRows) withObject:nil afterDelay:0.15];
+	TGPerformLater(self, @selector(redrawVisibleRows), 0.15, nil);
 }
 
 - (void)redrawVisibleRows {
@@ -236,9 +235,7 @@ static const double kTGHoldBottomSeconds = 6.0;
 /// row; downloads finishing through the first scroll of a chat kept it at
 /// ~90% dropped frames on the iPod touch 4.
 - (void)reloadTableDebounced {
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadTableWhenStill) object:nil];
-	[self performSelector:@selector(reloadTableWhenStill) withObject:nil
-			afterDelay:MAX(0.05, TGChatRedrawDelay(CACurrentMediaTime(), self.lastScrollTime))];
+	TGPerformLater(self, @selector(reloadTableWhenStill), MAX(0.05, TGChatRedrawDelay(CACurrentMediaTime(), self.lastScrollTime)), nil);
 }
 
 - (void)reloadWhenStill {
@@ -272,8 +269,7 @@ static const double kTGHoldBottomSeconds = 6.0;
 	}
 	if (wait == 0)
 		return YES;
-	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:action object:nil];
-	[self performSelector:action withObject:nil afterDelay:wait];
+	TGPerformLater(self, action, wait, nil);
 	return NO;
 }
 
@@ -664,7 +660,11 @@ static NSString *TGChatRowKey(NSDictionary *row) {
 			: [TGIcons initialsForTitle:title];
 	[button setImage:(isSaved
 			? [TGIcons savedMessagesAvatarOfSide:side]
-			: [TGIcons avatarWithInitials:initials size:side colourId:self.chatId])
+			: [self isForumTopic]
+				// A topic shows its own bubble where a chat shows its picture,
+				// and it opens Topic Info, as official's thread header does.
+				? [TGIcons topicIconWithTitle:title colour:self.topicColour side:side]
+				: [TGIcons avatarWithInitials:initials size:side colourId:self.chatId])
 			forState:UIControlStateNormal];
 
 	self.navigationItem.rightBarButtonItem =
@@ -695,9 +695,9 @@ static NSString *TGChatRowKey(NSDictionary *row) {
 				@[[TGBarItem itemWithView:button], [TGBarItem itemWithView:search]];
 	}
 
-	// Your own photo is not what Saved Messages is known by; the bookmark set
-	// above stays.
-	if (isSaved)
+	// Your own photo is not what Saved Messages is known by, nor the group's
+	// what a topic is: the picture set above stays.
+	if (isSaved || [self isForumTopic])
 		return;
 
 	UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:self.chatId
@@ -713,6 +713,17 @@ static NSString *TGChatRowKey(NSDictionary *row) {
 	}];
 }
 
+/// A forum topic, not a Saved Messages tag or a comment thread, which use
+/// threadId too.
+- (BOOL)isForumTopic {
+	if (!self.threadId)
+		return NO;
+	for (NSDictionary *row in [TGMessageStore shared].chats)
+		if ([row[@"id"] longLongValue] == self.chatId)
+			return [row[@"isForum"] boolValue];
+	return NO;
+}
+
 - (void)openProfile {
 	// A private chat id is the user id, which is what the profile needs to
 	// look up a photo and a phone number; a group has no single user.
@@ -720,6 +731,7 @@ static NSString *TGChatRowKey(NSDictionary *row) {
 			: (self.isGroup || self.chatId < 0) ? 0 : self.chatId;
 	TGProfileViewController *profile = [[TGProfileViewController alloc]
 			initWithChatId:self.chatId userId:userId title:self.chatTitle];
+	profile.topicId = [self isForumTopic] ? self.threadId : 0;
 	__weak typeof(self) weakSelf = self;
 	profile.onSearchTapped = ^{
 		[weakSelf.navigationController popViewControllerAnimated:YES];

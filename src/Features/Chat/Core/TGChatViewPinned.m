@@ -42,6 +42,8 @@
 #import "TGLocalization.h"
 #import "TGAlertSheet.h"
 #import "TGDMTopicsViewController.h"
+#import "TGCallStore.h"
+#import "TGChatParityModel.h"
 
 #if TG_DEV
 #endif
@@ -57,6 +59,8 @@ static const NSInteger kPinnedBodyTag = 0x9010;
 static const NSInteger kPinnedThumbTag = 0x9011;
 static const NSInteger kPinnedTitleTag = 0x9012;
 static const NSInteger kPinnedStripeTag = 0x9013;
+static const NSInteger kCallTitleTag = 0x9020;
+static const NSInteger kCallSubtitleTag = 0x9021;
 
 #pragma mark - controller
 
@@ -243,8 +247,8 @@ static const NSInteger kPinnedStripeTag = 0x9013;
 
 	CGRect b = self.view.bounds;
 	TGTheme *theme = [TGTheme shared];
-	UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.size.width,
-			kPinnedBanner)];
+	UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0,
+			self.callBarView ? kPinnedBanner : TGMetricZero, b.size.width, kPinnedBanner)];
 	banner.backgroundColor = [theme inputBarColour];
 	banner.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 
@@ -380,5 +384,108 @@ static const NSInteger kPinnedStripeTag = 0x9013;
 	}];
 }
 
+
+#pragma mark - video chat strip
+
+/// Official's GroupCallNavigationAccessoryPanel: while the group has a call,
+/// a strip under the bar says so and joins it, so the chat is the way in.
+- (void)refreshCallBar {
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] chatRecordForChat:self.chatId completion:^(NSDictionary *chat){
+		int32_t callId = [chat[@"video_chat"][@"group_call_id"] intValue];
+		BOOL channel = [chat[@"type"][@"is_channel"] boolValue];
+		if (callId <= 0){
+			dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf showCallBar:nil callId:0]; });
+			return;
+		}
+		[[TGCallStore shared] groupCall:callId completion:^(NSDictionary *call, NSString *error){
+			NSDictionary *texts = call ? TGChatCallPanelTexts(call, channel) : nil;
+			dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf showCallBar:texts callId:callId]; });
+		}];
+	}];
+}
+
+- (void)showCallBar:(NSDictionary *)texts callId:(int32_t)callId {
+	self.callBarCallId = callId;
+	if (!texts){
+		if (!self.callBarView)
+			return;
+		[self.callBarView removeFromSuperview];
+		self.callBarView = nil;
+		[self layoutChrome];
+		return;
+	}
+	if (!self.callBarView)
+		[self buildCallBar];
+	((UILabel *)[self.callBarView viewWithTag:kCallTitleTag]).text = texts[@"title"];
+	((UILabel *)[self.callBarView viewWithTag:kCallSubtitleTag]).text = texts[@"subtitle"];
+	[self layoutChrome];
+}
+
+- (void)buildCallBar {
+	TGTheme *theme = [TGTheme shared];
+	CGFloat width = self.view.bounds.size.width;
+	UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, kPinnedBanner)];
+	bar.backgroundColor = [theme inputBarColour];
+	bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+
+	// Join is a filled pill on the right, as official draws it.
+	NSString *joinTitle = TGLocalized(@"Join");
+	UIFont *joinFont = TGFontBodyStrong();
+	CGFloat joinW = ceilf([joinTitle sizeWithFont:joinFont].width) + TGDoubled(TGMetricPadLarge);
+	UIButton *join = [UIButton buttonWithType:UIButtonTypeCustom];
+	join.frame = CGRectMake(width - TGMetricPad - joinW, TGCenteredOrigin(kPinnedBanner,
+			TGMetricButtonSmallH), joinW, TGMetricButtonSmallH);
+	join.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+	join.backgroundColor = [theme accentColour];
+	join.layer.cornerRadius = TGHalf(TGMetricButtonSmallH);
+	join.titleLabel.font = joinFont;
+	[join setTitle:joinTitle forState:UIControlStateNormal];
+	[join setTitleColor:[theme onAccentColour] forState:UIControlStateNormal];
+	[join addTarget:self action:@selector(callBarTapped) forControlEvents:UIControlEventTouchUpInside];
+	[bar addSubview:join];
+
+	CGFloat textW = CGRectGetMinX(join.frame) - TGDoubled(TGMetricPad);
+	UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(TGMetricPad, TGMetricPadSmall,
+			textW, TGMetricLineBody)];
+	title.tag = kCallTitleTag;
+	title.font = TGFontBodyStrong();
+	title.textColor = [theme primaryTextColour];
+	title.backgroundColor = [UIColor clearColor];
+	title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	[bar addSubview:title];
+
+	UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(TGMetricPad,
+			TGMetricPadSmall + TGMetricLineBody, textW, TGMetricLineBody)];
+	subtitle.tag = kCallSubtitleTag;
+	subtitle.font = TGFontMeta();
+	subtitle.textColor = [theme secondaryTextColour];
+	subtitle.backgroundColor = [UIColor clearColor];
+	subtitle.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	[bar addSubview:subtitle];
+
+	UIView *hair = [[UIView alloc] initWithFrame:CGRectMake(0, kPinnedBanner - TGMetricBorderWidth,
+			width, TGMetricBorderWidth)];
+	hair.backgroundColor = [theme separatorColour];
+	hair.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	[bar addSubview:hair];
+
+	// The whole strip joins too: official's tap area is everything but the
+	// avatars, and we draw no avatars.
+	[bar addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self
+			action:@selector(callBarTapped)]];
+	[self.view addSubview:bar];
+	self.callBarView = bar;
+}
+
+- (void)callBarTapped {
+	if (self.callBarCallId > 0)
+		[self openVideoChat:self.callBarCallId];
+}
+
+- (void)groupCallChangedForBar:(NSNotification *)note {
+	if (self.callBarView && [note.userInfo[TGGroupCallIdKey] intValue] == self.callBarCallId)
+		[self refreshCallBar];
+}
 
 @end

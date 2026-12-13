@@ -186,6 +186,21 @@ static void TGSrtpAdvance(TGSrtpContext *ctx, uint32_t roc, uint16_t seq) {
 	}
 }
 
+/// RFC 3711 encrypts the payload only: the fixed header, the CSRC list and
+/// the header extension stay clear. The SFU sends a one-byte extension
+/// (audio level) on every packet; decrypting from byte 12 garbled it and
+/// shifted the keystream over the Opus payload, so group calls played
+/// silence. 0 when the header does not fit in `length`.
+static size_t TGSrtpHeaderLength(const uint8_t *packet, size_t length) {
+	size_t header = 12 + 4 * (size_t)(packet[0] & 0x0F);
+	if (packet[0] & 0x10){
+		if (length < header + 4)
+			return 0;
+		header += 4 + 4 * (((size_t)packet[header + 2] << 8) | packet[header + 3]);
+	}
+	return header <= length ? header : 0;
+}
+
 int TGSrtpProtect(TGSrtpContext *ctx, uint8_t *packet, size_t length,
                   size_t capacity, size_t *outLength) {
 	if (!ctx || !packet || length < 12 || capacity < length + TGSrtpTagLength)
@@ -198,9 +213,12 @@ int TGSrtpProtect(TGSrtpContext *ctx, uint8_t *packet, size_t length,
 	uint32_t roc = TGSrtpRocForSequence(ctx, seq);
 	uint64_t index = ((uint64_t)roc << 16) | seq;
 
+	size_t header = TGSrtpHeaderLength(packet, length);
+	if (!header)
+		return -1;
 	uint8_t iv[16];
 	TGSrtpIv(ctx, ssrc, index, iv);
-	TGSrtpCtr(ctx, iv, packet + 12, length - 12);
+	TGSrtpCtr(ctx, iv, packet + header, length - header);
 
 	uint8_t rocBytes[4] = {
 		(uint8_t)(roc >> 24), (uint8_t)(roc >> 16),
@@ -242,9 +260,12 @@ int TGSrtpUnprotect(TGSrtpContext *ctx, uint8_t *packet, size_t length,
 	                     packet + plainLength) != 0)
 		return -1;
 
+	size_t header = TGSrtpHeaderLength(packet, plainLength);
+	if (!header)
+		return -1;
 	uint8_t iv[16];
 	TGSrtpIv(ctx, ssrc, index, iv);
-	TGSrtpCtr(ctx, iv, packet + 12, plainLength - 12);
+	TGSrtpCtr(ctx, iv, packet + header, plainLength - header);
 
 	TGSrtpAdvance(ctx, roc, seq);
 	if (outLength)
