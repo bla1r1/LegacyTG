@@ -217,6 +217,8 @@ static const NSInteger kZoomTag = 0x7001;
 }
 
 - (void)dealloc {
+	self.navigationBar.delegate = nil;
+	self.pager.delegate = nil;
 	[self restoreSource];
 	[self.movieTimer invalidate];
 	[[NSNotificationCenter defaultCenter] removeObserver:self];

@@ -162,6 +162,7 @@ void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab) {
 }
 
 - (void)dealloc {
+	self.grid.delegate = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	[NSObject cancelPreviousPerformRequestsWithTarget:self];
 }

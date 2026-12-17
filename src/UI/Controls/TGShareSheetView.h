@@ -38,7 +38,6 @@ typedef NS_ENUM(NSInteger, TGShareSheetSegment) {
 - (void)setSegment:(TGShareSheetSegment)segment;
 - (void)setMultiSelect:(BOOL)multiSelect;
 - (void)setPeers:(NSArray *)peers
-		 avatars:(NSDictionary *)avatars
 	 selectedIds:(NSSet *)selectedIds
 	topicByChat:(NSDictionary *)topicTitleByChat;
 - (void)setTopics:(NSArray *)topics loading:(BOOL)loading;

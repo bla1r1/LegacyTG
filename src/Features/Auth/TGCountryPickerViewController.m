@@ -108,4 +108,8 @@
 	[searchBar resignFirstResponder];
 }
 
+- (void)dealloc {
+	_searchBar.delegate = nil;
+}
+
 @end

@@ -29,7 +29,7 @@ extern NSString *const TGGroupCallEngineStateChangedNotification;
 @property (nonatomic, readonly) BOOL videoBroadcastActive;
 @property (nonatomic, readonly) BOOL remoteVideoActive;
 @property (nonatomic, readonly) uint32_t activeSpeakerSsrc;
-@property (nonatomic, strong, readonly) TGCallVideoEngine *videoEngine;
+@property (atomic, strong, readonly) TGCallVideoEngine *videoEngine;
 
 /// Called on the main queue when engine state changes.
 @property (nonatomic, copy) void (^onStateChanged)(TGGroupCallEngineState state);

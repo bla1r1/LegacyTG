@@ -38,6 +38,7 @@ AVAudioSessionPort const AVAudioSessionPortUSBAudio = @"USBAudio";
 }
 - (BOOL)prepareToPlay { return YES; }
 - (BOOL)play { _playing = YES; return YES; }
+- (void)pause { _playing = NO; }
 - (void)stop { _playing = NO; }
 - (BOOL)isPlaying { return _playing; }
 @end

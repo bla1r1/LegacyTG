@@ -44,13 +44,9 @@
 	[rows addObject:@{@"title" : @"Update",
 					  @"tap" : ^{ [weakSelf reloadExceptions]; }}];
 	for (NSDictionary *chat in self.exceptions){
-		BOOL muted = [chat[@"muteStories"] boolValue];
-		[rows addObject:@{
-			@"title" : chat[@"title"] ?: @"Chat",
-			@"detail" : muted ? @"Notifications are muted." : nil,
-			@"opens" : @YES,
-			@"tap" : ^{ [weakSelf openChat:chat]; },
-		}];
+		NSMutableDictionary *row = TGStoryExceptionRow(chat);
+		row[@"tap"] = ^{ [weakSelf openChat:chat]; };
+		[rows addObject:row];
 	}
 	self.listRows = rows;
 	[self.tableView reloadData];

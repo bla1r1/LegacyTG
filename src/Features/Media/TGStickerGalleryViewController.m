@@ -290,6 +290,10 @@ static const NSInteger TGStickerEmojiTag = -3;
 		action();
 }
 
+- (void)dealloc {
+	_grid.delegate = nil;
+}
+
 @end
 
 // vim:ft=objc

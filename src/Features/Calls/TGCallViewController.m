@@ -1,4 +1,5 @@
 #import "TGCallViewController.h"
+#import "TGPresent.h"
 #import "TGCall.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
@@ -205,7 +206,7 @@ static UIImage *TGCallCircleImage(CGFloat side, UIColor *colour, TGCallCircleSty
         TGCallViewController *screen = [[TGCallViewController alloc]
                 initWithUserId:userId name:name outgoing:outgoing];
         screen.video = video;
-        [top presentViewController:screen animated:YES completion:nil];
+        [TGPresent presentFlow:screen from:top];
     });
 }
 

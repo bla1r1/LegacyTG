@@ -9,6 +9,7 @@
 #import "TGScheduledViewController.h"
 #import "TGEphemeralViewController.h"
 #import "TGForwardPicker.h"
+#import "TGStorySettingsViewController.h"
 #import "TGFileInfoViewController.h"
 #import "TGDevFileToolsViewController.h"
 #import "TGStarsGiftsViewController.h"
@@ -206,6 +207,19 @@ static NSArray *BotsChatMediaTitles(NSArray *rows) {
 			@"one\ntwo");
 	XCTAssertEqualObjects(BotsChatMediaTitles(rows), (@[@"Path", @"Size", @"one two"]));
 	XCTAssertEqualObjects(rows[1][@"detail"], @"12 bytes");
+}
+
+#pragma mark - story notification exceptions
+
+/// An exception that is not muted put nil into a dictionary literal: opening
+/// Story Notifications crashed for anyone who had one.
+- (void)testStoryException_UnmutedChatHasARowWithoutDetail {
+	__block NSDictionary *row = nil;
+	XCTAssertNoThrow((row = TGStoryExceptionRow(@{@"title" : @"Ann", @"muteStories" : @NO})));
+	XCTAssertEqualObjects(row[@"title"], @"Ann");
+	XCTAssertNil(row[@"detail"]);
+	XCTAssertEqualObjects(TGStoryExceptionRow(@{@"muteStories" : @YES})[@"detail"],
+			@"Notifications are muted.");
 }
 
 #pragma mark - stars ledger

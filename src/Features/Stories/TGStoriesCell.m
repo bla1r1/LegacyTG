@@ -273,4 +273,8 @@
 		self.onStoryHeld(self.stories[tag]);
 }
 
+- (void)dealloc {
+	_strip.delegate = nil;
+}
+
 @end

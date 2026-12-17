@@ -222,6 +222,7 @@ static void TGExportAvatarMovie(AVComposition *movie, CGRect unit, TGTrim trim, 
 }
 
 - (void)dealloc {
+	_scroll.delegate = nil;
 	if (_playerWatch)
 		[_player removeTimeObserver:_playerWatch];
 }

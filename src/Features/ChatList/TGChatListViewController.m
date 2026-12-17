@@ -4,6 +4,7 @@
 @implementation TGChatListViewController
 
 - (void)dealloc {
+	_searchBar.delegate = nil;
 	// Block observers are not removed by removeObserver:self.
 	for (id observer in self.storeObservers)
 		[[NSNotificationCenter defaultCenter] removeObserver:observer];

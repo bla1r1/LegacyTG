@@ -19,7 +19,7 @@
 canvas         -        0  src/Features/Auth/TGLoginViewController+Steps.m  login: phone, code and QR steps are drawn, not rows
 canvas         -        0  src/Features/Auth/TGLoginViewController.m  login: phone, code and QR steps are drawn, not rows
 canvas         -        0  src/Features/Auth/TGQRViewController.m  login: phone, code and QR steps are drawn, not rows
-canvas         -        1  src/Features/Calls/TGCallViewController.m  call screen keeps its design on purpose
+canvas         -        0  src/Features/Calls/TGCallViewController.m  call screen keeps its design on purpose
 canvas         -        0  src/Features/Calls/TGGroupCallViewController.m  call screen keeps its design on purpose
 canvas         -        0  src/Features/Calls/Views/TGCallMiniBar.m  call screen keeps its design on purpose
 canvas         -        0  src/Features/Chat/Composer/TGChatAudioPlayback.m  chat: bubbles, composer and chrome are drawn

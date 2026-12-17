@@ -238,6 +238,10 @@ static UIViewController *TGFeedbackTopController(UIViewController *vc) {
 				  onCommit:nil];
 }
 
+- (void)dealloc {
+	_comment.delegate = nil;
+}
+
 @end
 
 #pragma mark - the trigger

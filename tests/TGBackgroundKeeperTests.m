@@ -4,6 +4,7 @@
 #import "TGTestRunner.h"
 #import "TGBackgroundKeeper.h"
 #import "TGAppActivity.h"
+#import <AVFoundation/AVFoundation.h>
 #import "TGSettingsStore.h"
 #import "TGPeerStore.h"
 #import "TGChatListStore.h"
@@ -64,6 +65,39 @@
 
 	[keeper stop];
 	XCTAssertFalse(keeper.running);
+}
+
+static void TGPostInterruption(AVAudioSessionInterruptionType type) {
+	[[NSNotificationCenter defaultCenter]
+			postNotificationName:AVAudioSessionInterruptionNotification object:nil
+						userInfo:@{AVAudioSessionInterruptionTypeKey : @(type)}];
+}
+
+/// 0xdead10cc: a phone call cut the silent loop, iOS suspended the app and
+/// TDLib still held db.sqlite, because nobody was told the loop had gone.
+- (void)testInterruptionReportsTheLossAndTheReturn {
+	TGBackgroundKeeper *keeper = [TGBackgroundKeeper shared];
+	__block NSInteger lost = 0, restored = 0;
+	keeper.onLost = ^{ lost++; };
+	keeper.onRestored = ^{ restored++; };
+	XCTAssertTrue([keeper start]);
+	TGPostInterruption(AVAudioSessionInterruptionTypeBegan);
+	XCTAssertEqual(lost, (NSInteger)1);
+	XCTAssertFalse(keeper.running);
+	TGPostInterruption(AVAudioSessionInterruptionTypeEnded);
+	XCTAssertEqual(restored, (NSInteger)1);
+	XCTAssertTrue(keeper.running);
+
+	// In the foreground the loop is not wanted: an interruption ending there
+	// must not start it again.
+	[keeper stop];
+	TGPostInterruption(AVAudioSessionInterruptionTypeBegan);
+	TGPostInterruption(AVAudioSessionInterruptionTypeEnded);
+	XCTAssertEqual(lost, (NSInteger)1);
+	XCTAssertEqual(restored, (NSInteger)1);
+	XCTAssertFalse(keeper.running);
+	keeper.onLost = nil;
+	keeper.onRestored = nil;
 }
 
 - (void)testKeepAliveSettingPersistence {

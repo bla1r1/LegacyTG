@@ -13,6 +13,7 @@ Standard Telegram push notifications rely on Apple Push Notification service (AP
 - Session category: `AVAudioSessionCategoryPlayback`.
 - Category option: `AVAudioSessionCategoryOptionMixWithOthers` (does not interrupt iPod music or video playback in other apps).
 - Number of loops: `-1` (infinite).
+- TDLib stays open only while the loop or a call really plays. When the loop does not start, or a phone call or alarm interrupts it, TDLib is closed under a background task (a suspended app holding `db.sqlite` is killed with `0xdead10cc`) and started again when the loop resumes or the app comes back.
 - Power impact: `mediaserverd` consumes ~4.9 MB RSS and minimal CPU cycles (~0.1%) processing empty PCM frames.
 
 ### 2. Network & Event Pipeline

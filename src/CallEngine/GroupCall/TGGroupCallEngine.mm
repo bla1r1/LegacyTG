@@ -72,6 +72,8 @@ static inline int64_t TGGroupNowMs(void) {
 	BOOL _haveKeys;
 }
 
+// The audio and video threads read the atomic ones while -stop clears them
+// on main: a nonatomic getter returned an object already freed.
 @property (nonatomic, assign) TGGroupCallEngineState state;
 @property (nonatomic, assign) int32_t groupCallId;
 @property (nonatomic, assign) int32_t localAudioSourceId;
@@ -80,15 +82,15 @@ static inline int64_t TGGroupNowMs(void) {
 @property (nonatomic, assign) BOOL videoBroadcastActive;
 @property (nonatomic, assign) BOOL remoteVideoActive;
 @property (nonatomic, assign) uint32_t activeSpeakerSsrc;
-@property (nonatomic, strong) TGCallVideoEngine *videoEngine;
+@property (atomic, strong) TGCallVideoEngine *videoEngine;
 
 @property (nonatomic, copy) NSString *localUfrag;
 @property (nonatomic, copy) NSString *localPwd;
-@property (nonatomic, strong) TGCallDtls *dtls;
-@property (nonatomic, strong) TGCallIce *ice;
+@property (atomic, strong) TGCallDtls *dtls;
+@property (atomic, strong) TGCallIce *ice;
 @property (nonatomic, strong) TGCallAudioRoute *audioRoute;
 @property (nonatomic, strong) NSTimer *timer;
-@property (nonatomic, strong) TGGroupCallServerParams *serverParams;
+@property (atomic, strong) TGGroupCallServerParams *serverParams;
 
 - (OSStatus)renderPlayback:(AudioBufferList *)ioData numFrames:(UInt32)numFrames;
 - (OSStatus)renderRecord:(AudioUnitRenderActionFlags *)ioActionFlags

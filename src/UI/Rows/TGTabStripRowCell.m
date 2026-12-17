@@ -224,6 +224,10 @@ static const CGFloat kTabStripLine = 2.0f;
 	[self rebuildTabs];
 }
 
+- (void)dealloc {
+	_scrollView.delegate = nil;
+}
+
 @end
 
 // vim:ft=objc

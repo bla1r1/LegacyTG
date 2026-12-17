@@ -37,6 +37,13 @@ BOOL TGOpenSafeExternalURL(NSURL *url) {
 #endif
 }
 
+NSString *TGSafeDownloadName(NSString *name) {
+	NSString *last = name.lastPathComponent;
+	if (!last.length || [@[@"/", @".", @".."] containsObject:last])
+		return nil;
+	return last;
+}
+
 void TGCopySensitiveStringToPasteboard(NSString *value, NSTimeInterval ttlSeconds) {
 #if TARGET_OS_IPHONE
 	NSString *copied = [value isKindOfClass:[NSString class]] ? [value copy] : @"";

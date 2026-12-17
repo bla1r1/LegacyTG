@@ -43,6 +43,7 @@ static NSData *TGSilentWavData(void) {
 @interface TGBackgroundKeeper () <AVAudioPlayerDelegate> {
 	AVAudioPlayer *_player;
 	BOOL _listening;
+	BOOL _wanted;   // between a start that worked and stop
 }
 @end
 
@@ -79,8 +80,14 @@ static NSData *TGSilentWavData(void) {
 
 - (void)handleAudioInterruption:(NSNotification *)note {
 	NSNumber *type = note.userInfo[AVAudioSessionInterruptionTypeKey];
-	if (!type)
+	if (!type || !_wanted)
 		return;
+	if ([type unsignedIntegerValue] == AVAudioSessionInterruptionTypeBegan) {
+		[_player pause];
+		if (self.onLost)
+			self.onLost();
+		return;
+	}
 	if ([type unsignedIntegerValue] == AVAudioSessionInterruptionTypeEnded) {
 		if (_player && ![_player isPlaying]) {
 			AVAudioSession *session = [AVAudioSession sharedInstance];
@@ -90,7 +97,8 @@ static NSData *TGSilentWavData(void) {
 							   error:nil];
 			}
 			[session setActive:YES error:nil];
-			[_player play];
+			if ([_player play] && self.onRestored)
+				self.onRestored();
 		}
 	}
 }
@@ -129,11 +137,13 @@ static NSData *TGSilentWavData(void) {
 	[self observeInterruptions];
 
 	BOOL ok = [_player play];
+	_wanted = ok;
 	NSLog(@"[TGBackgroundKeeper] started silent audio: %d", ok);
 	return ok;
 }
 
 - (void)stop {
+	_wanted = NO;
 	if (!_player)
 		return;
 	[_player stop];

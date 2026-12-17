@@ -177,6 +177,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 }
 
 - (void)dealloc {
+	_bar.delegate = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	[NSObject cancelPreviousPerformRequestsWithTarget:self];
 }

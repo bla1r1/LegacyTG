@@ -752,6 +752,7 @@ static NSString *TGContactName(NSDictionary *u) {
 }
 
 - (void)dealloc {
+	_searchBar.delegate = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 

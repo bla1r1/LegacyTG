@@ -9,6 +9,7 @@
 #import "TGLabel.h"
 #import "TGIcons.h"
 #import "TGLocalization.h"
+#import "TGPeerStore.h"
 #import "TGDateFormat.h"
 #import "TGStyle.h"
 #import "TGTheme.h"
@@ -48,7 +49,7 @@ static const CGFloat kShareCheckSide   = 22.0f;
 @property (nonatomic, assign) BOOL multiSelectMode;
 
 @property (nonatomic, strong) NSArray *peers;
-@property (nonatomic, strong) NSDictionary *avatars;
+@property (nonatomic, assign) BOOL avatarReloadPending;
 @property (nonatomic, strong) NSSet *selectedIds;
 @property (nonatomic, strong) NSDictionary *topicTitleByChat;
 
@@ -221,12 +222,10 @@ static const CGFloat kShareCheckSide   = 22.0f;
 }
 
 - (void)setPeers:(NSArray *)peers
-		 avatars:(NSDictionary *)avatars
 	 selectedIds:(NSSet *)selectedIds
 	topicByChat:(NSDictionary *)topicTitleByChat {
 	_showingTopics = NO;
 	_peers = peers ?: @[];
-	_avatars = avatars ?: @{};
 	_selectedIds = selectedIds ?: [NSSet set];
 	_topicTitleByChat = topicTitleByChat ?: @{};
 	[self.spinner stopAnimating];
@@ -436,6 +435,37 @@ static const CGFloat kShareCheckSide   = 22.0f;
 	return box;
 }
 
+/// The face from the shared bounded cache, asked for only when its row is
+/// drawn: every chat and contact at once was 11 MB for a thousand of them.
+- (UIImage *)avatarForPeer:(NSDictionary *)peer side:(CGFloat)side {
+	int64_t peerId = [peer[@"id"] longLongValue];
+	if (![peer[@"photoFileId"] isKindOfClass:NSNumber.class])
+		return nil;
+	UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:peerId side:side];
+	if (cached)
+		return cached;
+	__weak typeof(self) weakSelf = self;
+	[[TGPeerStore shared] loadAvatarForPeer:peerId side:side completion:^(UIImage *image){
+		if (image)
+			[weakSelf reloadForAvatars];
+	}];
+	return nil;
+}
+
+/// Faces arrive in bursts; one reload takes them all.
+- (void)reloadForAvatars {
+	if (self.avatarReloadPending)
+		return;
+	self.avatarReloadPending = YES;
+	__weak typeof(self) weakSelf = self;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)),
+			dispatch_get_main_queue(), ^{
+		TGShareSheetView *me = weakSelf;
+		me.avatarReloadPending = NO;
+		[me.tableView reloadData];
+	});
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
 	if (self.showingTopics) {
 		NSDictionary *topic = self.topics[(NSUInteger)indexPath.row];
@@ -464,8 +494,7 @@ static const CGFloat kShareCheckSide   = 22.0f;
 		NSString *status = [item[@"status"] isKindOfClass:NSString.class] ? item[@"status"] : @"";
 		NSMutableDictionary *row = TGPeerRow(cid, name, status, nil);
 		row[TGRowHeight] = @(kShareContactRowH);
-		NSNumber *fileId = item[@"photoFileId"];
-		UIImage *photo = [fileId isKindOfClass:NSNumber.class] ? self.avatars[fileId] : nil;
+		UIImage *photo = [self avatarForPeer:item side:TGMetricListAvatar];
 		row[TGRowAvatarImage] = photo ?: [TGIcons avatarWithInitials:[TGIcons initialsForTitle:name]
 																size:TGMetricListAvatar
 															colourId:chatId];
@@ -499,9 +528,7 @@ static const CGFloat kShareCheckSide   = 22.0f;
 	if (isSaved) {
 		avatar = [TGIcons savedMessagesAvatarOfSide:kAvatar];
 	} else {
-		NSNumber *fileId = item[@"photoFileId"];
-		if ([fileId isKindOfClass:NSNumber.class])
-			avatar = self.avatars[fileId];
+		avatar = [self avatarForPeer:item side:kAvatar];
 		if (!avatar)
 			avatar = [TGIcons avatarWithInitials:[TGIcons initialsForTitle:title]
 											size:kAvatar
@@ -594,6 +621,13 @@ static const CGFloat kShareCheckSide   = 22.0f;
 	if (self.selectedCount > 0 && self.onPrimaryAction)
 		self.onPrimaryAction();
 	return YES;
+}
+
+- (void)dealloc {
+	_commentField.delegate = nil;
+	_searchBar.delegate = nil;
+	_tableView.dataSource = nil;
+	_tableView.delegate = nil;
 }
 
 @end

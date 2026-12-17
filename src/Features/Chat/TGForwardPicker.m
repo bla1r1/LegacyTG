@@ -18,8 +18,6 @@
 #import "TGPresent.h"
 #import "TGSnackbar.h"
 
-static const CGFloat kPickerAvatarSide = 54.0f;
-
 @interface TGForwardPicker () <TGEmojiPanelDelegate>
 @property (nonatomic, strong) TGShareSheetView *sheetView;
 @property (nonatomic, strong) TGEmojiPanel *emojiPanel;
@@ -29,8 +27,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 @property (nonatomic, strong) NSArray *remoteChats;
 @property (nonatomic, strong) NSArray *contacts;
 @property (nonatomic, assign) BOOL contactsLoaded;
-@property (nonatomic, strong) NSMutableDictionary *avatars;   // fileId -> UIImage
-@property (nonatomic, strong) NSMutableSet *avatarsRequested;
 @property (nonatomic, strong) NSMutableSet *selectedChatIds;
 @property (nonatomic, strong) NSMutableArray *selectedOrder;  // NSNumber chatIds in pick order
 @property (nonatomic, strong) NSMutableDictionary *selectedTopicByChat;
@@ -69,8 +65,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 	self.recentChats = @[];
 	self.remoteChats = @[];
 	self.contacts = @[];
-	self.avatars = [NSMutableDictionary dictionary];
-	self.avatarsRequested = [NSMutableSet set];
 	self.selectedChatIds = [NSMutableSet set];
 	self.selectedOrder = [NSMutableArray array];
 	self.selectedTopicByChat = [NSMutableDictionary dictionary];
@@ -147,7 +141,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 		if (!me) return;
 		me.chats = [TGMessageStore shared].chats ?: @[];
 		[me refreshFolders];
-		[me fetchMissingAvatarsIn:me.chats];
 		[me refreshList];
 	}];
 	[TGObservers observe:UIKeyboardWillShowNotification owner:self usingBlock:^(NSNotification *note){
@@ -165,7 +158,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 		[me.sheetView setBottomKeyboardHeight:0.0f];
 	}];
 
-	[self fetchMissingAvatarsIn:self.chats];
 	[self refreshAll];
 
 	[[TGMessageStore shared] topChatsWithCompletion:^(NSArray *chats){
@@ -173,8 +165,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 		if (!me) return;
 		me.chats = [TGMessageStore shared].chats ?: @[];
 		me.recentChats = chats ?: @[];
-		[me fetchMissingAvatarsIn:me.chats];
-		[me fetchMissingAvatarsIn:me.recentChats];
 		[me refreshList];
 	}];
 
@@ -201,6 +191,7 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 }
 
 - (void)dealloc {
+	_emojiPanel.delegate = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
@@ -303,7 +294,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 			[normalized addObject:entry];
 		}
 		me.contacts = normalized;
-		[me fetchMissingAvatarsIn:me.contacts];
 		if (me.segment == TGShareSheetSegmentContacts)
 			[me refreshList];
 	}];
@@ -343,7 +333,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 		return;
 	}
 	[self.sheetView setPeers:[self matchingItems]
-					 avatars:self.avatars
 				 selectedIds:self.selectedChatIds
 				topicByChat:self.selectedTopicTitleByChat];
 }
@@ -389,7 +378,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 			if (!live || live.searchGeneration != gen)
 				return;
 			live.remoteChats = found ?: @[];
-			[live fetchMissingAvatarsIn:live.remoteChats];
 			[live refreshList];
 		}];
 	});
@@ -675,37 +663,6 @@ static const CGFloat kPickerAvatarSide = 54.0f;
 		[self.navigationController popViewControllerAnimated:YES];
 	} else {
 		[self dismissViewControllerAnimated:YES completion:nil];
-	}
-}
-
-#pragma mark - avatars
-
-- (void)fetchMissingAvatarsIn:(NSArray *)list {
-	__weak typeof(self) weakSelf = self;
-	CGFloat side = kPickerAvatarSide;
-	for (NSDictionary *c in list){
-		NSNumber *fileId = c[@"photoFileId"];
-		if (![fileId isKindOfClass:NSNumber.class] || self.avatars[fileId] || [self.avatarsRequested containsObject:fileId])
-			continue;
-		[self.avatarsRequested addObject:fileId];
-
-		[[TGMessageStore shared] downloadFile:[fileId integerValue] completion:^(NSString *path){
-			if (!path.length) return;
-			dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND, 0), ^{
-				UIImage *photo = [UIImage imageWithContentsOfFile:path];
-				if (!photo) return;
-				UIImage *rounded = [TGIcons roundedImage:photo
-													size:CGSizeMake(side, side)
-												  radius:TGHalf(side)
-												 corners:UIRectCornerAllCorners];
-				dispatch_async(dispatch_get_main_queue(), ^{
-					TGForwardPicker *me = weakSelf;
-					if (!me || !rounded) return;
-					me.avatars[fileId] = rounded;
-					[me refreshList];
-				});
-			});
-		}];
 	}
 }
 

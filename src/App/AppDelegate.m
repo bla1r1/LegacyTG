@@ -14,6 +14,8 @@
 #import "TGLocalizationUIKit.h"
 #import "TGTheme.h"
 #import "TGCall.h"
+#import "TGGroupCallEngine.h"
+#import "TGPresent.h"
 #import "TGMemberAvatarStore.h"
 #import "TGEmojiStore.h"
 #import "TGCustomEmojiStore.h"
@@ -40,6 +42,7 @@
 #import "TGiPadSimulator.h"
 #import "TGiPadSplitViewController.h"
 #import "TGUpdateStore.h"
+#import "TGTransport.h"
 #import "TGWebTLSClient.h"
 #import "TGUpdateInfoViewController.h"
 #import "TGAccountStore.h"
@@ -146,6 +149,49 @@ static void TGPresentRingingCall(void) {
 								  outgoing:NO];
 }
 
+/// Closes TDLib before iOS suspends us: a suspended app that still holds
+/// db.sqlite is killed with 0xdead10cc (B13).
+static void TGPauseForSuspension(void) {
+	UIApplication *application = [UIApplication sharedApplication];
+	__block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+	void (^finish)(void) = ^{
+		if (task == UIBackgroundTaskInvalid)
+			return;
+		[application endBackgroundTask:task];
+		task = UIBackgroundTaskInvalid;
+	};
+	task = [application beginBackgroundTaskWithExpirationHandler:finish];
+	[[TGClient shared] pauseForBackground:finish];
+}
+
+static BOOL TGCallHoldsTheApp(void) {
+	TGCallState call = [TGCall shared].state;
+	TGGroupCallEngineState group = [TGGroupCallEngine shared].state;
+	return (call >= TGCallStatePending && call <= TGCallStateEstablished) ||
+			(group != TGGroupCallEngineStateIdle && group != TGGroupCallEngineStateFailed);
+}
+
+/// Background Connection keeps TDLib open only while something really keeps
+/// the app running: the silent loop, or a call with its own audio.
+static void TGKeepAliveOrPause(void) {
+	TGBackgroundKeeper *keeper = [TGBackgroundKeeper shared];
+	keeper.onLost = ^{ TGPauseForSuspension(); };
+	keeper.onRestored = ^{ [[TGClient shared] resumeFromBackground]; };
+	if ([TGSettingsStore shared].keepAliveEnabled &&
+		([keeper start] || TGCallHoldsTheApp()))
+		return;
+	TGPauseForSuspension();
+}
+
+/// On the next turn: the engines report the end of a call first and release
+/// the audio session after, which would cut a loop started in between.
+static void TGKeepAliveAfterCall(void) {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (TGAppInBackground() && !TGCallHoldsTheApp())
+			TGKeepAliveOrPause();
+	});
+}
+
 /// An incoming call is the one thing that takes over the screen on its own.
 /// Behind another app (kept running by the keep-alive) it can only ask: a
 /// notification with the ring, once per call, taken back when the call
@@ -170,6 +216,11 @@ static void TGWatchForIncomingCalls(void) {
 		[[UIApplication sharedApplication] presentLocalNotificationNow:local];
 		ringing = local;
 	};
+	[[NSNotificationCenter defaultCenter] addObserverForName:TGGroupCallEngineStateChangedNotification
+			object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){
+		if ([TGSettingsStore shared].keepAliveEnabled)
+			TGKeepAliveAfterCall();
+	}];
 	[[NSNotificationCenter defaultCenter] addObserverForName:TGCallStateDidChangeNotification object:nil
 			queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){
 		TGCallState state = [TGCall shared].state;
@@ -178,7 +229,7 @@ static void TGWatchForIncomingCalls(void) {
 		if ((state == TGCallStateEnded || state == TGCallStateFailed) &&
 		    [UIApplication sharedApplication].applicationState != UIApplicationStateActive &&
 		    [TGSettingsStore shared].keepAliveEnabled)
-			[[TGBackgroundKeeper shared] start];
+			TGKeepAliveAfterCall();
 		if (state == TGCallStatePending || !ringing)
 			return;
 		[[UIApplication sharedApplication] cancelLocalNotification:ringing];
@@ -611,21 +662,16 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	TGAppSetInBackground(YES);
 	[[TGClient shared] send:TGOnlineOptionRequest(NO)];
 
-	if ([TGSettingsStore shared].keepAliveEnabled) {
-		[[TGBackgroundKeeper shared] start];
-		return;
-	}
+	TGKeepAliveOrPause();
+}
 
-	// B13: the close has to finish before iOS suspends us.
-	__block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
-	void (^finish)(void) = ^{
-		if (task == UIBackgroundTaskInvalid)
-			return;
-		[application endBackgroundTask:task];
-		task = UIBackgroundTaskInvalid;
-	};
-	task = [application beginBackgroundTaskWithExpirationHandler:finish];
-	[[TGClient shared] pauseForBackground:finish];
+/// exit() comes next. Its handlers run newest first, and the statics TDLib made
+/// after TGTransport registered its own went before it: the receive thread then
+/// aborted over a destroyed mutex (B50). Here nothing is destroyed yet.
+- (void)applicationWillTerminate:(UIApplication *)application {
+	[[NSUserDefaults standardUserDefaults] synchronize];
+	[[TGTransport shared] stopReceivingWithin:1.0];
+	_exit(0);
 }
 
 - (void)applicationWillEnterForeground:(UIApplication *)application {
@@ -1066,7 +1112,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 			initWithUpdateInfo:info];
 	UINavigationController *nav = [[TGNavController alloc]
 			initWithRootViewController:screen];
-	[top presentViewController:nav animated:YES completion:nil];
+	[TGPresent presentFlow:nav from:top];
 	self.updateInfoPresented = YES;
 }
 
@@ -1111,7 +1157,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 	};
 	UINavigationController *nav = [[UINavigationController alloc]
 			initWithRootViewController:terms];
-	[top presentViewController:nav animated:YES completion:nil];
+	[TGPresent presentFlow:nav from:top];
 }
 
 #if TG_DEV

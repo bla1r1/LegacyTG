@@ -10,6 +10,7 @@
 #import "TGWebTLSProtocol.h"
 #import "TGWebCompat.h"
 #import "TGCapabilities.h"
+#import "TGURLSafety.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -306,6 +307,39 @@ static void TGTestServerStop(tg_test_server_t *srv) {
 }
 
 #pragma mark - Test Suite
+
+@interface TGTestProtocolClient : NSObject <NSURLProtocolClient>
+@property (nonatomic, strong) NSThread *home;
+@property (nonatomic, strong) NSMutableData *body;
+@property (atomic, assign) int calls;
+@property (atomic, assign) int away;
+@property (atomic, assign) BOOL finished;
+@end
+
+@implementation TGTestProtocolClient
+- (void)heard {
+	self.calls++;
+	if ([NSThread currentThread] != self.home)
+		self.away++;
+}
+- (void)URLProtocol:(NSURLProtocol *)protocol wasRedirectedToRequest:(NSURLRequest *)request
+		redirectResponse:(NSURLResponse *)response { [self heard]; }
+- (void)URLProtocol:(NSURLProtocol *)protocol cachedResponseIsValid:(NSCachedURLResponse *)response { [self heard]; }
+- (void)URLProtocol:(NSURLProtocol *)protocol didReceiveResponse:(NSURLResponse *)response
+		cacheStoragePolicy:(NSURLCacheStoragePolicy)policy { [self heard]; }
+- (void)URLProtocol:(NSURLProtocol *)protocol didLoadData:(NSData *)data {
+	[self heard];
+	if (!self.body)
+		self.body = [NSMutableData data];
+	[self.body appendData:data];
+}
+- (void)URLProtocolDidFinishLoading:(NSURLProtocol *)protocol { [self heard]; self.finished = YES; }
+- (void)URLProtocol:(NSURLProtocol *)protocol didFailWithError:(NSError *)error { [self heard]; self.finished = YES; }
+- (void)URLProtocol:(NSURLProtocol *)protocol
+		didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge { [self heard]; }
+- (void)URLProtocol:(NSURLProtocol *)protocol
+		didCancelAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge { [self heard]; }
+@end
 
 @interface TGWebTLSTests : XCTestCase
 @end
@@ -1225,6 +1259,167 @@ static NSString *TGTestRunInJSC(NSString *jsCode) {
 	XCTAssertFalse([TGCapabilities isWebPortImagePath:NULL]);
 	XCTAssertFalse([TGCapabilities hasWebPortLoaded]);
 	XCTAssertTrue([TGCapabilities effectiveWebKitVersionX100] >= 600);
+}
+
+/// The name comes from the server: ".." made the browser delete Documents,
+/// "/" the whole Downloads folder.
+- (void)testDownloadNameCannotLeaveTheFolder {
+	for (NSString *bad in @[@"..", @".", @"/", @"", @"a/..", @"../..", @"../"])
+		XCTAssertNil(TGSafeDownloadName(bad), @"%@", bad);
+	XCTAssertNil(TGSafeDownloadName(nil));
+	XCTAssertEqualObjects(TGSafeDownloadName(@"../../etc/report.pdf"), @"report.pdf");
+	XCTAssertEqualObjects(TGSafeDownloadName(@"report..pdf"), @"report..pdf");
+}
+
+static NSString *TGTestRepeat(NSString *head, NSString *unit, NSUInteger count, NSString *tail) {
+	return [[head stringByAppendingString:[@"" stringByPaddingToLength:unit.length * count
+			withString:unit startingAtIndex:0]] stringByAppendingString:tail];
+}
+
+static void *TGTestRewriteOnSmallStack(void *arg) {
+	@autoreleasepool {
+		NSData *js = [(__bridge NSString *)arg dataUsingEncoding:NSUTF8StringEncoding];
+		size_t outLen = 0;
+		char *out = tg_web_rewrite_js((const char *)js.bytes, js.length, &outLen);
+		free(out);
+		return (void *)outLen;
+	}
+}
+
+/// Rewrites `js` on a 512 KB stack, what a GCD worker has on the device.
+static size_t TGTestSmallStackRewrite(NSString *js) {
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	pthread_attr_setstacksize(&attr, 512 * 1024);
+	pthread_t thread;
+	void *result = NULL;
+	pthread_create(&thread, &attr, TGTestRewriteOnSmallStack, (__bridge void *)js);
+	pthread_join(thread, &result);
+	pthread_attr_destroy(&attr);
+	return (size_t)result;
+}
+
+/// A long chain nests the syntax tree without nesting the source, so the
+/// parser's depth limit never saw it and the emitter ran out of stack.
+- (void)testWebCompatJSLongChainsFitAWorkerStack {
+	NSDictionary *chains = @{
+		@"plus"   : @[@"const x=1", @"+q", @";"],
+		@"call"   : @[@"const x=q", @"()", @";"],
+		@"member" : @[@"const x=q", @".a", @";"],
+		@"index"  : @[@"const x=q", @"[0]", @";"],
+		@"tagged" : @[@"const x=q", @"`a`", @";"],
+		@"power"  : @[@"const x=1", @"**q", @";"],
+		@"not"    : @[@"const x=", @"!", @"q;"],
+		@"new"    : @[@"const x=", @"new ", @"q;"],
+		@"await"  : @[@"async function f(){const x=", @"await ", @"q;}"],
+		@"asyncPlus" : @[@"async function f(){const x=await z", @"+q", @";}"],
+		@"asyncMember" : @[@"async function f(){const x=await z", @".a", @";}"],
+	};
+	for (NSString *name in chains){
+		NSArray *c = chains[name];
+		// Too deep to rewrite: the script goes through untouched.
+		NSString *deep = TGTestRepeat(c[0], c[1], 60000, c[2]);
+		XCTAssertEqual(TGTestSmallStackRewrite(deep), (size_t)deep.length, @"%@", name);
+		for (NSUInteger n = 100; n <= 1000; n += 300)
+			XCTAssertTrue(TGTestSmallStackRewrite(TGTestRepeat(c[0], c[1], n, c[2])) > 0, @"%@", name);
+	}
+	// Just under both limits: nested functions cost the most stack per level.
+	XCTAssertTrue(TGTestSmallStackRewrite(TGTestRepeat(@"const x=", @"a=>", 250, @"q;")) > 0);
+	XCTAssertTrue(TGTestSmallStackRewrite(TGTestRepeat(@"async function f(){const x=await z",
+			@"+q", 980, @";}")) > 0);
+	// A chain a real script can have is still lowered.
+	NSString *usual = TGTestRepeat(@"const x=1", @"+q", 500, @";");
+	XCTAssertTrue(TGTestSmallStackRewrite(usual) > 0);
+	size_t len = 0;
+	char *out = tg_web_rewrite_js(usual.UTF8String, usual.length, &len);
+	XCTAssertTrue(strstr(out, "const") == NULL);
+	free(out);
+}
+
+/// Every waiting request held a worker thread: a page with a hundred
+/// pictures left none for the rest of the app.
+- (void)testManyRequestsLeaveWorkerThreadsFree {
+	// Listens and never answers, so every request that starts stays busy.
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	XCTAssertEqual(bind(fd, (struct sockaddr *)&addr, sizeof(addr)), 0);
+	XCTAssertEqual(listen(fd, 128), 0);
+	socklen_t alen = sizeof(addr);
+	getsockname(fd, (struct sockaddr *)&addr, &alen);
+
+	NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u/", ntohs(addr.sin_port)]];
+	NSMutableArray *loads = [NSMutableArray array];
+	for (int i = 0; i < 150; i++){
+		TGWebTLSProtocol *load = [[TGWebTLSProtocol alloc]
+				initWithRequest:[NSURLRequest requestWithURL:url] cachedResponse:nil client:nil];
+		[load startLoading];
+		[loads addObject:load];
+	}
+	usleep(500 * 1000);
+	dispatch_semaphore_t ran = dispatch_semaphore_create(0);
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		dispatch_semaphore_signal(ran);
+	});
+	long late = dispatch_semaphore_wait(ran, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+	XCTAssertEqual(late, 0L);
+	for (TGWebTLSProtocol *load in loads)
+		[load stopLoading];
+	close(fd);
+}
+
+
+/// The client belongs to the thread that started the load: called from a worker
+/// while the page was closing, it was already freed.
+- (void)testClientHearsOnTheThreadThatStartedTheLoad {
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	XCTAssertEqual(bind(fd, (struct sockaddr *)&addr, sizeof(addr)), 0);
+	XCTAssertEqual(listen(fd, 8), 0);
+	socklen_t alen = sizeof(addr);
+	getsockname(fd, (struct sockaddr *)&addr, &alen);
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		for (int i = 0; i < 2; i++){
+			int c = accept(fd, NULL, NULL);
+			char in[2048];
+			read(c, in, sizeof(in));
+			const char *out = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+					"Content-Length: 5\r\nConnection: close\r\n\r\nhello";
+			write(c, out, strlen(out));
+			close(c);
+		}
+	});
+	NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:
+			[NSString stringWithFormat:@"http://127.0.0.1:%u/", ntohs(addr.sin_port)]]];
+
+	TGTestProtocolClient *client = [[TGTestProtocolClient alloc] init];
+	client.home = [NSThread currentThread];
+	TGWebTLSProtocol *load = [[TGWebTLSProtocol alloc]
+			initWithRequest:request cachedResponse:nil client:client];
+	[load startLoading];
+	NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+	while (!client.finished && limit.timeIntervalSinceNow > 0)
+		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+				beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+	XCTAssertTrue(client.finished);
+	XCTAssertEqual(client.away, 0);
+	XCTAssertEqualObjects(client.body, [@"hello" dataUsingEncoding:NSUTF8StringEncoding]);
+
+	// Everything has arrived and waits for this thread: a stop silences it.
+	TGTestProtocolClient *closed = [[TGTestProtocolClient alloc] init];
+	closed.home = [NSThread currentThread];
+	load = [[TGWebTLSProtocol alloc] initWithRequest:request cachedResponse:nil client:closed];
+	[load startLoading];
+	usleep(500 * 1000);
+	[load stopLoading];
+	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+	XCTAssertEqual(closed.calls, 0);
+	close(fd);
 }
 
 @end

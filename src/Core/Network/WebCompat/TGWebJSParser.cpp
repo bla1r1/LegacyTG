@@ -1,13 +1,17 @@
 //
 // TGWebJSParser.cpp - Arena-allocated ES2023 recursive-descent + Pratt parser.
-// No exceptions, no RTTI, bounded recursion depth (256) for iOS 6 GCD stacks.
+// No exceptions, no RTTI, bounded recursion depth (256).
 //
 #include "TGWebJSAST.h"
+#include <stdlib.h>
 #include <string.h>
 
 namespace tgjs {
 
 static constexpr int kMaxDepth = 256;
+// How deep the finished tree may be: emission recurses per level and has to fit
+// the 2 MB stack TGWebCompatJS.cpp gives it.
+static constexpr int kMaxTreeDepth = 1000;
 
 struct Parser {
 	tg_arena_t *arena;
@@ -59,6 +63,15 @@ struct Parser {
 		if (cur.kind == k){ advance(); return true; }
 		had_error = true;
 		return false;
+	}
+
+	// An operator that recurses into its operand without passing parse_assign
+	// or parse_primary first has to count its own level.
+	template <typename F> Node *nested(F parse) {
+		if (had_error || ++depth > kMaxDepth){ had_error = true; return nullptr; }
+		Node *res = parse();
+		depth--;
+		return res;
 	}
 
 	void consume_semi() {
@@ -941,7 +954,10 @@ Node *Parser::parse_binary(int min_prec, bool allow_in) {
 		if (prec < min_prec) break;
 		TokKind op = advance().kind;
 		int next_min = (op == T_EXP) ? prec : (prec + 1);
-		Node *rhs = parse_binary(next_min, allow_in);
+		// Only ** climbs at its own precedence; the rest end after 12 levels.
+		Node *rhs = (op == T_EXP)
+				? nested([&]{ return parse_binary(next_min, allow_in); })
+				: parse_binary(next_min, allow_in);
 		Node *bin = alloc(N_BINARY);
 		bin->op = op;
 		bin->a = lhs;
@@ -955,7 +971,7 @@ Node *Parser::parse_unary() {
 	if (cur.kind == T_AWAIT){
 		advance();
 		Node *n = alloc(N_AWAIT);
-		n->a = parse_unary();
+		n->a = nested([&]{ return parse_unary(); });
 		return n;
 	}
 	if (cur.kind == T_BANG || cur.kind == T_TILDE || cur.kind == T_PLUS ||
@@ -964,7 +980,7 @@ Node *Parser::parse_unary() {
 		TokKind op = advance().kind;
 		Node *n = alloc(N_UNARY);
 		n->op = op;
-		n->a = parse_unary();
+		n->a = nested([&]{ return parse_unary(); });
 		return n;
 	}
 	if (cur.kind == T_INC || cur.kind == T_DEC){
@@ -972,7 +988,7 @@ Node *Parser::parse_unary() {
 		Node *n = alloc(N_UPDATE);
 		n->op = op;
 		n->flags |= F_PREFIX;
-		n->a = parse_unary();
+		n->a = nested([&]{ return parse_unary(); });
 		return n;
 	}
 	return parse_update();
@@ -1005,7 +1021,7 @@ Node *Parser::parse_lhs(bool allow_call) {
 			(void)prop;
 		} else {
 			Node *nw = alloc(N_NEW);
-			nw->a = parse_lhs(false);
+			nw->a = nested([&]{ return parse_lhs(false); });
 			if (cur.kind == T_LPAREN){
 				advance();
 				while (cur.kind != T_RPAREN && cur.kind != T_EOF && !had_error){
@@ -1336,6 +1352,30 @@ Node *Parser::parse_primary() {
 	return res;
 }
 
+/// `1+q+q...`, `q()()` and `q.a.a` nest the tree in a loop, where the
+/// parser's recursion limit does not see them. Walked with its own stack: each
+/// level leaves at most 7 nodes waiting, so its size is known up front.
+static bool tree_too_deep(Node *root) {
+	struct Step { Node *node; int depth; };
+	const size_t cap = 7 * (size_t)(kMaxTreeDepth + 2);
+	Step *stack = (Step *)malloc(cap * sizeof(Step));
+	if (!stack) return true;
+	size_t n = 0;
+	bool deep = false;
+	stack[n++] = Step{ root, 1 };
+	while (n > 0){
+		Step s = stack[--n];
+		if (s.depth > kMaxTreeDepth || n + 7 > cap){ deep = true; break; }
+		if (s.node->next) stack[n++] = Step{ s.node->next, s.depth };
+		Node *kids[] = { s.node->a, s.node->b, s.node->c, s.node->d,
+		                 s.node->list.head, s.node->list2.head };
+		for (Node *kid : kids)
+			if (kid) stack[n++] = Step{ kid, s.depth + 1 };
+	}
+	free(stack);
+	return deep;
+}
+
 ParseResult parse_js(tg_arena_t *arena, const char *src, size_t len) {
 	Parser p;
 	p.arena = arena;
@@ -1350,7 +1390,8 @@ ParseResult parse_js(tg_arena_t *arena, const char *src, size_t len) {
 		Node *s = p.parse_stmt();
 		if (s) prog->list.push(s);
 	}
-	return ParseResult{ prog, p.had_error || arena->oom != 0, p.is_module };
+	bool failed = p.had_error || arena->oom != 0 || tree_too_deep(prog);
+	return ParseResult{ prog, failed, p.is_module };
 }
 
 } // namespace tgjs

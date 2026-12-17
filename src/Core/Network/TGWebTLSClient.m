@@ -2,6 +2,7 @@
 // TGWebTLSClient.m - OpenSSL TLS 1.2/1.3 + HTTP/1.1 keep-alive client.
 //
 #import "TGWebTLSClient.h"
+#import "TGURLSafety.h"
 #import "TGHTTPParser.h"
 
 #include <arpa/inet.h>
@@ -1047,7 +1048,7 @@ static NSString *TGParseContentDispositionFilename(NSString *cd) {
 		if (semi.location != NSNotFound)
 			tail = [tail substringToIndex:semi.location];
 	}
-	return tail.lastPathComponent.length ? tail.lastPathComponent : nil;
+	return TGSafeDownloadName(tail);
 }
 
 + (NSError *)downloadURL:(NSURL *)url

@@ -72,6 +72,7 @@ static const CGFloat kBorderWidth = 1.5f;
 }
 
 - (void)dealloc {
+	_hiddenInput.delegate = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 

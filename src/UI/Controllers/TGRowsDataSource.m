@@ -365,6 +365,11 @@ canMoveRowAtIndexPath:(NSIndexPath *)indexPath {
 		[self.storedFieldText removeObjectForKey:key];
 }
 
+- (void)dealloc {
+	_tableView.dataSource = nil;
+	_tableView.delegate = nil;
+}
+
 @end
 
 #endif

@@ -1,5 +1,5 @@
 #!/bin/sh
-# lint_ios6.sh - two things that look right on iOS 7+ and are wrong on iOS 6.
+# lint_ios6.sh - four things that look right on iOS 7+ and are wrong on iOS 6.
 #
 # 1. A UILabel created with no backgroundColor in the 40 lines after it.
 #    iOS 6 labels are opaque white by default, so the label is a white box
@@ -8,6 +8,11 @@
 #    thrown away. removeObserver:self does not remove a block observer, so
 #    every opening of the screen leaves one behind (34 found). A screen uses
 #    [TGObservers observe:owner:usingBlock:], or keeps the token.
+# 3. A view or player kept in a property whose delegate is self and is never
+#    set back to nil. Before iOS 9 those delegates are not weak: a list still
+#    scrolling, or a sound still ending, calls an owner that is gone.
+# 4. Two deallocs of one class, in its file and in a category: only one runs,
+#    and what the other one clears or removes stays.
 #
 # There is no baseline.
 set -u
@@ -48,9 +53,37 @@ for root, _, names in os.walk('src'):
             n = src.count('\n', 0, m.start()) + 1
             bad.append(f'  {path}:{n}: block observer token not kept: use [TGObservers observe:owner:usingBlock:]')
 
+# Process-lived owners never go away.
+SHARED = {'RootViewController', 'TGMusicPlayer'}
+sets, cleared, deallocs = {}, set(), {}
+for root, _, names in os.walk('src'):
+    for name in names:
+        if not name.endswith(('.m', '.mm')):
+            continue
+        path = os.path.join(root, name)
+        owner = ''
+        for n, line in enumerate(open(path, errors='replace'), 1):
+            m = re.match(r'@implementation\s+(\w+)', line)
+            if m:
+                owner = m.group(1)
+            if re.match(r'-\s*\(void\)\s*dealloc\b', line):
+                deallocs.setdefault(owner, []).append(f'{path}:{n}')
+            m = re.search(r'(?:self\.|\b_)(\w+)\.(delegate|dataSource)\s*=\s*(self|nil)\b', line)
+            if m and m.group(3) == 'self':
+                sets.setdefault((owner, m.group(1), m.group(2)), f'{path}:{n}')
+            elif m:
+                cleared.add((owner, m.group(1), m.group(2)))
+for key, where in sets.items():
+    if key not in cleared and key[0] not in SHARED:
+        bad.append(f'  {where}: {key[1]}.{key[2]} is never cleared (dangling before iOS 9): set it to nil in dealloc')
+
+for owner, where in deallocs.items():
+    if len(where) > 1:
+        bad.append(f'  {where[0]}: {owner} has another dealloc at {where[1]}, only one of them runs')
+
 if bad:
     print('\n'.join(sorted(bad)))
     print(f'\n  {len(bad)} iOS 6 hazards\n')
     sys.exit(1)
-print('  ios6: clean (labels have a background, block observers are owned)')
+print('  ios6: clean (labels have a background, block observers are owned, delegates are cleared)')
 PY

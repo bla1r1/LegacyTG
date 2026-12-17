@@ -290,4 +290,8 @@ static const CGFloat kBubbleWidthShare = 0.72f;
 	[TGPresent dismissModal:self];
 }
 
+- (void)dealloc {
+	_cropScroll.delegate = nil;
+}
+
 @end

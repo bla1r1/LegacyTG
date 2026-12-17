@@ -8,6 +8,7 @@
 #import "TGGroupCallSrtp.h"
 #import "TGGroupCallMixer.h"
 #import "TGGroupCallEngine.h"
+#import <objc/runtime.h>
 #import "TGStreamSegmentPlayer.h"
 #include <opus.h>
 #include <math.h>
@@ -205,6 +206,17 @@ static NSData *TGTestEncodeSineOpus(OpusEncoder *enc, float freqHz, float amplit
 	opus_encoder_destroy(enc1);
 	opus_encoder_destroy(enc2);
 	TGGroupCallMixerDestroy(mixer);
+}
+
+/// The audio thread sends through these while -stop clears them on main; with
+/// a nonatomic getter it could be handed an object already freed.
+- (void)testReferencesSharedWithTheAudioThreadAreAtomic {
+	for (NSString *name in @[@"ice", @"dtls", @"videoEngine", @"serverParams"]){
+		objc_property_t property = class_getProperty([TGGroupCallEngine class], name.UTF8String);
+		XCTAssertTrue(property != NULL, @"%@", name);
+		NSArray *flags = [@(property_getAttributes(property)) componentsSeparatedByString:@","];
+		XCTAssertFalse([flags containsObject:@"N"], @"%@", name);
+	}
 }
 
 - (void)testGroupCallEnginePrepareAndInvalidServerPayload {

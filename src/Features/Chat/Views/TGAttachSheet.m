@@ -841,4 +841,8 @@ static NSString *const kTileIdentifier = @"tile";
 	return YES;
 }
 
+- (void)dealloc {
+	_captionField.delegate = nil;
+}
+
 @end

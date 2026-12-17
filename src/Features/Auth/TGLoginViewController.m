@@ -68,6 +68,9 @@
 }
 
 - (void)dealloc {
+	_lastNameField.delegate = nil;
+	_phonePrefixField.delegate = nil;
+	_inputField.delegate = nil;
     [self.resendTimer invalidate];
     self.resendTimer = nil;
     [[NSNotificationCenter defaultCenter] removeObserver:self];

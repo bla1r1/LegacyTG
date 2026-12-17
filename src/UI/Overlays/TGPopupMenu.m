@@ -654,6 +654,10 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 	}
 }
 
+- (void)dealloc {
+	_pageScroll.delegate = nil;
+}
+
 @end
 
 @interface TGQuotePickerController () {

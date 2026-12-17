@@ -333,6 +333,11 @@
 	[self notifyChanged];
 }
 
+- (void)dealloc {
+	_textField.delegate = nil;
+	_textView.delegate = nil;
+}
+
 @end
 
 #pragma mark - note row

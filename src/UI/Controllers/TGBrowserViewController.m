@@ -57,7 +57,7 @@ static double TGResidentMemoryMB(void) {
 	BOOL _tlsSession;
 	BOOL _loading;
 	CFTimeInterval _loadStart;
-	volatile int32_t _downloadCancel;
+	NSMutableData *_downloadCancel; // the running download's int32_t flag
 }
 
 #pragma mark - Preferences & Opening
@@ -135,7 +135,9 @@ static double TGResidentMemoryMB(void) {
 }
 
 - (void)dealloc {
-	__sync_fetch_and_or(&_downloadCancel, 1);
+	_addressField.delegate = nil;
+	if (_downloadCancel)
+		__sync_fetch_and_or((volatile int32_t *)_downloadCancel.mutableBytes, 1);
 	_web.delegate = nil;
 	[_web stopLoading];
 	if (_tlsSession){
@@ -495,7 +497,7 @@ static double TGResidentMemoryMB(void) {
 - (void)promptDownloadURL:(NSURL *)url {
 	if (!url)
 		return;
-	NSString *name = url.lastPathComponent.length ? url.lastPathComponent : (url.host ?: @"file");
+	NSString *name = TGSafeDownloadName(url.lastPathComponent) ?: (url.host ?: @"file");
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showConfirm:TGLocalizedFormat(@"Do you want to download \"%@\"?", name)
 	                    title:TGLocalized(@"Download")
@@ -508,7 +510,10 @@ static double TGResidentMemoryMB(void) {
 }
 
 - (void)startDownloadURL:(NSURL *)url fallbackName:(NSString *)fallbackName {
-	_downloadCancel = 0;
+	// The worker holds the flag and not the screen: closing the browser then
+	// cancels the download, and the web view is never released off main.
+	NSMutableData *cancel = [NSMutableData dataWithLength:sizeof(int32_t)];
+	_downloadCancel = cancel;
 	[TGSnackbar showInView:self.view
 	                  text:TGLocalizedFormat(@"Downloading %@...", fallbackName)
 	               seconds:3
@@ -525,7 +530,7 @@ static double TGResidentMemoryMB(void) {
 		NSString *suggested = nil;
 		NSError *err = [TGWebTLSClient downloadURL:url
 		                                    toPath:tmpPath
-		                                cancelFlag:&self->_downloadCancel
+		                                cancelFlag:(volatile int32_t *)cancel.mutableBytes
 		                                onProgress:nil
 		                             suggestedName:&suggested];
 		NSString *finalName = suggested.length ? suggested : fallbackName;

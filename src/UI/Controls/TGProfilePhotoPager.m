@@ -172,4 +172,8 @@ static UIImage *TGPagerShade(CGFloat height, BOOL darkAtTop) {
 	[self.scroll setContentOffset:CGPointMake(width * self.page, 0) animated:NO];
 }
 
+- (void)dealloc {
+	_scroll.delegate = nil;
+}
+
 @end

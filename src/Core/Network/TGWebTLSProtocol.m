@@ -11,7 +11,7 @@
 NSString * const TGWebTLSRequestMarkerKey = @"org.legacytg.webtls.marked";
 NSString * const TGWebTLSRedirectCountKey = @"org.legacytg.webtls.redirects";
 
-static const long kMaxConcurrentWebRequests = 6;
+static const NSInteger kMaxConcurrentWebRequests = 6;
 
 static pthread_mutex_t gSessionLock = PTHREAD_MUTEX_INITIALIZER;
 static NSInteger gActiveSessionCount = 0;
@@ -19,22 +19,17 @@ static NSMutableSet *gActiveDocumentURLs = nil;
 static NSMutableSet *gActiveDocumentHosts = nil;
 static BOOL gRegistered = NO;
 
-static dispatch_queue_t TGWebTLSWorkQueue(void) {
-	static dispatch_queue_t q = nil;
+/// Requests wait in the queue and not in a thread: 64 of them blocked on a
+/// semaphore used up GCD's pool and nothing else in the app could run.
+static NSOperationQueue *TGWebTLSWorkQueue(void) {
+	static NSOperationQueue *q = nil;
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
-		q = dispatch_queue_create("org.legacytg.webtls", DISPATCH_QUEUE_CONCURRENT);
+		q = [[NSOperationQueue alloc] init];
+		q.name = @"org.legacytg.webtls";
+		q.maxConcurrentOperationCount = kMaxConcurrentWebRequests;
 	});
 	return q;
-}
-
-static dispatch_semaphore_t TGWebTLSConcurrencyGate(void) {
-	static dispatch_semaphore_t sem = nil;
-	static dispatch_once_t once;
-	dispatch_once(&once, ^{
-		sem = dispatch_semaphore_create(kMaxConcurrentWebRequests);
-	});
-	return sem;
 }
 
 static NSString *TGNormalizeDocKey(NSURL *url) {
@@ -54,6 +49,8 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 @implementation TGWebTLSProtocol {
 	volatile int32_t _cancelled;
 	BOOL _redirected;
+	NSThread *_clientThread;
+	NSArray *_clientModes;
 }
 
 + (void)registerIfNeeded {
@@ -180,9 +177,38 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 	return request;
 }
 
+/// The client may be called only on the thread that started the load. That is
+/// also where stopLoading comes, so a stopped load can no longer reach a client
+/// WebKit has freed, which crashed when the browser closed mid-page.
+- (void)tellClient:(void (^)(id<NSURLProtocolClient> client))call {
+	[self performSelector:@selector(runOnClientThread:) onThread:_clientThread
+			withObject:[call copy] waitUntilDone:NO modes:_clientModes];
+}
+
+- (void)runOnClientThread:(void (^)(id<NSURLProtocolClient> client))call {
+	if (__sync_fetch_and_add(&_cancelled, 0) == 0)
+		call(self.client);
+}
+
+- (void)tellClientData:(NSData *)data {
+	[self tellClient:^(id<NSURLProtocolClient> client){
+		[client URLProtocol:self didLoadData:data];
+	}];
+}
+
+- (void)tellClientError:(NSError *)error {
+	[self tellClient:^(id<NSURLProtocolClient> client){
+		[client URLProtocol:self didFailWithError:error];
+	}];
+}
+
 - (void)startLoading {
 	_cancelled = 0;
 	_redirected = NO;
+	_clientThread = [NSThread currentThread];
+	NSString *mode = [NSRunLoop currentRunLoop].currentMode;
+	_clientModes = mode && ![mode isEqualToString:NSDefaultRunLoopMode]
+			? @[NSDefaultRunLoopMode, mode] : @[NSDefaultRunLoopMode];
 
 	NSURLRequest *req = self.request;
 	NSUInteger redirectCount = [[NSURLProtocol propertyForKey:TGWebTLSRedirectCountKey
@@ -190,14 +216,9 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 	BOOL isMainDoc = (!req.mainDocumentURL ||
 	                  [req.URL.absoluteString isEqualToString:req.mainDocumentURL.absoluteString]);
 
-	dispatch_async(TGWebTLSWorkQueue(), ^{
-		dispatch_semaphore_t gate = TGWebTLSConcurrencyGate();
-		dispatch_semaphore_wait(gate, DISPATCH_TIME_FOREVER);
-
-		if (__sync_fetch_and_add(&self->_cancelled, 0) != 0){
-			dispatch_semaphore_signal(gate);
+	[TGWebTLSWorkQueue() addOperationWithBlock:^{
+		if (__sync_fetch_and_add(&self->_cancelled, 0) != 0)
 			return;
-		}
 
 		__block NSError *redirectLimitError = nil;
 		__block int compatKind = 0; // 1=HTML, 2=CSS, 3=JS, 4=WOFF2
@@ -233,7 +254,9 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 				                    forKey:TGWebTLSRedirectCountKey
 				                 inRequest:next];
 				self->_redirected = YES;
-				[self.client URLProtocol:self wasRedirectedToRequest:next redirectResponse:response];
+				[self tellClient:^(id<NSURLProtocolClient> client){
+					[client URLProtocol:self wasRedirectedToRequest:next redirectResponse:response];
+				}];
 				return NO;
 			}
 			NSHTTPURLResponse *deliveredResp = response;
@@ -281,9 +304,11 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 			NSURLCacheStoragePolicy cachePolicy = (compatKind == 2 && effectiveVer < 1000)
 				? NSURLCacheStorageNotAllowed
 				: NSURLCacheStorageAllowed;
-			[self.client URLProtocol:self
-			      didReceiveResponse:deliveredResp
-			      cacheStoragePolicy:cachePolicy];
+			[self tellClient:^(id<NSURLProtocolClient> client){
+				[client URLProtocol:self
+				 didReceiveResponse:deliveredResp
+				 cacheStoragePolicy:cachePolicy];
+			}];
 			return YES;
 		} onData:^BOOL(const uint8_t *bytes, size_t length){
 			if (__sync_fetch_and_add(&self->_cancelled, 0) != 0)
@@ -296,29 +321,27 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 					}
 					// Exceeds rewrite ceiling: flush buffered bytes and stream untouched.
 					if (compatBuf.length > 0)
-						[self.client URLProtocol:self didLoadData:compatBuf];
+						[self tellClientData:compatBuf];
 					compatBuf = nil;
 					compatKind = 0;
 				}
 				NSData *chunk = [NSData dataWithBytes:bytes length:length];
-				[self.client URLProtocol:self didLoadData:chunk];
+				[self tellClientData:chunk];
 			}
 			return YES;
 		} metrics:&metrics];
-
-		dispatch_semaphore_signal(gate);
 
 		if (__sync_fetch_and_add(&self->_cancelled, 0) != 0)
 			return;
 		if (self->_redirected)
 			return;
 		if (redirectLimitError){
-			[self.client URLProtocol:self didFailWithError:redirectLimitError];
+			[self tellClientError:redirectLimitError];
 			return;
 		}
 		if (err){
 			NSLog(@"TGWebTLS: FAIL %@ err=%ld (%@)", req.URL.absoluteString, (long)err.code, err.localizedDescription);
-			[self.client URLProtocol:self didFailWithError:err];
+			[self tellClientError:err];
 			return;
 		}
 		if (compatKind != 0 && compatBuf.length > 0){
@@ -327,9 +350,9 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 				size_t ttfLen = 0;
 				if (tg_web_woff2_to_ttf((const uint8_t *)compatBuf.bytes, compatBuf.length, &ttf, &ttfLen)){
 					NSData *outData = [NSData dataWithBytesNoCopy:ttf length:ttfLen freeWhenDone:YES];
-					[self.client URLProtocol:self didLoadData:outData];
+					[self tellClientData:outData];
 				} else {
-					[self.client URLProtocol:self didLoadData:compatBuf];
+					[self tellClientData:compatBuf];
 				}
 			} else {
 				size_t outLen = 0;
@@ -342,9 +365,9 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 					rewritten = tg_web_rewrite_js((const char *)compatBuf.bytes, compatBuf.length, &outLen);
 				if (rewritten){
 					NSData *outData = [NSData dataWithBytesNoCopy:rewritten length:outLen freeWhenDone:YES];
-					[self.client URLProtocol:self didLoadData:outData];
+					[self tellClientData:outData];
 				} else {
-					[self.client URLProtocol:self didLoadData:compatBuf];
+					[self tellClientData:compatBuf];
 				}
 			}
 			compatBuf = nil;
@@ -353,8 +376,10 @@ static NSString *TGNormalizeDocKey(NSURL *url) {
 			NSLog(@"TGWebTLS: %d %@ ttfb=%lldms bytes=%llu reused=%d",
 			      metrics.statusCode, req.URL.host, metrics.ttfbMs,
 			      (unsigned long long)metrics.bytesReceived, metrics.reusedConnection ? 1 : 0);
-		[self.client URLProtocolDidFinishLoading:self];
-	});
+		[self tellClient:^(id<NSURLProtocolClient> client){
+			[client URLProtocolDidFinishLoading:self];
+		}];
+	}];
 }
 
 - (void)stopLoading {

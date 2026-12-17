@@ -431,6 +431,37 @@ static NSString *TGPeekTimeString(NSTimeInterval stamp) {
 	return top;
 }
 
+/// What a modal shows: the first screen of its stack, or the modal itself.
+static Class TGPresentedClass(UIViewController *modal) {
+	if ([modal isKindOfClass:UINavigationController.class])
+		return [((UINavigationController *)modal).viewControllers.firstObject class];
+	return modal.class;
+}
+
+/// iOS 6 throws when a modal is asked for while another one is still moving in
+/// or out, and a heavy page can stretch that animation to seconds. The screen
+/// waits its turn; after 5 s it is dropped, a tap can ask again.
+static void TGPresentWhenSettled(UIViewController *controller, UIViewController *host, int triesLeft) {
+	UIViewController *top = [TGPresent topControllerFrom:host];
+	BOOL moving = top.isBeingPresented || top.isBeingDismissed
+			|| top.presentedViewController != nil;
+	if (!moving){
+		[top presentViewController:controller animated:YES completion:nil];
+		return;
+	}
+	// The second tap of a double tap: the same screen is already on its way in.
+	if (top.isBeingPresented && TGPresentedClass(top) == TGPresentedClass(controller))
+		return;
+	if (triesLeft <= 0)
+		return;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)),
+			dispatch_get_main_queue(), ^{
+		TGPresentWhenSettled(controller, host, triesLeft - 1);
+	});
+}
+
+static const int kPresentTries = 50;
+
 + (UINavigationController *)presentModal:(UIViewController *)root
 									kind:(TGModalKind)kind
 									from:(UIViewController *)host {
@@ -446,7 +477,7 @@ static NSString *TGPeekTimeString(NSTimeInterval stamp) {
 	// A bare modal is a canvas (story viewer, player) and dresses its own bar.
 	if (kind != TGModalBare)
 		[[TGTheme shared] styleNavigationBar:nav.navigationBar];
-	[top presentViewController:nav animated:YES completion:nil];
+	TGPresentWhenSettled(nav, host, kPresentTries);
 	return nav;
 }
 
@@ -454,7 +485,7 @@ static NSString *TGPeekTimeString(NSTimeInterval stamp) {
 	[TGPopupMenu dismiss];   // a menu never outlives the screen it opened
 	UIViewController *top = [self topControllerFrom:host];
 	if (flow && top)
-		[top presentViewController:flow animated:YES completion:nil];
+		TGPresentWhenSettled(flow, host, kPresentTries);
 }
 
 + (void)openController:(UIViewController *)controller from:(UIViewController *)host {
@@ -730,7 +761,7 @@ destructiveIndex:(NSInteger)destructiveIndex
 		pop.sourceView = anchor;
 		pop.sourceRect = rect;
 	}
-	[top presentViewController:controller animated:YES completion:nil];
+	TGPresentWhenSettled(controller, host, kPresentTries);
 }
 
 + (void)dismissSystem:(UIViewController *)controller {
@@ -772,7 +803,7 @@ destructiveIndex:(NSInteger)destructiveIndex
 			OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	// The camera is full screen on every iPad; only the library is a popover.
 	if (source == TGMediaSourceCamera){
-		[[self topControllerFrom:host] presentViewController:picker animated:YES completion:nil];
+		TGPresentWhenSettled(picker, host, kPresentTries);
 		return YES;
 	}
 	[self presentSystem:picker from:host sourceView:sourceView helper:helper];

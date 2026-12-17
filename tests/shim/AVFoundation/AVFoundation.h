@@ -59,6 +59,7 @@ typedef NS_ENUM(NSUInteger, AVAudioSessionInterruptionType) {
 - (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)outError;
 - (BOOL)prepareToPlay;
 - (BOOL)play;
+- (void)pause;
 - (void)stop;
 @end
 

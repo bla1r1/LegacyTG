@@ -40,7 +40,7 @@ extern NSString *const TGCallStateDidChangeNotification;
 /// The call runs on 9.0.0 and this device can do video: the camera can be
 /// turned on.
 @property (nonatomic, readonly) BOOL videoAvailable;
-@property (nonatomic, strong, readonly) TGCallVideoEngine *videoEngine;
+@property (atomic, strong, readonly) TGCallVideoEngine *videoEngine;
 @property (nonatomic, readonly) NSData *callKey;
 @property (nonatomic, readonly) NSArray *emojis;
 

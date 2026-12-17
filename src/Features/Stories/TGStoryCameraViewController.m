@@ -801,6 +801,7 @@ didFinishRecordingToOutputFileAtURL:(NSURL *)outputFileURL
 }
 
 - (void)dealloc {
+	_captionField.delegate = nil;
 	if (_themeObserver)
 		[[NSNotificationCenter defaultCenter] removeObserver:_themeObserver];
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
