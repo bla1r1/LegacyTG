@@ -105,6 +105,10 @@ static inline BOOL TGViewerIsGlossy(void) {
 @property (nonatomic, strong) UIButton *aheadButton;
 - (NSDictionary *)currentItem;
 - (NSNumber *)currentFileId;
+/// There is a file to save: TDLib's, or one of the in-app browser's page.
+- (BOOL)currentHasFile;
+/// The item's file on disk, or nil. Every page, player and Save goes through here.
+- (void)fileOfItem:(NSDictionary *)item completion:(void (^)(NSString *path))done;
 - (void)saveCurrent;
 - (void)moreTapped;
 - (void)shareCurrent;

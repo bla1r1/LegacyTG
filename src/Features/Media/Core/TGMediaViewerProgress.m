@@ -107,7 +107,7 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 - (void)fetchOriginalForPage:(NSInteger)page into:(UIImageView *)picture {
 	NSDictionary *item = self.items[page];
 	NSNumber *fileId = [self fileIdForItem:item];
-	if (!fileId)
+	if (!fileId && !item[@"webFile"])
 		return;
 
 #if TG_DEV
@@ -164,11 +164,12 @@ static const NSInteger kSpinnerOffset = 2;   // kZoomTag + 2 is a page's spinner
 
 	if ([self.requested containsObject:fileId])
 		return;
-	[self.requested addObject:fileId];
+	if (fileId)
+		[self.requested addObject:fileId];
 
 	__weak typeof(self) weakSelf = self;
 	[self beginLoadingPage:page];
-	[[TGMediaStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+	[self fileOfItem:item completion:^(NSString *path){
 		if (!path.length){
 			[weakSelf endLoadingPage:page];
 			return;

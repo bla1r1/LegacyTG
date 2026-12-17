@@ -43,6 +43,12 @@
 - (UITabBarController *)activeTabBarController;
 @end
 
+@interface TGBrowserViewController (Walk)
+- (void)openMediaAt:(CGPoint)at;
+- (void)showMore;
+- (NSArray *)pageMediaVideos:(BOOL)videos;
+@end
+
 @implementation AppDelegate (Walk)
 
 - (BOOL)tg_handleWalkURL:(NSURL *)url {
@@ -71,6 +77,29 @@
 				[TGBrowserViewController openURLInApp:target title:nil from:root];
 			}
 		});
+		return YES;
+	}
+
+	// pagemedia/photos|videos, pagemedia/tap/<x>/<y> (0..1): what the browser on
+	// screen would open in the viewer. pagemedia/menu: its ... menu.
+	if ([host isEqualToString:@"pagemedia"]){
+		NSArray *parts = url.path.pathComponents;
+		UIViewController *top = [TGPresent topControllerFrom:self.window.rootViewController];
+		if ([top isKindOfClass:UINavigationController.class])
+			top = [(UINavigationController *)top topViewController];
+		if (![top isKindOfClass:TGBrowserViewController.class] || parts.count < 2)
+			return YES;
+		TGBrowserViewController *browser = (TGBrowserViewController *)top;
+		if (parts.count == 4){
+			CGFloat x = [parts[2] floatValue], y = [parts[3] floatValue];
+			[browser openMediaAt:CGPointMake(x, y)];
+		} else if ([parts[1] isEqualToString:@"menu"])
+			[browser showMore];
+		else {
+			NSArray *items = [browser pageMediaVideos:[parts[1] isEqualToString:@"videos"]];
+			NSLog(@"pagemedia: %lu %@", (unsigned long)items.count, parts[1]);
+			[TGMediaViewer presentItems:items startAt:0 inChat:0];
+		}
 		return YES;
 	}
 

@@ -21,6 +21,7 @@
 #import "TGMessageLayout.h"
 #import "TGMediaViewerInternal.h"
 #import "TGPresent.h"
+#import "TGWebPageMedia.h"
 
 
 // The chrome sits over the picture rather than beside it, which is what makes
@@ -59,6 +60,27 @@ static const NSInteger kZoomTag = 0x7001;
 	if (![fileId isKindOfClass:NSNumber.class] || fileId.longLongValue <= 0)
 		return nil;
 	return fileId;
+}
+
+- (BOOL)currentHasFile {
+	return [self currentItem][@"webFile"] || [self currentFileId];
+}
+
+- (void)fileOfItem:(NSDictionary *)item completion:(void (^)(NSString *path))done {
+	if ([item[@"devPath"] length]){
+		done(item[@"devPath"]);
+		return;
+	}
+	TGWebMediaFile *web = item[@"webFile"];
+	if (web){
+		[web fetch:done];
+		return;
+	}
+	NSNumber *fileId = [self fileIdForItem:item];
+	if (fileId)
+		[[TGMediaStore shared] downloadFile:fileId.integerValue completion:done];
+	else
+		done(nil);
 }
 
 /// Holding the picture offers what belongs to the file rather than to the
@@ -146,11 +168,10 @@ static const NSInteger kZoomTag = 0x7001;
 		return;
 	BOOL isVideo = [item[@"kind"] isEqualToString:@"messageVideo"];
 	if (isVideo){
-		NSNumber *fileId = [self currentFileId];
-		if (!fileId)
+		if (![self currentHasFile])
 			return;
 		__weak typeof(self) weakSelf = self;
-		[[TGMediaStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+		[self fileOfItem:item completion:^(NSString *path){
 			dispatch_async(dispatch_get_main_queue(), ^{
 				TGMediaViewer *me = weakSelf;
 				if (!me)
@@ -169,10 +190,9 @@ static const NSInteger kZoomTag = 0x7001;
 
 	// Save the file on disk, not the screen-fitted decode: the old path wrote
 	// a 320-wide copy of a 1080 photo into the camera roll.
-	NSNumber *fileId = [self currentFileId];
-	if (fileId){
+	if ([self currentHasFile]){
 		__weak typeof(self) weakSelf = self;
-		[[TGMediaStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+		[self fileOfItem:item completion:^(NSString *path){
 			dispatch_async(dispatch_get_main_queue(), ^{
 				TGMediaViewer *me = weakSelf;
 				if (!me)

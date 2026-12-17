@@ -533,6 +533,8 @@ static const NSTimeInterval kChromeStays = 3.5;
 
 	// A channel's post has no person behind it: the chat's own name then.
 	NSString *name = [[TGMediaStore shared] nameForUserId:[item[@"senderId"] longLongValue]];
+	if (!name.length)
+		name = item[@"name"];      // the site, for a page of the in-app browser
 	if (!name.length && self.chatId)
 		name = [[TGMessageStore shared] titleForChat:self.chatId];
 	double date = [item[@"date"] doubleValue];

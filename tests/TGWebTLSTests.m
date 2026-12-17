@@ -8,6 +8,7 @@
 #import "TGHTTPParser.h"
 #import "TGWebTLSClient.h"
 #import "TGWebTLSProtocol.h"
+#import "TGWebPageMedia.h"
 #import "TGWebCompat.h"
 #import "TGCapabilities.h"
 #import "TGURLSafety.h"
@@ -250,6 +251,15 @@ static void *TGTestServerThread(void *arg) {
 			} else if (srv->mode == 2){
 				const char *r = "HTTP/1.1 302 Found\r\nLocation: /loop\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 				TGTestServerWrite(cfd, ssl, r, strlen(r));
+				break;
+			} else if (srv->mode == 4){      // a picture without a name, or a web page
+				BOOL page = strstr(reqBuf, "GET /page ") != NULL;
+				const char *body = page ? "<html>not a picture</html>" : "\x89PNG\r\n\x1a\n-sixteen-more-bytes";
+				char hdr[128];
+				snprintf(hdr, sizeof(hdr), "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",
+				         strlen(body));
+				TGTestServerWrite(cfd, ssl, hdr, strlen(hdr));
+				TGTestServerWrite(cfd, ssl, body, strlen(body));
 				break;
 			} else if (srv->mode == 3){
 				char *body = strstr(reqBuf, "\r\n\r\n");
@@ -1248,6 +1258,80 @@ static NSString *TGTestRunInJSC(NSString *jsCode) {
 	XCTAssertEqualObjects(content, @"COOKIE_OK");
 	[[NSFileManager defaultManager] removeItemAtPath:dest error:nil];
 	TGTestServerStop(srv);
+}
+
+/// Runs the main queue until `file` answers; @"" stands for "nothing".
+static NSString *TGTestFetch(TGWebMediaFile *file) {
+	__block NSString *answer = nil;
+	[file fetch:^(NSString *path){ answer = path ?: @""; }];
+	NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:10];
+	while (!answer && limit.timeIntervalSinceNow > 0)
+		[[NSRunLoop mainRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+	return answer;
+}
+
+- (void)testWebMediaFileIsNamedByItsBytesAndGoesWithItsOwner {
+	tg_test_server_t *srv = TGTestServerStart(NULL, 4, 3);
+	XCTAssertTrue(srv != NULL);
+	NSURL *(^at)(NSString *) = ^(NSString *path){
+		return [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u%@", srv->port, path]];
+	};
+	NSString *path = nil;
+	@autoreleasepool {
+		TGWebMediaFile *file = [[TGWebMediaFile alloc] initWithURL:at(@"/pic?id=7") maxBytes:1000];
+		path = [TGTestFetch(file) copy];
+		XCTAssertEqualObjects(path.pathExtension, @"png");
+		XCTAssertTrue([[NSFileManager defaultManager] fileExistsAtPath:path]);
+		XCTAssertEqualObjects(TGTestFetch(file), path);      // no second download
+		file = nil;
+	}
+	XCTAssertFalse([[NSFileManager defaultManager] fileExistsAtPath:path]);
+	XCTAssertEqualObjects(TGTestFetch([[TGWebMediaFile alloc] initWithURL:at(@"/page") maxBytes:1000]), @"");
+	XCTAssertEqualObjects(TGTestFetch([[TGWebMediaFile alloc] initWithURL:at(@"/pic") maxBytes:10]), @"");
+	TGTestServerStop(srv);
+}
+
+- (void)testPageMediaScriptFindsPicturesVideosAndTheTappedOne {
+	NSString *page =
+		@"function el(tag,o){o.tagName=tag;o.offsetWidth=o.offsetWidth||300;o.offsetHeight=300;"
+		"o.getElementsByTagName=function(){return o.sources||[]};o.pause=function(){o.paused=1};return o;}"
+		"var a=el('IMG',{src:'https://h/a.jpg',naturalWidth:800,naturalHeight:600}),"
+		"icon=el('IMG',{src:'https://h/icon.png',offsetWidth:20}),"
+		"inline=el('IMG',{src:'data:image/png;base64,AA'}),"
+		"linked=el('IMG',{src:'https://h/b.jpg',parentNode:el('A',{})}),"
+		"clip=el('VIDEO',{src:'',sources:[{src:'https://h/v.webm',type:'video/webm'},{src:'https://h/v',type:'video/mp4'}]}),"
+		"live=el('VIDEO',{src:'https://h/live.m3u8'});"
+		"var window={innerWidth:100,innerHeight:100};"
+		"var document={images:[a,a,icon,inline,linked],getElementsByTagName:function(){return [clip,live]},"
+		"elementFromPoint:function(x){return x<25?a:x<50?linked:x<75?clip:live}};";
+	NSString *(^ask)(double) = ^(double x){
+		return TGTestRunInJSC([NSString stringWithFormat:@"%@print(%@);", page, TGWebPageMediaScript(x, 0.5)]);
+	};
+	NSString *answer = ask(0.1);
+	if (!answer)
+		return;      // no JavaScriptCore shell on this machine
+	NSInteger index = 0;
+	NSArray *photos = TGWebPageMediaItems(answer, NO, @"h", &index);
+	XCTAssertEqual((int)photos.count, 2);
+	XCTAssertEqual((int)index, 0);
+	XCTAssertEqualObjects(photos[0][@"mediaWidth"], @800);
+	XCTAssertEqual((int)TGWebPageMediaItems(answer, YES, @"h", NULL).count, 1);
+
+	TGWebPageMediaItems(ask(0.3), NO, @"h", &index);      // the link keeps its tap
+	XCTAssertEqual(index, (NSInteger)NSNotFound);
+	TGWebPageMediaItems(ask(0.6), YES, @"h", &index);
+	XCTAssertEqual((int)index, 0);
+	TGWebPageMediaItems(ask(0.9), YES, @"h", &index);     // a stream stays with the page
+	XCTAssertEqual(index, (NSInteger)NSNotFound);
+}
+
+- (void)testPageMediaAnswerIsNotTrusted {
+	for (NSString *bad in @[@"", @"[]", @"null", @"{\"photos\":7}", @"{\"photos\":[1,null,{\"url\":5}]}",
+			@"{\"photos\":[{\"url\":\"file:///etc/passwd\"},{\"url\":\"javascript:1\"},{\"url\":\"https:\"}]}"])
+		XCTAssertEqual((int)TGWebPageMediaItems(bad, NO, nil, NULL).count, 0, @"%@", bad);
+	NSArray *one = TGWebPageMediaItems(@"{\"photos\":[{\"url\":\"https://h/a\",\"w\":\"x\"}],\"hit\":[]}", NO, nil, NULL);
+	XCTAssertEqual((int)one.count, 1);
+	XCTAssertEqualObjects(one[0][@"mediaWidth"], @0);
 }
 
 - (void)testWebPortImagePathDetection {

@@ -79,7 +79,7 @@ static const NSInteger kZoomTag = 0x7001;
 	BOOL video = [m[@"kind"] isEqualToString:@"messageVideo"];
 	NSString *save = video ? @"Save Video" : @"Save Image";
 	if (saveable){
-		if ([self currentFileId])
+		if ([self currentHasFile])
 			add(save, @"download");
 		add(@"Share", @"share");
 		if ([m[@"text"] length])
@@ -132,13 +132,12 @@ static const NSInteger kZoomTag = 0x7001;
 		return;
 	}
 
-	NSNumber *fileId = [self currentFileId];
-	if (!fileId){
+	if (![self currentHasFile]){
 		[self copyCaption];
 		return;
 	}
 	__weak typeof(self) weakSelf = self;
-	[[TGMediaStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+	[self fileOfItem:[self currentItem] completion:^(NSString *path){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			TGMediaViewer *me = weakSelf;
 			if (!me)

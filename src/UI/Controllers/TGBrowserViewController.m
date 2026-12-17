@@ -13,7 +13,9 @@
 #import "TGTheme.h"
 #import "TGIcons.h"
 #import "TGURLSafety.h"
+#import "TGMediaViewer.h"
 #import "TGWebCompat.h"
+#import "TGWebPageMedia.h"
 #import "TGWebTLSClient.h"
 #import "TGWebTLSProtocol.h"
 
@@ -32,7 +34,7 @@ static double TGResidentMemoryMB(void) {
 	return 0.0;
 }
 
-@interface TGBrowserViewController () <UIWebViewDelegate, UITextFieldDelegate>
+@interface TGBrowserViewController () <UIWebViewDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate>
 @end
 
 @implementation TGBrowserViewController {
@@ -159,6 +161,10 @@ static double TGResidentMemoryMB(void) {
 	_web.scalesPageToFit = YES;
 	_web.allowsInlineMediaPlayback = YES;
 	[self.view addSubview:_web];
+	UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(pageTapped:)];
+	tap.delegate = self;
+	tap.cancelsTouchesInView = NO;
+	[_web addGestureRecognizer:tap];
 
 	_progressBar = [[UIView alloc] initWithFrame:CGRectZero];
 	_progressBar.hidden = YES;
@@ -418,10 +424,45 @@ static double TGResidentMemoryMB(void) {
 	              onCommit:nil];
 }
 
+#pragma mark - Photos and videos of the page
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer
+shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+	return YES;      // the page keeps its own taps, scrolling and zoom
+}
+
+/// A tap on a picture or a video that is not a link opens it in the viewer,
+/// among the others of the page.
+- (void)pageTapped:(UITapGestureRecognizer *)tap {
+	CGPoint at = [tap locationInView:_web];
+	CGSize size = _web.bounds.size;
+	if (size.width >= 1 && size.height >= 1)
+		[self openMediaAt:CGPointMake(at.x / size.width, at.y / size.height)];
+}
+
+/// `at` is a part of the visible page, 0..1 each way.
+- (void)openMediaAt:(CGPoint)at {
+	NSString *answer = [_web stringByEvaluatingJavaScriptFromString:TGWebPageMediaScript(at.x, at.y)];
+	for (NSNumber *videos in @[@NO, @YES]){
+		NSInteger index = NSNotFound;
+		NSArray *items = TGWebPageMediaItems(answer, videos.boolValue, _currentURL.host, &index);
+		if (index != NSNotFound){
+			[TGMediaViewer presentItems:items startAt:index inChat:0];
+			return;
+		}
+	}
+}
+
+- (NSArray *)pageMediaVideos:(BOOL)videos {
+	return TGWebPageMediaItems([_web stringByEvaluatingJavaScriptFromString:TGWebPageMediaScript(-1, -1)],
+			videos, _currentURL.host, NULL);
+}
+
 - (void)showMore {
 	NSString *openSafari = TGLocalizedFormat(@"Open in %@", @"Safari");
 	NSString *larger = [NSString stringWithFormat:@"A+ (%ld%%)", (long)MIN(_fontPercent + 15, 160)];
 	NSString *smaller = [NSString stringWithFormat:@"A- (%ld%%)", (long)MAX(_fontPercent - 15, 70)];
+	NSArray *photos = [self pageMediaVideos:NO], *videos = [self pageMediaVideos:YES];
 	NSArray *titles = @[
 		TGLocalized(@"Reload"),
 		TGLocalized(@"Share"),
@@ -430,6 +471,15 @@ static double TGResidentMemoryMB(void) {
 		larger,
 		smaller,
 	];
+	// A picture in a link is opened from here: its tap belongs to the link.
+	NSMutableArray *media = [NSMutableArray array];
+	if (photos.count)
+		[media addObject:photos];
+	if (videos.count)
+		[media addObject:videos];
+	for (NSArray *items in media)
+		titles = [titles arrayByAddingObject:TGLocalized(items == photos ? @"Photos" : @"Videos")];
+	NSInteger firstMedia = (NSInteger)(titles.count - media.count);
 	__weak typeof(self) weakSelf = self;
 	[TGPresent showMenu:TGMenuItems(titles, -1)
 	        fromBarItem:self.navigationItem.rightBarButtonItem
@@ -439,6 +489,10 @@ static double TGResidentMemoryMB(void) {
 		TGBrowserViewController *me = weakSelf;
 		if (!me || index < 0)
 			return;
+		if (index >= firstMedia){
+			[TGMediaViewer presentItems:media[(NSUInteger)(index - firstMedia)] startAt:0 inChat:0];
+			return;
+		}
 		switch (index){
 			case 0:
 				[me reloadOrStopTapped];

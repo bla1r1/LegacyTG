@@ -71,14 +71,7 @@ static const int kSoftVideoMaxLongSide = 720;
 	}
 
 	NSDictionary *item = self.items[self.index];
-#if TG_DEV
-	if ([item[@"devPath"] length]){
-		[self startMovieAtPath:item[@"devPath"]];
-		return;
-	}
-#endif
-	NSNumber *fileId = [self fileIdForItem:item];
-	if (!fileId)
+	if (![self currentHasFile] && ![item[@"devPath"] length])
 		return;
 
 	self.triedMovieCopy = NO;
@@ -87,7 +80,7 @@ static const int kSoftVideoMaxLongSide = 720;
 	__weak typeof(self) weakSelf = self;
 	NSInteger fetchingPage = self.index;
 	[self beginLoadingPage:fetchingPage];
-	[[TGMediaStore shared] downloadFile:fileId.integerValue completion:^(NSString *path){
+	[self fileOfItem:item completion:^(NSString *path){
 		[weakSelf endLoadingPage:fetchingPage];
 		if (!path.length){
 			weakSelf.timeLabel.text = @"--:--";
