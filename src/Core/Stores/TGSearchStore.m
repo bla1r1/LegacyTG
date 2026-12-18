@@ -165,9 +165,4 @@
 	[[TGMessageStore shared] messageLinkInfo:link completion:completion];
 }
 
-- (void)joinChatByInviteLink:(NSString *)inviteLink
-				  completion:(void (^)(int64_t, NSString *))completion {
-	[[TGClient shared] joinChatByInviteLink:inviteLink completion:completion];
-}
-
 @end

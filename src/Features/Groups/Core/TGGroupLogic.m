@@ -238,12 +238,33 @@ NSArray *TGGroupAdminRightSpecs(BOOL forum) {
 	if (forum)
 		[specs addObject:@[@"can_manage_topics", @"Manage Topics"]];
 	[specs addObjectsFromArray:@[
+		@[@"can_post_stories", @"Post Stories"],
+		@[@"can_edit_stories", @"Edit Stories of Others"],
+		@[@"can_delete_stories", @"Delete Stories of Others"],
 		@[@"can_manage_video_chats", @"Manage Voice Chats"],
-		@[@"can_send_welcome_messages", @"Send Welcome Messages"],
+		@[@"can_send_welcome_messages", @"Manage Welcome Messages"],
 		@[@"is_anonymous", @"Remain Anonymous"],
 		@[@"can_promote_members", @"Add New Admins"],
 	]];
 	return specs;
+}
+
+NSArray *TGChannelAdminRightSpecs(void) {
+	return @[
+		@[@"can_change_info", @"Change Channel Info"],
+		@[@"can_post_messages", @"Post Messages"],
+		@[@"can_edit_messages", @"Edit Messages of Others"],
+		@[@"can_delete_messages", @"Delete Messages of Others"],
+		@[@"can_post_stories", @"Post Stories"],
+		@[@"can_edit_stories", @"Edit Stories of Others"],
+		@[@"can_delete_stories", @"Delete Stories of Others"],
+		@[@"can_restrict_members", @"Ban Users"],
+		@[@"can_invite_users", @"Add Subscribers"],
+		@[@"can_manage_direct_messages", @"Manage Direct Messages"],
+		@[@"can_manage_video_chats", @"Manage Live Streams"],
+		@[@"can_send_welcome_messages", @"Manage Welcome Messages"],
+		@[@"can_promote_members", @"Add New Admins"],
+	];
 }
 
 NSString *TGGroupReactionsLabel(NSDictionary *available) {

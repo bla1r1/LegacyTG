@@ -50,7 +50,7 @@ static const CGFloat kRecordCancelH = 32.0f;
 				CGRectMake(TGMetricPadLarge, TGCenteredOrigin(height, TGMetricRecordDotSide),
 						TGMetricRecordDotSide, TGMetricRecordDotSide)];
 		self.dot.backgroundColor = [theme destructiveColour];
-		self.dot.layer.cornerRadius = TGHalf(TGMetricRecordDotSide);
+		self.dot.layer.cornerRadius = TGCornerCapsule(TGMetricRecordDotSide);
 		[self addSubview:self.dot];
 
 		self.clock = [[UILabel alloc] initWithFrame:

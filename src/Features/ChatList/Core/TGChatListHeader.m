@@ -291,7 +291,8 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		[[TGChatListStore shared] setChat:[chat[@"id"] longLongValue] archived:!self.showsArchive];
 	[self finishChatEditingAction];
 }
-/// them: "All chats" first, then every folder, the active one filled with
+/// them: "All chats" where the account put it (first without Premium) among
+/// the folders, the active one filled with
 /// the accent colour. Tapping one switches the list in place - no sheet,
 /// no navigation.
 - (void)buildFolderTabsInto:(UIView *)header atY:(CGFloat)y width:(CGFloat)width folders:(NSArray *)folders {
@@ -310,7 +311,10 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 	NSArray *allChats = self.mergedChats ?: [TGChatListStore shared].chats;
 	UIFont *font = TGFontCaptionStrong();
 	CGFloat x = TGMetricPadSmall;
-	for (NSInteger i = 0; i <= (NSInteger)folders.count; i++){
+	NSInteger mainAt = MAX(0, MIN([TGChatListStore shared].mainListPosition, (NSInteger)folders.count));
+	for (NSInteger slot = 0; slot <= (NSInteger)folders.count; slot++){
+		// 0 is All Chats, i the folder i - 1; the tags below rely on it.
+		NSInteger i = slot == mainAt ? 0 : (slot < mainAt ? slot + 1 : slot);
 		NSString *title = nil;
 		NSInteger fid = 0;
 		if (i > 0 && [folders[i - 1] isKindOfClass:NSDictionary.class]){
@@ -472,7 +476,8 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour) {
 		}];
 		[order insertObject:folders[from][@"id"]
 					atIndex:MIN(slot, (NSInteger)order.count)];
-		[[TGChatListStore shared] reorderFoldersToLocalIds:order mainListAt:0];
+		[[TGChatListStore shared] reorderFoldersToLocalIds:order
+				mainListAt:[TGChatListStore shared].mainListPosition];
 		[self.tableView reloadData];
 	}
 }

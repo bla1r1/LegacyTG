@@ -856,7 +856,7 @@ didFinishRecordingToOutputFileAtURL:(NSURL *)outputFileURL
 
 	self.nextButton = [UIButton buttonWithType:UIButtonTypeCustom];
 	self.nextButton.titleLabel.font = TGFontBodyStrong();
-	self.nextButton.layer.cornerRadius = TGHalf(TGMetricButtonHeightSmall);
+	self.nextButton.layer.cornerRadius = TGCornerCapsule(TGMetricButtonHeightSmall);
 	[self.nextButton setTitle:@"Next" forState:UIControlStateNormal];
 	[self.nextButton addTarget:self action:@selector(nextTapped)
 			  forControlEvents:UIControlEventTouchUpInside];

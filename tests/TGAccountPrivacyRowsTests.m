@@ -169,6 +169,8 @@
 			@"Nicegram (ID: 12)");
 	XCTAssertEqualObjects(TGSessionAppName(@{ @"application_name" : @"Telegram iOS", @"is_official_application" : @YES, @"api_id" : @1 }),
 			@"Telegram iOS");
+	XCTAssertEqualObjects(TGSessionAppName(@{ @"application_name" : @"Telegram iOS", @"application_version" : @"12.1 APPSTORE",
+			@"is_official_application" : @YES }), @"Telegram iOS 12.1");
 }
 
 - (void)testTwoStepSummaryFormatsHintRecoveryAndPendingReset {

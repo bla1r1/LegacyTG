@@ -154,7 +154,7 @@
 	if (hasOwnStories){
 		UIView *ring = [[UIView alloc] initWithFrame:bubble.bounds];
 		ring.backgroundColor = [UIColor clearColor];
-		ring.layer.cornerRadius = TGHalf(TGMetricStoryBubble);
+		ring.layer.cornerRadius = TGCornerCapsule(TGMetricStoryBubble);
 		ring.layer.borderWidth = TGMetricStoryRing;
 		ring.layer.borderColor = (ownUnread
 				? [[TGTheme shared] accentColour]
@@ -168,7 +168,7 @@
 	picture.image = image;
 	picture.contentMode = UIViewContentModeScaleAspectFill;
 	picture.clipsToBounds = YES;
-	picture.layer.cornerRadius = TGHalf(side);
+	picture.layer.cornerRadius = TGCornerCapsule(side);
 	picture.backgroundColor = [[TGTheme shared] fileTileColour];
 	[bubble addSubview:picture];
 	int64_t userId = [self.ownStory[@"userId"] longLongValue];
@@ -187,7 +187,7 @@
 				CGRectGetMaxX(bubble.bounds) - badge - 1,
 				CGRectGetMaxY(bubble.bounds) - badge - 1, badge, badge)];
 		plate.backgroundColor = [[TGTheme shared] accentColour];
-		plate.layer.cornerRadius = TGHalf(badge);
+		plate.layer.cornerRadius = TGCornerCapsule(badge);
 		plate.layer.borderWidth = TGMetricBorderThick;
 		plate.layer.borderColor = [[TGTheme shared] listBackgroundColour].CGColor;
 		[bubble addSubview:plate];
@@ -243,14 +243,14 @@
 		plate.backgroundColor = tag == -1
 				? [[TGTheme shared] accentColour]
 				: [[TGTheme shared] cardBackgroundColour];
-		plate.layer.cornerRadius = TGHalf(TGMetricStoryBubble);
+		plate.layer.cornerRadius = TGCornerCapsule(TGMetricStoryBubble);
 		plate.layer.borderWidth = TGMetricHairline;
 		plate.layer.borderColor = [[TGTheme shared] separatorColour].CGColor;
 		[bubble addSubview:plate];
 	} else {
 		UIView *ring = [[UIView alloc] initWithFrame:bubble.bounds];
 		ring.backgroundColor = [UIColor clearColor];
-		ring.layer.cornerRadius = TGHalf(TGMetricStoryBubble);
+		ring.layer.cornerRadius = TGCornerCapsule(TGMetricStoryBubble);
 		ring.layer.borderWidth = TGMetricStoryRing;
 		ring.layer.borderColor = (unread.boolValue
 				? [[TGTheme shared] accentColour]
@@ -264,7 +264,7 @@
 	picture.image = image;
 	picture.contentMode = UIViewContentModeScaleAspectFill;
 	picture.clipsToBounds = YES;
-	picture.layer.cornerRadius = TGHalf(TGMetricStoryAvatar);
+	picture.layer.cornerRadius = TGCornerCapsule(TGMetricStoryAvatar);
 	picture.backgroundColor = [[TGTheme shared] fileTileColour];
 	[bubble addSubview:picture];
 	if (!image && userId){

@@ -19,6 +19,7 @@
 #import "TGClientInternal.h"
 #import "TGStatChart.h"
 #import "TGChatEventText.h"
+#import "TGChatParityModel.h"
 
 @interface TGMessageParserTests : XCTestCase @end
 
@@ -681,6 +682,8 @@ static NSDictionary *fxTextContent(NSString *text) {
 	XCTAssertTrue([flat[@"docThumbFileId"] isKindOfClass:NSNumber.class]);
 	XCTAssertEqual([flat[@"docThumbFileId"] longLongValue], 77LL);
 	XCTAssertEqualObjects(flat[@"docName"], @"scan.pdf");
+	// The pinned bar shows this text: the name, never "scan.pdf 4.0 KB".
+	XCTAssertEqualObjects(flat[@"text"], @"scan.pdf");
 }
 
 - (void)testFlatten_DocumentWithoutThumbnailHasZero {
@@ -1152,6 +1155,33 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 	NSDictionary *row = TGFlattenMessage(fxMsg(fxTextContent(@"x"), @{@"sending_state" : stars}));
 	XCTAssertEqualObjects(row[@"failBlocker"], @"stars");
 	XCTAssertEqualObjects(row[@"failStars"], @25);
+}
+
+/// A retry tapped inside the server's wait failed again at once.
+- (void)testFailedMessageKeepsWhenItMayGoAgain {
+	NSDictionary *m = TGFlattenMessage(fxMsg(fxTextContent(@"hi"), @{@"is_outgoing" : @YES,
+			@"sending_state" : @{@"@type" : @"messageSendingStateFailed", @"can_retry" : @YES,
+					@"retry_after" : @30.0, @"error" : @{@"code" : @429, @"message" : @"Too Many Requests: retry after 30"}}}));
+	double now = [[NSDate date] timeIntervalSince1970];
+	XCTAssertTrue(labs(TGFailedSendWait(m, now) - 30) <= 1);
+	XCTAssertEqual(TGFailedSendWait(m, now + 31), (NSInteger)0);
+	XCTAssertEqual(TGFailedSendWait(@{}, now), (NSInteger)0);
+}
+
+/// A bot asking for an answer left nothing for the client to act on: the
+/// markup had no rows, so it was dropped.
+- (void)testForceReplyMarkupNamesItsMessage {
+	NSDictionary *kb = TGChatKeyboardOfMessage(@{@"id" : @77, @"reply_markup" : @{
+			@"@type" : @"replyMarkupForceReply", @"is_personal" : @YES,
+			@"input_field_placeholder" : @"Your name"}});
+	XCTAssertEqualObjects(kb[@"forceReply"], @YES);
+	XCTAssertEqualObjects(kb[@"messageId"], @77);
+	XCTAssertEqualObjects(kb[@"placeholder"], @"Your name");
+	XCTAssertEqual([kb[@"rows"] count], (NSUInteger)0);
+	XCTAssertTrue(TGChatTakesForcedReply(kb, 0, 0, @"", 0));
+	XCTAssertFalse(TGChatTakesForcedReply(kb, 0, 0, @"", 77), @"cancelled once, it stays cancelled");
+	XCTAssertFalse(TGChatTakesForcedReply(kb, 0, 0, @"half typed", 0));
+	XCTAssertFalse(TGChatTakesForcedReply(kb, 5, 0, @"", 0));
 }
 
 - (void)testReplyKeyboard_CarriesResizeAndPersistent {

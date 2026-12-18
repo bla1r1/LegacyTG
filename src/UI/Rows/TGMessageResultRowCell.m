@@ -103,7 +103,7 @@
 	if ([given isKindOfClass:UIImage.class]){
 		self.faceView.image = [TGIcons roundedImage:given
 				size:CGSizeMake(TGMetricListAvatar, TGMetricListAvatar)
-				radius:TGHalf(TGMetricListAvatar)
+				radius:TGCornerCapsule(TGMetricListAvatar)
 				corners:UIRectCornerAllCorners];
 	} else {
 		int64_t peer = [row[TGRowPeerId] longLongValue];

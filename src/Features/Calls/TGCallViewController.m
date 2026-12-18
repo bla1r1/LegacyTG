@@ -260,7 +260,7 @@ static UIImage *TGCallCircleImage(CGFloat side, UIColor *colour, TGCallCircleSty
 
     CGFloat side = TGMetricCallAvatarSide;
     self.avatarView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
-    self.avatarView.layer.cornerRadius = TGHalf(side);
+    self.avatarView.layer.cornerRadius = TGCornerCapsule(side);
     self.avatarView.clipsToBounds = YES;
     self.avatarView.layer.shouldRasterize = YES;
     self.avatarView.layer.rasterizationScale = [UIScreen mainScreen].scale;
@@ -429,7 +429,7 @@ static UIImage *TGCallCircleImage(CGFloat side, UIColor *colour, TGCallCircleSty
 	UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
 	CGFloat side = TGMetricCallButtonSide;
 	btn.frame = CGRectMake(0, 0, side, side);
-	btn.layer.cornerRadius = TGHalf(side);
+	btn.layer.cornerRadius = TGCornerCapsule(side);
 	btn.clipsToBounds = YES;
 	btn.layer.shouldRasterize = YES;
 	btn.layer.rasterizationScale = [UIScreen mainScreen].scale;

@@ -306,8 +306,6 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 		NSMutableArray *failed = [NSMutableArray array];
 		for (NSDictionary *entry in result[@"failed_to_add_members"]) {
 			if (entry[@"user_id"]) {
-				(void)[entry[@"premium_would_allow_invite"] boolValue];
-				(void)[entry[@"premium_required_to_send_messages"] boolValue];
 				[failed addObject:entry[@"user_id"]];
 			}
 		}
@@ -334,8 +332,6 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 		NSMutableArray *failed = [NSMutableArray array];
 		for (NSDictionary *entry in result[@"failed_to_add_members"]) {
 			if (entry[@"user_id"]) {
-				(void)[entry[@"premium_would_allow_invite"] boolValue];
-				(void)[entry[@"premium_required_to_send_messages"] boolValue];
 				[failed addObject:entry[@"user_id"]];
 			}
 		}

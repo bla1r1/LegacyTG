@@ -39,6 +39,8 @@
 static const NSInteger kChatMuteBarTag = 0x9020;
 static const NSInteger kChatJoinGroupBarTag = 0x9021;
 static const NSInteger kChatUnblockBarTag = 0x9025;
+/// The reason Telegram closed a chat on this platform, over its empty table.
+static const NSInteger kChatRestrictionTag = 0x9026;
 static const NSInteger kChatJoinChannelBarTag = 0x9022;
 static const NSInteger kChatDiscussBarTag = 0x9023;
 static const NSInteger kChatChannelBottomBarTag = 0x9024;
@@ -127,7 +129,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// True while the dim is animating away. A second dismiss in that window is
 /// the same dismissal, not a new one.
 @property (nonatomic, assign) BOOL holdReturning;
-@property (nonatomic, assign) int64_t replyToId;             // composing a reply
+@property (nonatomic, assign) int64_t replyToId;
+/// The bot message whose forced reply was already taken, so cancelling it sticks.
+@property (nonatomic, assign) int64_t forcedReplyId;             // composing a reply
 @property (nonatomic, copy) NSString *replyQuoteText;        // quoted excerpt for reply
 @property (nonatomic, assign) NSInteger replyQuotePosition;  // UTF-16 offset in source text
 @property (nonatomic, copy) NSArray *replyQuoteEntities;     // sliced entities for quote
@@ -478,6 +482,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)openChatWithPhoneNumber:(NSString *)phone;
 - (void)openChatWithUserToken:(NSString *)token;
 - (void)presentExternalLink:(NSString *)link;
+- (void)openChatWithUsername:(NSString *)username;
 /// Opens a TGInternalLinkRoute; NO when the route is nil or has no screen.
 - (BOOL)openInternalLinkRoute:(NSDictionary *)route;
 - (void)classifyTelegramLink:(NSString *)clean
@@ -815,11 +820,14 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (BOOL)configureServiceCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout isMine:(BOOL)mine indexPath:(NSIndexPath *)indexPath;
 - (BOOL)configureAudioCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout isMine:(BOOL)mine indexPath:(NSIndexPath *)indexPath;
 - (BOOL)configureRoundOrStickerCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout isMine:(BOOL)mine;
+/// The corners of what lies at `frame` in this row's bubble.
+- (TGCornerRadii)cornersAt:(CGRect)frame inBubbleOf:(TGMessageLayout *)layout
+					  mine:(BOOL)mine inner:(CGFloat)inner;
 - (void)configureMediaForCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout isMine:(BOOL)mine;
 - (void)configureReactionChipsForCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout;
 - (void)reactionChipTapped:(UITapGestureRecognizer *)tap;
 - (void)placeStickerEmoji:(TGBubbleCell *)cell message:(NSDictionary *)m inFrame:(CGRect)frame;
-- (void)startGifIfWantedIn:(TGBubbleCell *)cell message:(NSDictionary *)m;
+- (void)startGifIfWantedIn:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout;
 
 @end
 

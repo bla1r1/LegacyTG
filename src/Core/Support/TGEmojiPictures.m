@@ -5,8 +5,8 @@
 
 static NSString *sFontPath, *sMapPath;
 static NSData *sFont;                     // the face, mapped
-static NSDictionary *sGlyphs;             // "1F1FA-1F1E6" -> glyph id
-static NSSet *sTextDefault;               // single code points that need FE0F
+static NSData *sMap;                      // "1F1FA-1F1E6 123[ t]" lines, sorted, mapped
+static NSData *sLines;                    // where each line starts, uint32_t
 static NSUInteger sLongest;               // most code points in one sequence
 static NSIndexSet *sFirsts;               // every sequence's first code point
 static const uint8_t *sStrike;            // the sbix strike's start
@@ -20,7 +20,7 @@ void TGEmojiPicturesUseFiles(NSString *fontPath, NSString *mapPath) {
 	sFontPath = [fontPath copy];
 	sMapPath = [mapPath copy];
 	sFont = nil;
-	sGlyphs = nil;
+	sLines = nil;
 }
 
 BOOL TGEmojiPicturesActive(void) {
@@ -32,21 +32,29 @@ BOOL TGEmojiPicturesActive(void) {
 #endif
 }
 
+BOOL TGEmojiPicturesReplaceFace(void) {
+#if TARGET_OS_IPHONE
+	return NSFoundationVersionNumber < NSFoundationVersionNumber_iOS_8_0;
+#else
+	return NO;
+#endif
+}
+
 /// Reads the table and finds the strike once. Any thread: the text is laid
 /// out off the main thread too.
 static BOOL TGEmojiPicturesLoad(void) {
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{ sLoadLock = [[NSLock alloc] init]; });
 	[sLoadLock lock];
-	if (!sGlyphs){
+	if (!sLines){
 		NSString *fontPath = sFontPath ?: [[NSBundle mainBundle]
 				pathForResource:@"AppleColorEmojiCompat" ofType:@"ttf"];
 		NSString *mapPath = sMapPath ?: [[NSBundle mainBundle]
 				pathForResource:@"AppleColorEmojiCompat" ofType:@"map"];
 		NSData *font = fontPath ? [NSData dataWithContentsOfFile:fontPath
 				options:NSDataReadingMappedIfSafe error:NULL] : nil;
-		NSString *map = mapPath ? [NSString stringWithContentsOfFile:mapPath
-				encoding:NSUTF8StringEncoding error:NULL] : nil;
+		NSData *map = mapPath ? [NSData dataWithContentsOfFile:mapPath
+				options:NSDataReadingMappedIfSafe error:NULL] : nil;
 		const uint8_t *b = font.bytes;
 		uint32_t sbix = 0, maxp = 0;
 		if (font.length > 12)
@@ -58,29 +66,37 @@ static BOOL TGEmojiPicturesLoad(void) {
 		if (sbix && maxp && sbix + 12 < font.length && maxp + 6 < font.length && map.length){
 			sGlyphCount = TGPicU16(b + maxp + 4);
 			sStrike = b + sbix + TGPicU32(b + sbix + 8);
-			NSMutableDictionary *glyphs = [NSMutableDictionary dictionaryWithCapacity:4096];
-			NSMutableSet *textDefault = [NSMutableSet set];
+			// Bytes, not strings: a dictionary of the 3782 lines took 1.9 s on an
+			// iPod touch 4, inside the first message with an emoji in it.
+			const char *text = map.bytes;
+			NSUInteger length = map.length, longest = 1;
+			NSMutableData *lines = [NSMutableData dataWithCapacity:4096 * sizeof(uint32_t)];
 			NSMutableIndexSet *firsts = [NSMutableIndexSet indexSet];
-			NSUInteger longest = 1;
-			for (NSString *line in [map componentsSeparatedByString:@"\n"]){
-				NSArray *fields = [line componentsSeparatedByString:@" "];
-				if (fields.count < 2)
-					continue;
-				NSString *key = fields[0];
-				glyphs[key] = @([fields[1] integerValue]);
-				[firsts addIndex:strtoul(key.UTF8String, NULL, 16)];
-				if (fields.count > 2)
-					[textDefault addObject:key];
-				longest = MAX(longest, [key componentsSeparatedByString:@"-"].count);
+			for (NSUInteger at = 0; at < length; at++){
+				uint32_t start = (uint32_t)at, first = 0;
+				NSUInteger scalars = 1;
+				for (; at < length && text[at] != ' ' && text[at] != '\n'; at++){
+					if (text[at] == '-')
+						scalars++;
+					else if (scalars == 1)
+						first = first * 16 + (uint32_t)(text[at] <= '9' ? text[at] - '0' : text[at] - 'A' + 10);
+				}
+				if (at > start && at < length && text[at] == ' '){
+					[lines appendBytes:&start length:sizeof(start)];
+					[firsts addIndex:first];
+					longest = MAX(longest, scalars);
+				}
+				while (at < length && text[at] != '\n')
+					at++;
 			}
 			sFont = font;
-			sTextDefault = textDefault;
+			sMap = map;
 			sFirsts = firsts;
 			sLongest = longest;
-			sGlyphs = glyphs;
+			sLines = lines;
 		}
 	}
-	BOOL ready = sGlyphs != nil;
+	BOOL ready = sLines != nil;
 	[sLoadLock unlock];
 	return ready;
 }
@@ -95,12 +111,42 @@ static NSString *TGEmojiKey(const UTF32Char *scalars, NSUInteger count) {
 	return key;
 }
 
+/// The glyph of a sequence, -1 when the face has none; `textDefault` is set for
+/// a character that is an emoji only with FE0F after it.
+static int32_t TGEmojiGlyph(NSString *key, BOOL *textDefault) {
+	const char *wanted = key.UTF8String, *text = sMap.bytes;
+	const uint32_t *lines = sLines.bytes;
+	size_t size = strlen(wanted), end = sMap.length;
+	NSUInteger low = 0, high = size ? sLines.length / sizeof(uint32_t) : 0;
+	while (low < high){
+		NSUInteger middle = (low + high) / 2;
+		size_t at = lines[middle];
+		int order = strncmp(wanted, text + at, MIN(size, end - at));
+		// Equal so far: the line's key ends here, or it is a longer one.
+		if (!order && (at + size >= end || text[at + size] != ' '))
+			order = -1;
+		if (order < 0)
+			high = middle;
+		else if (order > 0)
+			low = middle + 1;
+		else {
+			int32_t glyph = 0;
+			for (at += size + 1; at < end && text[at] >= '0' && text[at] <= '9'; at++)
+				glyph = glyph * 10 + (text[at] - '0');
+			if (textDefault)
+				*textDefault = at < end && text[at] == ' ';
+			return glyph;
+		}
+	}
+	return -1;
+}
+
 static NSData *TGEmojiPNGForKey(NSString *key) {
 	if (!TGEmojiPicturesLoad())
 		return nil;
-	NSNumber *glyph = sGlyphs[key];
-	uint32_t g = glyph.unsignedIntValue;
-	if (!glyph || g >= sGlyphCount)
+	int32_t glyph = TGEmojiGlyph(key, NULL);
+	uint32_t g = (uint32_t)glyph;
+	if (glyph < 0 || g >= sGlyphCount)
 		return nil;
 	const uint8_t *end = (const uint8_t *)sFont.bytes + sFont.length;
 	if (sStrike + 8 + 4 * (g + 1) + 4 > end)
@@ -206,13 +252,14 @@ NSArray *TGEmojiPictureRanges(NSString *text) {
 		if (couldStart)
 			for (NSUInteger len = MIN(sLongest + 4, n - i); len >= 1 && !matched; len--){
 				NSString *key = TGEmojiKey(scalars + i, len);
-				if (!key.length || !sGlyphs[key])
+				BOOL textDefault = NO;
+				if (!key.length || TGEmojiGlyph(key, &textDefault) < 0)
 					continue;
 				BOOL followedBySelector = i + len < n && scalars[i + len] == 0xFE0F;
 				BOOL hasSelector = followedBySelector;
 				for (NSUInteger k = i; k < i + len; k++)
 					if (scalars[k] == 0xFE0F) hasSelector = YES;
-				if ([sTextDefault containsObject:key] && !hasSelector)
+				if (textDefault && !hasSelector)
 					continue;
 				matched = len;
 				while (i + matched < n && scalars[i + matched] == 0xFE0F)

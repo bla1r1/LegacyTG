@@ -180,6 +180,52 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 	XCTAssertLessThanOrEqual(CGRectGetMaxX(l.mediaStampFrame), CGRectGetMaxX(l.pictureFrame));
 }
 
+/// The mark of an answered poll sat on the bar 5 pt under the text and covered
+/// the percentage. Text, mark and the row's padding now add up.
+- (void)testPollResults_TheMarkHasItsOwnLine {
+	NSDictionary *option = @{ @"text": @"Apple A5", @"percent": @92 };
+	CGFloat textH = TGTextSize(@"Apple A5", TGFontSubhead(), 200).height;
+	CGFloat row = TGPollOptionRowHeight(option, 280, YES);
+	XCTAssertGreaterThanOrEqual(row - TGMetricPadSmall - kPollBadgeSide, textH + TGMetricPadTiny);
+	XCTAssertEqual(TGPollOptionRowHeight(option, 280, NO), MAX(kPollRow, textH + TGDoubled(TGMetricPadTiny)));
+}
+
+- (void)testPollBar_TheLeadingOptionFillsTheTrack {
+	NSArray *options = @[ @{ @"percent": @5 }, @{ @"percent": @40 }, @{ @"percent": @0 } ];
+	XCTAssertEqual(TGPollBarWidth(options, 1, 200), (CGFloat)200);
+	XCTAssertLessThan(TGPollBarWidth(options, 0, 200), (CGFloat)40);
+	XCTAssertEqual(TGPollBarWidth(options, 2, 200), kPollTrackHeight);
+	XCTAssertEqual(TGPollBarWidth(@[ @{} ], 0, 200), kPollTrackHeight);
+}
+
+/// The photo's corner was a constant 8 pt inside a 16 pt bubble, so it showed
+/// past the curve. Each corner is at least the bubble's less the gap.
+- (void)testPhoto_CornersStayInsideTheBubble {
+	TGMessageLayout *l = TGMessageRowLayout(({
+		TGMessageRowInput *in = rlInput(@{ @"kind": @"messagePhoto", @"photoId": @5, @"outgoing": @YES });
+		in.imageSize = CGSizeMake(200, 300);
+		in;
+	}));
+	TGCornerRadii last = TGCornersInside(TGCornersOfBubble(16, 5, YES, YES, YES),
+			l.bubbleFrame.size, l.pictureFrame, 4, 3);
+	XCTAssertEqual(last.topLeft, 16 - kMediaInset);
+	XCTAssertEqual(last.topRight, 16 - kMediaInset);
+	XCTAssertEqual(last.bottomLeft, 16 - kMediaInset);
+	XCTAssertEqual(last.bottomRight, (CGFloat)3, @"the tail's side has no curve to follow");
+	TGCornerRadii middle = TGCornersInside(TGCornersOfBubble(16, 5, NO, NO, NO),
+			l.bubbleFrame.size, l.pictureFrame, 4, 3);
+	XCTAssertEqual(middle.topLeft, 5 - kMediaInset);
+	XCTAssertEqual(middle.bottomLeft, 5 - kMediaInset);
+	XCTAssertEqual(middle.topRight, 16 - kMediaInset);
+}
+
+- (void)testPhoto_CornersAwayFromTheBubblesAreInner {
+	TGCornerRadii c = TGCornersInside(TGCornersOfBubble(16, 5, YES, YES, YES),
+			CGSizeMake(200, 300), CGRectMake(2, 40, 196, 200), 4, 3);
+	XCTAssertEqual(c.topLeft, (CGFloat)3);
+	XCTAssertEqual(c.bottomLeft, (CGFloat)3);
+}
+
 - (void)testAlbum_ThreeItemsAreOneOverTwo {
 	TGMessageLayout *l = TGMessageRowLayout(rlInput(@{ @"kind": @"messagePhoto", @"isAlbum": @YES,
 			@"albumMessages": @[ @{}, @{}, @{} ] }));
@@ -231,6 +277,22 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 	XCTAssertEqual(asked, (NSUInteger)1);
 	XCTAssertEqualObjects(l.senderName, @"Ann");   // the tag is drawn apart, at the line's right end
 	XCTAssertEqual(l.bubbleFrame.size.width, (CGFloat)(150 + 2 * kPadH));
+}
+
+- (void)testSenderLineWidth_PlainNameIsMeasuredOnce {
+	// A name with no emoji or badge is as wide as its plain measure; the
+	// attributed one beside it doubled the cost of a name in rare letters.
+	__block CGFloat width = 0;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	NSAttributedString *wide = [[NSAttributedString alloc] initWithString:@"Ann"
+			attributes:@{ NSFontAttributeName : TGFontAtSize(60) }];
+	dispatch_async(dispatch_get_global_queue(0, 0), ^{
+		width = TGMessageSenderLineWidth(@"Ann", wide);   // any thread
+		dispatch_semaphore_signal(done);
+	});
+	dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+	XCTAssertEqual(width, TGTextSize(@"Ann", TGFontMetaStrong(), 0).width);
+	XCTAssertEqual(TGMessageSenderLineWidth(nil, nil), (CGFloat)0);
 }
 
 - (void)testPhoto_LongCaptionExpandsBubbleWithoutSquishingText {
@@ -384,6 +446,20 @@ static TGMessageRowInput *rlInput(NSDictionary *m) {
 	XCTAssertEqual(button.bubbleFrame.size.height - plain.bubbleFrame.size.height,
 			TGMetricButtonSmallH);
 	XCTAssertTrue(CGRectIsEmpty(plain.linkActionFrame));
+}
+
+/// show_above_text: the preview and the text trade places, the bubble keeps
+/// its height.
+- (void)testLinkPreview_AboveTheText {
+	NSDictionary *m = @{ @"text": @"t.me/cats", @"linkPreviewSite": @"Telegram",
+			@"linkPreviewTitle": @"Cats", @"linkPreviewUrl": @"https://t.me/cats" };
+	TGMessageLayout *below = TGMessageRowLayout(rlInput(m));
+	NSMutableDictionary *onTop = [m mutableCopy];
+	onTop[@"linkPreviewOnTop"] = @YES;
+	TGMessageLayout *above = TGMessageRowLayout(rlInput(onTop));
+	XCTAssertEqual(above.linkPreviewFrame.origin.y, below.bodyFrame.origin.y);
+	XCTAssertTrue(above.bodyFrame.origin.y >= CGRectGetMaxY(above.linkPreviewFrame));
+	XCTAssertEqual(above.bubbleFrame.size.height, below.bubbleFrame.size.height);
 }
 
 - (void)testTextsToMeasure_CopiesEveryText {

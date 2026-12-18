@@ -312,9 +312,9 @@
 	[order removeObjectAtIndex:(NSUInteger)fromIndex];
 	[order insertObject:moved atIndex:(NSUInteger)toIndex];
 
-	// All Chats stays first: this app's strip draws it as the leading pill and
-	// has nowhere to put it in the middle.
-	[[TGSettingsStore shared] reorderFolderIds:order mainListAt:0];
+	// All Chats is not a row here; it keeps the place the account gave it.
+	[[TGSettingsStore shared] reorderFolderIds:order
+			mainListAt:[TGChatListStore shared].mainListPosition];
 }
 
 /// Only the pages whose categories can delete rows get a delete control.

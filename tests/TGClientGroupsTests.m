@@ -336,29 +336,65 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 /// Join has to read as Open instead.
 - (void)testCheckInviteLink_SaysWhenThisAccountIsAlreadyIn {
 	TGClient *c = G();
-	__block BOOL already = NO;
-	__block NSInteger members = 0;
-	__block NSString *title = nil;
+	__block NSDictionary *card = nil;
 	[[TGGroupStore shared] checkInviteLink:@"https://t.me/+abc"
-			completion:^(NSString *name, NSInteger count, BOOL isMember){
-		title = name; members = count; already = isMember;
-	}];
+			completion:^(NSDictionary *answer, NSString *error){ card = answer; }];
 	answerG(c, @{@"@type" : @"chatInviteLinkInfo", @"chat_id" : @(-70),
 				 @"title" : @"Walkers", @"member_count" : @(3)});
 
-	XCTAssertEqualObjects(title, @"Walkers");
-	XCTAssertEqual(members, (NSInteger)3);
-	XCTAssertTrue(already);
+	XCTAssertEqualObjects(card[@"title"], @"Walkers");
+	XCTAssertEqualObjects(card[@"members"], @3);
+	XCTAssertEqualObjects(card[@"chatId"], @(-70));
 }
 
-- (void)testCheckInviteLink_ABadLinkAnswersWithNothingRatherThanThrowing {
+/// A link that only opens the chat for a while still has to be joined.
+- (void)testCheckInviteLink_ATimedPreviewGetsTheCard {
 	TGClient *c = G();
-	__block NSString *title = @"unset";
+	__block NSDictionary *card = nil;
+	[[TGGroupStore shared] checkInviteLink:@"https://t.me/+abc"
+			completion:^(NSDictionary *answer, NSString *error){ card = answer; }];
+	answerG(c, @{@"@type" : @"chatInviteLinkInfo", @"chat_id" : @(-70), @"accessible_for" : @300,
+				 @"title" : @"Walkers", @"description" : @"On Sundays", @"member_count" : @(9),
+				 @"member_user_ids" : @[@6], @"creates_join_request" : @YES,
+				 @"type" : @{@"@type" : @"inviteLinkChatTypeChannel"}});
+	XCTAssertEqualObjects(card[@"chatId"], @0);
+	XCTAssertEqualObjects(card[@"about"], @"On Sundays");
+	XCTAssertEqualObjects(card[@"memberIds"], @[@6]);
+	NSDictionary *texts = TGInviteCardTexts(card);
+	XCTAssertEqualObjects(texts[@"count"], @"9 members:");
+	XCTAssertEqualObjects(texts[@"button"], @"Request to Join Channel");
+	XCTAssertTrue([texts[@"note"] hasPrefix:@"This channel accepts"]);
+}
+
+- (void)testCheckInviteLink_ABadLinkSaysItExpired {
+	TGClient *c = G();
+	__block NSDictionary *card = @{};
+	__block NSString *reason = nil;
 	[[TGGroupStore shared] checkInviteLink:@"nonsense"
-			completion:^(NSString *name, NSInteger count, BOOL isMember){ title = name; }];
+			completion:^(NSDictionary *answer, NSString *error){ card = answer; reason = error; }];
 	answerG(c, @{@"@type" : @"error", @"code" : @(400),
 				 @"message" : @"INVITE_HASH_INVALID"});
-	XCTAssertNil(title);
+	XCTAssertNil(card);
+	XCTAssertEqualObjects(reason, @"This invite link has expired.");
+}
+
+/// The answer is a ChatJoinResult: the chat id sits in chat_id, and a join
+/// request has none.
+- (void)testJoinByInviteLink_ReadsTheJoinResult {
+	TGClient *c = G();
+	__block int64_t joined = 0;
+	__block BOOL sent = NO;
+	void (^done)(int64_t, BOOL, NSString *) = ^(int64_t chatId, BOOL requestSent, NSString *error){
+		joined = chatId; sent = requestSent;
+	};
+	[[TGGroupStore shared] joinChatByInviteLink:@"https://t.me/+abc" completion:done];
+	answerG(c, @{@"@type" : @"chatJoinResultSuccess", @"chat_id" : @(-70)});
+	XCTAssertEqual(joined, (int64_t)-70);
+	XCTAssertFalse(sent);
+	[[TGGroupStore shared] joinChatByInviteLink:@"https://t.me/+abc" completion:done];
+	answerG(c, @{@"@type" : @"chatJoinResultRequestSent"});
+	XCTAssertEqual(joined, (int64_t)0);
+	XCTAssertTrue(sent);
 }
 
 - (void)testJoinRequests_ApproveAndDeclineAreTheSameRequestWithOneFlag {
@@ -732,7 +768,9 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	}];
 	answerG(c, @{@"@type" : @"messages", @"messages" : @[@{
 			@"id" : @(140),
-			@"date" : @(1234),
+			@"date" : @(0),
+			@"scheduling_state" : @{@"@type" : @"messageSchedulingStateSendAtDate",
+					@"send_date" : @(1234), @"repeat_period" : @(86400)},
 			@"content" : @{@"@type" : @"messageText",
 						   @"text" : @{@"@type" : @"formattedText", @"text" : @"see you at eight"}}}]});
 
@@ -740,6 +778,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(waiting[0][@"text"], @"see you at eight");
 	XCTAssertEqual([waiting[0][@"id"] longLongValue], 140LL);
 	XCTAssertEqual([waiting[0][@"date"] longLongValue], 1234LL);
+	XCTAssertEqualObjects(waiting[0][@"repeatPeriod"], @(86400));
 }
 
 /// An absent state means TDLib sends the message at once, which is what

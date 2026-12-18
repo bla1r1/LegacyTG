@@ -44,7 +44,7 @@
 
 	UIView *circle = [[UIView alloc] initWithFrame:
 			CGRectMake(x, inTable.origin.y + TGMetricBubbleRowInset, side, side)];
-	circle.layer.cornerRadius = TGHalf(side);
+	circle.layer.cornerRadius = TGCornerCapsule(side);
 	circle.clipsToBounds = YES;
 	circle.layer.masksToBounds = YES;
 	circle.backgroundColor = [[TGTheme shared] mediaViewerBackdropColour];

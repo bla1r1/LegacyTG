@@ -5,6 +5,7 @@
 #import "TGLocalization.h"
 #import "TGStyle.h"
 #import "TGEmojiPictures.h"
+#import "TGTextRender.h"
 #import <CoreText/CoreText.h>
 #import "TGLruCache.hpp"
 #import "TGPerf.h"
@@ -12,6 +13,7 @@
 #include <time.h>
 #include <string.h>
 #include <pthread.h>
+#include <vector>
 
 #ifndef typeof
 #define typeof __typeof__
@@ -302,6 +304,104 @@ static BOOL TGFontsHaveScalar(UTF32Char c) {
 
 NSString *TGStripUndrawableScalars(NSString *text) {
 	return TGStripScalars(text, TGFontsHaveScalar);
+}
+
+#pragma mark - boxes
+
+static NSCharacterSet *sFontCharacters = nil;   // set once, under the lock
+static pthread_mutex_t sFontCharactersLock = PTHREAD_MUTEX_INITIALIZER;
+
+static void TGAddFontCharacters(NSMutableCharacterSet *all, CTFontRef font) {
+	CFCharacterSetRef own = font ? CTFontCopyCharacterSet(font) : NULL;
+	if (own) {
+		[all formUnionWithCharacterSet:(__bridge NSCharacterSet *)own];
+		CFRelease(own);
+	}
+}
+
+/// Every character some font on the device has; nil until they are read.
+static NSCharacterSet *TGFontCharacters(void) {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+			double start = TGPerfNow();
+			NSMutableCharacterSet *all = [[NSMutableCharacterSet alloc] init];
+			for (id font in TGFallbackFonts())
+				TGAddFontCharacters(all, (__bridge CTFontRef)font);
+#if TARGET_OS_IPHONE
+			for (NSString *family in [UIFont familyNames]) {
+				@autoreleasepool {
+					// One face speaks for its family.
+					NSString *name = [[UIFont fontNamesForFamilyName:family] firstObject];
+					CTFontRef font = name ? CTFontCreateWithName((__bridge CFStringRef)name, 12, NULL) : NULL;
+					TGAddFontCharacters(all, font);
+					if (font)
+						CFRelease(font);
+				}
+			}
+#endif
+			NSCharacterSet *ready = [all copy];
+			pthread_mutex_lock(&sFontCharactersLock);
+			sFontCharacters = ready;
+			pthread_mutex_unlock(&sFontCharactersLock);
+			TGPerfReport("font characters", "background", start, 50.0);
+		});
+	});
+	pthread_mutex_lock(&sFontCharactersLock);
+	NSCharacterSet *known = sFontCharacters;
+	pthread_mutex_unlock(&sFontCharactersLock);
+	return known;
+}
+
+static BOOL TGSomeFontHasScalar(UTF32Char c) {
+	return [TGFontCharacters() longCharacterIsMember:c];
+}
+
+/// The ranges of the characters `drawable` refuses; empty for most text.
+static std::vector<NSRange> TGRefusedScalars(NSString *text, BOOL (*drawable)(UTF32Char)) {
+	std::vector<NSRange> refused;
+	NSUInteger len = text.length;
+	for (NSUInteger i = 0; i < len;) {
+		unichar unit = [text characterAtIndex:i];
+		NSUInteger width = 1;
+		UTF32Char c = unit;
+		if (CFStringIsSurrogateHighCharacter(unit) && i + 1 < len &&
+				CFStringIsSurrogateLowCharacter([text characterAtIndex:i + 1])) {
+			c = CFStringGetLongCharacterForSurrogatePair(unit, [text characterAtIndex:i + 1]);
+			width = 2;
+		}
+		// U+FFFC stands for an attachment, which is no glyph.
+		if (c >= 0x0250 && c != 0xFFFC && !TGIsShapingScalar(c) && !drawable(c))
+			refused.push_back(NSMakeRange(i, width));
+		i += width;
+	}
+	return refused;
+}
+
+static NSString *const kTGBox = @"\u25A1";
+
+NSAttributedString *TGBoxScalars(NSAttributedString *text, BOOL (*drawable)(UTF32Char)) {
+	std::vector<NSRange> refused = TGRefusedScalars(text.string, drawable);
+	if (refused.empty())
+		return text;
+	NSMutableAttributedString *out = [text mutableCopy];
+	for (auto r = refused.rbegin(); r != refused.rend(); ++r)
+		[out replaceCharactersInRange:*r withString:kTGBox];
+	return out;
+}
+
+static BOOL TGBoxingWanted(void) {
+	return !TGCustomEmojiInlineSupported() && TGFontCharacters() && TGSomeFontHasScalar(0x25A1);
+}
+
+NSAttributedString *TGBoxUndrawableText(NSAttributedString *text) {
+	return text.length && TGBoxingWanted() ? TGBoxScalars(text, TGSomeFontHasScalar) : text;
+}
+
+NSString *TGBoxUndrawable(NSString *text) {
+	if (!text.length || !TGBoxingWanted() || TGRefusedScalars(text, TGSomeFontHasScalar).empty())
+		return text;
+	return TGBoxScalars([[NSAttributedString alloc] initWithString:text], TGSomeFontHasScalar).string;
 }
 
 NSString *TGFirstDrawableCharacter(NSString *title) {
@@ -938,6 +1038,10 @@ NSArray *TGCustomEmojiRectsCoreText(NSAttributedString *text, CGFloat width) {
 	// as is, CoreText laid it out in its default 12 pt face, wrapped it in
 	// other places than the label did, and every custom emoji after the first
 	// few lines landed a line or more off its fallback characters.
+	// The other emoji of the line take the room they are drawn in, or every
+	// custom emoji after one sits beside its place.
+	if (!TGCustomEmojiInlineSupported())
+		text = TGTextRenderWithEmojiSpacers(text);
 	text = TGCoreTextFonts(text);
 	CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString(
 			(__bridge CFAttributedStringRef)text);
@@ -1142,6 +1246,11 @@ CGSize TGTextSizeWithEntities(NSString *text, NSArray *entities, UIFont *font, C
 	BOOL plain = !entities.count && !TGTextContainsEmoji(text);
 	NSAttributedString *rich = plain ? nil
 			: TGAttributedMessageText(text, entities, font, [UIColor blackColor]);
+	if (plain)
+		text = TGBoxUndrawable(text);
+	// iOS 6 draws this text with TGTextRender; measured as it is drawn.
+	if (rich && !TGCustomEmojiInlineSupported())
+		rich = TGTextRenderWithEmojiSpacers(rich);
 
 	if (width > 0) {
 		if (rich) {
@@ -1185,7 +1294,7 @@ CGSize TGTextSizeWithEntities(NSString *text, NSArray *entities, UIFont *font, C
 				CFRelease(setter);
 			}
 			CGSize rSize = CGSizeZero;
-			if ([rich respondsToSelector:@selector(size)])
+			if (TGCustomEmojiInlineSupported() && [rich respondsToSelector:@selector(size)])
 				rSize = [rich size];
 			CGFloat w = MAX(ceilf(rSize.width), ceilf(ctSize.width));
 			CGFloat h = MAX(ceilf(rSize.height), ceilf(ctSize.height));

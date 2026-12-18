@@ -557,7 +557,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 	[plate setTitleColor:(self.covered && !fill ? self.coverInk : [theme onAccentColour])
 				forState:UIControlStateNormal];
 	plate.backgroundColor = fill ?: (self.covered ? [theme onMediaColour] : [theme accentColour]);
-	plate.layer.cornerRadius = TGHalf(TGMetricLineCaption);
+	plate.layer.cornerRadius = TGCornerCapsule(TGMetricLineCaption);
 	[plate addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
 	[self addSubview:plate];
 	return plate;

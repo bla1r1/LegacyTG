@@ -455,7 +455,7 @@
 			initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
 	_busyView.hidesWhenStopped = YES;
 	_busyView.backgroundColor = [[TGTheme shared] mediaOverlayColour];
-	_busyView.layer.cornerRadius = TGHalf(TGMetricProfileAvatar);
+	_busyView.layer.cornerRadius = TGCornerCapsule(TGMetricProfileAvatar);
 	[self.contentView addSubview:_busyView];
 	_actionButton = [UIButton buttonWithType:UIButtonTypeCustom];
 	[_actionButton addTarget:self action:@selector(actionTapped:)
@@ -487,7 +487,7 @@
 		[self.ring removeFromSuperlayer];
 		self.ring = nil;
 	}
-	self.avatarView.layer.cornerRadius = TGHalf(TGMetricProfileAvatar);
+	self.avatarView.layer.cornerRadius = TGCornerCapsule(TGMetricProfileAvatar);
 	self.avatarView.layer.borderColor = [theme separatorColour].CGColor;
 	self.avatarView.layer.borderWidth = 1.0f;
 	NSString *title = self.row[TGRowAccessoryTitle];

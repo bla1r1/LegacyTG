@@ -438,7 +438,7 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 			TGMetricButtonSmallH), joinW, TGMetricButtonSmallH);
 	join.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 	join.backgroundColor = [theme accentColour];
-	join.layer.cornerRadius = TGHalf(TGMetricButtonSmallH);
+	join.layer.cornerRadius = TGCornerCapsule(TGMetricButtonSmallH);
 	join.titleLabel.font = joinFont;
 	[join setTitle:joinTitle forState:UIControlStateNormal];
 	[join setTitleColor:[theme onAccentColour] forState:UIControlStateNormal];

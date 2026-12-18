@@ -17,6 +17,7 @@
 #import "TGInternalLinkRoute.h"
 #import "TGPresent.h"
 #import "TGLabel.h"
+#import "TGJoinSheet.h"
 #import "TGControls.h"
 #import "TGURLSafety.h"
 #import <CoreImage/CoreImage.h>
@@ -591,7 +592,12 @@
 			TGChatViewController *me = weakSelf;
 			if (!me)
 				return;
-			if ([me openInternalLinkRoute:TGInternalLinkRoute(linkType)])
+			NSDictionary *route = TGInternalLinkRoute(linkType);
+			if ([route[@"route"] isEqual:@"external"]) {
+				[me presentExternalLink:clean];
+				return;
+			}
+			if ([me openInternalLinkRoute:route])
 				return;
 			[me classifyTelegramLink:clean isTelegramHost:isTelegramHost
 					isTelegramScheme:isTelegramScheme];
@@ -739,23 +745,18 @@
 }
 
 
-/// Joining by a link, with the snackbar the tap used to get inline.
+/// An invite link shows what is behind it first.
 - (void)joinChatByInviteLink:(NSString *)link {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] joinChatByInviteLink:link completion:^(int64_t chatId,
-															 NSString *title){
+	[TGJoinSheet openLink:link inView:self.navigationController.view ?: self.view
+				   opened:^(int64_t chatId, NSString *title){
 		TGChatViewController *me = weakSelf;
 		if (!me) return;
-		if (chatId != 0){
-			TGChatViewController *chatVC = [[TGChatViewController alloc] init];
-			chatVC.chatId = chatId;
-			chatVC.chatTitle = title.length ? title : @"Chat";
-			chatVC.hidesBottomBarWhenPushed = YES;
-			[me.navigationController pushViewController:chatVC animated:YES];
-		} else {
-			[TGSnackbar showInView:me.navigationController.view
-							  text:@"An error occurred." seconds:2 onCommit:nil];
-		}
+		TGChatViewController *chatVC = [[TGChatViewController alloc] init];
+		chatVC.chatId = chatId;
+		chatVC.chatTitle = title.length ? title : @"Chat";
+		chatVC.hidesBottomBarWhenPushed = YES;
+		[me.navigationController pushViewController:chatVC animated:YES];
 	}];
 }
 

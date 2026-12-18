@@ -162,6 +162,10 @@ static TGClient *SlotsClient(void) {
 		NSString *name = @(property_getName(properties[i]));
 		NSString *attributes = @(property_getAttributes(properties[i]));
 		[names addObject:name];
+		if (![attributes hasPrefix:@"T@"]){
+			[state setValue:@(1) forKey:name];
+			continue;
+		}
 		id value = [state valueForKey:name];
 		if ([attributes rangeOfString:@"Mutable"].location != NSNotFound ||
 			[attributes rangeOfString:@"LruCache"].location != NSNotFound){
@@ -182,7 +186,8 @@ static TGClient *SlotsClient(void) {
 
 	for (NSString *name in names){
 		id value = [state valueForKey:name];
-		XCTAssertTrue(value == nil || [value count] == 0);
+		XCTAssertTrue(value == nil || ([value isKindOfClass:NSNumber.class]
+				? [value integerValue] == 0 : [value count] == 0));
 	}
 }
 

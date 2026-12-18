@@ -19,7 +19,6 @@ int64_t TGEmojiStatusCustomEmojiId(NSDictionary *status) {
 	if ([kind isEqualToString:@"emojiStatusTypeCustomEmoji"])
 		return [type[@"custom_emoji_id"] longLongValue];
 	if ([kind isEqualToString:@"emojiStatusTypeUpgradedGift"]) {
-		(void)[type[@"upgraded_gift_id"] longLongValue];
 		return [type[@"model_custom_emoji_id"] longLongValue];
 	}
 	return 0;

@@ -25,6 +25,8 @@
 #import "TGSendStore.h"
 #import "TGAlertSheet.h"
 #import "TGPresent.h"
+#import "TGSettingsStore.h"
+#import "TGLocalization.h"
 
 @implementation TGChatViewController (LinkRoutes)
 
@@ -134,7 +136,129 @@
 		[TGAlertSheet showMessage:msg title:TGLocalized(@"Create Managed Bot") inView:self.view];
 		return YES;
 	}
+	if ([kind isEqualToString:@"proxy"]) {
+		[self askToAddLinkedProxy:route];
+		return YES;
+	}
+	if ([kind isEqualToString:@"folderInvite"]) {
+		[self askToAddLinkedFolder:route[@"link"]];
+		return YES;
+	}
+	if ([kind isEqualToString:@"languagePack"]) {
+		[self askToApplyLinkedLanguage:route[@"packId"]];
+		return YES;
+	}
+	if ([kind isEqualToString:@"videoChat"]) {
+		[self openChatWithUsername:route[@"username"]];
+		return YES;
+	}
 	return NO;
+}
+
+/// Official pushes a preview with Server, Port and Connect Proxy
+/// (ProxyServerPreviewScreen); the same rows as a question here.
+- (void)askToAddLinkedProxy:(NSDictionary *)route {
+	NSMutableArray *lines = [NSMutableArray arrayWithObjects:
+		[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Server"), route[@"server"]],
+		[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Port"), route[@"port"]], nil];
+	if ([route[@"username"] length])
+		[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Username"), route[@"username"]]];
+	if ([route[@"secret"] length])
+		[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Secret"), route[@"secret"]]];
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showConfirm:[lines componentsJoinedByString:@"\n"]
+						title:TGLocalized(@"Proxy")
+					   action:TGLocalized(@"Connect Proxy")
+				  destructive:NO
+					   inView:self.view
+					onConfirm:^{
+		[[TGSettingsStore shared] addProxyAtServer:route[@"server"] port:[route[@"port"] integerValue]
+											  kind:route[@"kind"] username:route[@"username"]
+										  password:route[@"password"] secret:route[@"secret"]
+											enable:YES completion:^(NSInteger proxyId) {
+			if (!proxyId)
+				[weakSelf showLinkError];
+		}];
+	}];
+}
+
+/// The same question Settings asks for a pasted t.me/addlist link.
+- (void)askToAddLinkedFolder:(NSString *)link {
+	__weak typeof(self) weakSelf = self;
+	[[TGSettingsStore shared] checkFolderInviteLink:link completion:^(NSDictionary *folder) {
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!folder) {
+			[me showLinkError];
+			return;
+		}
+		[TGAlertSheet showConfirm:folder[@"name"] title:TGLocalized(@"Add Folder") action:TGLocalized(@"Add")
+					  destructive:NO inView:me.view onConfirm:^{
+			[[TGSettingsStore shared] addFolderByInviteLink:link chatIds:folder[@"missing"] ?: @[]
+												 completion:^(BOOL ok) {
+				if (!ok)
+					[weakSelf showLinkError];
+			}];
+		}];
+	}];
+}
+
+/// Official LanguageLinkPreviewController: the pack's name, how complete an
+/// unofficial one is, and Change.
+- (void)askToApplyLinkedLanguage:(NSString *)packId {
+	__weak typeof(self) weakSelf = self;
+	[[TGSettingsStore shared] languagePackInfo:packId completion:^(NSDictionary *info) {
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!info) {
+			[me showLinkError];
+			return;
+		}
+		NSString *name = [info[@"name"] length] ? info[@"name"] : packId;
+		if ([packId isEqualToString:TGAppLanguage()]) {
+			[TGAlertSheet showMessage:[TGLocalized(@"The language %1$@ is already active.")
+					stringByReplacingOccurrencesOfString:@"%1$@" withString:name]
+								title:nil inView:me.view];
+			return;
+		}
+		NSString *text;
+		if ([info[@"official"] boolValue]) {
+			text = TGLocalized(@"You are about to apply a language pack **%1$@**.\n\nThis will translate the entire interface. You can suggest corrections in the [translation panel]().\n\nYou can change your language back at any time in Settings.");
+		} else {
+			long total = [info[@"total"] longValue];
+			long percent = total ? [info[@"translated"] longValue] * 100 / total : 0;
+			text = [TGLocalized(@"You are about to apply a custom language pack **%1$@** that is %2$@% complete.\n\nThis will translate the entire interface. You can suggest corrections in the [translation panel]().\n\nYou can change your language back at any time in Settings.")
+					stringByReplacingOccurrencesOfString:@"%2$@" withString:[NSString stringWithFormat:@"%ld", percent]];
+		}
+		text = [text stringByReplacingOccurrencesOfString:@"%1$@" withString:name];
+		for (NSString *mark in @[@"**", @"[", @"]()"])
+			text = [text stringByReplacingOccurrencesOfString:mark withString:@""];
+		[TGAlertSheet showConfirm:text title:TGLocalized(@"Change Language?") action:TGLocalized(@"Change")
+					  destructive:NO inView:me.view onConfirm:^{
+			void (^apply)(BOOL) = ^(BOOL ok) {
+				if (!ok) {
+					[weakSelf showLinkError];
+					return;
+				}
+				// The same steps as a tap in Settings > Language.
+				TGSetAppLanguage(packId);
+				TGSetTelegramLanguageLookup(nil);
+				[[TGSettingsStore shared] setLanguage:packId];
+				[[TGSettingsStore shared] loadAppLanguagePack:packId completion:^(BOOL loaded) {
+					TGChatViewController *again = weakSelf;
+					if (again)
+						[TGAlertSheet showMessage:TGLocalized(@"Restart")
+											title:TGLocalized(@"Interface Language") inView:again.view];
+				}];
+			};
+			if ([info[@"installed"] boolValue] || [info[@"official"] boolValue])
+				apply(YES);
+			else
+				[[TGSettingsStore shared] addCustomServerLanguagePack:packId completion:apply];
+		}];
+	}];
 }
 
 /// The reader for the page; a page Telegram has no reader for opens at the

@@ -28,6 +28,8 @@
 @property (nonatomic, strong) NSArray *archivedChats;
 @property (nonatomic, strong) NSMutableDictionary *savedTopicsById;
 @property (nonatomic, strong) NSArray *folders;
+@property (nonatomic, assign) NSInteger mainListPosition;
+@property (nonatomic, assign) BOOL folderTagsEnabled;
 @property (nonatomic, strong) NSDictionary *archiveSettings;
 @property (nonatomic, strong) NSArray *chats;
 @property (nonatomic, strong) NSDictionary *me;

@@ -175,6 +175,12 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			phrase = @"recording video...";
 		else if ([kind isEqualToString:@"chatActionUploadingPhoto"])
 			phrase = @"sending a photo...";
+		else if ([kind isEqualToString:@"chatActionUploadingVideo"])
+			phrase = @"sending a video...";
+		else if ([kind isEqualToString:@"chatActionChoosingSticker"])
+			phrase = @"choosing a sticker...";
+		else if ([kind isEqualToString:@"chatActionStartPlayingGame"])
+			phrase = @"playing a game...";
 		else if ([kind hasPrefix:@"chatActionUploading"])
 			phrase = @"sending a file...";
 		// chatActionCancel and anything unknown clear it.
@@ -195,7 +201,9 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			acting[@"action"] = phrase ?: @"";
 			[self.client markChatRowDirty:actingChat];
 		}
-		[self.client tellChat:actingChat action:phrase];
+		NSDictionary *topicId = [obj[@"topic_id"] isKindOfClass:NSDictionary.class] ? obj[@"topic_id"] : nil;
+		int64_t topic = [(topicId[@"forum_topic_id"] ?: topicId[@"message_thread_id"]) longLongValue];
+		[self.client tellChat:actingChat action:phrase topic:topic];
 		return YES;
 	}
 
@@ -311,6 +319,8 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			[out addObject:@{@"id" : @(f[@"id"] ? [f[@"id"] longLongValue] : 0),
 							 @"title" : title}];
 		}
+		self.client.mainListPosition = [obj[@"main_chat_list_position"] integerValue];
+		self.client.folderTagsEnabled = [obj[@"are_tags_enabled"] boolValue];
 		self.client.folders = out;
 		NSLog(@"TGClient: %lu folders", (unsigned long)out.count);
 		// The chat list learns the pill strip and the All chats merge from
@@ -418,14 +428,6 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 		return YES;
 	}
 	if ([type isEqualToString:@"updateGroupCallMessageLevels"]) {
-		for (NSDictionary *lvl in ([obj[@"levels"] isKindOfClass:NSArray.class] ? obj[@"levels"] : @[])) {
-			(void)lvl[@"min_star_count"];
-			(void)lvl[@"pin_duration"];
-			(void)lvl[@"max_text_length"];
-			(void)lvl[@"max_custom_emoji_count"];
-			(void)lvl[@"first_color"];
-			(void)lvl[@"second_color"];
-		}
 		return YES;
 	}
 	return NO;
@@ -459,6 +461,14 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			phrase = @"sending a photo...";
 			break;
 		case TG_TYPE_chatActionUploadingVideo:
+			phrase = @"sending a video...";
+			break;
+		case TG_TYPE_chatActionChoosingSticker:
+			phrase = @"choosing a sticker...";
+			break;
+		case TG_TYPE_chatActionStartPlayingGame:
+			phrase = @"playing a game...";
+			break;
 		case TG_TYPE_chatActionUploadingVoiceNote:
 		case TG_TYPE_chatActionUploadingDocument:
 		case TG_TYPE_chatActionUploadingVideoNote:
@@ -481,7 +491,11 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			acting[@"action"] = phrase ?: @"";
 			[self.client markChatRowDirty:actingChat];
 		}
-		[self.client tellChat:actingChat action:phrase];
+		int64_t topic = u->topic_id.type_id == TG_TYPE_messageTopicForum
+				? u->topic_id.as.messageTopicForum.forum_topic_id
+				: u->topic_id.type_id == TG_TYPE_messageTopicThread
+				? u->topic_id.as.messageTopicThread.message_thread_id : 0;
+		[self.client tellChat:actingChat action:phrase topic:topic];
 		return YES;
 	}
 	case TG_TYPE_updateSupergroup: {
@@ -523,6 +537,8 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 			NSString *title = (f->name.text.text && f->name.text.text[0]) ? @(f->name.text.text) : @"";
 			[out addObject:@{@"id" : @(f->id), @"title" : title}];
 		}
+		self.client.mainListPosition = u->main_chat_list_position;
+		self.client.folderTagsEnabled = u->are_tags_enabled != 0;
 		self.client.folders = out;
 		NSLog(@"TGClient: %lu folders", (unsigned long)out.count);
 		[self.client chatsChanged];

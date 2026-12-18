@@ -79,8 +79,10 @@
 - (void)chatWithUsername:(NSString *)username
               completion:(void (^)(int64_t chatId, NSString *title))completion;
 
+/// Joins by a link. `chatId` is the chat once in it; 0 with `requestSent`
+/// when its admins have to approve, 0 with `error` when refused.
 - (void)joinChatByInviteLink:(NSString *)inviteLink
-                  completion:(void (^)(int64_t chatId, NSString *title))completion;
+                  completion:(void (^)(int64_t chatId, BOOL requestSent, NSString *error))completion;
 
 /// The unsent message in the composer, kept on Telegram's side so it is
 /// there on the next launch and on every other device. Empty text clears it.

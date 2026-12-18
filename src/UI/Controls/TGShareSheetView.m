@@ -421,7 +421,7 @@ static const CGFloat kShareCheckSide   = 22.0f;
 - (UIView *)selectionCheckAccessory:(BOOL)selected {
 	TGTheme *theme = [TGTheme shared];
 	UIImageView *box = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, kShareCheckSide, kShareCheckSide)];
-	box.layer.cornerRadius = TGHalf(kShareCheckSide);
+	box.layer.cornerRadius = TGCornerCapsule(kShareCheckSide);
 	box.clipsToBounds = YES;
 	if (selected) {
 		box.backgroundColor = [theme accentColour];

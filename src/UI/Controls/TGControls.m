@@ -33,10 +33,10 @@ UIButton *TGRoundGlyphButton(NSString *glyph, UIColor *fill, CGFloat side, CGFlo
 	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
 	button.frame = CGRectMake(0, 0, side, side);
 	[button setBackgroundImage:[TGTheme skeuomorphicButtonImageWithColor:fill
-			height:side highlighted:NO cornerRadius:TGHalf(side)]
+			height:side highlighted:NO cornerRadius:TGCornerCapsule(side)]
 			forState:UIControlStateNormal];
 	[button setBackgroundImage:[TGTheme skeuomorphicButtonImageWithColor:fill
-			height:side highlighted:YES cornerRadius:TGHalf(side)]
+			height:side highlighted:YES cornerRadius:TGCornerCapsule(side)]
 			forState:UIControlStateHighlighted];
 	[button setImage:[TGIcons glyphNamed:glyph colour:[[TGTheme shared] onAccentColour]
 			side:glyphSide] forState:UIControlStateNormal];
@@ -85,7 +85,7 @@ UIButton *TGPillButton(NSString *title, UIFont *font, CGRect frame, BOOL active,
 	UIButton *pill = TGTextButton(title, font, target, action);
 	pill.frame = frame;
 	pill.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-	pill.layer.cornerRadius = TGHalf(frame.size.height);
+	pill.layer.cornerRadius = TGCornerCapsule(frame.size.height);
 	TGPillPaint(pill, active);
 	return pill;
 }

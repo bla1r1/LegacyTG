@@ -11,5 +11,7 @@
 @class TGTheme;
 
 @interface TGMessageServiceCell : TGBubbleCell
+/// Draws the line ahead for the row with this layout (iOS 6). Main thread.
++ (void)prefetchLayout:(TGMessageLayout *)layout theme:(TGTheme *)theme;
 
 @end

@@ -286,7 +286,7 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 		badge.textAlignment = NSTextAlignmentCenter;
 		badge.textColor = [theme onAccentColour];
 		badge.backgroundColor = [theme destructiveColour];
-		badge.layer.cornerRadius = TGHalf(side);
+		badge.layer.cornerRadius = TGCornerCapsule(side);
 		badge.clipsToBounds = YES;
 		self.accessoryView = badge;
 	}

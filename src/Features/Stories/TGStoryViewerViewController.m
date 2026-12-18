@@ -142,7 +142,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	_authorAvatar = [[UIImageView alloc] initWithFrame:CGRectZero];
 	_authorAvatar.contentMode = UIViewContentModeScaleAspectFill;
 	_authorAvatar.clipsToBounds = YES;
-	_authorAvatar.layer.cornerRadius = TGHalf(TGMetricStoryHeaderAvatar);
+	_authorAvatar.layer.cornerRadius = TGCornerCapsule(TGMetricStoryHeaderAvatar);
 	_authorAvatar.backgroundColor = [[TGTheme shared] fileTileColour];
 	[self.view addSubview:_authorAvatar];
 
@@ -395,11 +395,11 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 				i * (each + TGMetricStoryProgressGap), 0, each,
 				TGMetricStoryProgressHeight)];
 		track.backgroundColor = [[TGTheme shared] scrimColour];
-		track.layer.cornerRadius = TGHalf(TGMetricStoryProgressHeight);
+		track.layer.cornerRadius = TGCornerCapsule(TGMetricStoryProgressHeight);
 		[track setClipsToBounds:YES];
 		UIView *fill = [[UIView alloc] initWithFrame:track.bounds];
 		fill.backgroundColor = [[TGTheme shared] onMediaColour];
-		fill.layer.cornerRadius = TGHalf(TGMetricStoryProgressHeight);
+		fill.layer.cornerRadius = TGCornerCapsule(TGMetricStoryProgressHeight);
 		[track addSubview:fill];
 		[self.progressHost addSubview:track];
 		[self.progressFills addObject:fill];
@@ -757,7 +757,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 								   TGMetricStoryReactionButton,
 								   TGMetricStoryReactionButton);
 		button.backgroundColor = [[TGTheme shared] scrimColour];
-		button.layer.cornerRadius = TGHalf(TGMetricStoryReactionButton);
+		button.layer.cornerRadius = TGCornerCapsule(TGMetricStoryReactionButton);
 		button.tag = 100 + i;
 		[button addTarget:self action:@selector(reactionTapped:)
 				forControlEvents:UIControlEventTouchUpInside];
@@ -1465,11 +1465,13 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		NSString *mode = choice == 1 ? @"contacts"
 				: (choice == 2 ? @"closeFriends"
 				: (choice == 3 ? @"selected" : @"everyone"));
+		// The same audience again keeps the people it names.
+		NSArray *held = [mode isEqual:story[@"privacy"]] ? story[@"privacyUserIds"] : nil;
 		if (choice == 3){
 			[TGAlertSheet showInput:@"Selected Users"
 							message:nil
 						placeholder:@"123, 456"
-							   text:nil
+							   text:[held componentsJoinedByString:@", "]
 							 action:@"Save"
 							 inView:me.view
 						 onSubmit:^(NSString *text){
@@ -1484,7 +1486,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 			}];
 			return;
 		}
-		[me applyPrivacy:mode userIds:@[]];
+		[me applyPrivacy:mode userIds:held ?: @[]];
 	}];
 }
 

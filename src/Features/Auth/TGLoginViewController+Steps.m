@@ -687,22 +687,9 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
 
     NSDictionary *info = [TGAccountStore shared].codeInfo;
     NSString *codeType = info[@"type"][@"@type"];
-    NSString *sentence = nil;
     BOOL wordCode = [codeType isEqualToString:@"authenticationCodeTypeSmsWord"] ||
             [codeType isEqualToString:@"authenticationCodeTypeSmsPhrase"];
-    if (wordCode) {
-        sentence = TGLoginWordCodeSentence(info[@"type"], displayNumber);
-    } else if ([codeType isEqualToString:@"authenticationCodeTypeSms"]) {
-        sentence = TGLocalizedFormat(
-                @"We've sent an SMS with an activation code to your phone **%@**.",
-                displayNumber);
-    } else if ([codeType isEqualToString:@"authenticationCodeTypeCall"]) {
-        sentence = TGLocalized(@"Calling your phone to dictate the code.");
-    } else {
-        sentence = TGLocalizedFormat(
-                @"We've sent the code to the **Telegram app** for %@ on your other device.",
-                displayNumber);
-    }
+    NSString *sentence = TGLoginCodeSentence(info[@"type"], displayNumber);
     // The pack keys carry markdown bold markers; a UILabel does not parse
     // them, so the sentence keeps the official words without the asterisks.
     self.subtitleLabel.text = [sentence stringByReplacingOccurrencesOfString:@"**"
@@ -957,7 +944,7 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
         return;
     CGFloat side = TGMetricProfilePhotoSide;
     self.avatarButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    self.avatarButton.layer.cornerRadius = TGHalf(side);
+    self.avatarButton.layer.cornerRadius = TGCornerCapsule(side);
     self.avatarButton.clipsToBounds = YES;
     self.avatarButton.backgroundColor = [[TGTheme shared] cardBackgroundColour];
     self.avatarButton.layer.borderWidth = TGMetricHairline;

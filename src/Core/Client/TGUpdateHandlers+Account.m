@@ -297,7 +297,6 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 						if (![ex isKindOfClass:NSDictionary.class])
 							continue;
 						NSString *domain = [ex[@"domain"] isKindOfClass:NSString.class] ? ex[@"domain"] : @"";
-						(void)[ex[@"favicon_custom_emoji_id"] longLongValue];
 						if (domain.length)
 							[domains addObject:domain.lowercaseString];
 					}

@@ -133,14 +133,14 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 		NSArray *top = result[@"top_reactions"];
 		NSMutableArray *out = [NSMutableArray array];
 		for (NSDictionary *r in top){
-
-
+			// TDLib marks what this account cannot send without Premium;
+			// sent anyway, the server refused and the menu showed an error.
+			if ([r[@"needs_premium"] boolValue])
+				continue;
 			NSString *emoji = r[@"type"][@"emoji"] ?: r[@"emoji"];
 			if (emoji.length)
 				[out addObject:emoji];
 		}
-
-
 		completion(out.count ? out : nil);
 	}];
 }
@@ -659,10 +659,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion {
 	[[TGClient shared] joinChat:chatId completion:completion];
-}
-
-- (void)joinChatByInviteLink:(NSString *)inviteLink completion:(void (^)(int64_t chatId, NSString *title))completion {
-	[[TGClient shared] joinChatByInviteLink:inviteLink completion:completion];
 }
 
 - (void)joinRequestsForChat:(int64_t)chatId completion:(void (^)(NSArray *requests))completion {
@@ -1737,11 +1733,13 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 }
 
 - (id)addListenerForChat:(int64_t)chatId
+				  thread:(int64_t)threadId
 			   onMessage:(void (^)(NSDictionary *message, int64_t deletedId))onMessage
 			onChatAction:(void (^)(NSString *action))onChatAction
 			onSecretChat:(void (^)(NSInteger secretChatId, NSString *state))onSecretChat {
 	TGChatListener *listener = [[TGChatListener alloc] init];
 	listener.chatId = chatId;
+	listener.topicId = threadId;
 	listener.onMessage = onMessage;
 	listener.onChatAction = onChatAction;
 	listener.onSecretChat = onSecretChat;

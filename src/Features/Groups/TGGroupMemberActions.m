@@ -412,15 +412,7 @@
 	editor.title = TGLocalized(isAdmin ? @"Admin Rights" : @"Add Admin");
 	NSMutableDictionary *rights = [start mutableCopy];
 	__block NSString *customTitle = title ?: @"";
-	NSArray *specs = channel ? @[
-		@[@"can_change_info", @"Change Channel Info"],
-		@[@"can_post_messages", @"Post Messages"],
-		@[@"can_edit_messages", @"Edit Messages of Others"],
-		@[@"can_delete_messages", @"Delete Messages of Others"],
-		@[@"can_invite_users", @"Add Subscribers"],
-		@[@"can_manage_video_chats", @"Manage Live Streams"],
-		@[@"can_promote_members", @"Add New Admins"],
-	] : TGGroupAdminRightSpecs(forum);
+	NSArray *specs = channel ? TGChannelAdminRightSpecs() : TGGroupAdminRightSpecs(forum);
 	__weak TGRowsViewController *weakEditor = editor;
 	__block void (^rebuild)(void) = nil;
 	rebuild = ^{

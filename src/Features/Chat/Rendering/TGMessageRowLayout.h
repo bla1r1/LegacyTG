@@ -63,6 +63,9 @@ FOUNDATION_EXPORT BOOL TGMessageRowWantsCard(NSDictionary *m);
 
 /// The sender line over a bubble: the name, and "via @bot". Nil for no name.
 FOUNDATION_EXPORT NSString *TGMessageSenderLine(NSString *name, NSDictionary *m);
+/// How wide `line` is drawn; `styled` is it with the emoji and status badge
+/// (TGNameWithStatus). Remembered per name. Any thread.
+FOUNDATION_EXPORT CGFloat TGMessageSenderLineWidth(NSString *line, NSAttributedString *styled);
 
 /// What a tap at `point` (in the row's coordinates) lands on. A tap on
 /// the row beside the bubble is nothing; one on the reply quote is the quote;

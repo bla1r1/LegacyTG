@@ -178,7 +178,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 	// the place is a disc of the plate's own colour (a radius on a layer
 	// that does not clip costs no offscreen pass).
 	self.picture.clipsToBounds = !plate;
-	self.picture.layer.cornerRadius = plate ? TGHalf(TGMetricServiceCardPicture) : TGMetricZero;
+	self.picture.layer.cornerRadius = plate ? TGCornerCapsule(TGMetricServiceCardPicture) : TGMetricZero;
 	if (plate){
 		UIColor *text = [theme serviceTextColour];
 		self.title.textColor = text;
@@ -188,7 +188,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 		[self.button setTitleColor:text forState:UIControlStateNormal];
 		self.button.backgroundColor = [theme serviceBubbleColour];
 		self.button.layer.borderWidth = TGMetricBorderNone;
-		self.button.layer.cornerRadius = TGHalf(TGMetricServiceCardButton);
+		self.button.layer.cornerRadius = TGCornerCapsule(TGMetricServiceCardButton);
 		return;
 	}
 	self.picture.backgroundColor = [UIColor clearColor];

@@ -151,7 +151,7 @@ static NSString *const kGCMyTile = @"me";
 	CGFloat side = TGMetricGroupCallButton;
 	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
 	button.frame = CGRectMake(0, 0, side, side);
-	button.layer.cornerRadius = TGHalf(side);
+	button.layer.cornerRadius = TGCornerCapsule(side);
 	[button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
 	button.accessibilityLabel = title;
 	UILabel *label = [self labelWithFont:TGFontMeta() colour:TGColourVideoChat(TGVideoChatText)];
@@ -770,7 +770,7 @@ static UIImage *TGGroupCallDisc(TGVideoChatColour top, TGVideoChatColour bottom)
 		picture.frame = b;
 	UIView *avatar = [tile viewWithTag:1];
 	avatar.center = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
-	avatar.layer.cornerRadius = TGHalf(TGMetricGroupCallAvatar);
+	avatar.layer.cornerRadius = TGCornerCapsule(TGMetricGroupCallAvatar);
 	avatar.clipsToBounds = YES;
 	[tile viewWithTag:2].frame = CGRectMake(TGMetricPad, b.size.height - TGMetricLineCaption - TGMetricPad,
 			b.size.width - TGDoubled(TGMetricPad), TGMetricLineCaption);
@@ -829,7 +829,7 @@ static UIImage *TGGroupCallDisc(TGVideoChatColour top, TGVideoChatColour bottom)
 	[share setTitle:TGLocalized(@"Continue") forState:UIControlStateNormal];
 	share.titleLabel.font = TGFontHeader();
 	[share setTitleColor:TGColourVideoChat(TGVideoChatButtonText) forState:UIControlStateNormal];
-	share.layer.cornerRadius = TGHalf(TGMetricButtonHeight);
+	share.layer.cornerRadius = TGCornerCapsule(TGMetricButtonHeight);
 	[share addTarget:self action:@selector(sharePreview) forControlEvents:UIControlEventTouchUpInside];
 	share.tag = 5;
 	[preview addSubview:share];

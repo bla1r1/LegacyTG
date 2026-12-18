@@ -76,7 +76,7 @@ static const CGFloat kBannerH   = TGMetricConnectionBannerH;
 	CGFloat midY = TGCenteredOrigin(kBannerH, TGMetricPad);
 
 	_dotView = [[UIView alloc] initWithFrame:CGRectMake(TGMetricPadMedium, midY, TGMetricPad, TGMetricPad)];
-	_dotView.layer.cornerRadius = TGHalf(TGMetricPad);
+	_dotView.layer.cornerRadius = TGCornerCapsule(TGMetricPad);
 	_dotView.backgroundColor = [theme accentColour];
 	[self addSubview:_dotView];
 

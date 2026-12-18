@@ -348,13 +348,22 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 }
 
 - (void)joinChatByInviteLink:(NSString *)inviteLink
-                  completion:(void (^)(int64_t, NSString *))completion {
+                  completion:(void (^)(int64_t, BOOL, NSString *))completion {
 	[self request:@{
 		@"@type"       : @"joinChatByInviteLink",
 		@"invite_link" : inviteLink ?: @"",
-	} completion:^(NSDictionary *chat){
-		if (completion)
-			completion([chat[@"id"] longLongValue], chat[@"title"]);
+	} completion:^(NSDictionary *result){
+		if (!completion)
+			return;
+		// The answer is a ChatJoinResult, not the chat.
+		NSString *kind = result[@"@type"];
+		BOOL sent = [kind isEqualToString:@"chatJoinResultRequestSent"] ||
+				([result[@"message"] isKindOfClass:NSString.class] &&
+				 [result[@"message"] rangeOfString:@"INVITE_REQUEST_SENT"].location != NSNotFound);
+		int64_t chatId = [result[@"chat_id"] longLongValue];
+		NSString *error = sent || chatId ? nil
+				: [kind isEqualToString:@"error"] ? TGErrorTextFromTDError(result) : @"An error occurred.";
+		completion(chatId, sent, error);
 	}];
 }
 

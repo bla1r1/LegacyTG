@@ -11,6 +11,12 @@
 
 @implementation TGScreenLogicTests
 
+- (void)testLoginMissedCall_ShowsTheNumberWithItsHiddenDigits {
+	NSString *text = TGLoginMissedCallSentence(@{@"@type" : @"authenticationCodeTypeMissedCall",
+			@"phone_number_prefix" : @"4420", @"length" : @5});
+	XCTAssertTrue([text containsString:@"+4420XXXXX"]);
+}
+
 #pragma mark - sign-in step stack
 
 - (void)testLogin_HiddenButtonTakesNoRow {
@@ -350,6 +356,20 @@
 	XCTAssertEqual(TGTickKindFor(NO, NO, 101, 0, YES), TGTickKindRead);
 	XCTAssertEqual(TGTickKindFor(NO, YES, 50, 100, NO), TGTickKindSending);
 	XCTAssertEqual(TGTickKindFor(YES, YES, 50, 100, NO), TGTickKindFailed);
+}
+
+/// Fragment, flash-call and Firebase codes read "sent to the Telegram app"
+/// (official AuthorizationOptionText: Fragment's own line, the call line,
+/// the SMS line).
+- (void)testLoginCodeSentence_NamesWhereTheCodeWent {
+	XCTAssertTrue([TGLoginCodeSentence(@{@"@type" : @"authenticationCodeTypeFragment"}, @"+888 1")
+			containsString:@"Fragment"]);
+	XCTAssertTrue([TGLoginCodeSentence(@{@"@type" : @"authenticationCodeTypeFirebaseIos"}, @"+1 555")
+			hasPrefix:@"We've sent an SMS"]);
+	XCTAssertTrue([TGLoginCodeSentence(@{@"@type" : @"authenticationCodeTypeFlashCall"}, @"+1 555")
+			isEqualToString:@"Calling **+1 555** to dictate the code."]);
+	XCTAssertTrue([TGLoginCodeSentence(@{@"@type" : @"authenticationCodeTypeTelegramMessage"}, @"+1 555")
+			containsString:@"Telegram app"]);
 }
 
 @end

@@ -30,6 +30,7 @@
 #import "TGSettingsViewController.h"
 #import "TGChatRowCell.h"
 #import "TGPeerStore.h"
+#import "TGJoinSheet.h"
 #import "TGIcons.h"
 
 
@@ -1285,9 +1286,10 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 			return;
 		}
 		if ([kind isEqualToString:@"inviteLink"] && value.length){
-			[[TGSearchStore shared] joinChatByInviteLink:value completion:^(int64_t chatId, NSString *title){
+			[TGJoinSheet openLink:value inView:self.navigationController.view ?: self.view
+						   opened:^(int64_t chatId, NSString *title){
 				TGSearchViewController *live = weakSelf;
-				if (!live || !chatId)
+				if (!live)
 					return;
 				TGChatViewController *chat = [[TGChatViewController alloc] init];
 				chat.chatId = chatId;

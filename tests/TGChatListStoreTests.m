@@ -17,6 +17,7 @@
 }
 
 - (void)tearDown {
+	[TGClient shared].folderTagsEnabled = NO;
 	[TGClient shared].folders = @[];
 }
 
@@ -30,6 +31,7 @@
 }
 
 - (void)testFolderTagMapsChatListsToNames {
+	[TGClient shared].folderTagsEnabled = YES;
 	[TGClient shared].folders = @[
 		@{@"id" : @(4), @"title" : @"Work"},
 		@{@"id" : @(7), @"title" : @"Family"},
@@ -43,9 +45,13 @@
 	};
 	XCTAssertEqualObjects([[TGChatListStore shared] folderTagForChat:chat],
 			@"Work, Family");
+	// The account turned folder tags off: no row carries one.
+	[TGClient shared].folderTagsEnabled = NO;
+	XCTAssertEqualObjects([[TGChatListStore shared] folderTagForChat:chat], @"");
 }
 
 - (void)testTrailingBadgeCombinesFolderReactionAndPoll {
+	[TGClient shared].folderTagsEnabled = YES;
 	[TGClient shared].folders = @[@{@"id" : @(4), @"title" : @"Work"}];
 	NSDictionary *chat = @{
 		@"id" : @(10),
@@ -76,6 +82,7 @@
 }
 
 - (void)testRowModelCarriesTheM24Facts {
+	[TGClient shared].folderTagsEnabled = YES;
 	[TGClient shared].folders = @[@{@"id" : @(4), @"title" : @"Work"}];
 	NSDictionary *chat = @{
 		@"id" : @(10),

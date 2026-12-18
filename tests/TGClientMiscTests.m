@@ -484,6 +484,22 @@ static void answerMisc(TGClient *c, NSString *type, NSDictionary *answer) {
 	XCTAssertTrue(failure.length > 0);
 }
 
+#pragma mark - reactions
+
+/// A free account was offered reactions only Premium may send, and the server
+/// refused each one tapped.
+- (void)testAvailableReactions_LeaveOutWhatNeedsPremium {
+	TGClient *c = MiscClient();
+	__block NSArray *emojis = nil;
+	[[TGMessageStore shared] availableReactionsForMessage:600 inChat:-1009
+			completion:^(NSArray *result){ emojis = result; }];
+	answerMisc(c, @"getMessageAvailableReactions", @{@"@type" : @"availableReactions",
+			@"top_reactions" : @[
+				@{@"type" : @{@"@type" : @"reactionTypeEmoji", @"emoji" : @"\U0001F44D"}, @"needs_premium" : @NO},
+				@{@"type" : @{@"@type" : @"reactionTypeEmoji", @"emoji" : @"\U0001F92F"}, @"needs_premium" : @YES}]});
+	XCTAssertEqualObjects(emojis, (@[@"\U0001F44D"]));
+}
+
 #pragma mark - poll option properties
 
 - (void)testPollOptionProperties_ReadsEveryFlag {

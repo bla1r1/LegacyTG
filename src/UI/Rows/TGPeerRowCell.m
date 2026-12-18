@@ -369,7 +369,7 @@ static void TGPeerRowAppendVerified(NSMutableAttributedString *name, UIFont *fon
 - (void)setFaceImage:(UIImage *)image {
 	CGSize side = CGSizeMake(TGMetricListAvatar, TGMetricListAvatar);
 	self.faceView.image = [TGIcons roundedImage:image size:side
-			radius:TGHalf(TGMetricListAvatar) corners:UIRectCornerAllCorners];
+			radius:TGCornerCapsule(TGMetricListAvatar) corners:UIRectCornerAllCorners];
 }
 
 - (void)applyTheme {

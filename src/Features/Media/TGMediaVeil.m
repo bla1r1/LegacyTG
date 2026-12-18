@@ -70,7 +70,7 @@
 	_paidButton.titleLabel.font = TGFontBodyStrong();
 	[_paidButton setTitleColor:[[TGTheme shared] onAccentColour] forState:UIControlStateNormal];
 	_paidButton.backgroundColor = [[TGTheme shared] accentColour];
-	_paidButton.layer.cornerRadius = TGHalf(TGMetricButtonHeightSmall);
+	_paidButton.layer.cornerRadius = TGCornerCapsule(TGMetricButtonHeightSmall);
 	[_paidButton addTarget:self action:@selector(mv_buttonTapped:) forControlEvents:UIControlEventTouchUpInside];
 	[self addSubview:_paidButton];
 

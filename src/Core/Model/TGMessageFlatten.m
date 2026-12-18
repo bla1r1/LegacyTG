@@ -293,6 +293,15 @@ NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 /// A message's reply_markup as the chat draws it: "inlineRows" (rows of
 /// flattened buttons under the bubble), "replyKeyboard" ("rows" of plain
 /// button texts, "oneTime", "placeholder") or "removeKeyboard". Nil for none.
+NSDictionary *TGChatKeyboardOfMessage(NSDictionary *message) {
+	NSDictionary *keyboard = TGFlattenReplyMarkup(message[@"reply_markup"])[@"replyKeyboard"];
+	if (!keyboard || !message[@"id"])
+		return keyboard;
+	NSMutableDictionary *out = [keyboard mutableCopy];
+	out[@"messageId"] = message[@"id"];
+	return out;
+}
+
 NSDictionary *TGFlattenReplyMarkup(NSDictionary *markup) {
 	NSString *t = markup[@"@type"];
 	if ([t isEqualToString:@"replyMarkupInlineKeyboard"]) {
@@ -376,8 +385,13 @@ NSDictionary *TGFlattenReplyMarkup(NSDictionary *markup) {
 									  @"oneTime" : markup[@"one_time"] ?: @NO,
 									  @"resize" : markup[@"resize_keyboard"] ?: @NO,
 									  @"persistent" : markup[@"is_persistent"] ?: @NO,
+									  @"forceReply" : markup[@"force_reply"] ?: @NO,
 									  @"placeholder" : markup[@"input_field_placeholder"] ?: @""}};
 	}
+	// No keys, only "answer this message": the field opens on it.
+	if ([t isEqualToString:@"replyMarkupForceReply"])
+		return @{@"replyKeyboard" : @{@"rows" : @[], @"forceReply" : @YES,
+									  @"placeholder" : markup[@"input_field_placeholder"] ?: @""}};
 	if ([t isEqualToString:@"replyMarkupRemoveKeyboard"])
 		return @{@"removeKeyboard" : @YES};
 	return nil;
@@ -530,9 +544,6 @@ static NSDictionary *TGFlattenLinkPreviewMedia(NSDictionary *lp) {
 				 @"linkPreviewLarge" : @NO,
 				 @"linkPreviewAbove" : @NO};
 	}
-	if ([type[@"@type"] isEqualToString:@"linkPreviewTypeGiftAuction"]) {
-		(void)[type[@"auction_end_date"] longLongValue];
-	}
 	// A photo for articles, apps and chats, `thumbnail` for an embedded
 	// player, `cover` for a video; else the video, GIF or document thumbnail.
 	NSDictionary *photo = nil, *chosen = nil;
@@ -646,6 +657,11 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 		TG_EXTRA(@"failBlocker", blocker);
 		TG_EXTRA(@"failStars", @([state[@"required_paid_message_star_count"] longLongValue]));
 	}
+	// TDLib sends no update as the wait runs down, so it is kept as a time.
+	double wait = [state[@"@type"] isEqualToString:@"messageSendingStateFailed"]
+			? [state[@"retry_after"] doubleValue] : 0;
+	if (wait > 0)
+		TG_EXTRA(@"retryAt", @([[NSDate date] timeIntervalSince1970] + wait));
 	NSDictionary *media = [lp isKindOfClass:NSDictionary.class] ? TGFlattenLinkPreviewMedia(lp) : nil;
 	if (media){
 		if (!out) out = [NSMutableDictionary dictionary];
@@ -901,10 +917,9 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		docName     = content[@"document"][@"file_name"];
 		NSNumber *size = content[@"document"][@"document"][@"size"];
 		docSize     = size ?: content[@"document"][@"document"][@"expected_size"];
-		extra = size.longLongValue > 0
-			? [NSString stringWithFormat:@"%@\n%.1f KB", docName ?: @"Document",
-					size.doubleValue / 1024.0]
-			: (docName ?: @"Document");
+		// The name alone, as official quotes a file in the pinned bar, a reply
+		// and the chat list; the bubble writes the size from docSize.
+		extra = docName.length ? docName : @"Document";
 
 	} else if ([ctype isEqualToString:@"messageVoiceNote"]){
 		docFileId = content[@"voice_note"][@"voice"][@"id"];
@@ -1381,6 +1396,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 		@"linkPreviewTitle" : lpTitle ?: @"",
 		@"linkPreviewDesc"  : lpDesc ?: @"",
 		@"linkPreviewUrl"   : lpUrl ?: @"",
+		@"linkPreviewOnTop" : @([lp[@"show_above_text"] boolValue]),
 		@"linkPreviewAction": lpButton[@"action"] ?: @"",
 		@"senderTag"        : m[@"sender_tag"] ?: @"",
 		// The inline bot that made it: "Name via @gif" in the sender line.

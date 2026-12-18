@@ -588,6 +588,7 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 		return;
 	__weak typeof(self) weakSelf = self;
 	self.liveListener = [[TGMessageStore shared] addListenerForChat:self.chatId
+			thread:self.threadId
 			onMessage:^(NSDictionary *message, int64_t deletedId){
 			TGChatViewController *me = weakSelf;
 			if (!me)

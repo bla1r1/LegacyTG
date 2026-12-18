@@ -435,13 +435,13 @@ static NSString *TGPlayerFormatTime(NSTimeInterval seconds) {
 	CGFloat trackY = TGCenteredOrigin(kModalSliderH, kProgressHeight);
 	_scrubTrack = [[UIView alloc] initWithFrame:CGRectMake(0, trackY, scrubW, kProgressHeight)];
 	_scrubTrack.backgroundColor = [theme separatorColour];
-	_scrubTrack.layer.cornerRadius = TGHalf(kProgressHeight);
+	_scrubTrack.layer.cornerRadius = TGCornerCapsule(kProgressHeight);
 	_scrubTrack.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[scrubTapArea addSubview:_scrubTrack];
 
 	_scrubProgress = [[UIView alloc] initWithFrame:CGRectMake(0, trackY, 0, kProgressHeight)];
 	_scrubProgress.backgroundColor = [theme accentColour];
-	_scrubProgress.layer.cornerRadius = TGHalf(kProgressHeight);
+	_scrubProgress.layer.cornerRadius = TGCornerCapsule(kProgressHeight);
 	[scrubTapArea addSubview:_scrubProgress];
 
 	_scrubThumb = [[UIImageView alloc] initWithImage:[TGTheme skeuomorphicSliderThumbWithRadius:TGMetricPad]];

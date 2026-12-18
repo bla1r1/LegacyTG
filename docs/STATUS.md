@@ -58,7 +58,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Swipe actions on iOS 8+ | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Trailing swipe shows 3 buttons (Delete/Leave, Mute/Unmute, Pin/Unpin/Unarchive); leading swipe on iOS 11+ shows Read/Unread. |
 | Delete with undo window | `done` | ``Features/ChatList/TGChatListViewController+Actions.m`` | Row returns if the snackbar is not committed. |
 | Compose sheet | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | The pencil opens New Message with New Group and New Channel above the contacts and their search. |
-| Join a chat or folder by link | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | Resolves invite links and folder links. |
+| Join a chat or folder by link | `done` | ``src/Features/ChatList/Core/TGChatListCompose.m`` | Resolves invite links and folder links. An invite link shows the chat's card first (`UI/Overlays/TGJoinSheet.m`); paid subscription links are not supported. |
 | Saved Messages row | `done` | ``src/Features/ChatList/Core/TGChatListReload.m`` | `headerRows` adds the Saved Messages row and the tap opens it. |
 | Empty state | `done` | ``src/Features/ChatList/Core/TGChatListReload.m`` | "You have no conversations yet", or "All of your chats are archived." when only the archive has chats. |
 | Network state as the title subtitle | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | Connection state draws under the title with an animated `TGSpinnerMake()` indicator (`TGChatListShouldShowSpinner`) and disappears on ready. |
@@ -146,7 +146,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Search in chat | `done` | ``Features/Chat/Search/TGChatViewController+Search.m`` | Text, media, sender, and date filter chips with `searchChatMessages`. |
 | Search result opens the message | `done` | ``Features/Chat/Core/TGChatViewTaps.m`` | Tapping a search result exits search and scrolls to the message via showMessageId:. |
 | Scheduled send | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Long-press Send offers a time or "When Online". |
-| Scheduled queue screen | `done` | ``Features/Chat/TGScheduledViewController.m`` | Lists, reschedules and deletes scheduled messages. |
+| Scheduled queue screen | `done` | ``Features/Chat/TGScheduledViewController.m`` | Lists, reschedules and deletes scheduled messages; each row has its send time or "Scheduled until online" and its repeat, and a new time keeps the repeat. |
 | Repeated scheduled message | `done` | ``Core/Stores/TGMessageStore.m`` | `scheduledAtDate:repeatPeriod:` and the composer's Repeat row carry the period. |
 | Silent send | `done` | ``Core/Stores/TGSendStore.mm`` | `sendText:...silent:` and the hold sheet's Send Without Sound build `messageSendOptions`. |
 | Drafts | `done` | ``src/Features/Chat/Core/TGChatViewLayout.m`` | Typed text is written with `setDraft:` and restored on reopen. |
@@ -319,7 +319,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
-| Emoji on iOS 7 | `done` | ``Core/Support/TGEmojiPictures.m`` | iOS 7's ImageIO crashed drawing the bundled emoji face through CoreText under load (the panel turned on a 4S), though each of its 3844 glyphs draws alone. There the face is read as bytes: `scripts/build_emoji_map.m` maps every Unicode 15.1 sequence to its glyph with macOS CoreText (flags, keycaps, skin tones, ZWJ), and messages, labels and the emoji panel show the glyph's PNG as a picture. The panel grid draws cached pictures, so a rotation no longer redraws hundreds of emoji. iOS 6 and later iOS keep the face. |
+| Emoji on iOS 7 | `done` | ``Core/Support/TGEmojiPictures.m`` | iOS 7's ImageIO crashed drawing the bundled emoji face through CoreText under load (the panel turned on a 4S), though each of its 3844 glyphs draws alone. There the face is read as bytes: `scripts/build_emoji_map.m` maps every Unicode 15.1 sequence to its glyph with macOS CoreText (flags, keycaps, skin tones, ZWJ), and messages, labels and the emoji panel show the glyph's PNG as a picture. The panel grid draws cached pictures, so a rotation no longer redraws hundreds of emoji. iOS 6 uses the same pictures and no longer measures through the face (B53); iOS 8 and later keep it. |
 | Bundled emoji face | `done` | ``scripts/build_emoji_font.py`` | Apple's 'flip' glyphs (right-facing people) are stored as real mirrored PNGs and every PNG keeps only its drawing blocks; `TGEmojiFontTests` checks both. |
 | Photo viewer | `done` | ``src/Features/Media/Core/TGMediaViewerChrome.m`` | Official layout: Back, name and date, More; below the caption, the album strip, Forward and Delete (Delete only when TDLib allows it). "2 of 5" under the bar. iOS 6 gets the system's black gloss bars, bevelled Back, metal knob and ringed play disc; iOS 7+ flat bars inside the safe area. Double-tap zoom, drag to close. |
 | Video playback | `done` | ``src/Features/Media/Core/TGMediaViewerVideo.m`` | Starts on open; play, back 15 s and forward 15 s in the middle, a thin scrubber with both times; the controls leave after 3.5 s. `AVPlayer`, with `TGSoftVideoPlayer` on Vintage. |

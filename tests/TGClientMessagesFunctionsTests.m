@@ -1430,6 +1430,9 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	};
 
 	[c editMessage:555 inChat:444 formattedText:formatted];
+	// The message was sent with its preview off; the edit must not bring it back.
+	answerM(c, @{@"@type" : @"message", @"id" : @(555), @"content" : @{@"@type" : @"messageText",
+			@"link_preview_options" : @{@"@type" : @"linkPreviewOptions", @"is_disabled" : @YES}}});
 
 	NSDictionary *sent = lastM(c, @"editMessageText");
 	XCTAssertEqualObjects(sent[@"chat_id"], @(444));
@@ -1437,6 +1440,7 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 
 	NSDictionary *content = sent[@"input_message_content"];
 	XCTAssertEqualObjects(content[@"@type"], @"inputMessageText");
+	XCTAssertEqualObjects(content[@"link_preview_options"][@"is_disabled"], @YES);
 	XCTAssertEqualObjects(content[@"text"][@"text"], @"edited 😀");
 	NSArray *entities = content[@"text"][@"entities"];
 	XCTAssertEqual(entities.count, 1U);

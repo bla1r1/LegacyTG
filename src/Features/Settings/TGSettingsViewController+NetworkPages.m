@@ -2,6 +2,7 @@
 // TGSettingsViewController+NetworkPages.m
 // Settings pages for data usage, network stats, power saving, folders, downloads, and proxies.
 //
+#import "TGSegmentedControl.h"
 #import "TGSettingsViewControllerInternal.h"
 #import "TGDownloadList.h"
 #import "TGLocalization.h"
@@ -156,12 +157,10 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 @end
 
 /// Network Usage, without the TDLib diagnostics that used to share its row.
+/// All, mobile and Wi-Fi apart, by kind of media (DataUsageScreen).
 @interface TGDataUsageViewController : TGRowsViewController
-@property (nonatomic, assign) long long sent;
-@property (nonatomic, assign) long long received;
-@property (nonatomic, copy) NSString *sentText;
-@property (nonatomic, copy) NSString *receivedText;
-@property (nonatomic, assign) BOOL loaded;
+@property (nonatomic, copy) NSDictionary *usage;   ///< nil until read
+@property (nonatomic, assign) NSInteger tab;       ///< 0 all, 1 mobile, 2 Wi-Fi
 @end
 
 @implementation TGDataUsageViewController
@@ -173,44 +172,65 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.title = TGLocalized(@"Data Usage");
+	UISegmentedControl *tabs = TGContentSegments(@[TGLocalized(@"All"), TGLocalized(@"Mobile"), TGLocalized(@"Wifi")]);
+	tabs.selectedSegmentIndex = self.tab;
+	[tabs addTarget:self action:@selector(tabChanged:) forControlEvents:UIControlEventValueChanged];
+	UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width,
+			TGMetricSegmentedHeight + TGDoubled(TGMetricPadMedium))];
+	tabs.frame = CGRectMake(TGMetricPadMedium, TGMetricPadMedium,
+			header.bounds.size.width - TGDoubled(TGMetricPadMedium), TGMetricSegmentedHeight);
+	tabs.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+	[header addSubview:tabs];
+	self.tableView.tableHeaderView = header;
 	[self rebuildSections];
 	__weak typeof(self) weakSelf = self;
-	[[TGSettingsStore shared] networkStatsWithCompletion:^(long long sent, long long received){
-		weakSelf.sent = sent;
-		weakSelf.received = received;
-		weakSelf.sentText = TGBytes(sent);
-		weakSelf.receivedText = TGBytes(received);
-		weakSelf.loaded = YES;
+	[[TGSettingsStore shared] networkUsageWithCompletion:^(NSDictionary *usage){
+		weakSelf.usage = usage;
 		[weakSelf rebuildSections];
 	}];
 }
 
+- (void)tabChanged:(UISegmentedControl *)tabs {
+	self.tab = tabs.selectedSegmentIndex;
+	[self rebuildSections];
+}
+
 - (void)rebuildSections {
-	NSString *loading = TGLocalized(@"Loading...");
-	NSString *received = self.loaded ? self.receivedText : loading;
-	NSString *sent = self.loaded ? self.sentText : loading;
 	__weak typeof(self) weakSelf = self;
 	// Official's footer: since when the totals count (DataUsageScreen).
-	NSTimeInterval since = self.loaded ? [[TGSettingsStore shared] networkStatsSince] : 0;
+	NSTimeInterval since = self.usage ? [[TGSettingsStore shared] networkStatsSince] : 0;
 	NSString *footer = nil;
 	if (since > 0){
 		NSDateFormatter *format = [[NSDateFormatter alloc] init];
 		format.dateStyle = NSDateFormatterMediumStyle;
 		format.timeStyle = NSDateFormatterShortStyle;
-		footer = TGLocalizedFormat(@"Your data usage since %@",
-				[format stringFromDate:[NSDate dateWithTimeIntervalSince1970:since]]);
+		NSString *words = @[@"Your data usage since %@", @"Your mobile data usage since %@",
+				@"Your Wi-Fi data usage since %@"][(NSUInteger)self.tab];
+		footer = TGLocalizedFormat(words, [format stringFromDate:[NSDate dateWithTimeIntervalSince1970:since]]);
 	}
-	self.sections = @[
-		TGSection(TGLocalized(@"Data Usage"), footer, @[
-			TGTapRow(TGLocalized(@"Data Received"), received, nil),
-			TGTapRow(TGLocalized(@"Data Sent"), sent, nil),
-		]),
-		TGSection(nil, nil, @[
-			TGCentredDestructiveRow(TGLocalized(@"Reset Statistics"), ^{
-				[weakSelf confirmReset];
-			}),
-		]),
-	];
+	long long sent = 0, received = 0;
+	NSMutableArray *kinds = [NSMutableArray array];
+	for (NSDictionary *row in self.usage[@[@"all", @"mobile", @"wifi"][(NSUInteger)self.tab]]){
+		long long out = [row[@"sent"] longLongValue], in = [row[@"received"] longLongValue];
+		sent += out;
+		received += in;
+		[kinds addObject:TGTapRow(TGLocalized(row[@"kind"]), TGBytes(out + in), nil)];
+	}
+	NSString *loading = self.usage ? nil : TGLocalized(@"Loading...");
+	NSString *title = @[@"TOTAL NETWORK USAGE", @"MOBILE NETWORK USAGE", @"WI-FI NETWORK USAGE"][(NSUInteger)self.tab];
+	NSMutableArray *sections = [NSMutableArray array];
+	if (kinds.count)
+		[sections addObject:TGSection(nil, footer, kinds)];
+	[sections addObject:TGSection(TGLocalized(title), kinds.count ? nil : footer, @[
+		TGTapRow(TGLocalized(@"Data Received"), loading ?: TGBytes(received), nil),
+		TGTapRow(TGLocalized(@"Data Sent"), loading ?: TGBytes(sent), nil),
+	])];
+	[sections addObject:TGSection(nil, nil, @[
+		TGCentredDestructiveRow(TGLocalized(@"Reset Statistics"), ^{
+			[weakSelf confirmReset];
+		}),
+	])];
+	self.sections = sections;
 	[self reloadRows];
 }
 
@@ -223,10 +243,7 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 					   inView:self.view
 					onConfirm:^{
 		[[TGSettingsStore shared] resetNetworkStats];
-		weakSelf.sent = 0;
-		weakSelf.received = 0;
-		weakSelf.sentText = TGBytes(0);
-		weakSelf.receivedText = TGBytes(0);
+		weakSelf.usage = @{};
 		[weakSelf rebuildSections];
 	}];
 }
@@ -544,7 +561,7 @@ static NSString *TGChatNameForId(NSNumber *chatId) {
 	NSArray *folders = [TGChatListStore shared].folders;
 
 	if (!weakSelf.folderTagsLoaded){
-		weakSelf.folderTagsEnabled = YES;
+		weakSelf.folderTagsEnabled = [TGChatListStore shared].folderTagsEnabled;
 		weakSelf.folderTagsLoaded = YES;
 	}
 #if TG_DEV

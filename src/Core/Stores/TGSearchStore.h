@@ -61,7 +61,4 @@
 			  completion:(void (^)(int64_t chatId, NSString *title))completion;
 - (void)messageLinkInfo:(NSString *)link
 			 completion:(void (^)(int64_t chatId, int64_t messageId))completion;
-- (void)joinChatByInviteLink:(NSString *)inviteLink
-				  completion:(void (^)(int64_t chatId, NSString *title))completion;
-
 @end

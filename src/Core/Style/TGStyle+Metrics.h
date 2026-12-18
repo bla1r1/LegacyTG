@@ -6,6 +6,7 @@
 #include <math.h>
 #import "TGStyle+Decorations.h"
 #import "TGStyle+Typography.h"
+#import "TGStyle+Corners.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -145,27 +146,6 @@ static const CGFloat TGMetricBarAvatar = 37.0f;
 static const CGFloat TGMetricGutter     = 15.0f;
 /// The gap around a card floating over a dimmed screen.
 static const CGFloat TGMetricCardMargin = TGMetricPad;
-
-#pragma mark - corner radii
-
-/// 0. Sharp corner.
-static const CGFloat TGMetricCornerNone          = 0.0f;
-/// 3. Fine corners on artwork, thumbnails, tiny status markers.
-static const CGFloat TGMetricCornerSmall         = 3.0f;
-/// 6. Medium corners on toast notifications, thumbnails, input plates.
-static const CGFloat TGMetricCornerMedium        = 6.0f;
-/// 8. Standard interactive controls: text inputs, action buttons, HUDs, dialog boxes.
-static const CGFloat TGMetricCornerControl       = 8.0f;
-/// 12. Floating sheets, alert cards, dialogs, popup menus (iOS 6 + Modern Telegram).
-static const CGFloat TGMetricCornerCard          = 12.0f;
-/// 16. Soft rounded message bubble in modern flat mode.
-static const CGFloat TGMetricCornerBubbleFlat    = 16.0f;
-/// 10. Softly rounded message bubble in iOS 6 skeuomorphic mode.
-static const CGFloat TGMetricCornerBubbleSkeuo   = 10.0f;
-/// 5. Joined message bubble corner where runs meet.
-static const CGFloat TGMetricCornerBubbleJoined  = 5.0f;
-/// 24. Official's centred service card (gift, suggested photo, wallpaper).
-static const CGFloat TGMetricCornerServiceCard   = 24.0f;
 
 #pragma mark - circular and pill corner tokens
 

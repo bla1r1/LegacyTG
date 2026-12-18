@@ -334,7 +334,6 @@ if (!ids.count){
 				? result[@"next_offset"] : @"";
 		NSInteger totalCount = [result[@"total_count"] respondsToSelector:@selector(integerValue)]
 				? [result[@"total_count"] integerValue] : (NSInteger)out.count;
-		(void)[result[@"are_notifications_enabled"] boolValue];
 		if (completion)
 			completion(out, nextOffset, totalCount);
 	}];

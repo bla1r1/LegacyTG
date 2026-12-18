@@ -53,7 +53,7 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 @property (nonatomic, strong) NSData *waveformPathData;
 @property (nonatomic, strong) CAShapeLayer *sendRing;
 @property (nonatomic, strong) AVPlayer *loopPlayer;
-@property (nonatomic, strong) AVPlayerLayer *loopLayer;
+@property (nonatomic, strong, readwrite) CALayer *loopLayer;
 @property (nonatomic, copy) NSString *loopingPath;
 @end
 
@@ -145,7 +145,7 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	[self.contentView addSubview:self.tail];
 
 	self.senderAvatar = [[UIImageView alloc] init];
-	self.senderAvatar.layer.cornerRadius = TGHalf(TGMetricGroupAvatarSide);
+	self.senderAvatar.layer.cornerRadius = TGCornerCapsule(TGMetricGroupAvatarSide);
 	self.senderAvatar.hidden = YES;
 	[self.contentView addSubview:self.senderAvatar];
 
@@ -347,8 +347,6 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.collageMoreLabel.textColor = [[TGTheme shared] onMediaColour];
 	self.collageMoreLabel.font = TGFontHeader();
 	self.collageMoreLabel.backgroundColor = [[TGTheme shared] mediaOverlayColour];
-	self.collageMoreLabel.layer.cornerRadius = TGMetricCornerSmall;
-	self.collageMoreLabel.clipsToBounds = YES;
 	self.collageMoreLabel.hidden = YES;
 	[self.collageView addSubview:self.collageMoreLabel];
 	[self.bubble addSubview:self.collageView];
@@ -717,8 +715,10 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	for (UIImageView *cv in self.collageViews)
 		[TGIcons setRoundedImage:nil inView:cv size:CGSizeZero radius:0];
 	self.body.hidden = YES;
-	if ([self.body isKindOfClass:TGRenderedLabel.class])
+	if ([self.body isKindOfClass:TGRenderedLabel.class]) {
 		((TGRenderedLabel *)self.body).renderKey = nil;
+		((TGRenderedLabel *)self.body).labelKey = nil;
+	}
 	self.body.text = nil;
 	self.body.attributedText = nil;
 	self.body.numberOfLines = 0;

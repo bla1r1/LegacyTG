@@ -4,12 +4,32 @@
 #import "TGRenderedLabel.h"
 #import "TGTextRender.h"
 #import "TGMessageLayout.h"
+#import "TGLocalization.h"
 #import <QuartzCore/QuartzCore.h>
 
 @implementation TGRenderedLabel
 
 + (BOOL)wanted {
 	return !TGCustomEmojiInlineSupported();
+}
+
++ (void)prefetchCentredLine:(NSString *)text font:(UIFont *)font colour:(UIColor *)colour
+					   size:(CGSize)size labelKey:(NSString *)key {
+	if (size.width <= 0 || size.height <= 0 || TGTextRenderCached(key))
+		return;
+	NSAttributedString *styled = TGFlagFallbackText(TGLocalizedOrNil(text), font, colour);
+	if (!styled)
+		return;
+	CGFloat scale = [UIScreen mainScreen].scale;
+	TGTextRenderPrefetchImage(key, ^CGImageRef{
+		UIGraphicsBeginImageContextWithOptions(size, NO, scale);
+		// As TGDrawFlagLabelText draws it on the label.
+		TGTextRenderDrawLabel(UIGraphicsGetCurrentContext(), styled, (CGRect){ CGPointZero, size }, 1,
+				NSTextAlignmentCenter, ceilf(font.lineHeight), font.ascender, scale);
+		CGImageRef image = CGImageRetain(UIGraphicsGetImageFromCurrentImageContext().CGImage);
+		UIGraphicsEndImageContext();
+		return image;
+	});
 }
 
 - (void)setRenderKey:(NSString *)renderKey {
@@ -57,10 +77,17 @@
 		layer.contents = (__bridge id)image;
 		return;
 	}
+	CGImageRef kept = TGTextRenderCached(self.labelKey);
+	if (kept) {
+		layer.contentsScale = scale;
+		layer.contents = (__bridge id)kept;
+		return;
+	}
 	UIGraphicsBeginImageContextWithOptions(size, NO, scale);
 	[self drawRect:self.bounds];
 	UIImage *drawn = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
+	TGTextRenderStore(self.labelKey, drawn.CGImage);
 	layer.contentsScale = scale;
 	layer.contents = (__bridge id)drawn.CGImage;
 }

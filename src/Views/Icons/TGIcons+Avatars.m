@@ -190,15 +190,6 @@ static UIImage *TGGlyphAvatar(CGFloat side, CGFloat r, CGFloat g, CGFloat b,
 	return image;
 }
 
-static CGFloat TGDecodeMaxPixel(void) {
-	TGDeviceTier tier = [TGDevice tier];
-	if (tier == TGDeviceTierVintage)
-		return 640.0f;
-	if (tier == TGDeviceTierLegacy)
-		return 800.0f;
-	return 1024.0f;
-}
-
 + (UIImage *)decodedImage:(UIImage *)image
 			  fittingSize:(CGSize)target
 					 fill:(BOOL)fill
@@ -212,77 +203,10 @@ static CGFloat TGDecodeMaxPixel(void) {
 
 	CGFloat effectiveScale = (scale > 0.0f) ? scale : TGMainScreenScale();
 
-	// Try ImageIO DCT downsampling via provider if available
-	CGImageRef cgImage = image.CGImage;
-	if (cgImage) {
-		CGDataProviderRef provider = CGImageGetDataProvider(cgImage);
-		if (provider) {
-			CGImageSourceRef source = CGImageSourceCreateWithDataProvider(provider, NULL);
-			if (source) {
-				if (CGImageSourceGetCount(source) > 0 && CGImageSourceGetStatus(source) == kCGImageStatusComplete) {
-					CGFloat maxPixelSize = 0.0f;
-					if (target.width > 0 && target.height > 0) {
-						if (fill) {
-							CGFloat grow = MAX(target.width / size.width, target.height / size.height);
-							if (grow >= 1.0f)
-								maxPixelSize = MAX(size.width, size.height) * effectiveScale;
-							else
-								maxPixelSize = ceilf(MAX(size.width * grow, size.height * grow) * effectiveScale);
-						} else {
-							CGFloat shrink = MIN(target.width / size.width, target.height / size.height);
-							if (shrink < 1.0f)
-								maxPixelSize = ceilf(MAX(target.width, target.height) * effectiveScale);
-							else
-								maxPixelSize = MAX(size.width, size.height) * effectiveScale;
-						}
-					} else {
-						maxPixelSize = MAX(size.width, size.height) * effectiveScale;
-					}
-
-					if (maxPixelSize < 1.0f) maxPixelSize = 1.0f;
-					// Same device cap as the from-file decode.
-					CGFloat maxCap = TGDecodeMaxPixel();
-					if (maxPixelSize > maxCap) maxPixelSize = maxCap;
-
-					NSDictionary *options = @{
-						(id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
-						(id)kCGImageSourceThumbnailMaxPixelSize          : @((int)maxPixelSize),
-						(id)kCGImageSourceCreateThumbnailWithTransform   : @YES,
-						(id)kCGImageSourceShouldCacheImmediately        : @YES
-					};
-
-					CGImageRef thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
-					CFRelease(source);
-
-					if (thumb) {
-						if (fill && target.width > 0 && target.height > 0) {
-							size_t tw = CGImageGetWidth(thumb);
-							size_t th = CGImageGetHeight(thumb);
-							CGFloat reqW = target.width * effectiveScale;
-							CGFloat reqH = target.height * effectiveScale;
-							if (tw > reqW + 1 || th > reqH + 1) {
-								CGFloat cropW = MIN((CGFloat)tw, reqW);
-								CGFloat cropH = MIN((CGFloat)th, reqH);
-								CGFloat cropX = TGHalf((CGFloat)tw - cropW);
-								CGFloat cropY = TGHalf((CGFloat)th - cropH);
-								CGImageRef cropped = CGImageCreateWithImageInRect(thumb, CGRectMake(cropX, cropY, cropW, cropH));
-								CGImageRelease(thumb);
-								thumb = cropped;
-							}
-						}
-
-						UIImage *decodedThumb = [UIImage imageWithCGImage:thumb scale:effectiveScale orientation:UIImageOrientationUp];
-						CGImageRelease(thumb);
-						return decodedThumb;
-					}
-				} else {
-					CFRelease(source);
-				}
-			}
-		}
-	}
-
-	// Fallback to offscreen context drawing
+	// Not through CGImageGetDataProvider and an image source: the provider
+	// hands out the decoded pixels, not the file, so the source took a 1280 px
+	// photo into a buffer growing to 14 MB, refused it, and the drawing below
+	// decoded it again (35 MB at the peak on the iPod touch 4).
 	if (fill && target.width > 0 && target.height > 0){
 		CGFloat grow = MAX(target.width / size.width, target.height / size.height);
 		CGSize drawn = CGSizeMake(size.width * grow, size.height * grow);

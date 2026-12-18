@@ -1,6 +1,7 @@
 //
 // TGGroupStore+Groups.m - copied from TGClient+Groups.m for the group store.
 //
+#import "TGLocalization.h"
 #import "TGGroupStore.h"
 #import "TGClient.h"
 #import "TGProfilePhotos.h"
@@ -84,6 +85,28 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 		@"primary"     : link[@"is_primary"] ?: @NO,
 		@"revoked"     : link[@"is_revoked"] ?: @NO,
 		@"requests"    : link[@"pending_join_request_count"] ?: @(0),
+	};
+}
+
+NSDictionary *TGInviteCardTexts(NSDictionary *card) {
+	BOOL channel = [card[@"isChannel"] boolValue], request = [card[@"needsRequest"] boolValue];
+	NSInteger members = [card[@"members"] integerValue];
+	NSString *count = [card[@"memberIds"] count]
+			? TGLocalizedPlural(@"%d member:", @"%d members:", members)
+			: channel ? TGLocalizedPlural(@"%d subscriber", @"%d subscribers", members)
+			: TGLocalizedPlural(@"%d member", @"%d members", members);
+	NSString *button = channel
+			? (request ? @"Request to Join Channel" : @"Join Channel")
+			: (request ? @"Request to Join Group" : @"Join Group");
+	NSString *note = !request ? nil : channel
+			? @"This channel accepts new subscribers only after they are approved by its admins."
+			: @"This group accepts new members only after they are approved by its admins.";
+	return @{
+		@"count"  : members > 0 ? count : @"",
+		@"mark"   : [card[@"scam"] boolValue] ? TGLocalized(@"Scam")
+				: [card[@"fake"] boolValue] ? TGLocalized(@"Fake") : @"",
+		@"button" : TGLocalized(button),
+		@"note"   : note ? TGLocalized(note) : @"",
 	};
 }
 
@@ -909,10 +932,9 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 /// What is behind a link before joining it: the name, how many are in, and
 /// whether this account is already one of them.
 - (void)checkInviteLink:(NSString *)link
-			 completion:(void (^)(NSString *title, NSInteger members,
-								  BOOL alreadyMember))completion {
+			 completion:(void (^)(NSDictionary *card, NSString *error))completion {
 	if (!link.length){
-		if (completion) completion(nil, 0, NO);
+		if (completion) completion(nil, @"An error occurred.");
 		return;
 	}
 	[[TGClient shared] request:@{@"@type" : @"checkChatInviteLink", @"invite_link" : link}
@@ -920,46 +942,37 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 		if (!completion)
 			return;
 		if (![result[@"@type"] isEqualToString:@"chatInviteLinkInfo"]){
-			completion(nil, 0, NO);
+			completion(nil, @"This invite link has expired.");
 			return;
 		}
-		NSDictionary *sub = [result[@"subscription_info"] isKindOfClass:NSDictionary.class]
-				? result[@"subscription_info"] : nil;
-		(void)[sub[@"can_reuse"] boolValue];
-		(void)[sub[@"form_id"] longLongValue];
-		completion(result[@"title"],
-				   [result[@"member_count"] integerValue],
-				   [result[@"chat_id"] longLongValue] != 0);
+		NSDictionary *photo = [result[@"photo"] isKindOfClass:NSDictionary.class] ? result[@"photo"] : nil;
+		NSDictionary *small = [photo[@"small"] isKindOfClass:NSDictionary.class] ? photo[@"small"] : nil;
+		NSDictionary *marks = [result[@"verification_status"] isKindOfClass:NSDictionary.class]
+				? result[@"verification_status"] : nil;
+		completion(@{
+			@"title"        : result[@"title"] ?: @"",
+			@"about"        : result[@"description"] ?: @"",
+			@"members"      : result[@"member_count"] ?: @0,
+			@"memberIds"    : [result[@"member_user_ids"] isKindOfClass:NSArray.class]
+					? result[@"member_user_ids"] : @[],
+			@"isChannel"    : @([result[@"type"][@"@type"] isEqualToString:@"inviteLinkChatTypeChannel"]),
+			@"needsRequest" : @([result[@"creates_join_request"] boolValue]),
+			@"photoId"      : small[@"id"] ?: @0,
+			@"colourId"     : result[@"accent_color_id"] ?: @0,
+			@"verified"     : @([marks[@"is_verified"] boolValue]),
+			@"scam"         : @([marks[@"is_scam"] boolValue]),
+			@"fake"         : @([marks[@"is_fake"] boolValue]),
+			// A link that only lets one look for a while still has to be
+			// joined, so it gets the card.
+			@"chatId"       : [result[@"accessible_for"] integerValue] > 0
+					? @0 : (result[@"chat_id"] ?: @0),
+		}, nil);
 	}];
 }
 
-/// People waiting at a link that creates join requests. Entries carry "id",
-/// "name" and "date".
-- (void)joinRequestsForChat:(int64_t)chatId
-				 completion:(void (^)(NSArray *requests))completion {
-	__weak TGClient *weakSelf = [TGClient shared];
-	[[TGClient shared] request:@{
-		@"@type"       : @"getChatJoinRequests",
-		@"chat_id"     : @(chatId),
-		@"invite_link" : @"",
-		@"query"       : @"",
-		@"limit"       : @(50),
-	} completion:^(NSDictionary *result){
-		TGClient *me = weakSelf;
-		NSMutableArray *out = [NSMutableArray array];
-		for (NSDictionary *request in result[@"requests"]){
-			int64_t userId = [request[@"user_id"] longLongValue];
-			if (!userId)
-				continue;
-			[out addObject:@{
-				@"id"   : @(userId),
-				@"name" : [me nameForUserId:userId] ?: @"",
-				@"date" : request[@"date"] ?: @(0),
-			}];
-		}
-		if (completion)
-			completion(out);
-	}];
+- (void)joinChatByInviteLink:(NSString *)inviteLink
+				  completion:(void (^)(int64_t, BOOL, NSString *))completion {
+	[[TGClient shared] joinChatByInviteLink:inviteLink completion:completion];
 }
 
 - (void)processJoinRequest:(int64_t)userId

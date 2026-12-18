@@ -276,6 +276,14 @@
 	XCTAssertEqualObjects(specs[3][1], @"Invite Users via Link");
 	XCTAssertEqualObjects([specs lastObject][0], @"can_promote_members");
 	XCTAssertEqual(TGGroupAdminRightSpecs(YES).count, specs.count + 1);
+	NSMutableArray *group = [NSMutableArray array], *channel = [NSMutableArray array];
+	for (NSArray *spec in specs)
+		[group addObject:spec[0]];
+	for (NSArray *spec in TGChannelAdminRightSpecs())
+		[channel addObject:spec[0]];
+	XCTAssertTrue([group containsObject:@"can_post_stories"]);
+	for (NSString *right in @[@"can_edit_stories", @"can_restrict_members", @"can_manage_direct_messages"])
+		XCTAssertTrue([channel containsObject:right]);
 }
 
 - (void)testGroupLabels_ReactionsSlowModeDuration {

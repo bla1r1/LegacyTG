@@ -91,6 +91,11 @@ NSString *TGStoryPrivacyName(NSDictionary *privacy) {
 	return @"";
 }
 
+/// Who the filter names: the chosen users, or the exceptions.
+NSArray *TGStoryPrivacyUsers(NSDictionary *privacy) {
+	return TGStoryArray(privacy[@"user_ids"] ?: privacy[@"except_user_ids"]);
+}
+
 NSDictionary *TGStoryPrivacyObject(NSString *privacy, NSArray *userIds) {
 	NSArray *ids = [userIds isKindOfClass:NSArray.class] ? userIds : @[];
 	if ([privacy isEqualToString:@"contacts"])
@@ -260,6 +265,7 @@ NSDictionary *TGStoryFlatten(NSDictionary *story) {
 		@"hasExpiredViewers" : story[@"has_expired_viewers"] ?: @NO,
 		@"visibleOnlyForSelf" : story[@"is_visible_only_for_self"] ?: @NO,
 		@"privacy"       : TGStoryPrivacyName(TGStoryDict(story[@"privacy_settings"])),
+		@"privacyUserIds" : TGStoryPrivacyUsers(TGStoryDict(story[@"privacy_settings"])),
 		@"albumIds"      : TGStoryArray(story[@"album_ids"]),
 		@"areas"         : TGStoryAreasFromTD(story[@"areas"]),
 	} mutableCopy];

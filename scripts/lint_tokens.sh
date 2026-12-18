@@ -110,22 +110,21 @@ if [ -n "$hits" ]; then
     echo "$hits"
 fi
 
-# ── 9. a corner radius that is neither the scale nor half a side ─────────────
-# Two shapes exist and no third. A rounded rectangle takes a value from the
-# corner scale. A circle or a capsule is half of its own side, written as
-# TGHalf(side) - and that is the whole of it, because demanding a name per
-# shape is what produced eighteen one-use corner tokens in the first place:
-# TGMetricCornerListAvatar, ...CallAvatar, ...SendButton, each the half of a
-# side that already had a token, each free to drift from it in silence.
-#
-# A raw literal, or a hand-written "/ 2", is still neither.
+# ── 9. a corner radius worked out in a screen ────────────────────────────────
+# A plate 21 pt high took the bubble's 16 pt radius and iOS 6 drew its ends as
+# points; a photo took 8 pt inside a 16 pt bubble and showed past the curve.
+# The sizes and the rules are in TGStyle+Corners.h, and a name per shape is not
+# wanted: a circle is TGCornerCapsule(side), whatever it is a circle of. Icons
+# draw shapes, not views, and keep their own numbers.
 hits=$(grep -rnE '\.cornerRadius\s*=\s*([^;]+);' src --include='*.m' --include='*.mm' \
-        | grep -vE '\.cornerRadius\s*=\s*TGMetricCornerNone;' \
-        | grep -vE '\.cornerRadius\s*=\s*.*(\[|TGMetricCorner|TGHalf\(|kCorner|radius;)' \
-        | grep -v '^src/Core/Style/TGStyle')
+        | grep -vE '\.cornerRadius\s*=\s*.*(\[|TGMetricCorner|TGCorner(Capsule|Inside|Largest)\(|kCorner|radius;)' ;
+       grep -rnE 'cornerRadius( = |:)|cornerRadii:' src --include='*.m' --include='*.mm' \
+        | grep -v '^src/Views/Icons/' \
+        | grep -E 'cornerRadi(us|i)( = |:)[^];]*(TGHalf\(|MAX\(|MIN\()|cornerRadius:[0-9]| - |[a-z] / ' \
+        | grep -vE 'TGCorner(Capsule|Inside|Largest)\(|:[[:space:]]*(//|\*|/\*)')
 if [ -n "$hits" ]; then
-    report "A corner radius is neither a scale value nor half its own side:" \
-            "TGMetricCorner* for a rounded rectangle, TGHalf(side) for a circle or capsule"
+    report "A corner radius is worked out in place instead of by the shared rules:" \
+            "TGMetricCorner..., TGCornerCapsule(height) or TGCornerInside(outer, gap) from src/Core/Style/TGStyle+Corners.h"
     echo "$hits"
 fi
 

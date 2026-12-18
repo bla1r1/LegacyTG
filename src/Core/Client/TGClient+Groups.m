@@ -195,7 +195,7 @@ NSString *TGMemberStatusName(NSDictionary *status) {
 /// What is behind a link before joining it: the name, how many are in, and
 /// whether this account is already one of them.
 /// People waiting at a link that creates join requests. Entries carry "id",
-/// "name" and "date".
+/// "name", "date" and "bio".
 - (void)joinRequestsForChat:(int64_t)chatId
 				 completion:(void (^)(NSArray *requests))completion {
 	__weak typeof(self) weakSelf = self;
@@ -216,6 +216,7 @@ NSString *TGMemberStatusName(NSDictionary *status) {
 				@"id"   : @(userId),
 				@"name" : [me nameForUserId:userId] ?: @"",
 				@"date" : request[@"date"] ?: @(0),
+				@"bio"  : request[@"bio"] ?: @"",
 			}];
 		}
 		if (completion)

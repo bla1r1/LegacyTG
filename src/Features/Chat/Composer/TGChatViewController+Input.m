@@ -367,8 +367,8 @@
 	// official's input panel keeps it; half the grown height turned a
 	// six-line field into an oval. The image is drawn at the one-line height
 	// and stretched, leaving one stretchable row between the caps.
-	CGFloat wellRadius = MAX(TGMetricCornerNone,
-			TGHalf(TGMetricComposerFieldMinHeight) - TGMetricBorderWidth);
+	CGFloat wellRadius = TGCornerInside(TGCornerCapsule(TGMetricComposerFieldMinHeight),
+			TGMetricBorderWidth);
 	if (TGChatDrawableSize(f.well.size)) {
 		self.composerWell.image = [TGTheme
 				skeuomorphicWellImageWithHeight:TGMetricComposerFieldMinHeight

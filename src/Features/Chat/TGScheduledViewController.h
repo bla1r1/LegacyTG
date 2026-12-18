@@ -17,15 +17,25 @@ static inline NSString *TGScheduledRowDetail(NSTimeInterval stamp,
 			: until;
 }
 
+/// Message.RepeatPeriod.*, nil for a message sent once.
+static inline NSString *TGScheduledRepeatText(NSInteger seconds) {
+	NSString *text = @{@86400 : @"daily", @(7 * 86400) : @"weekly", @(14 * 86400) : @"biweekly",
+			@(30 * 86400) : @"monthly", @(91 * 86400) : @"every 3 months",
+			@(182 * 86400) : @"every 6 months", @(365 * 86400) : @"yearly"}[@(seconds)];
+	return text ? TGLocalized(text) : nil;
+}
+
 static inline NSArray *TGScheduledRowModels(NSArray *messages,
 		NSTimeInterval now) {
 	NSMutableArray *rows = [NSMutableArray arrayWithCapacity:messages.count];
 	for (NSDictionary *message in messages){
 		NSString *text = message[@"text"];
+		NSString *detail = [message[@"whenOnline"] boolValue] ? TGLocalized(@"Scheduled until online")
+				: TGScheduledRowDetail([message[@"date"] doubleValue], now);
+		NSString *repeat = TGScheduledRepeatText([message[@"repeatPeriod"] integerValue]);
 		[rows addObject:@{
 			@"title" : text.length ? text : TGLocalized(@"Message"),
-			@"detail" : TGScheduledRowDetail(
-					[message[@"date"] doubleValue], now),
+			@"detail" : repeat ? [NSString stringWithFormat:@"%@  ·  %@", detail, repeat] : detail,
 		}];
 	}
 	return rows;

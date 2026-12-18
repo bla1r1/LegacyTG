@@ -2,6 +2,7 @@
 // TGIcons - vector-drawn iconography adapting to TGTheme styling.
 //
 #import <UIKit/UIKit.h>
+#import "TGStyle+Corners.h"
 
 /// The main screen scale. Declared here, not only in TGIconsInternal.h: a
 /// call without a prototype returned the float bits as an int (2.0 read as
@@ -90,6 +91,11 @@ typedef NS_ENUM(NSInteger, TGFileDiscState) {
 /// A4, which in a scroll is that many dropped frames.
 + (void)setRoundedImage:(UIImage *)image inView:(UIImageView *)view size:(CGSize)size
 				 radius:(CGFloat)radius;
++ (void)setRoundedImage:(UIImage *)image inView:(UIImageView *)view size:(CGSize)size
+				corners:(TGCornerRadii)corners;
+
+/// A box with each corner at its own radius.
++ (UIBezierPath *)pathOfBox:(CGRect)box corners:(TGCornerRadii)corners;
 
 /// The same disc carrying a sheet of paper, which is what their file block puts
 /// on its tile.

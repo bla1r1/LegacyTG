@@ -14,6 +14,14 @@
 /// (AuthSessions.AppUnofficial), so a third-party client stands out.
 NSString *TGSessionAppName(NSDictionary *session) {
 	NSString *name = [session[@"application_name"] isKindOfClass:NSString.class] ? session[@"application_name"] : @"";
+	// Official prints the version without its build-channel words (RecentSessionScreen).
+	NSString *version = [session[@"application_version"] isKindOfClass:NSString.class]
+			? session[@"application_version"] : @"";
+	version = [[version stringByReplacingOccurrencesOfString:@"APPSTORE" withString:@""]
+			stringByReplacingOccurrencesOfString:@"BETA" withString:@"Beta"];
+	version = [version stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+	if (name.length && version.length)
+		name = [NSString stringWithFormat:@"%@ %@", name, version];
 	if ([session[@"is_official_application"] boolValue] || !session[@"api_id"])
 		return name;
 	NSString *tag = TGLocalizedFormat(@"(ID: %@)", session[@"api_id"]);

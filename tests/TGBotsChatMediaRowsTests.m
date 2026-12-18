@@ -91,6 +91,9 @@ static NSArray *BotsChatMediaTitles(NSArray *rows) {
 	XCTAssertTrue([models[0][@"detail"] length] > 0);
 	XCTAssertEqualObjects(models[0][@"detail"],
 			TGScheduledRowDetail(now + 7200, now));
+	models = TGScheduledRowModels(@[@{@"whenOnline" : @YES}, @{@"date" : @(now + 7200), @"repeatPeriod" : @(604800)}], now);
+	XCTAssertEqualObjects(models[0][@"detail"], @"Scheduled until online");
+	XCTAssertTrue([models[1][@"detail"] hasSuffix:@"weekly"]);
 }
 
 #pragma mark - ephemeral

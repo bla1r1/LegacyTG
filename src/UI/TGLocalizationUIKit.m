@@ -218,7 +218,7 @@ static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
 }
 
 - (void)tg_setText:(NSString *)text {
-	NSString *shown = TGLocalizedOrNil(text);
+	NSString *shown = TGBoxUndrawable(TGLocalizedOrNil(text));
 	// iOS 6 draws most flags as two boxed letters; any label with one gets
 	// it from the bundled emoji face (TGFlagFallbackText). The rest of the
 	// text keeps the label's own face, colour and layout.
@@ -288,6 +288,7 @@ static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
 		if (pictures)
 			text = pictures;
 	}
+	text = TGBoxUndrawableText(text);
 	[self tg_setAttributedText:text];
 }
 @end

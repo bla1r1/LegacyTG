@@ -353,4 +353,21 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(req[@"result_id"], @"res123");
 }
 
+/// A bot's "share my phone number" key sent the key's label; the bot wants the
+/// user's own contact, with user_id, which is how it knows the number is
+/// theirs (official sends TelegramMediaContact with the user's peer id).
+- (void)testOwnContactCarriesTheUsersId {
+	TGClient *c = TGSSClient();
+	NSDictionary *saved = c.me;
+	c.me = @{@"id" : @(4242), @"first_name" : @"Ann", @"last_name" : @"Lee",
+			 @"phone_number" : @"15551234"};
+	[[TGSendStore shared] sendOwnContactToChat:77];
+	NSDictionary *contact = TGSSRequest(c, @"sendMessage", NO)[@"input_message_content"][@"contact"];
+	c.me = saved;
+	XCTAssertEqual([contact[@"user_id"] longLongValue], 4242LL);
+	XCTAssertEqualObjects(contact[@"phone_number"], @"15551234");
+	XCTAssertEqualObjects(contact[@"first_name"], @"Ann");
+	XCTAssertEqualObjects(contact[@"last_name"], @"Lee");
+}
+
 @end

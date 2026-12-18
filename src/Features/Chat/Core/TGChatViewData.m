@@ -34,14 +34,12 @@
 #import "TGSnackbar.h"
 #import "TGMediaViewer.h"
 #import "TGPollPresentation.h"
-#import "TGLocalization.h"
 #import "TGChatParityModel.h"
 #import "TGChecklistPresentation.h"
 #import "TGGiftViewController.h"
 #import "TGStoryViewerViewController.h"
 #import "TGCommunityViewController.h"
 #import "TGMusicPlayer.h"
-#import "TGDevShowcase.h"
 #import "TGMessageLayout.h"
 #import "TGBubbleCell.h"
 #import "TGChatViewControllerInternal.h"
@@ -55,6 +53,7 @@
 #import "TGChatPageCache.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGEmptyView.h"
 
 #if TG_DEV
 #endif
@@ -868,6 +867,10 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		}
 
 		[me applyPostingRightsForGroup:isGroup channel:isChannel member:isMember];
+		if ([kind[@"restriction"] length]){
+			[me showRestriction:kind[@"restriction"]];
+			return;
+		}
 
 		if (isGroup || isChannel){
 			[[TGMessageStore shared] chatProfile:me.chatId completion:^(NSDictionary *info){
@@ -875,8 +878,6 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 				if (!again || !info) return;
 				TGChatProfileMemo()[@(again.chatId)] = info;
 				again.streamStore.upgradedFromBasicGroupId = [info[@"upgradedFromBasicGroupId"] longLongValue];
-				(void)[info[@"hasPaidMediaAllowed"] boolValue];
-				(void)[info[@"hasForumSidebar"] boolValue];
 				again.streamStore.upgradedFromMaxMessageId = [info[@"upgradedFromMaxMessageId"] longLongValue];
 				if (isChannel) {
 					int64_t linked = [info[@"linkedChatId"] longLongValue];
@@ -1137,6 +1138,22 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	[bar addSubview:hair];
 
 	[self.view addSubview:bar];
+}
+
+/// A chat Telegram closes on this platform shows the reason in place of its
+/// messages, and nothing to write in (official ChatControllerNode
+/// restrictedNode).
+- (void)showRestriction:(NSString *)reason {
+	[self removeComposerStandIn];
+	self.inputBar.hidden = YES;
+	self.table.hidden = YES;
+	if ([self.view viewWithTag:kChatRestrictionTag])
+		return;
+	TGEmptyView *plate = [TGEmptyView emptyViewWithFrame:self.table.frame image:nil title:nil
+			subtitle:reason buttonTitle:nil target:nil action:NULL];
+	plate.tag = kChatRestrictionTag;
+	plate.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	[self.view addSubview:plate];
 }
 
 - (void)removeComposerStandIn {

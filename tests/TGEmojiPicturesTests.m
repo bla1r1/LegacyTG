@@ -42,6 +42,33 @@ static NSArray *TGPicRanges(NSString *text) {
 	XCTAssertEqualObjects(TGPicRanges(@"❤️"), @[@"❤️"]);
 }
 
+/// The table is searched by halves, so a line out of byte order is never found.
+- (void)testEveryLineOfTheTableIsFound {
+	TGPicRanges(@"");
+	NSString *map = [NSString stringWithContentsOfFile:@"resources/fonts/AppleColorEmojiCompat.map"
+			encoding:NSUTF8StringEncoding error:NULL];
+	NSUInteger lines = 0, found = 0;
+	for (NSString *line in [map componentsSeparatedByString:@"\n"]) {
+		if (!line.length)
+			continue;
+		NSMutableString *emoji = [NSMutableString string];
+		for (NSString *hex in [[line componentsSeparatedByString:@" "][0] componentsSeparatedByString:@"-"]) {
+			UTF32Char c = (UTF32Char)strtoul(hex.UTF8String, NULL, 16);
+			UniChar units[2];
+			BOOL pair = CFStringGetSurrogatePairForLongCharacter(c, units);
+			if (!pair)
+				units[0] = (UniChar)c;
+			[emoji appendString:[NSString stringWithCharacters:units length:pair ? 2 : 1]];
+		}
+		lines++;
+		if (TGEmojiPicturePNG(emoji))
+			found++;
+	}
+	XCTAssertTrue(lines > 3000);
+	// The face holds an empty glyph for 23 (skin-toned water polo and the like).
+	XCTAssertEqual(lines - found, (NSUInteger)23);
+}
+
 - (void)testPlainTextHasNone {
 	XCTAssertEqualObjects(TGPicRanges(@"Привет, как дела? 123 #tag *bold*"), @[]);
 }

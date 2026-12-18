@@ -143,6 +143,8 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 /// A GIF looping silently over the picture. Telegram's GIFs are short
 /// MP4s, so this is a muted video layer, not an image sequence.
 - (void)playLoopingVideoAtPath:(NSString *)path;
+/// What the GIF plays on; nil while none does.
+@property (nonatomic, strong, readonly) CALayer *loopLayer;
 - (void)stopLoopingVideo;
 @property (nonatomic, readonly) BOOL isPlayingLoop;
 @property (nonatomic, readonly) NSString *loopingPath;

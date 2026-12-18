@@ -781,17 +781,6 @@ static NSInteger TGGForumTopicColour(NSInteger index) {
 	}];
 }
 
-- (void)joinChatByInviteLink:(NSString *)inviteLink
-                  completion:(void (^)(int64_t, NSString *))completion {
-	[[TGClient shared] request:@{
-		@"@type"       : @"joinChatByInviteLink",
-		@"invite_link" : inviteLink ?: @"",
-	} completion:^(NSDictionary *chat){
-		if (completion)
-			completion([chat[@"id"] longLongValue], chat[@"title"]);
-	}];
-}
-
 - (void)openChat:(int64_t)chatId {
 	[[TGClient shared] send:@{
 		@"@type"   : @"openChat",

@@ -60,6 +60,8 @@
 	[self.starRevenueStatusByOwner removeAllObjects];
 	self.archivedChats = @[];
 	self.folders = @[];
+	self.mainListPosition = 0;
+	self.folderTagsEnabled = NO;
 	self.chats = @[];
 	self.accentColorIds = @[];
 	self.profileAccentColorIds = @[];

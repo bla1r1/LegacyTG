@@ -44,10 +44,17 @@ BOOL TGTextRenderCan(NSAttributedString *text) {
 	return !attachment;
 }
 
-/// The string CoreText is given: CTFonts (iOS 6 ignores a UIFont), the fill
-/// colour taken from the context so each run's own colour applies, and the
-/// decorations renamed so only this file draws them.
-static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
+#if TARGET_OS_IPHONE
+/// The system face for a run set in the emoji one: asked for any glyph's
+/// size, CoreText copies that face's whole picture table into the heap.
+static UIFont *TGFaceWithoutPictures(UIFont *font) {
+	return [font.fontName isEqualToString:TGEmojiFaceName()]
+			? [UIFont systemFontOfSize:font.pointSize] : font;
+}
+#endif
+
+NSAttributedString *TGTextRenderWithEmojiSpacers(NSAttributedString *text) {
+	text = TGBoxUndrawableText(text);
 #if TARGET_OS_IPHONE
 	if (!TGEmojiPicturesActive() && text.length) {
 		NSArray *ranges = TGEmojiPictureRanges(text.string);
@@ -64,9 +71,14 @@ static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
 				UIFont *font = [around[NSFontAttributeName] isKindOfClass:UIFont.class]
 						? around[NSFontAttributeName] : TGFontBody();
 				CGFloat side = MAX(ceilf(font.ascender - font.descender), ceilf(font.pointSize * 1.2f));
+				CGFloat descender = font.descender;
 				NSString *seq = [replaced.string substringWithRange:range];
-				if (!TGEmojiPicture(seq, side))
+				// Only whether there is one: unpacking it here made the first
+				// measure of a message cost 20 ms an emoji.
+				if (!TGEmojiPicturePNG(seq))
 					continue;
+				if (TGEmojiPicturesReplaceFace())
+					font = TGFaceWithoutPictures(font);
 				CGFloat charW = [@"@" sizeWithFont:font].width;
 				CGFloat kern = MAX(0.0f, side - charW);
 				NSMutableAttributedString *spacer = [[NSMutableAttributedString alloc] initWithString:@"@" attributes:around];
@@ -77,14 +89,38 @@ static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
 					[spacer addAttribute:NSKernAttributeName value:@(kern) range:one];
 				[spacer addAttribute:kTGEmojiSeq value:seq range:one];
 				[spacer addAttribute:kTGEmojiSide value:@(side) range:one];
-				[spacer addAttribute:kTGEmojiDescender value:@(font.descender) range:one];
+				[spacer addAttribute:kTGEmojiDescender value:@(descender) range:one];
 				[spacer addAttribute:kTGEmojiPlace value:@(range.location) range:one];
 				[replaced replaceCharactersInRange:range withAttributedString:spacer];
 			}
 			text = replaced;
 		}
+		// What is left in the emoji face has no picture: a dash or a bullet,
+		// which that face does not draw either.
+		if (TGEmojiPicturesReplaceFace()) {
+			NSMutableAttributedString *plain = nil;
+			NSRange all = NSMakeRange(0, text.length), range;
+			for (NSUInteger i = 0; i < text.length; i = NSMaxRange(range)) {
+				UIFont *font = [text attribute:NSFontAttributeName atIndex:i longestEffectiveRange:&range inRange:all];
+				if (![font isKindOfClass:UIFont.class] || TGFaceWithoutPictures(font) == font)
+					continue;
+				if (!plain)
+					plain = [text mutableCopy];
+				[plain addAttribute:NSFontAttributeName value:TGFaceWithoutPictures(font) range:range];
+			}
+			if (plain)
+				return plain;
+		}
 	}
 #endif
+	return text;
+}
+
+/// The string CoreText is given: CTFonts (iOS 6 ignores a UIFont), the fill
+/// colour taken from the context so each run's own colour applies, and the
+/// decorations renamed so only this file draws them.
+static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
+	text = TGTextRenderWithEmojiSpacers(text);
 	NSMutableAttributedString *out = [TGCoreTextFonts(text) mutableCopy];
 	NSRange all = NSMakeRange(0, out.length);
 	[out addAttribute:(__bridge NSString *)kCTForegroundColorFromContextAttributeName value:@YES range:all];
@@ -492,8 +528,9 @@ static void TGTextRenderStoreWithRects(NSString *key, CGImageRef image, NSArray 
 	TGTextEvict();
 }
 
-void TGTextRenderPrefetch(NSString *key, CGSize size, CGFloat scale, NSAttributedString *(^build)(void)) {
-	if (!key || !build || gIndex.count(key))
+/// Runs `draw` on `queue` and stores its picture, unless it is there already.
+static void TGTextRenderAhead(NSString *key, dispatch_queue_t queue, CGImageRef (^draw)(NSArray **rects)) {
+	if (!key || !draw || gIndex.count(key))
 		return;
 	if (!gInFlight)
 		gInFlight = [NSMutableSet set];
@@ -501,15 +538,11 @@ void TGTextRenderPrefetch(NSString *key, CGSize size, CGFloat scale, NSAttribute
 		return;
 	[gInFlight addObject:key];
 	NSString *name = [key copy];
-	dispatch_queue_t queue = size.height > TGMetricTextHoldMaxHeight ? TGTextRenderTallQueue() : TGTextRenderQueue();
 	dispatch_async(queue, ^{
 		pthread_setname_np("tg.text-render");
 		double start = TGPerfNow();
-		NSAttributedString *text = build();
-		CGImageRef image = TGTextRenderCan(text) ? TGTextRenderCreateImage(text, size, scale) : NULL;
-		// The same layout places the custom emoji: worked out here, the cell
-		// does not lay the text out again on the main thread to find them.
-		NSArray *rects = image ? TGCustomEmojiRectsCoreText(text, size.width) : nil;
+		NSArray *rects = nil;
+		CGImageRef image = draw(&rects);
 		TGPerfReport("text render", "background", start, 50.0);
 		dispatch_async(dispatch_get_main_queue(), ^{
 			[gInFlight removeObject:name];
@@ -518,6 +551,26 @@ void TGTextRenderPrefetch(NSString *key, CGSize size, CGFloat scale, NSAttribute
 				CGImageRelease(image);
 		});
 	});
+}
+
+void TGTextRenderPrefetch(NSString *key, CGSize size, CGFloat scale, NSAttributedString *(^build)(void)) {
+	if (!build)
+		return;
+	dispatch_queue_t queue = size.height > TGMetricTextHoldMaxHeight ? TGTextRenderTallQueue() : TGTextRenderQueue();
+	TGTextRenderAhead(key, queue, ^CGImageRef(NSArray **rects) {
+		NSAttributedString *text = build();
+		CGImageRef image = TGTextRenderCan(text) ? TGTextRenderCreateImage(text, size, scale) : NULL;
+		// The same layout places the custom emoji: worked out here, the cell
+		// does not lay the text out again on the main thread to find them.
+		if (image)
+			*rects = TGCustomEmojiRectsCoreText(text, size.width);
+		return image;
+	});
+}
+
+void TGTextRenderPrefetchImage(NSString *key, CGImageRef (^draw)(void)) {
+	if (draw)
+		TGTextRenderAhead(key, TGTextRenderQueue(), ^CGImageRef(NSArray **rects) { return draw(); });
 }
 
 void TGTextRenderAsync(NSString *key, NSAttributedString *text, CGSize size, CGFloat scale,

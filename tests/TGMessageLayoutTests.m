@@ -77,6 +77,21 @@ static BOOL TGTestOldFonts(UTF32Char c) {
 	XCTAssertTrue(TGStripUndrawableScalars(plain) == plain);
 }
 
+/// A name in letters no font has cost 1 s each time an iPod touch 4 measured
+/// or drew it. They become boxes; the rest keeps its attributes.
+- (void)testBoxScalars_OneBoxForEachCharacterNoFontHas {
+	NSMutableAttributedString *name = [[NSMutableAttributedString alloc]
+			initWithString:@"\U00013102\u200C\U0001F431 Ann\uFFFC"];
+	[name addAttribute:@"k" value:@"v" range:NSMakeRange(6, 3)];
+	NSAttributedString *boxed = TGBoxScalars(name, TGTestOldFonts);
+	XCTAssertEqualObjects(boxed.string, @"\u25A1\u200C\U0001F431 Ann\uFFFC");
+	NSRange range = [boxed.string rangeOfString:@"Ann"], found;
+	XCTAssertEqualObjects([boxed attribute:@"k" atIndex:range.location effectiveRange:&found], @"v");
+	XCTAssertTrue(NSEqualRanges(range, found));
+	NSAttributedString *plain = [[NSAttributedString alloc] initWithString:@"Ann"];
+	XCTAssertTrue(TGBoxScalars(plain, TGTestOldFonts) == plain);
+}
+
 /// A custom emoji becomes one attachment in place of its fallback emoji,
 /// carrying its id, and the entities after it still land on their own
 /// characters even though the string got shorter.

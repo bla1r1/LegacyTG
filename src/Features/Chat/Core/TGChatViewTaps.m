@@ -1,3 +1,4 @@
+#import "TGErrorText.h"
 #import "TGFileRow.h"
 #import "TGDownloadStore.h"
 #import "TGPerf.h"
@@ -214,6 +215,13 @@
 		NSString *reason = [m[@"errorMessage"] length] ? m[@"errorMessage"]
 				: TGLocalized(@"An error occurred.");
 		[TGAlertSheet showMessage:reason title:nil inView:self.view];
+		return;
+	}
+	// Sent again before the server's wait is over, it only fails again.
+	NSInteger wait = TGFailedSendWait(m, [[NSDate date] timeIntervalSince1970]);
+	if (wait > 0){
+		[TGAlertSheet showMessage:TGErrorTextFromMessage([NSString stringWithFormat:@"FLOOD_WAIT_%ld",
+				(long)wait]) title:nil inView:self.view];
 		return;
 	}
 	[[TGSendStore shared] retryMessageId:messageId inChat:self.chatId];

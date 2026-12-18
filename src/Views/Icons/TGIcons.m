@@ -59,12 +59,13 @@ static NSCache *TGEmojiGlyphCache(void) {
 	if (cached)
 		return cached;
 
-	// iOS 7 reads the picture out of the bundled face itself
-	// (TGEmojiPictures): its CoreText path crashed in ImageIO under load.
-	if (TGEmojiPicturesActive()){
-		UIImage *picture = TGEmojiPicture(emoji, TGHalf(quantised));
-		if (!picture)
-			return nil;
+	// Below iOS 8 the picture is read out of the bundled face itself
+	// (TGEmojiPictures): iOS 7's CoreText path crashed in ImageIO under load,
+	// and on iOS 6 it took 7 MB for the face's whole picture table.
+	UIImage *picture = TGEmojiPicturesReplaceFace() ? TGEmojiPicture(emoji, TGHalf(quantised)) : nil;
+	if (!picture && TGEmojiPicturesActive())
+		return nil;
+	if (picture){
 		UIGraphicsBeginImageContextWithOptions(CGSizeMake(quantised, quantised), NO, 0);
 		[picture drawAtPoint:CGPointMake(TGCenteredOrigin(quantised, picture.size.width),
 				TGCenteredOrigin(quantised, picture.size.height))];

@@ -254,11 +254,6 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 		if (hit && hit.runStart == runStart && hit.runEnd == runEnd)
 			continue;
 		TGMessageRowInput *input = [self rowInputForMessage:m atRow:row runStart:runStart runEnd:runEnd];
-		if (input.senderLineWidth) {
-			// The sender's width asks the stores: answered now, here.
-			CGFloat width = input.senderLineWidth(TGMessageSenderLine(input.senderName, m));
-			input.senderLineWidth = ^CGFloat(NSString *line) { return width; };
-		}
 		[ids addObject:msgId];
 		[inputs addObject:input];
 	}
@@ -345,11 +340,13 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 		input.senderTagRole = rank[@"role"];
 		input.senderTag = TGMemberTagText(rank[@"role"], rank[@"tag"],
 				TGLocalized(@"owner"), TGLocalized(@"admin"));
-		__weak typeof(self) weakSelf = self;
+		// Styled here, from the stores; measured where the row is laid out,
+		// off main for a page: names in rare letters took 1 s of a scroll.
+		NSAttributedString *styled = TGNameWithStatus(TGMessageSenderLine(input.senderName, m),
+				[[TGMessageStore shared] emojiStatusIdForUser:senderId], TGFontMetaStrong(), nil);
 		CGFloat boost = TGMessageBoostBadgeWidth(m);
 		input.senderLineWidth = ^CGFloat(NSString *line){
-			return [weakSelf senderLineWidthFor:line
-					statusId:[[TGMessageStore shared] emojiStatusIdForUser:senderId]] + boost;
+			return TGMessageSenderLineWidth(line, styled) + boost;
 		};
 	}
 	if (([m[@"service"] boolValue] && !m[@"separator"]) || [m[@"stakeGrams"] longLongValue] > 0)
@@ -386,39 +383,6 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 	if (msgId && !layout.isUnreadSeparator)
 		self.layoutCache[msgId] = layout;
 	return layout;
-}
-
-/// The sender line as the bubble draws it, emoji status included once the
-/// store has its picture.
-- (CGFloat)senderLineWidthFor:(NSString *)line statusId:(int64_t)statusId {
-	if (!line.length)
-		return 0;
-	NSAttributedString *styled = TGNameWithStatus(line, statusId, TGFontMetaStrong(), nil);
-	// iOS 6 looks for a font for every rare character again each time it is
-	// asked: one name in such letters took 1.0 s on an iPod touch 4, and it was
-	// measured for each of that person's messages. The styled length is in the
-	// key because the status emoji joins the line once it has loaded.
-	static NSCache *widths = nil;
-	static dispatch_once_t once;
-	dispatch_once(&once, ^{
-		widths = [[NSCache alloc] init];
-		widths.countLimit = 256;
-	});
-	NSString *key = [NSString stringWithFormat:@"%lu|%.1f|%@", (unsigned long)styled.length,
-			TGFontMetaStrong().pointSize, line];
-	NSNumber *known = [widths objectForKey:key];
-	if (known)
-		return [known floatValue];
-	CGFloat width = TGTextSize(line, TGFontMetaStrong(), 0).width;
-	if (styled.length > 0 && [styled respondsToSelector:@selector(boundingRectWithSize:options:context:)]) {
-		CGRect r = [styled boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, TGMetricSenderLineHeight)
-										options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
-										context:nil];
-		// The attributed measure comes out a point short of what the label needs.
-		width = MAX(ceilf(width), ceilf(r.size.width));
-	}
-	[widths setObject:@(width) forKey:key];
-	return width;
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {

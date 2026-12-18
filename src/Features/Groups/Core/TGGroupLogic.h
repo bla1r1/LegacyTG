@@ -79,6 +79,8 @@ FOUNDATION_EXPORT NSString *TGGroupPermissionCountLabel(NSDictionary *permission
 /// Official's group admin rights (ChannelAdminController, .group):
 /// @[chatAdministratorRights key, English title] in order.
 FOUNDATION_EXPORT NSArray *TGGroupAdminRightSpecs(BOOL forum);
+/// The same for a channel.
+FOUNDATION_EXPORT NSArray *TGChannelAdminRightSpecs(void);
 
 /// The Reactions row's value from chat.available_reactions: "All
 /// Reactions", "Disabled", or how many are allowed.

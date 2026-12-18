@@ -103,7 +103,7 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 			if (completion) completion(nil);
 			return;
 		}
-		NSDictionary *keyboard = TGFlattenReplyMarkup(m[@"reply_markup"])[@"replyKeyboard"];
+		NSDictionary *keyboard = TGChatKeyboardOfMessage(m);
 		self.chatsById[@(chatId)][@"replyKeyboard"] = keyboard ?: [NSNull null];
 		if (completion) completion(keyboard);
 	}];
@@ -378,9 +378,18 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 	   completion:^(NSDictionary *result){
 		NSMutableArray *out = [NSMutableArray array];
 		for (NSDictionary *m in result[@"messages"]){
-			NSDictionary *flat = TGFlattenMessage(m);
-			if (flat)
-				[out addObject:flat];
+			NSMutableDictionary *flat = [TGFlattenMessage(m) mutableCopy];
+			if (!flat)
+				continue;
+			// A waiting message has no date of its own (0): the time it goes
+			// out, and how often it repeats, are in its scheduling state.
+			NSDictionary *state = [m[@"scheduling_state"] isKindOfClass:NSDictionary.class]
+					? m[@"scheduling_state"] : nil;
+			if (state[@"send_date"])
+				flat[@"date"] = state[@"send_date"];
+			flat[@"repeatPeriod"] = state[@"repeat_period"] ?: @0;
+			flat[@"whenOnline"] = @([state[@"@type"] isEqualToString:@"messageSchedulingStateSendWhenOnline"]);
+			[out addObject:flat];
 		}
 		if (completion) completion(out);
 	}];
@@ -481,31 +490,34 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 	}];
 }
 
+/// The edit replaces the whole content, so the preview options the message
+/// was sent with (off, above the text, small) go back with it; without them
+/// Telegram puts the default preview on.
 - (void)editMessage:(int64_t)messageId inChat:(int64_t)chatId formattedText:(NSDictionary *)formattedText {
 	NSDictionary *empty = @{@"@type" : @"formattedText", @"text" : @"", @"entities" : @[]};
 	NSDictionary *textPayload = [formattedText isKindOfClass:[NSDictionary class]] ? formattedText : empty;
 
-	[self send:@{
-		@"@type"                : @"editMessageText",
-		@"chat_id"              : @(chatId),
-		@"message_id"           : @(messageId),
-		@"input_message_content": @{
+	__weak typeof(self) weakSelf = self;
+	[self request:@{@"@type" : @"getMessage", @"chat_id" : @(chatId), @"message_id" : @(messageId)}
+	   completion:^(NSDictionary *message){
+		NSMutableDictionary *content = [@{
 			@"@type" : @"inputMessageText",
 			@"text"  : textPayload,
-		},
+		} mutableCopy];
+		NSDictionary *held = [message[@"content"] isKindOfClass:NSDictionary.class] ? message[@"content"] : nil;
+		if ([held[@"link_preview_options"] isKindOfClass:NSDictionary.class])
+			content[@"link_preview_options"] = held[@"link_preview_options"];
+		[weakSelf send:@{
+			@"@type"                : @"editMessageText",
+			@"chat_id"              : @(chatId),
+			@"message_id"           : @(messageId),
+			@"input_message_content": content,
+		}];
 	}];
 }
 
 - (void)editMessage:(int64_t)messageId inChat:(int64_t)chatId text:(NSString *)text {
-	[self send:@{
-		@"@type"                : @"editMessageText",
-		@"chat_id"              : @(chatId),
-		@"message_id"           : @(messageId),
-		@"input_message_content": @{
-			@"@type" : @"inputMessageText",
-			@"text"  : TGFormattedText(text),
-		},
-	}];
+	[self editMessage:messageId inChat:chatId formattedText:TGFormattedText(text)];
 }
 
 /// The caption under a picture, a video or a file. A separate request from

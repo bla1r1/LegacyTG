@@ -386,12 +386,18 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 #pragma mark - chat list
 
 - (void)testPrivateDeleteOffersBothScopes {
-	XCTAssertEqualObjects(TGChatDeleteChoices(YES, 1),
+	XCTAssertEqualObjects(TGChatDeleteChoices(YES, 1, YES),
 			(@[@"Delete for All", @"Delete for me"]));
 }
 
+/// Saved Messages, a bot or a deleted account cannot be deleted for the other
+/// side; offering it ended in the server's refusal.
+- (void)testPrivateDeleteWithoutServerLeaveIsOnlyForMe {
+	XCTAssertEqualObjects(TGChatDeleteChoices(YES, 1, NO), (@[@"Delete for me"]));
+}
+
 - (void)testGroupDeleteOffersOnlyLocalCount {
-	XCTAssertEqualObjects(TGChatDeleteChoices(NO, 3), (@[@"Delete 3 Chats"]));
+	XCTAssertEqualObjects(TGChatDeleteChoices(NO, 3, YES), (@[@"Delete 3 Chats"]));
 }
 
 - (void)testEditingRowIsSelectableWithoutSwipeSupport {

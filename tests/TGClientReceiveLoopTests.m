@@ -252,10 +252,14 @@ static int slowRecv(double timeout, TGNativeEvent *out_event) {
 	folders[1].id = 20;
 	folders[1].name.text.text = "News";
 	TGNative_updateChatFolders cf = {};
+	cf.main_chat_list_position = 1;
+	cf.are_tags_enabled = 1;
 	cf.chat_folders = folders;
 	cf.chat_folders_count = 2;
 	[client handleNativeEvent:TG_TYPE_updateChatFolders requestId:0 data:&cf];
 	XCTAssertEqual((int)client.folders.count, 2, "native updateChatFolders count");
+	XCTAssertEqual((int)client.mainListPosition, 1);
+	XCTAssertTrue(client.folderTagsEnabled);
 	XCTAssertEqualObjects(client.folders[0][@"title"], @"Work", "native folder 0 title");
 
 	// Misc: updateFileDownloads

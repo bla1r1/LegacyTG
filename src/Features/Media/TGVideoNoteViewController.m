@@ -178,7 +178,7 @@ static const CGFloat kStageScaleOver = 1.03f;
 	// stage, its square of chat would slide over the chat behind it. So while the
 	// circle grows and shrinks the host rounds itself, which is cheap on a plain
 	// black layer and only for a moment on the video.
-	self.previewHost.layer.cornerRadius = TGHalf(side);
+	self.previewHost.layer.cornerRadius = TGCornerCapsule(side);
 	self.circleCover = [[UIImageView alloc] initWithFrame:local];
 	self.circleCover.image = [self circleCoverForBackdrop:dimmed];
 	self.circleCover.hidden = YES;

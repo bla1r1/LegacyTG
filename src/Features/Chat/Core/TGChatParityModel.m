@@ -97,9 +97,23 @@ NSString *TGChatComposerPlaceholder(BOOL isChannel, BOOL silentPosting,
 	return TGLocalized(@"Message");
 }
 
-NSArray<NSString *> *TGChatDeleteChoices(BOOL isPrivateChat, NSInteger count) {
-	if (isPrivateChat)
+BOOL TGChatTakesForcedReply(NSDictionary *keyboard, int64_t replyToId, int64_t editingId,
+		NSString *text, int64_t lastForced) {
+	int64_t messageId = [keyboard[@"messageId"] longLongValue];
+	return [keyboard[@"forceReply"] boolValue] && messageId && messageId != lastForced &&
+			!replyToId && !editingId && !text.length;
+}
+
+NSInteger TGFailedSendWait(NSDictionary *message, double now) {
+	double left = [message[@"retryAt"] doubleValue] - now;
+	return left > 0 ? (NSInteger)ceil(left) : 0;
+}
+
+NSArray<NSString *> *TGChatDeleteChoices(BOOL isPrivateChat, NSInteger count, BOOL forAll) {
+	if (isPrivateChat && forAll)
 		return @[TGLocalized(@"Delete for All"), TGLocalized(@"Delete for me")];
+	if (isPrivateChat)
+		return @[TGLocalized(@"Delete for me")];
 	NSString *number = [NSString stringWithFormat:@"%ld", (long)count];
 	return @[TGLocalizedPluralValue(@"Delete %d Chat", @"Delete %@ Chats",
 			number, count)];

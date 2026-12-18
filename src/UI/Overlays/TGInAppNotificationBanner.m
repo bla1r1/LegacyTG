@@ -47,7 +47,7 @@ static const NSTimeInterval kBannerDisplayDuration = 3.5;
 	CGFloat avatarY = statusH + TGCenteredOrigin(TGMetricRow, avatarSide);
 
 	banner.avatarView = [[UIImageView alloc] initWithFrame:CGRectMake(pad, avatarY, avatarSide, avatarSide)];
-	banner.avatarView.layer.cornerRadius = TGHalf(avatarSide);
+	banner.avatarView.layer.cornerRadius = TGCornerCapsule(avatarSide);
 	banner.avatarView.clipsToBounds = YES;
 	banner.avatarView.image = avatar ?: [TGIcons avatarWithInitials:[TGIcons initialsForTitle:title]
 															   size:avatarSide

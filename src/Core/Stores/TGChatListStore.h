@@ -34,6 +34,9 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 @property (nonatomic, readonly) NSArray *chats;
 @property (nonatomic, readonly) NSArray *archivedChats;
 @property (nonatomic, readonly) NSArray *folders;
+/// How many folders stand before All Chats; a Premium account can move it.
+@property (nonatomic, readonly) NSInteger mainListPosition;
+@property (nonatomic, readonly) BOOL folderTagsEnabled;
 @property (nonatomic, readonly) NSUInteger chatsCached;
 @property (nonatomic, readonly) int64_t savedMessagesChatId;
 @property (nonatomic, readonly) NSDictionary *me;

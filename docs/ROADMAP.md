@@ -24,7 +24,8 @@ is described by subject in the area guides: [login and accounts](STATUS.md#authe
 [bots and payments](STATUS.md#bots-stars--payments). Counts and the top gaps are in
 [STATUS.md](STATUS.md). Statuses and counts here were updated on
 9 December 2026 (948 `done`, 0 `partial`, 0 `missing`, 14 `dev-only`,
-27 `n/a`; `scripts/tdlib_fields.txt` at 0 `todo`, 0 `open`).
+27 `n/a`; `scripts/tdlib_fields.txt` at 158 `todo`, 30 `open` since
+the linter checks a field against its own type, 17 December 2026).
 
 ## Closed milestones
 

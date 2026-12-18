@@ -66,7 +66,7 @@
 	self.wallpaperView.backgroundColor = [theme chatBackgroundColour];
 	self.wallpaperView.image = [TGCapabilities canShowWallpaper] ? [theme wallpaper] : nil;
 	self.plate.backgroundColor = [theme serviceBubbleColour];
-	self.plate.layer.cornerRadius = [theme bubbleCornerRadius];
+	self.plate.layer.cornerRadius = TGCornerCapsule(TGMetricLineHeader);
 	self.label.textColor = [theme serviceTextColour];
 }
 

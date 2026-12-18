@@ -110,4 +110,44 @@
 	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeRequestManagedBot", @"manager_bot_username" : @"m"})[@"managerUsername"], @"m");
 }
 
+- (void)testProxyLink_CarriesTheServerNotAUsername {
+	NSDictionary *r = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeProxy",
+		@"proxy" : @{@"server" : @"1.2.3.4", @"port" : @443,
+					 @"type" : @{@"@type" : @"proxyTypeMtproto", @"secret" : @"ee00"}}});
+	XCTAssertEqualObjects(r[@"route"], @"proxy");
+	XCTAssertEqualObjects(r[@"server"], @"1.2.3.4");
+	XCTAssertEqual([r[@"port"] intValue], 443);
+	XCTAssertEqualObjects(r[@"kind"], @"mtproto");
+	XCTAssertEqualObjects(r[@"secret"], @"ee00");
+	NSDictionary *socks = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeProxy",
+		@"proxy" : @{@"server" : @"h", @"port" : @1080,
+					 @"type" : @{@"@type" : @"proxyTypeSocks5", @"username" : @"u", @"password" : @"p"}}});
+	XCTAssertEqualObjects(socks[@"kind"], @"socks5");
+	XCTAssertEqualObjects(socks[@"username"], @"u");
+}
+
+- (void)testFolderLanguageAndVideoChatLinks {
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeChatFolderInvite",
+		@"invite_link" : @"https://t.me/addlist/abc"})[@"link"], @"https://t.me/addlist/abc");
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeLanguagePack",
+		@"language_pack_id" : @"uk"})[@"packId"], @"uk");
+	NSDictionary *call = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeVideoChat",
+		@"chat_username" : @"durov", @"invite_hash" : @"", @"is_live_stream" : @NO});
+	XCTAssertEqualObjects(call[@"route"], @"videoChat");
+	XCTAssertEqualObjects(call[@"username"], @"durov");
+}
+
+/// A kind with no screen here must not reach the path guess, which read
+/// t.me/addtheme/x as a chat called "addtheme".
+- (void)testLinkWithoutAScreenOpensInTheBrowser {
+	for (NSString *kind in @[@"internalLinkTypeTheme", @"internalLinkTypePremiumGiftCode",
+							 @"internalLinkTypeInvoice", @"internalLinkTypeChatBoost"])
+		XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : kind})[@"route"], @"external", @"%@", kind);
+	// The path guess still gets the kinds it reads correctly.
+	for (NSString *kind in @[@"internalLinkTypePublicChat", @"internalLinkTypeBotStart",
+							 @"internalLinkTypeMessage", @"internalLinkTypeChatInvite",
+							 @"internalLinkTypeUnknownDeepLink"])
+		XCTAssertNil(TGInternalLinkRoute(@{@"@type" : kind}), @"%@", kind);
+}
+
 @end

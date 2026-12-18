@@ -121,7 +121,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 				CGRectMake(bar.size.width - halo + TGMetricPadSmall, TGCenteredOrigin(kInputHeight, halo), halo, halo)];
 		ring.backgroundColor = [theme accentColour];
 		ring.alpha = TGAlphaRingTrack;
-		ring.layer.cornerRadius = TGHalf(TGMetricRecordHaloSide);
+		ring.layer.cornerRadius = TGCornerCapsule(TGMetricRecordHaloSide);
 		ring.tag = 0x81C1;
 		ring.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 		[self.recordPanel addSubview:ring];
@@ -129,7 +129,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		UIImageView *button = [[UIImageView alloc] initWithFrame:CGRectMake(
 				CGRectGetMidX(ring.frame) - TGHalf(disc), TGCenteredOrigin(kInputHeight, disc), disc, disc)];
 		button.backgroundColor = [theme accentColour];
-		button.layer.cornerRadius = TGHalf(TGMetricRow);
+		button.layer.cornerRadius = TGCornerCapsule(TGMetricRow);
 		button.tag = 0x81C2;
 		button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 		[self.recordPanel addSubview:button];
@@ -170,7 +170,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 		CGFloat pillY = bar.origin.y - pillH - TGMetricPadMedium;
 		UIView *pill = [[UIView alloc] initWithFrame:CGRectMake(pillX, pillY, pillW, pillH)];
 		pill.backgroundColor = [[TGTheme shared] recordLockColour];
-		pill.layer.cornerRadius = TGHalf(pillW); // Rounded rice grain capsule
+		pill.layer.cornerRadius = TGCornerCapsule(pillW); // Rounded rice grain capsule
 		pill.clipsToBounds = YES;
 
 		UIImageView *lockIcon = [[UIImageView alloc] initWithFrame:

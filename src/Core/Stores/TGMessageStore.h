@@ -43,6 +43,7 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 /// listen at once, each to its own chat; the token goes to
 /// removeChatListener: when the screen leaves.
 - (id)addListenerForChat:(int64_t)chatId
+				  thread:(int64_t)threadId
 			   onMessage:(void (^)(NSDictionary *message, int64_t deletedId))onMessage
 			onChatAction:(void (^)(NSString *action))onChatAction
 			onSecretChat:(void (^)(NSInteger secretChatId, NSString *state))onSecretChat;
@@ -417,9 +418,6 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 - (void)isUserBlocked:(int64_t)userId completion:(void (^)(BOOL blocked))completion;
 
 - (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion;
-
-- (void)joinChatByInviteLink:(NSString *)inviteLink
-                  completion:(void (^)(int64_t chatId, NSString *title))completion;
 
 - (void)joinRequestsForChat:(int64_t)chatId
 				 completion:(void (^)(NSArray *requests))completion;

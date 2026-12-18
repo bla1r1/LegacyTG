@@ -2,6 +2,7 @@
 // TGDevBench.m - see TGDevBench.h.
 //
 #import "TGDevBench.h"
+#import "TGDevHeap.h"
 #import "TGPerf.h"
 #import "TGSampler.h"
 #import <QuartzCore/QuartzCore.h>
@@ -362,6 +363,22 @@ static void TGDevBenchVTOutput(void *ref, void *frameRef, OSStatus status,
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:UIApplicationDidReceiveMemoryWarningNotification
 							  object:[UIApplication sharedApplication]];
+		return;
+	}
+	if ([mode isEqualToString:@"peak"]) {
+		if ([num isEqualToString:@"start"])
+			TGDevPeakStart();
+		else
+			TGDevPeakLog(num);
+		return;
+	}
+	if ([mode isEqualToString:@"heap"]) {
+		if ([num isEqualToString:@"mark"])
+			TGDevHeapMark();
+		else if ([num isEqualToString:@"who"])
+			TGDevHeapWho(args.lastObject);
+		else
+			TGDevHeapLog(num);
 		return;
 	}
 	if ([mode isEqualToString:@"mem"]) {

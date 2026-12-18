@@ -18,6 +18,11 @@ extern "C" {
 /// YES on iOS 7, where text, labels and the emoji panel use these pictures.
 BOOL TGEmojiPicturesActive(void);
 
+/// YES below iOS 8: no screen there draws emoji through the face itself, so
+/// nothing may measure or probe through it either. CoreText and UIKit each
+/// copy its whole 7 MB sbix table into the heap at the first glyph they ask.
+BOOL TGEmojiPicturesReplaceFace(void);
+
 /// The face's PNG for one emoji sequence (U+FE0F anywhere is ignored), nil
 /// when the face has no picture for it.
 NSData *TGEmojiPicturePNG(NSString *sequence);

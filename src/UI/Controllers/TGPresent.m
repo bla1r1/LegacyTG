@@ -344,7 +344,7 @@ static NSString *TGPeekTimeString(NSTimeInterval stamp) {
 					TGCenteredOrigin(bodyW, pw), y - ph, pw, ph)];
 			pill.tag = 0x7700;
 			pill.backgroundColor = [theme serviceBubbleColour];
-			pill.layer.cornerRadius = TGHalf(ph);
+			pill.layer.cornerRadius = TGCornerCapsule(ph);
 			UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectInset(pill.bounds, TGMetricPadMedium, TGMetricPadTiny)];
 			lbl.backgroundColor = [UIColor clearColor];
 			lbl.font = TGFontCaption();

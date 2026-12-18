@@ -77,6 +77,8 @@ extern NSString *const TGSendStoreCanRetryKey;
 - (void)sendRichMessage:(NSDictionary *)message toChat:(int64_t)chatId
 			 completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)sendContactNamed:(NSString *)name phone:(NSString *)phone toChat:(int64_t)chatId;
+/// The user's own contact, with their user_id, for a bot that asked for it.
+- (void)sendOwnContactToChat:(int64_t)chatId;
 - (void)sendEphemeralText:(NSString *)text toChat:(int64_t)chatId
 			 receiverUserId:(int64_t)receiverUserId
 			ephemeralReplyId:(NSInteger)ephemeralReplyId

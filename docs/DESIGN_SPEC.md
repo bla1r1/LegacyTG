@@ -62,6 +62,8 @@ the app draws no hue the running OS does not also know:
 | `TGMetricCallButtonSide` | 60 pt |
 | `TGMetricCornerControl` | 8 pt |
 
+Corner radii have a file of their own, `TGStyle+Corners.h`: the sizes allowed, `TGCornerCapsule(height)` for a pill or a circle, `TGCornerInside(outer, gap)` for a thing inside a rounded thing.
+
 The navigation bar has no metric of ours — the system draws it.
 
 ## Messages & feedback

@@ -17,6 +17,7 @@
 #import "TGMessageLayout.h"
 #import "TGPollComposeViewController.h"
 #import "TGUserPickerViewController.h"
+#import "TGOneShotLocation.h"
 #import <objc/runtime.h>
 
 static char kTGAutocompleteKindKey;
@@ -278,7 +279,10 @@ static char kTGAutocompleteTokenRangeKey;
 		if (!me)
 			return;
 		me.replyKeyboard = keyboard;
-		if (!keyboard) {
+		if (TGChatTakesForcedReply(keyboard, me.replyToId, me.editingId, me.input.text,
+				me.forcedReplyId))
+			[me takeForcedReply:keyboard];
+		if (![keyboard[@"rows"] count]) {
 			[me hideBotKeyboard];
 			me.input.rightView = nil;
 			me.input.rightViewMode = UITextFieldViewModeNever;
@@ -318,6 +322,25 @@ static char kTGAutocompleteTokenRangeKey;
 	}
 #endif
 	[[TGMessageStore shared] replyKeyboardForChat:self.chatId completion:apply];
+}
+
+/// Official opens the field on the bot's message, under its placeholder, as
+/// if Reply had been tapped on it (ChatInterfaceState's forced reply).
+- (void)takeForcedReply:(NSDictionary *)keyboard {
+	int64_t messageId = [keyboard[@"messageId"] longLongValue];
+	self.forcedReplyId = messageId;
+	NSDictionary *m = nil;
+	for (NSDictionary *one in self.rawMessages)
+		if ([one[@"id"] longLongValue] == messageId)
+			m = one;
+	self.replyToId = messageId;
+	self.replyQuoteText = nil;
+	NSString *who = [[TGMessageStore shared] nameForUserId:[m[@"senderId"] longLongValue]]
+			?: self.chatTitle ?: TGLocalized(@"Reply");
+	[self showComposeBanner:who subtitle:m ? TGDescribeMessageContent(m) : @""];
+	if ([keyboard[@"placeholder"] length])
+		self.input.placeholder = keyboard[@"placeholder"];
+	[self.input becomeFirstResponder];
 }
 
 - (void)replyMarkupChanged:(NSNotification *)note {
@@ -503,6 +526,31 @@ static void TGStyleBotKeyboardKey(UIButton *key, TGTheme *theme) {
 							  onAction:^(NSInteger idx) {
 			if (idx == 0 && key.currentTitle.length)
 				[[TGSendStore shared] sendText:key.currentTitle toChat:weakSelf.chatId thread:weakSelf.threadId];
+		}];
+	} else if ([btype isEqualToString:@"keyboardButtonTypeRequestPhoneNumber"]) {
+		// Official asks first (Conversation.ShareBotContactConfirmation).
+		[TGAlertSheet showConfirm:TGLocalized(@"The bot will know your phone number. This can be useful for integration with other services.")
+							title:TGLocalized(@"Share Your Phone Number?")
+						   action:TGLocalized(@"OK")
+					  destructive:NO inView:self.view onConfirm:^{
+			[[TGSendStore shared] sendOwnContactToChat:weakSelf.chatId];
+		}];
+	} else if ([btype isEqualToString:@"keyboardButtonTypeRequestLocation"]) {
+		[TGAlertSheet showConfirm:TGLocalized(@"This will send your current location to the bot.")
+							title:TGLocalized(@"Share Your Location?")
+						   action:TGLocalized(@"OK")
+					  destructive:NO inView:self.view onConfirm:^{
+			[TGOneShotLocation locate:^(CLLocation *location, NSString *error) {
+				TGChatViewController *me = weakSelf;
+				if (!me)
+					return;
+				if (!location) {
+					[TGAlertSheet showMessage:error title:nil inView:me.view];
+					return;
+				}
+				[[TGSendStore shared] sendLocation:location.coordinate.latitude
+										 longitude:location.coordinate.longitude toChat:me.chatId];
+			}];
 		}];
 	} else if ([btype isEqualToString:@"keyboardButtonTypeWebApp"]) {
 		// Telegram allows these keys in the bot's own chat only.
@@ -843,7 +891,7 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 		UIImageView *avatar = [[UIImageView alloc] initWithFrame:CGRectMake(
 				TGMetricPadLarge, TGCenteredOrigin(rowH, avatarSide), avatarSide, avatarSide)];
 		avatar.backgroundColor = [theme separatorColour];
-		avatar.layer.cornerRadius = TGHalf(avatarSide);
+		avatar.layer.cornerRadius = TGCornerCapsule(avatarSide);
 		avatar.clipsToBounds = YES;
 		avatar.contentMode = UIViewContentModeScaleAspectFill;
 		[row addSubview:avatar];

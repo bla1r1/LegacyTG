@@ -36,7 +36,7 @@
 #import "TGStyle.h"
 #import "TGRows.h"
 #import "TGBrowserViewController.h"
-#import "TGWebAppViewController.h"
+#import "TGJoinSheet.h"
 
 /// AppDelegate+URL's: the tab bar the routes act on, dev mode's when it is up.
 @interface AppDelegate (WalkTabs)
@@ -100,6 +100,31 @@
 			NSLog(@"pagemedia: %lu %@", (unsigned long)items.count, parts[1]);
 			[TGMediaViewer presentItems:items startAt:0 inChat:0];
 		}
+		return YES;
+	}
+
+	// itglegacy://corners - names every view on the screen whose radius is past
+	// half its side, which iOS 6 draws with points. No lint sees it: the radius
+	// and the frame are set in different places.
+	if ([host isEqualToString:@"corners"]){
+		dispatch_async(dispatch_get_main_queue(), ^{
+			NSMutableArray *queue = [NSMutableArray arrayWithObject:self.window];
+			NSUInteger seen = 0, bad = 0;
+			while (seen < queue.count){
+				UIView *view = queue[seen++];
+				if (view.hidden)
+					continue;
+				[queue addObjectsFromArray:view.subviews];
+				CGSize size = view.bounds.size;
+				CGFloat cap = TGCornerCapsule(MIN(size.width, size.height));
+				if (cap > 0 && view.layer.cornerRadius > cap + TGMetricEpsilon){
+					bad++;
+					NSLog(@"corners: %@ in %@ radius %.1f size %@", view.class, view.superview.class,
+							view.layer.cornerRadius, NSStringFromCGSize(size));
+				}
+			}
+			NSLog(@"corners: %lu views, %lu wrong", (unsigned long)seen, (unsigned long)bad);
+		});
 		return YES;
 	}
 
@@ -308,6 +333,17 @@
 			[top.tableView setContentOffset:CGPointMake(0, top.headerView.nameBottom + TGMetricRow) animated:NO];
 		else if ([part isEqualToString:@"ask"])
 			[top hiddenStatusTapped];
+		return YES;
+	}
+
+	// joindemo[/channel]: the invite link card with a made-up chat behind it.
+	if ([url.host isEqualToString:@"joindemo"]){
+		BOOL channel = [url.path.lastPathComponent isEqualToString:@"channel"];
+		[TGJoinSheet showCard:@{@"title" : @"Weekend Walkers", @"members" : @128, @"isChannel" : @(channel),
+				@"about" : @"Routes around the city every Saturday. Bring water, good shoes and a friend.",
+				@"memberIds" : channel ? @[] : @[@1, @2, @3, @4, @5, @6, @7, @8],
+				@"needsRequest" : @(channel), @"verified" : @(channel), @"colourId" : @3}
+				link:@"" inView:self.window.rootViewController.view opened:nil];
 		return YES;
 	}
 

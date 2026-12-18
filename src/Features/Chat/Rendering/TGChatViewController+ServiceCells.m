@@ -222,7 +222,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 				UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(TGMetricZero,
 						textY + TGCenteredOrigin(MIN(textH, TGMetricLineBody), TGMetricPollDotSide),
 						TGMetricPollDotSide, TGMetricPollDotSide)];
-				dot.layer.cornerRadius = TGHalf(TGMetricPollDotSide);
+				dot.layer.cornerRadius = TGCornerCapsule(TGMetricPollDotSide);
 				dot.layer.borderWidth = TGMetricBorderMedium;
 				dot.layer.borderColor = [checklistTheme bubbleAccentColour:mine].CGColor;
 				dot.backgroundColor = done ? [checklistTheme bubbleAccentColour:mine] : [UIColor clearColor];
@@ -433,7 +433,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 				NSString *optionText = TGPollOptionText(option);
 				CGFloat textW = TGPollOptionTextWidth(option, rowW);
 				CGFloat textH = TGTextSize(optionText, TGFontSubhead(), textW).height;
-				CGFloat rowH = TGPollOptionRowHeight(option, rowW);
+				CGFloat rowH = TGPollOptionRowHeight(option, rowW, showsResults);
 				CGFloat textY = TGMetricPadTiny;
 
 				UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -449,7 +449,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 						textY + TGCenteredOrigin(TGMetricLineSubhead, TGMetricPollDotSide),
 						TGMetricPollDotSide, TGMetricPollDotSide)];
 				dot.layer.cornerRadius = multiple
-						? TGMetricCornerSmall : TGHalf(TGMetricPollDotSide);
+						? TGMetricCornerSmall : TGCornerCapsule(TGMetricPollDotSide);
 				dot.layer.borderWidth = TGMetricBorderMedium;
 				dot.layer.borderColor = dotColour.CGColor;
 				dot.backgroundColor = filled ? dotColour : [UIColor clearColor];
@@ -489,39 +489,35 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 					percent.backgroundColor = [UIColor clearColor];
 					[row addSubview:percent];
 
-					// The track stays under the text: below a wrapped option it
-					// drops to the bottom of the taller row.
-					CGFloat trackY = MAX(textY + textH,
-							rowH - kPollTrackDrop - kPollTrackHeight);
+					// The bar and its mark have a line of their own under the
+					// text. A picture on the right keeps its column to itself.
+					CGFloat badgeY = rowH - TGMetricPadSmall - kPollBadgeSide;
+					CGFloat trackY = badgeY + TGCenteredOrigin(kPollBadgeSide, kPollTrackHeight);
+					CGFloat trackW = (TGPollOptionHasMedia(option) ? textX + textW : rowW) - textX;
 					UIView *track = [[UIView alloc] initWithFrame:
-							CGRectMake(textX, trackY,
-									rowW - textX, kPollTrackHeight)];
-					track.backgroundColor = [pollTheme separatorColour];
+							CGRectMake(textX, trackY, trackW, kPollTrackHeight)];
+					track.backgroundColor = [pollTheme bubbleSeparatorColour:mine];
+					track.layer.cornerRadius = TGCornerCapsule(kPollTrackHeight);
 					[row addSubview:track];
 
-					UIView *fill = [[UIView alloc] initWithFrame:
-							CGRectMake(textX, trackY,
-									(rowW - textX) * share / TGPercentFull,
-									kPollTrackHeight)];
+					UIView *fill = [[UIView alloc] initWithFrame:CGRectMake(textX, trackY,
+							TGPollBarWidth(options, i, trackW), kPollTrackHeight)];
 					fill.backgroundColor = [pollTheme bubbleAccentColour:mine];
+					fill.layer.cornerRadius = TGCornerCapsule(kPollTrackHeight);
 					[row addSubview:fill];
 
 					// Your pick, or a quiz's answer, gets a mark left of its bar:
 					// a tick when right, a cross when wrong (resultBarIconNode).
 					if (mark != TGPollMarkNone){
-						CGFloat badgeSide = TGMetricLineMicro;
-						CGFloat badgeY = MIN(rowH - badgeSide - TGMetricBorderWidth,
-								trackY + TGCenteredOrigin(kPollTrackHeight, badgeSide));
 						UIImageView *badge = [[UIImageView alloc] initWithFrame:
-								CGRectMake(textX - TGMetricPadSmall - badgeSide,
-										badgeY, badgeSide, badgeSide)];
+								CGRectMake(textX - TGMetricPadSmall - kPollBadgeSide,
+										badgeY, kPollBadgeSide, kPollBadgeSide)];
 						badge.backgroundColor = dotColour;
-						badge.layer.cornerRadius = TGHalf(badgeSide);
+						badge.layer.cornerRadius = TGCornerCapsule(kPollBadgeSide);
 						badge.contentMode = UIViewContentModeCenter;
-						badge.image = mark == TGPollMarkWrong
-								? [TGIcons glyphNamed:@"close" colour:[pollTheme onAccentColour]
-												side:badgeSide - TGMetricPadSmall]
-								: [TGIcons ticksColour:[pollTheme onAccentColour] read:NO];
+						badge.image = [TGIcons glyphNamed:mark == TGPollMarkWrong ? @"close" : @"ticksSingle"
+												   colour:[pollTheme onAccentColour]
+													 side:kPollBadgeSide - TGMetricPadSmall];
 						[row addSubview:badge];
 					}
 				}
@@ -792,7 +788,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 		cell.icon.frame = CGRectMake(kPadH, fwd + kContactDiscTop, side, side);
 		cell.icon.text = [TGIcons initialsForTitle:name];
 		cell.icon.font = TGFontHeader();
-		cell.icon.layer.cornerRadius = TGHalf(side);
+		cell.icon.layer.cornerRadius = TGCornerCapsule(side);
 		cell.icon.backgroundColor = [cardTheme mediaCircleColour];
 
 		CGFloat textX = kPadH + side + kTileTextGap;
@@ -811,7 +807,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 
 		CGFloat sepY = fwd + kContactButtons + TGMetricLineMicro;
 		cell.contactSeparatorH.hidden = NO;
-		cell.contactSeparatorH.backgroundColor = [cardTheme separatorColour];
+		cell.contactSeparatorH.backgroundColor = [cardTheme bubbleSeparatorColour:mine];
 		cell.contactSeparatorH.frame = CGRectMake(TGMetricZero, sepY,
 				layout.bubbleFrame.size.width, TGMetricHairline);
 
@@ -822,7 +818,7 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 		NSArray *titles = TGContactButtonTitles(canMessage, canAdd);
 		CGFloat btnW = layout.bubbleFrame.size.width / titles.count;
 		cell.contactSeparatorV.hidden = titles.count < 2;
-		cell.contactSeparatorV.backgroundColor = [cardTheme separatorColour];
+		cell.contactSeparatorV.backgroundColor = [cardTheme bubbleSeparatorColour:mine];
 		cell.contactSeparatorV.frame = CGRectMake(btnW, sepY, TGMetricHairline, TGMetricButtonHeightSmall);
 
 		cell.contactCallButton.hidden = !canMessage;
@@ -880,9 +876,9 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 		// (see TGBubbleBackImage), so the card rounds its own top corners.
 		cell.picture.clipsToBounds = NO;
 		cell.picture.layer.cornerRadius = TGMetricCornerNone;
-		cell.picture.image = [TGIcons roundedImage:[self imageFor:m] size:CGSizeMake(mapW, mapH)
-											radius:[[TGTheme shared] bubbleCornerRadius]
-										   corners:UIRectCornerTopLeft | UIRectCornerTopRight];
+		[TGIcons setRoundedImage:[self imageFor:m] inView:cell.picture size:CGSizeMake(mapW, mapH)
+						 corners:[self cornersAt:cell.picture.frame inBubbleOf:layout
+											mine:[m[@"outgoing"] boolValue] inner:TGMetricCornerNone]];
 
 		cell.disc.hidden = NO;
 		cell.disc.userInteractionEnabled = NO;

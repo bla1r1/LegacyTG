@@ -849,7 +849,7 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 		@"suggested_post_message_id" : @(42),
 		@"price" : @{@"@type" : @"suggestedPostPriceStar", @"star_count" : @(50)},
 		@"send_date" : @(1700000000),
-	}), @"Alice's suggested post was approved");
+	}), @"Your message was approved");
 }
 
 - (void)testSuggestedPostDeclined {
@@ -857,7 +857,7 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 		@"@type" : @"messageSuggestedPostDeclined",
 		@"suggested_post_message_id" : @(42),
 		@"comment" : @"No",
-	}), @"Alice's suggested post was declined");
+	}), @"Your message was rejected\nNo");
 }
 
 - (void)testSuggestedPostPaid {

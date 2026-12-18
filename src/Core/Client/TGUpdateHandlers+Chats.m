@@ -46,7 +46,7 @@
 				? obj[@"reply_markup_message"] : nil;
 		if (chat) {
 			chat[@"replyMarkupMessageId"] = message[@"id"] ?: @0;
-			chat[@"replyKeyboard"] = TGFlattenReplyMarkup(message[@"reply_markup"])[@"replyKeyboard"]
+			chat[@"replyKeyboard"] = TGChatKeyboardOfMessage(message)
 					?: [NSNull null];
 		}
 		if (chatId)

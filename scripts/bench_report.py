@@ -11,13 +11,15 @@ dump, binary = sys.argv[1], sys.argv[2]
 arch = sys.argv[3] if len(sys.argv) > 3 else "armv7"
 app = binary.rsplit("/", 1)[-1]
 
-samples, addrs = [], {}
+samples, others, addrs = [], [], {}
 for line in open(dump):
     parts = line.split()
     if not parts:
         continue
     if parts[0] == "S":
         samples.append([int(a, 16) for a in parts[1:]])
+    elif parts[0] == "B":
+        others.append([int(a, 16) for a in parts[1:]])
     elif parts[0] == "A":
         addrs[int(parts[1], 16)] = (int(parts[2], 16), parts[3], " ".join(parts[4:]))
 
@@ -74,3 +76,11 @@ if focus:
     print(f"\n-- inside {focus}: {100 * hits / n:.1f}% of samples")
     for k, v in kids.most_common(20):
         print(f"{100 * v / n:5.1f}%  {k}")
+
+# Who ran while the main thread stood in one place for 20 ms and more: on a
+# lock, its holder is here.
+if others:
+    print(f"\n-- other threads while main stood still ({len(others)} stacks, top 5)")
+    stacks = collections.Counter(tuple(name(a) for a in s if "redacted" not in name(a)) for s in others if s)
+    for stack, n in stacks.most_common(5):
+        print(f"{n:5d}  " + " < ".join(f.split("`")[-1] for f in stack[:14]))

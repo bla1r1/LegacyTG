@@ -260,6 +260,9 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 			@[@"join_by_source_graph", @"FOLLOWERS BY SOURCE"], @[@"language_graph", @"LANGUAGES"],
 			@[@"message_interaction_graph", @"INTERACTIONS"],
 			@[@"instant_view_interaction_graph", @"INSTANT VIEW INTERACTIONS"],
+			@[@"message_reaction_graph", @"REACTIONS BY EMOTION"],
+			@[@"story_interaction_graph", @"STORIES INTERACTIONS"],
+			@[@"story_reaction_graph", @"STORIES REACTIONS BY EMOTION"],
 		] : @[
 			@[@"member_count_graph", @"GROWTH"], @[@"join_graph", @"GROUP MEMBERS"],
 			@[@"join_by_source_graph", @"NEW MEMBERS BY SOURCE"],

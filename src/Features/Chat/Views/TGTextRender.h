@@ -15,6 +15,11 @@
 extern "C" {
 #endif
 
+/// `text` as the engine lays it out: each emoji it draws as a picture is a
+/// spacer as wide as that picture. Measuring this, not the emoji face, gives
+/// the size that is drawn and leaves the face's 7 MB of pictures on disk.
+NSAttributedString *TGTextRenderWithEmojiSpacers(NSAttributedString *text);
+
 /// Whether this text can be drawn here. Not when it carries an inline
 /// attachment (iOS 7+ custom emoji pictures): CoreText cannot draw those,
 /// the label keeps drawing it.
@@ -48,6 +53,8 @@ void TGTextRenderStore(NSString *key, CGImageRef image);
 /// it under `key`, unless it is cached or already on the way. Main thread;
 /// `build` runs on the render queue.
 void TGTextRenderPrefetch(NSString *key, CGSize size, CGFloat scale, NSAttributedString *(^build)(void));
+/// The same for a picture `draw` makes itself (+1 or NULL) on the render queue.
+void TGTextRenderPrefetchImage(NSString *key, CGImageRef (^draw)(void));
 /// Renders `text` on the background render queue, stores it under `key`, and
 /// invokes `completion` on the main thread with the resulting image (or NULL).
 void TGTextRenderAsync(NSString *key, NSAttributedString *text, CGSize size, CGFloat scale,

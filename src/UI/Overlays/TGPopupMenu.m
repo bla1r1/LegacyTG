@@ -436,12 +436,12 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 		_reactionWrapper.layer.shadowRadius = TGMetricShadowMenuRadius;
 		_reactionWrapper.layer.shadowOffset = TGMetricShadowOffsetMenu;
 		_reactionWrapper.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_reactionWrapper.bounds
-																	  cornerRadius:TGHalf(reactionH)].CGPath;
+																	  cornerRadius:TGCornerCapsule(reactionH)].CGPath;
 		[container addSubview:_reactionWrapper];
 
 		_reactionCard = [[UIView alloc] initWithFrame:_reactionWrapper.bounds];
 		_reactionCard.backgroundColor = [theme calloutBackgroundColour];
-		_reactionCard.layer.cornerRadius = TGHalf(reactionH);
+		_reactionCard.layer.cornerRadius = TGCornerCapsule(reactionH);
 		_reactionCard.layer.masksToBounds = YES;
 		_reactionCard.layer.borderColor = [theme calloutBorderColour].CGColor;
 		_reactionCard.layer.borderWidth = 1.0f;
@@ -558,7 +558,7 @@ onDefaultReaction:(void (^)(NSString *))defaultChoice
 		row.frame = CGRectMake(0, currentY, kMenuCardW, rowH);
 		row.tag = (NSInteger)i;
 		[row addTarget:self action:@selector(rowTapped:) forControlEvents:UIControlEventTouchUpInside];
-		[row setBackgroundImage:[TGTheme skeuomorphicButtonImageWithColor:([theme isDark] ? [theme accentColour] : [theme buttonHighlightColour]) height:rowH highlighted:YES cornerRadius:0.0f] forState:UIControlStateHighlighted];
+		[row setBackgroundImage:[TGTheme skeuomorphicButtonImageWithColor:([theme isDark] ? [theme accentColour] : [theme buttonHighlightColour]) height:rowH highlighted:YES cornerRadius:TGMetricCornerNone] forState:UIControlStateHighlighted];
 		[rowParent addSubview:row];
 
 		NSString *iconName = item[@"icon"];

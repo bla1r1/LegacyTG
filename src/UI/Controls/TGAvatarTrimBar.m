@@ -65,7 +65,7 @@ static const CGFloat kHandle = 12.0f;
 		[handle addSubview:grip];
 	}
 	_cover = [self plainView:[theme onMediaColour]];
-	_cover.layer.cornerRadius = TGHalf(TGMetricPadSmall);
+	_cover.layer.cornerRadius = TGCornerCapsule(TGMetricPadSmall);
 	UILongPressGestureRecognizer *drag = [[UILongPressGestureRecognizer alloc]
 			initWithTarget:self action:@selector(drag:)];
 	drag.minimumPressDuration = 0;   // a tap puts the cover there too

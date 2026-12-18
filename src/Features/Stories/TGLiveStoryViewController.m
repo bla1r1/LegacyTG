@@ -128,7 +128,7 @@ static const NSInteger kLiveMaxCommentsShown = 5;
 - (UIButton *)makeCircleButtonWithImage:(UIImage *)image title:(NSString *)title action:(SEL)action {
 	UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
 	btn.backgroundColor = [[TGTheme shared] scrimColour];
-	btn.layer.cornerRadius = TGHalf(kLiveBtnSide);
+	btn.layer.cornerRadius = TGCornerCapsule(kLiveBtnSide);
 	btn.clipsToBounds = YES;
 	if (image) {
 		[btn setImage:image forState:UIControlStateNormal];

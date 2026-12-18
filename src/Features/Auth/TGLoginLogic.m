@@ -35,6 +35,40 @@ NSString *TGLoginWordCodeSentence(NSDictionary *type, NSString *phone) {
 			: @"We've sent you an SMS with a secret word to your phone **%@**.", phone ?: @"");
 }
 
+NSString *TGLoginMissedCallSentence(NSDictionary *type) {
+	NSString *prefix = [type[@"phone_number_prefix"] isKindOfClass:NSString.class]
+			? type[@"phone_number_prefix"] : @"";
+	if (prefix.length && ![prefix hasPrefix:@"+"])
+		prefix = [@"+" stringByAppendingString:prefix];
+	NSMutableString *number = [prefix mutableCopy];
+	for (NSInteger i = 0; i < [type[@"length"] integerValue]; i++)
+		[number appendString:@"X"];
+	return [NSString stringWithFormat:@"%@ %@\n%@",
+			TGLocalized(@"Within a few seconds you should\nreceive a short call from:"), number,
+			TGLocalized(@"Please enter the last digits\nof the number that called.")];
+}
+
+NSString *TGLoginCodeSentence(NSDictionary *codeType, NSString *phone) {
+	NSString *kind = [codeType[@"@type"] isKindOfClass:NSString.class] ? codeType[@"@type"] : @"";
+	phone = phone ?: @"";
+	if ([kind isEqualToString:@"authenticationCodeTypeSmsWord"] ||
+			[kind isEqualToString:@"authenticationCodeTypeSmsPhrase"])
+		return TGLoginWordCodeSentence(codeType, phone);
+	if ([kind isEqualToString:@"authenticationCodeTypeMissedCall"])
+		return TGLoginMissedCallSentence(codeType);
+	// Firebase delivers an SMS; official words it as one.
+	if ([kind isEqualToString:@"authenticationCodeTypeSms"] ||
+			[kind isEqualToString:@"authenticationCodeTypeFirebaseIos"] ||
+			[kind isEqualToString:@"authenticationCodeTypeFirebaseAndroid"])
+		return TGLocalizedFormat(@"We've sent an SMS with an activation code to your phone **%@**.", phone);
+	if ([kind isEqualToString:@"authenticationCodeTypeCall"] ||
+			[kind isEqualToString:@"authenticationCodeTypeFlashCall"])
+		return TGLocalizedFormat(@"Calling **%@** to dictate the code.", phone);
+	if ([kind isEqualToString:@"authenticationCodeTypeFragment"])
+		return TGLocalizedFormat(@"Get the code for **%@** in the Anonymous Numbers section on **Fragment**.", phone);
+	return TGLocalizedFormat(@"We've sent the code to the **Telegram app** for %@ on your other device.", phone);
+}
+
 NSString *TGLoginResetInterval(NSInteger seconds) {
 	if (seconds < 3600){
 		NSInteger m = MAX(1, seconds / 60);

@@ -159,5 +159,48 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 				 @"suggestedName" : TGLinkString(type, @"suggested_bot_name"),
 				 @"suggestedUsername" : TGLinkString(type, @"suggested_bot_username")};
 	}
-	return nil;
+	if ([kind isEqualToString:@"internalLinkTypeProxy"]) {
+		NSDictionary *proxy = [type[@"proxy"] isKindOfClass:NSDictionary.class] ? type[@"proxy"] : nil;
+		NSDictionary *ptype = [proxy[@"type"] isKindOfClass:NSDictionary.class] ? proxy[@"type"] : nil;
+		NSString *pkind = TGLinkString(ptype, @"@type");
+		NSString *server = TGLinkString(proxy, @"server");
+		if (!server.length)
+			return nil;
+		return @{@"route" : @"proxy", @"server" : server, @"port" : @([proxy[@"port"] intValue]),
+				 @"kind" : [pkind isEqualToString:@"proxyTypeMtproto"] ? @"mtproto"
+						 : [pkind isEqualToString:@"proxyTypeHttp"] ? @"http" : @"socks5",
+				 @"secret" : TGLinkString(ptype, @"secret"),
+				 @"username" : TGLinkString(ptype, @"username"),
+				 @"password" : TGLinkString(ptype, @"password")};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeChatFolderInvite"]) {
+		NSString *link = TGLinkString(type, @"invite_link");
+		return link.length ? @{@"route" : @"folderInvite", @"link" : link} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeLanguagePack"]) {
+		NSString *pack = TGLinkString(type, @"language_pack_id");
+		return pack.length ? @{@"route" : @"languagePack", @"packId" : pack} : nil;
+	}
+	// Official opens the chat and offers to join (OpenResolvedUrl.swift,
+	// .joinVoiceChat); here the chat opens with its call bar to tap.
+	if ([kind isEqualToString:@"internalLinkTypeVideoChat"]) {
+		NSString *username = TGLinkString(type, @"chat_username");
+		return username.length ? @{@"route" : @"videoChat", @"username" : username} : nil;
+	}
+	// These the chat still reads from the path or getDeepLinkInfo, which gets
+	// them right. Every other kind has no screen here, and the path guess
+	// read t.me/proxy, t.me/addtheme/x or t.me/giftcode/x as a chat with
+	// that name; those open as a page instead.
+	static NSSet *byPath;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		byPath = [NSSet setWithArray:@[@"internalLinkTypePublicChat", @"internalLinkTypeMessage",
+			@"internalLinkTypeChatInvite", @"internalLinkTypeStickerSet",
+			@"internalLinkTypeUserPhoneNumber", @"internalLinkTypeUserToken",
+			@"internalLinkTypeBotStart", @"internalLinkTypeGame",
+			@"internalLinkTypeAttachmentMenuBot", @"internalLinkTypeUnknownDeepLink"]];
+	});
+	if (!kind.length || [byPath containsObject:kind])
+		return nil;
+	return @{@"route" : @"external"};
 }

@@ -123,6 +123,16 @@ static void answerLastRequest(TGClient *c, NSDictionary *answer) {
 				  @"a flag the rename never mentioned must survive it");
 }
 
+/// A save with the name untouched keeps the emoji drawn in it.
+- (void)testEditFolder_TheSameNameKeepsItsCustomEmoji {
+	TGClient *c = F2();
+	[[TGSettingsStore shared] editFolder:3 name:@"Work" chats:@[@(9)] completion:nil];
+	NSDictionary *name = @{@"@type" : @"chatFolderName", @"animate_custom_emoji" : @YES,
+			@"text" : @{@"@type" : @"formattedText", @"text" : @"Work", @"entities" : @[@{@"offset" : @0}]}};
+	answerLastRequest(c, @{@"@type" : @"chatFolder", @"name" : name});
+	XCTAssertEqualObjects(lastOfType(c, @"editChatFolder")[@"folder"][@"name"], name);
+}
+
 /// The other way round: changing the chats must not lose the name.
 - (void)testEditFolder_ChangingChatsKeepsTheName {
 	TGClient *c = F2();

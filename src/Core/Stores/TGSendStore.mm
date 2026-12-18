@@ -267,6 +267,27 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	}];
 }
 
+- (void)sendOwnContactToChat:(int64_t)chatId {
+	NSDictionary *me = [TGClient shared].me;
+	NSString *phone = [me[@"phone_number"] isKindOfClass:NSString.class] ? me[@"phone_number"] : @"";
+	if (!phone.length)
+		return;
+	[[TGClient shared] send:@{
+		@"@type"                : @"sendMessage",
+		@"chat_id"              : @(chatId),
+		@"input_message_content": @{
+			@"@type"   : @"inputMessageContact",
+			@"contact" : @{
+				@"@type"        : @"contact",
+				@"phone_number" : phone,
+				@"first_name"   : me[@"first_name"] ?: @"",
+				@"last_name"    : me[@"last_name"] ?: @"",
+				@"user_id"      : me[@"id"] ?: @(0),
+			},
+		},
+	}];
+}
+
 - (void)sendEphemeralText:(NSString *)text toChat:(int64_t)chatId
 			 receiverUserId:(int64_t)receiverUserId
 			ephemeralReplyId:(NSInteger)ephemeralReplyId

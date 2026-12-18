@@ -362,8 +362,6 @@
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
-		for (NSDictionary *prob in ([result[@"attribute_persistence_probabilities"] isKindOfClass:NSArray.class] ? result[@"attribute_persistence_probabilities"] : @[]))
-			(void)prob[@"persistence_chance_per_mille"];
 		for (NSDictionary *gift in result[@"gifts"]){
 			if ([gift isKindOfClass:NSDictionary.class])
 				[rows addObject:@{@"receivedGiftId" : TGAuditString(gift, @"received_gift_id"),
@@ -475,16 +473,6 @@
 			return;
 		}
 		NSDictionary *state = result[@"state"];
-		NSDictionary *userBid = [state[@"user_bid"] isKindOfClass:NSDictionary.class] ? state[@"user_bid"] : @{};
-		(void)userBid[@"bid_date"];
-		(void)userBid[@"next_bid_star_count"];
-		(void)userBid[@"was_returned"];
-		(void)state[@"bid_levels"];
-		(void)state[@"top_bidder_user_ids"];
-		for (NSDictionary *round in ([state[@"rounds"] isKindOfClass:NSArray.class] ? state[@"rounds"] : @[])) {
-			(void)round[@"extend_time"];
-			(void)round[@"top_winner_count"];
-		}
 		if (completion)
 			completion(@{@"state" : TGAuditShortType(state[@"@type"]),
 						 @"startDate" : TGAuditNumber(state, @"start_date"),
@@ -516,8 +504,6 @@
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
-		for (NSDictionary *prob in ([result[@"attribute_persistence_probabilities"] isKindOfClass:NSArray.class] ? result[@"attribute_persistence_probabilities"] : @[]))
-			(void)prob[@"persistence_chance_per_mille"];
 		for (NSDictionary *gift in result[@"gifts"]){
 			if (![gift isKindOfClass:NSDictionary.class])
 				continue;
@@ -707,7 +693,6 @@
 			if (completion) completion(nil, TGAuditError(result));
 			return;
 		}
-		(void)[result[@"poll_period"] integerValue];
 		if (completion) completion(TGAuditString(result, @"data"), nil);
 	}];
 }

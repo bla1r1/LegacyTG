@@ -184,7 +184,8 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 		}
 	}
 
-	[self startGifIfWantedIn:target message:self.messages[nearest.row]];
+	[self startGifIfWantedIn:target message:self.messages[nearest.row]
+			layout:[self layoutForMessage:self.messages[nearest.row] atRow:nearest.row]];
 }
 
 - (void)tableTapped:(UITapGestureRecognizer *)gesture {

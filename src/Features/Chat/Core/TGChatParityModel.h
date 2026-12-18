@@ -36,7 +36,15 @@ NSString *TGChatComposerPlaceholder(BOOL isChannel, BOOL silentPosting,
 /// The choices that deleting one chat offers, in official's order. A private
 /// chat can be deleted for both sides or just here; a group only has the
 /// local "Delete N Chats" action.
-NSArray<NSString *> *TGChatDeleteChoices(BOOL isPrivateChat, NSInteger count);
+/// `forAll` is the chat's can_be_deleted_for_all_users: without it a private
+/// chat is offered only for this account, as the server would refuse the other.
+/// A bot's "answer this" opens the field on its message once, and only on an
+/// empty field that is not already answering or editing something.
+BOOL TGChatTakesForcedReply(NSDictionary *keyboard, int64_t replyToId, int64_t editingId,
+		NSString *text, int64_t lastForced);
+/// Whole seconds left before a failed message may go again (its "retryAt").
+NSInteger TGFailedSendWait(NSDictionary *message, double now);
+NSArray<NSString *> *TGChatDeleteChoices(BOOL isPrivateChat, NSInteger count, BOOL forAll);
 
 /// YES only when the row is a real chat and the table may draw its selection
 /// circle. Editing multi-select is not a swipe: iOS 6/7 has no row actions,

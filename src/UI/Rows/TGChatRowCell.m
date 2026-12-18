@@ -145,7 +145,7 @@ static const CGFloat kOnlineDotSide = 15.0f;
 	}
 	if (self.badgeText.length && !CGRectIsEmpty(self.badgeRect)) {
 		UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:self.badgeRect
-													 cornerRadius:TGHalf(self.badgeRect.size.height)];
+													 cornerRadius:TGCornerCapsule(self.badgeRect.size.height)];
 		[self.badgeColor setFill];
 		[p fill];
 		UIFont *font = self.badgeFont ?: TGFontCaptionStrong();
@@ -156,7 +156,7 @@ static const CGFloat kOnlineDotSide = 15.0f;
 	}
 	if (self.hasMention && !CGRectIsEmpty(self.mentionRect)) {
 		UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:self.mentionRect
-													 cornerRadius:TGHalf(self.mentionRect.size.height)];
+													 cornerRadius:TGCornerCapsule(self.mentionRect.size.height)];
 		[self.mentionColor setFill];
 		[p fill];
 		UIFont *font = self.badgeFont ?: TGFontCaptionStrong();
@@ -167,7 +167,7 @@ static const CGFloat kOnlineDotSide = 15.0f;
 	}
 	if (self.hasReaction && !CGRectIsEmpty(self.reactionRect)) {
 		UIBezierPath *circle = [UIBezierPath bezierPathWithRoundedRect:self.reactionRect
-														  cornerRadius:TGHalf(self.reactionRect.size.height)];
+														  cornerRadius:TGCornerCapsule(self.reactionRect.size.height)];
 		[self.reactionColor setFill];
 		[circle fill];
 		// Crisp vector heart centered inside the badge circle (no emoji font dependency on iOS 6).
@@ -208,7 +208,7 @@ static const CGFloat kOnlineDotSide = 15.0f;
 	}
 	if (self.hasPollVote && !CGRectIsEmpty(self.pollRect)) {
 		UIBezierPath *circle = [UIBezierPath bezierPathWithRoundedRect:self.pollRect
-														  cornerRadius:TGHalf(self.pollRect.size.height)];
+														  cornerRadius:TGCornerCapsule(self.pollRect.size.height)];
 		[self.pollColor setFill];
 		[circle fill];
 		// Three mini horizontal bars representing poll results.
@@ -460,7 +460,7 @@ static UIImage *TGChatRowStoryRingImage(CGSize side, UIColor *colour) {
 		_onlineDot = [[UIView alloc] initWithFrame:
 				CGRectMake(kInset + kAvatar - dot, TGCenteredOrigin(kRowHeight, kAvatar) + kAvatar - dot, dot, dot)];
 		_onlineDot.backgroundColor = [theme onlineColour];
-		_onlineDot.layer.cornerRadius = TGHalf(dot);
+		_onlineDot.layer.cornerRadius = TGCornerCapsule(dot);
 		_onlineDot.layer.borderWidth = TGMetricBorderThick;
 		_onlineDot.layer.borderColor = [theme listBackgroundColour].CGColor;
 		_onlineDot.hidden = YES;

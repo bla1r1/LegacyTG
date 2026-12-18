@@ -337,14 +337,18 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 /// mind. Their design answers this with a snackbar rather than a dialog.
 - (void)confirmDeleteChat:(int64_t)chatId {
 	BOOL isGroup = NO;
+	// A row that has not heard from the server yet keeps both choices.
+	BOOL forAll = YES;
 	for (NSDictionary *chat in self.chats)
 		if ([chat[@"id"] longLongValue] == chatId){
 			isGroup = [chat[@"isGroup"] boolValue];
+			if (chat[@"canDeleteForAll"])
+				forAll = [chat[@"canDeleteForAll"] boolValue];
 			break;
 		}
 
 	BOOL isPrivate = !isGroup;
-	NSArray *choices = TGChatDeleteChoices(isPrivate, 1);
+	NSArray *choices = TGChatDeleteChoices(isPrivate, 1, forAll);
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showChoices:choices
 						title:nil
@@ -357,7 +361,7 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		if (isPrivate){
 			// Delete for All removes the chat for both sides; Delete for me
 			// only takes it off this account. They are different requests.
-			[me commitDeleteChat:chatId globally:(index == 0)];
+			[me commitDeleteChat:chatId globally:(forAll && index == 0)];
 		} else {
 			// A group has only one choice: remove it here and leave it.
 			[me commitDeleteChat:chatId globally:NO];

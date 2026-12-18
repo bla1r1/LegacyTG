@@ -187,6 +187,11 @@
 	picker.minimumDate = [NSDate dateWithTimeIntervalSinceNow:60];
 	picker.minuteInterval = 15;
 	picker.date = [NSDate dateWithTimeIntervalSinceNow:60 * 60];
+	// The wheel opens on the time the message has now.
+	for (NSDictionary *m in self.messages)
+		if ([m[@"id"] longLongValue] == messageId &&
+				[m[@"date"] doubleValue] > [picker.minimumDate timeIntervalSince1970])
+			picker.date = [NSDate dateWithTimeIntervalSince1970:[m[@"date"] doubleValue]];
 	[card addSubview:picker];
 
 	UIToolbar *bar = [[UIToolbar alloc] initWithFrame:
@@ -215,8 +220,14 @@
 	[self.pickerSheet dismiss];
 	self.pickerSheet = nil;
 
+	// A new time keeps the repeat the message had.
+	NSInteger repeat = 0;
+	for (NSDictionary *m in self.messages)
+		if ([m[@"id"] longLongValue] == self.pickerMessageId)
+			repeat = [m[@"repeatPeriod"] integerValue];
+
 	__weak typeof(self) weakSelf = self;
-	[[TGSendStore shared] setSchedulingState:[TGMessageStore scheduledAtDate:date]
+	[[TGSendStore shared] setSchedulingState:[TGMessageStore scheduledAtDate:date repeatPeriod:repeat]
 							   forMessage:self.pickerMessageId
 								   inChat:self.chatId
 							   completion:^(BOOL ok){

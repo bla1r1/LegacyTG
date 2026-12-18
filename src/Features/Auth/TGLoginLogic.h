@@ -29,6 +29,14 @@ FOUNDATION_EXPORT CGFloat TGLoginYAfterActionRow(CGFloat y, CGFloat width);
 /// official hint at its start when TDLib gives first_letter / first_word.
 FOUNDATION_EXPORT NSString *TGLoginWordCodeSentence(NSDictionary *codeType, NSString *phone);
 
+/// The sentence for a code that is the last digits of a number which rings
+/// once: the number's known start stands in for the caller.
+FOUNDATION_EXPORT NSString *TGLoginMissedCallSentence(NSDictionary *codeType);
+
+/// The code step's sentence for where TDLib sent the code, as official
+/// AuthorizationOptionText words it; markdown stars are left in.
+FOUNDATION_EXPORT NSString *TGLoginCodeSentence(NSDictionary *codeType, NSString *phone);
+
 /// "in 5 minutes", "in 3 hours", "in 6 days" (unmuteIntervalString,
 /// MuteExpires.*), for the email reset waits.
 FOUNDATION_EXPORT NSString *TGLoginResetInterval(NSInteger seconds);

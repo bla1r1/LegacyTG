@@ -7,7 +7,7 @@
 #import "TGUIFormat.h"
 #import "TGOptions.h"
 
-static BOOL TGPollOptionHasMedia(NSDictionary *option) {
+BOOL TGPollOptionHasMedia(NSDictionary *option) {
 	NSDictionary *media = [option isKindOfClass:NSDictionary.class] && [option[@"media"] isKindOfClass:NSDictionary.class]
 			? option[@"media"] : nil;
 	return [media[@"kind"] length] > 0;
@@ -18,10 +18,23 @@ CGFloat TGPollOptionTextWidth(NSDictionary *option, CGFloat rowWidth) {
 	return TGPollOptionHasMedia(option) ? textW - kPollMediaSide - TGMetricPadSmall : textW;
 }
 
-CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth) {
+static NSInteger TGPollShare(id option) {
+	id share = [option isKindOfClass:NSDictionary.class] ? option[@"percent"] : nil;
+	return [share isKindOfClass:NSNumber.class] ? [share integerValue] : 0;
+}
+
+CGFloat TGPollBarWidth(NSArray *options, NSUInteger index, CGFloat trackWidth) {
+	NSInteger most = 1;
+	for (id option in options)
+		most = MAX(most, TGPollShare(option));
+	return kPollTrackHeight + floorf((trackWidth - kPollTrackHeight) * TGPollShare(options[index]) / most);
+}
+
+CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth, BOOL results) {
 	CGFloat textH = TGTextSize(TGPollOptionText(option), TGFontSubhead(),
 			TGPollOptionTextWidth(option, rowWidth)).height;
-	CGFloat height = MAX(kPollRow, textH + TGDoubled(TGMetricPadTiny));
+	CGFloat height = MAX(kPollRow, textH + TGDoubled(TGMetricPadTiny) +
+			(results ? kPollBadgeSide + TGMetricPadSmall : TGMetricZero));
 	return TGPollOptionHasMedia(option) ? MAX(height, kPollMediaSide + TGDoubled(TGMetricPadTiny)) : height;
 }
 
@@ -256,7 +269,7 @@ CGFloat TGMessagePollHeight(NSDictionary *m, NSIndexSet *pendingVotes) {
 		height += kPollDescriptionGap + descriptionH;
 	height += kPollKindGap + kPollKindLine + kPollOptionsGap;
 	for (NSDictionary *option in options)
-		height += TGPollOptionRowHeight(option, textW);
+		height += TGPollOptionRowHeight(option, textW, TGPollShowsResults(poll));
 	if (TGPollCanAddOption(poll))
 		height += kPollAddOptionHeight;
 	if (showVote)

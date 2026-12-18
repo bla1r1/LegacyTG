@@ -297,7 +297,7 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	UIButton *story = TGGlyphButton(nil, CGRectMake(TGMetricZero,
 			TGCenteredOrigin(kListTitleHeight, kListStorySide), kListStorySide,
 			kListStorySide), self, @selector(openCollapsedStory));
-	story.layer.cornerRadius = TGHalf(kListStorySide);
+	story.layer.cornerRadius = TGCornerCapsule(kListStorySide);
 	story.clipsToBounds = YES;
 	story.hidden = YES;
 	[box addSubview:story];

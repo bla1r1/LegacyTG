@@ -24,4 +24,9 @@
 ///                                      privacy setting key)
 ///   tab            name, section     - "calls", "contacts" (section "new" is
 ///                                      the Add Contact form), "profile"
+///   proxy          server, port, kind, secret, username, password
+///   folderInvite   link
+///   languagePack   packId
+///   videoChat      username          - the chat, whose call bar joins
+///   external       (none)            - no screen here: the page opens
 FOUNDATION_EXPORT NSDictionary *TGInternalLinkRoute(NSDictionary *type);

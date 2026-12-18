@@ -1,6 +1,7 @@
 #import "TGChatCellLogic.h"
 #import "TGSettingsStore.h"
 #import "TGRenderedLabel.h"
+#import "TGMessageServiceCell.h"
 #import "TGTextRender.h"
 #import "TGBubbleBackImage.h"
 #import "TGPerf.h"
@@ -119,7 +120,7 @@ static char kTGReactionChipsShownKey;
 					changeAvatar.tag = 0x9015;
 					changeAvatar.contentMode = UIViewContentModeScaleAspectFill;
 					changeAvatar.clipsToBounds = YES;
-					changeAvatar.layer.cornerRadius = TGHalf(TGMetricListAvatar);
+					changeAvatar.layer.cornerRadius = TGCornerCapsule(TGMetricListAvatar);
 					[ready.contentView addSubview:changeAvatar];
 				}
 				CGFloat side = TGMetricListAvatar;
@@ -161,7 +162,7 @@ static char kTGReactionChipsShownKey;
 		cell.senderAvatar.hidden = NO;
 		cell.senderAvatar.image = [TGIcons roundedImage:[self avatarForUser:senderId name:layout.senderName]
 												   size:layout.senderAvatarFrame.size
-												 radius:TGHalf(layout.senderAvatarFrame.size.width)
+												 radius:TGCornerCapsule(layout.senderAvatarFrame.size.width)
 												corners:UIRectCornerAllCorners];
 		cell.senderAvatar.frame = layout.senderAvatarFrame;
 
@@ -190,7 +191,7 @@ static char kTGReactionChipsShownKey;
 		tag.frame = layout.senderTagFrame;
 		// The layer's own fill takes a radius without a mask.
 		tag.layer.backgroundColor = role ? [colour colorWithAlphaComponent:TGAlphaTagFill].CGColor : NULL;
-		tag.layer.cornerRadius = TGHalf(layout.senderTagFrame.size.height);
+		tag.layer.cornerRadius = TGCornerCapsule(layout.senderTagFrame.size.height);
 		tag.hidden = NO;
 	} else {
 		tag.hidden = YES;
@@ -446,12 +447,9 @@ static char kTGReactionChipsShownKey;
 			   forControlEvents:UIControlEventTouchUpInside];
 			// The arrow sits at the bubble's right edge, apart from the
 			// count (ChatMessageCommentFooterContentNode).
-			UILabel *arrow = [[UILabel alloc] init];
+			UIImageView *arrow = [[UIImageView alloc] init];
 			arrow.tag = 0x9007; // 0x9005 is the reaction chips, looked up across the whole cell
-			arrow.text = @"\u203A";
-			arrow.font = TGFontCaptionStrong();
-			arrow.textAlignment = NSTextAlignmentRight;
-			arrow.backgroundColor = [UIColor clearColor];
+			arrow.contentMode = UIViewContentModeRight;
 			arrow.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin |
 					UIViewAutoresizingFlexibleHeight;
 			[comments addSubview:arrow];
@@ -480,11 +478,12 @@ static char kTGReactionChipsShownKey;
 			[cell.bubble addSubview:rule];
 		}
 		rule.hidden = NO;
-		rule.backgroundColor = [theme separatorColour];
+		rule.backgroundColor = [theme bubbleSeparatorColour:mine];
 		rule.frame = CGRectMake(layout.commentsFrame.origin.x, layout.commentsFrame.origin.y,
 				layout.commentsFrame.size.width, TGMetricHairline);
-		UILabel *arrow = (UILabel *)[comments viewWithTag:0x9007];
-		arrow.textColor = [theme bubbleAccentColour:mine];
+		UIImageView *arrow = (UIImageView *)[comments viewWithTag:0x9007];
+		arrow.image = [TGIcons glyphNamed:@"chevronRight" colour:[theme bubbleAccentColour:mine]
+									 side:TGMetricStampHeight];
 		arrow.frame = CGRectMake(comments.bounds.size.width - TGMetricLineCaption, 0,
 				TGMetricLineCaption, comments.bounds.size.height);
 	} else {
@@ -580,7 +579,7 @@ static char kTGReactionChipsShownKey;
 			[cell.contentView addSubview:outcome];
 		}
 		outcome.backgroundColor = [theme serviceBubbleColour];
-		outcome.layer.cornerRadius = [theme bubbleCornerRadius];
+		outcome.layer.cornerRadius = TGCornerCapsule(layout.outcomeFrame.size.height);
 		outcome.frame = layout.outcomeFrame;
 		outcomeText.textColor = [theme serviceTextColour];
 		outcomeText.frame = outcome.bounds;
@@ -1057,19 +1056,6 @@ static UIBezierPath *TGBubbleUnifiedPath(CGSize size, CGFloat tl, CGFloat tr, CG
 /// tiled, so the gradient runs top to bottom of any bubble without a seam.
 static const CGFloat kBubbleBackMiddle = 24.0f;
 
-/// The corner radii one bubble of a run gets: a run's first bubble rounds its
-/// top fully, the last one carries the tail on the sender's side.
-static void TGBubbleCorners(TGTheme *theme, BOOL mine, BOOL first, BOOL last,
-		CGFloat *tl, CGFloat *tr, CGFloat *br, CGFloat *bl) {
-	CGFloat big = [theme bubbleCornerRadius];
-	CGFloat small = [theme bubbleJoinedCornerRadius];
-	CGFloat top = first ? big : small;
-	*tl = mine ? big : top;
-	*tr = mine ? top : big;
-	*br = mine ? (last ? 0 : small) : big;
-	*bl = mine ? big : (last ? 0 : small);
-}
-
 static UIImage *sBubbleCache[8];
 static __weak TGTheme *sCachedTheme = nil;
 static CGFloat sCachedRadius = -1;
@@ -1095,8 +1081,10 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	if (sBubbleCache[slot])
 		return sBubbleCache[slot];
 
-	CGFloat tl, tr, br, bl;
-	TGBubbleCorners(theme, mine, first, last, &tl, &tr, &br, &bl);
+	TGCornerRadii corners = TGCornersOfBubble(radius, [theme bubbleJoinedCornerRadius],
+			mine, first, last);
+	CGFloat tl = corners.topLeft, tr = corners.topRight;
+	CGFloat br = corners.bottomRight, bl = corners.bottomLeft;
 	CGFloat tw = last ? kTailWidth : 0;
 	// Caps hold every curve; what is left between them is straight edge and
 	// gradient, which is all a stretch may touch.
@@ -1143,7 +1131,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	[self noteUnreadMarksOfMessage:m];
 	TGMessageLayout *layout = [self layoutForMessage:m atRow:indexPath.row];
 	[self prefetchBodyTextsAroundRow:indexPath.row];
-	[self startGifIfWantedIn:cell message:m];
+	[self startGifIfWantedIn:cell message:m layout:layout];
 	NSInteger row = indexPath.row;
 	BOOL first = [self runStartsAtRow:row];
 	BOOL last = [self runEndsAtRow:row];
@@ -1305,7 +1293,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 		// bounds, the corners a half circle.
 		CGFloat rim = TGMetricBorderWidth;
 		UIBezierPath *plate = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(chip, TGHalf(rim), TGHalf(rim))
-				cornerRadius:TGHalf(TGMetricReactionChipHeight - rim)];
+				cornerRadius:TGCornerCapsule(TGMetricReactionChipHeight - rim)];
 		[(chosen ? [theme reactionChipMineColour] : [theme reactionChipColour]) setFill];
 		[plate fill];
 		if (rim > 0) {
@@ -1320,7 +1308,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 			if (!self.senderAvatars[@(userId)])
 				complete = NO;
 			CGFloat side = TGMetricReactionChipAvatar;
-			[[TGIcons roundedImage:avatar size:CGSizeMake(side, side) radius:TGHalf(side)
+			[[TGIcons roundedImage:avatar size:CGSizeMake(side, side) radius:TGCornerCapsule(side)
 					corners:UIRectCornerAllCorners]
 					drawInRect:CGRectMake(textX, TGCenteredOrigin(TGMetricReactionChipHeight, side), side, side)];
 			textX += side + TGMetricReactionChipGap;
@@ -1439,6 +1427,10 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 		NSNumber *msgId = rawId ? @(rawId) : nil;
 		TGMessageLayout *layout = msgId ? self.layoutCache[msgId] : nil;
 		NSString *text = TGMsgText(m);
+		if (layout.isService && !layout.isUnreadSeparator) {
+			[TGMessageServiceCell prefetchLayout:layout theme:theme];
+			continue;
+		}
 		if (!layout || layout.isService || layout.isVoice || layout.isSticker ||
 				layout.bodySize.height <= 0 || ![text isKindOfClass:NSString.class] || !text.length)
 			continue;

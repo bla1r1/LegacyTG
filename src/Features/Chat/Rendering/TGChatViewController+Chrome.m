@@ -563,14 +563,14 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 	// Rounded by its background alone. Every view over the table is drawn
 	// again on each frame of a scroll, so a clip or a path-less shadow here
 	// costs an offscreen pass per frame - backboardd, not this app, pays.
-	self.floatingDate.layer.cornerRadius = TGHalf(TGMetricFloatingDateHeight);
+	self.floatingDate.layer.cornerRadius = TGCornerCapsule(TGMetricFloatingDateHeight);
 	self.floatingDate.alpha = 0;
 	self.floatingDate.userInteractionEnabled = NO;
 	[self.view addSubview:self.floatingDate];
 
 	self.jumpButton = [UIButton buttonWithType:UIButtonTypeCustom];
 	self.jumpButton.frame = CGRectMake(0, 0, kJumpSide, kJumpSide);
-	self.jumpButton.layer.cornerRadius = TGHalf(kJumpSide);
+	self.jumpButton.layer.cornerRadius = TGCornerCapsule(kJumpSide);
 	self.jumpButton.layer.shadowColor = [UIColor blackColor].CGColor;
 	self.jumpButton.layer.shadowOpacity = TGMetricShadowButtonOpacity;
 	self.jumpButton.layer.shadowRadius = TGMetricShadowButtonRadius;
@@ -591,7 +591,7 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 	self.jumpBadge.font = TGFontCaptionStrong();
 	self.jumpBadge.textColor = [[TGTheme shared] onAccentColour];
 	self.jumpBadge.textAlignment = NSTextAlignmentCenter;
-	self.jumpBadge.layer.cornerRadius = TGHalf(TGMetricJumpBadgeHeight);
+	self.jumpBadge.layer.cornerRadius = TGCornerCapsule(TGMetricJumpBadgeHeight);
 	self.jumpBadge.hidden = YES;
 	[self.jumpButton addSubview:self.jumpBadge];
 
@@ -616,7 +616,7 @@ static const NSInteger kUnreadJumpBadgeTag = 0x9101;
 - (UIButton *)unreadJumpButtonWithAction:(SEL)action {
 	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
 	button.frame = CGRectMake(0, 0, kJumpSide, kJumpSide);
-	button.layer.cornerRadius = TGHalf(kJumpSide);
+	button.layer.cornerRadius = TGCornerCapsule(kJumpSide);
 	button.layer.shadowColor = [UIColor blackColor].CGColor;
 	button.layer.shadowOpacity = TGMetricShadowButtonOpacity;
 	button.layer.shadowRadius = TGMetricShadowButtonRadius;
@@ -631,7 +631,7 @@ static const NSInteger kUnreadJumpBadgeTag = 0x9101;
 	badge.font = TGFontCaptionStrong();
 	badge.textColor = [[TGTheme shared] onAccentColour];
 	badge.textAlignment = NSTextAlignmentCenter;
-	badge.layer.cornerRadius = TGHalf(TGMetricJumpBadgeHeight);
+	badge.layer.cornerRadius = TGCornerCapsule(TGMetricJumpBadgeHeight);
 	[button addSubview:badge];
 	[self.view addSubview:button];
 	return button;
@@ -1027,7 +1027,7 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 		if (!self.replyHint){
 			CGFloat side = 30;
 			self.replyHint = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
-			self.replyHint.layer.cornerRadius = TGHalf(side);
+			self.replyHint.layer.cornerRadius = TGCornerCapsule(side);
 			self.replyHint.contentMode = UIViewContentModeCenter;
 		}
 		TGTheme *theme = [TGTheme shared];

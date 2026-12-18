@@ -270,7 +270,7 @@ static UIImage *TGProfileCompositeSimilarAvatars(NSArray *images, UIColor *ringC
 			CGFloat scale = [UIScreen mainScreen].scale;
 			dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
 				UIImage *image = [TGIcons decodedImageAtPath:path fittingSize:CGSizeMake(side, side) fill:YES scale:scale];
-				UIImage *round = [TGIcons roundedImage:image size:CGSizeMake(side, side) radius:TGHalf(side) corners:UIRectCornerAllCorners];
+				UIImage *round = [TGIcons roundedImage:image size:CGSizeMake(side, side) radius:TGCornerCapsule(side) corners:UIRectCornerAllCorners];
 				if (!round) return;
 				dispatch_async(dispatch_get_main_queue(), ^{
 					TGProfileViewController *me = weakSelf;

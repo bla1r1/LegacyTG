@@ -43,7 +43,7 @@ static const CGFloat kDefaultAvatarSide = 40.0f;
 	_imageView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, _avatarSide, _avatarSide)];
 	_imageView.contentMode = UIViewContentModeScaleAspectFill;
 	_imageView.clipsToBounds = YES;
-	_imageView.layer.cornerRadius = TGHalf(_avatarSide);
+	_imageView.layer.cornerRadius = TGCornerCapsule(_avatarSide);
 	// No shouldRasterize: the avatar is static between fetches, and
 	// rasterizing a rounded layer with masksToBounds costs an extra offscreen
 	// pass on every layout (chat list, profile header). clipsToBounds is kept
@@ -54,7 +54,7 @@ static const CGFloat kDefaultAvatarSide = 40.0f;
 
 	_onlineDot = [[UIView alloc] init];
 	_onlineDot.backgroundColor = [TGTheme shared].callAcceptColour;
-	_onlineDot.layer.cornerRadius = TGHalf(kOnlineDotSide);
+	_onlineDot.layer.cornerRadius = TGCornerCapsule(kOnlineDotSide);
 	_onlineDot.layer.borderWidth = 1.0f;
 	_onlineDot.layer.borderColor = [TGTheme shared].cardBackgroundColour.CGColor;
 	_onlineDot.hidden = YES;
@@ -68,7 +68,7 @@ static const CGFloat kDefaultAvatarSide = 40.0f;
 - (void)setAvatarSide:(CGFloat)avatarSide {
 	if (fabs(_avatarSide - avatarSide) < TGMetricEpsilon) return;
 	_avatarSide = avatarSide;
-	_imageView.layer.cornerRadius = TGHalf(avatarSide);
+	_imageView.layer.cornerRadius = TGCornerCapsule(avatarSide);
 	[self setNeedsLayout];
 }
 
@@ -118,7 +118,7 @@ static const CGFloat kDefaultAvatarSide = 40.0f;
 	[super layoutSubviews];
 	CGFloat side = _avatarSide;
 	_imageView.frame = CGRectMake(0, 0, side, side);
-	_imageView.layer.cornerRadius = TGHalf(side);
+	_imageView.layer.cornerRadius = TGCornerCapsule(side);
 
 	if (_online) {
 		CGFloat dotX = side - kOnlineDotSide;

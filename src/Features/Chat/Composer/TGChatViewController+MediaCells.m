@@ -12,15 +12,26 @@
 #import "TGLocalization.h"
 #import "TGUIFormat.h"
 
-/// A photo's corner follows its bubble's: the bubble's radius less the
-/// kMediaInset between them, so the two curves stay parallel.
-static CGFloat TGChatMediaCorner(void) {
-	CGFloat bubble = [TGTheme drawsSkeuomorphicChrome] ? TGMetricCornerBubbleSkeuo
-			: TGMetricCornerBubbleFlat;
-	return bubble - kMediaInset;
+/// Cuts a plate that covers a rounded picture to the picture's own corners.
+static void TGChatCutToCorners(CALayer *layer, TGCornerRadii corners) {
+	CAShapeLayer *shape = [layer.mask isKindOfClass:CAShapeLayer.class]
+			? (CAShapeLayer *)layer.mask : [CAShapeLayer layer];
+	shape.frame = layer.bounds;
+	shape.path = [TGIcons pathOfBox:layer.bounds corners:corners].CGPath;
+	layer.mask = shape;
 }
 
 @implementation TGChatViewController (MediaCells)
+
+- (TGCornerRadii)cornersAt:(CGRect)frame inBubbleOf:(TGMessageLayout *)layout
+					  mine:(BOOL)mine inner:(CGFloat)inner {
+	TGTheme *theme = [TGTheme shared];
+	// Twice the inset: album tiles are cut to whole points, so the last one
+	// can fall a point or two short.
+	return TGCornersInside(TGCornersOfBubble([theme bubbleCornerRadius],
+			[theme bubbleJoinedCornerRadius], mine, layout.runStart, layout.runEnd),
+			layout.bubbleFrame.size, frame, TGDoubled(kMediaInset), inner);
+}
 
 - (BOOL)configureRoundOrStickerCell:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout isMine:(BOOL)mine {
 	TGTheme *theme = [TGTheme shared];
@@ -35,14 +46,14 @@ static CGFloat TGChatMediaCorner(void) {
 		// offscreen pass per frame while the note scrolls. The thumbnail is
 		// baked into a circle (TGIcons setRoundedImage:) so neither the bubble
 		// nor the picture needs a mask or a clip.
-		cell.bubble.layer.cornerRadius = TGHalf(side);
+		cell.bubble.layer.cornerRadius = TGCornerCapsule(side);
 		cell.bubble.clipsToBounds = NO;
 		cell.picture.hidden = NO;
 		[TGIcons setRoundedImage:[self imageFor:m] inView:cell.picture
-				size:CGSizeMake(side, side) radius:TGHalf(side)];
+				size:CGSizeMake(side, side) radius:TGCornerCapsule(side)];
 		cell.picture.backgroundColor = [theme fileTileColour];
 		cell.picture.frame = CGRectMake(TGMetricZero, TGMetricZero, side, side);
-		cell.picture.layer.cornerRadius = TGHalf(side);
+		cell.picture.layer.cornerRadius = TGCornerCapsule(side);
 		cell.picture.clipsToBounds = NO;
 		cell.body.hidden = YES;
 
@@ -140,7 +151,7 @@ static CGFloat TGChatMediaCorner(void) {
 		if (unplayedDot){
 			[cell.contentView addSubview:cell.unreadDot];
 			cell.unreadDot.frame = dotFrame;
-			cell.unreadDot.layer.cornerRadius = TGHalf(TGMetricUnreadDotSide);
+			cell.unreadDot.layer.cornerRadius = TGCornerCapsule(TGMetricUnreadDotSide);
 			// On the dark plate, in the plate's ink, as official's badge dot.
 			cell.unreadDot.backgroundColor = [theme onMediaColour];
 		}
@@ -349,8 +360,10 @@ static CGFloat TGChatMediaCorner(void) {
 				NSDictionary *itemMsg = albumMsgs[i];
 				if (![self imageFor:itemMsg])
 					[self fetchImageForMessage:itemMsg];
+				CGRect tile = CGRectOffset(iv.frame, layout.collageFrame.origin.x, layout.collageFrame.origin.y);
 				[TGIcons setRoundedImage:[self imageFor:itemMsg] inView:iv size:iv.frame.size
-								  radius:TGMetricCornerSmall];
+								 corners:[self cornersAt:tile inBubbleOf:layout mine:mine
+														   inner:TGMetricCornerSmall]];
 			} else {
 				iv.hidden = YES;
 				[TGIcons setRoundedImage:nil inView:iv size:CGSizeZero radius:0];
@@ -360,6 +373,10 @@ static CGFloat TGChatMediaCorner(void) {
 		if (count > 4 && frames.count >= 4) {
 			cell.collageMoreLabel.hidden = NO;
 			cell.collageMoreLabel.frame = [frames[3] CGRectValue];
+			CGRect tile = CGRectOffset(cell.collageMoreLabel.frame,
+					layout.collageFrame.origin.x, layout.collageFrame.origin.y);
+			TGChatCutToCorners(cell.collageMoreLabel.layer, [self cornersAt:tile inBubbleOf:layout
+					mine:mine inner:TGMetricCornerSmall]);
 			cell.collageMoreLabel.text = [NSString stringWithFormat:@"+%ld", (long)(count - 3)];
 			[cell.collageView bringSubviewToFront:cell.collageMoreLabel];
 		} else {
@@ -397,10 +414,12 @@ static CGFloat TGChatMediaCorner(void) {
 		UIImage *img = [self imageFor:m];
 		if (!img)
 			[self fetchImageForMessage:m];   // evicted while off screen
+		TGCornerRadii corners = [self cornersAt:layout.pictureFrame inBubbleOf:layout
+										   mine:mine inner:TGMetricCornerSmall];
 		// A sticker goes in as it is (a zero size means "do not round").
 		[TGIcons setRoundedImage:img inView:cell.picture
 							size:layout.isSticker ? CGSizeZero : layout.pictureFrame.size
-						  radius:TGChatMediaCorner()];
+						 corners:corners];
 		if (img.CGImage) {
 			CGImageAlphaInfo alpha = CGImageGetAlphaInfo(img.CGImage);
 			cell.picture.opaque = (alpha == kCGImageAlphaNoneSkipFirst ||
@@ -417,7 +436,7 @@ static CGFloat TGChatMediaCorner(void) {
 				? [UIColor clearColor] : [theme bubblePlaceholderColour:mine];
 		cell.picture.frame = layout.pictureFrame;
 		cell.picture.layer.cornerRadius = (layout.isSticker || hasImg)
-				? TGMetricCornerNone : TGChatMediaCorner();
+				? TGMetricCornerNone : TGCornerLargest(corners);
 		// No frame round a photo: no iOS release draws one, and the grey
 		// line read as a heavy border in both themes.
 		cell.picture.layer.borderWidth = TGMetricBorderNone;
@@ -510,8 +529,6 @@ static CGFloat TGChatMediaCorner(void) {
 		cell.veilView = [[TGMediaVeilView alloc] initWithFrame:CGRectZero];
 		// The picture under it is rounded; a rasterised rounded clip is
 		// drawn once, not on every scroll frame.
-		cell.veilView.layer.cornerRadius = TGMetricCornerMedium;
-		cell.veilView.layer.masksToBounds = YES;
 		cell.veilView.layer.shouldRasterize = YES;
 		cell.veilView.layer.rasterizationScale = [UIScreen mainScreen].scale;
 	}
@@ -534,6 +551,8 @@ static CGFloat TGChatMediaCorner(void) {
 	if (cell.veilView.superview != cell.bubble)
 		[cell.bubble addSubview:cell.veilView];
 	cell.veilView.frame = layout.pictureFrame;
+	TGChatCutToCorners(cell.veilView.layer, [self cornersAt:layout.pictureFrame inBubbleOf:layout
+			mine:[m[@"outgoing"] boolValue] inner:TGMetricCornerSmall]);
 	cell.veilView.kind = veil;
 	[cell.veilView setPicture:img];
 	[cell.bubble bringSubviewToFront:cell.veilView];
@@ -544,7 +563,7 @@ static CGFloat TGChatMediaCorner(void) {
 
 static const long long kGifAutoDownloadLimit = 3 * 1024 * 1024;
 
-- (void)startGifIfWantedIn:(TGBubbleCell *)cell message:(NSDictionary *)m {
+- (void)startGifIfWantedIn:(TGBubbleCell *)cell message:(NSDictionary *)m layout:(TGMessageLayout *)layout {
 	if (![m[@"kind"] isEqualToString:@"messageAnimation"] || cell.picture.hidden ||
 		![TGCapabilities canAutoplayGIFs] || self.isEditingMessages){
 		[cell stopLoopingVideo];
@@ -577,6 +596,9 @@ static const long long kGifAutoDownloadLimit = 3 * 1024 * 1024;
 		if (playing >= [TGCapabilities maxConcurrentGIFs])
 			return;
 		[cell playLoopingVideoAtPath:path];
+		// The player's frames cover the rounded picture under them.
+		TGChatCutToCorners(cell.loopLayer, [self cornersAt:layout.pictureFrame inBubbleOf:layout
+				mine:[m[@"outgoing"] boolValue] inner:TGMetricCornerSmall]);
 		cell.disc.hidden = YES;
 		return;
 	}

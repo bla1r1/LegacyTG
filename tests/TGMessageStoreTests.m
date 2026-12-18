@@ -64,11 +64,11 @@ FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 	TGMessageStore *store = [TGMessageStore shared];
 	TGClient *c = [TGClient shared];
 	__block NSInteger outer = 0, inner = 0, typing = 0;
-	id outerToken = [store addListenerForChat:10
+	id outerToken = [store addListenerForChat:10 thread:0
 			onMessage:^(NSDictionary *message, int64_t deletedId){ outer++; }
 			onChatAction:^(NSString *action){ typing++; }
 			onSecretChat:nil];
-	id innerToken = [store addListenerForChat:20
+	id innerToken = [store addListenerForChat:20 thread:0
 			onMessage:^(NSDictionary *message, int64_t deletedId){ inner++; }
 			onChatAction:nil onSecretChat:nil];
 
@@ -92,6 +92,29 @@ FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 	[store removeChatListener:outerToken];
 	[c handleUpdate:@{@"@type" : @"updateMessageContent", @"chat_id" : @(10), @"message_id" : @(1)}];
 	XCTAssertEqual(outer, (NSInteger)2);
+}
+
+/// "typing..." came up in every topic of a forum while the person wrote in one.
+- (void)testTypingReachesOnlyTheTopicItIsIn {
+	TGMessageStore *store = [TGMessageStore shared];
+	TGClient *c = [TGClient shared];
+	__block NSInteger five = 0, seven = 0, whole = 0;
+	id a = [store addListenerForChat:30 thread:5 onMessage:nil
+			onChatAction:^(NSString *action){ five++; } onSecretChat:nil];
+	id b = [store addListenerForChat:30 thread:7 onMessage:nil
+			onChatAction:^(NSString *action){ seven++; } onSecretChat:nil];
+	id w = [store addListenerForChat:30 thread:0 onMessage:nil
+			onChatAction:^(NSString *action){ whole++; } onSecretChat:nil];
+	[c handleUpdate:@{@"@type" : @"updateChatAction", @"chat_id" : @(30),
+					  @"topic_id" : @{@"@type" : @"messageTopicForum", @"forum_topic_id" : @(5)},
+					  @"sender_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(7)},
+					  @"action" : @{@"@type" : @"chatActionTyping"}}];
+	XCTAssertEqual(five, (NSInteger)1);
+	XCTAssertEqual(seven, (NSInteger)0);
+	XCTAssertEqual(whole, (NSInteger)1);
+	[store removeChatListener:a];
+	[store removeChatListener:b];
+	[store removeChatListener:w];
 }
 
 - (void)testClassSchedulingHelpersAnswerTheSameRecords {

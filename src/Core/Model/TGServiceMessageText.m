@@ -203,9 +203,6 @@ static NSString *TGServicePaymentSentText(NSDictionary *message, NSDictionary *c
 	NSString *amount = [currency isEqualToString:@"XTR"]
 			? TGServiceStars(total) : TGServiceMoney(currency, total);
 	NSString *invoice = TGServiceString(content, @"invoice_name");
-	(void)[content[@"invoice_chat_id"] longLongValue];
-	(void)[content[@"invoice_message_id"] longLongValue];
-	(void)[content[@"subscription_until_date"] longLongValue];
 	BOOL first = [content[@"is_first_recurring"] boolValue];
 	BOOL recurring = [content[@"is_recurring"] boolValue];
 	NSString *pattern;
@@ -657,12 +654,16 @@ NSString *TGServiceMessageText(NSDictionary *message,
 	if ([type isEqualToString:@"messageSuggestedPostApprovalFailed"])
 		return [NSString stringWithFormat:@"%@ suggested post could not be approved",
 				TGServicePossessive(actor)];
-	if ([type isEqualToString:@"messageSuggestedPostApproved"])
-		return [NSString stringWithFormat:@"%@ suggested post was approved",
-				TGServicePossessive(actor)];
-	if ([type isEqualToString:@"messageSuggestedPostDeclined"])
-		return [NSString stringWithFormat:@"%@ suggested post was declined",
-				TGServicePossessive(actor)];
+	BOOL approved = [type isEqualToString:@"messageSuggestedPostApproved"];
+	if (approved || [type isEqualToString:@"messageSuggestedPostDeclined"]) {
+		// Chat.PostApproval.Status.*: the one who decided sees "The message".
+		BOOL mine = [message[@"is_outgoing"] boolValue];
+		NSString *line = approved
+				? TGLocalized(mine ? @"The message was approved" : @"Your message was approved")
+				: TGLocalized(mine ? @"The message was rejected" : @"Your message was rejected");
+		NSString *comment = [content[@"comment"] isKindOfClass:NSString.class] ? content[@"comment"] : @"";
+		return comment.length ? [NSString stringWithFormat:@"%@\n%@", line, comment] : line;
+	}
 	if ([type isEqualToString:@"messageSuggestedPostPaid"]) {
 		NSString *stars = TGServiceStarAmount(content[@"star_amount"]);
 		return stars
@@ -745,7 +746,6 @@ NSString *TGServiceMessageText(NSDictionary *message,
 				: [NSString stringWithFormat:@"%@ made an offer to buy a gift", actor];
 	}
 	if ([type isEqualToString:@"messageUpgradedGiftPurchaseOfferRejected"]) {
-		(void)[content[@"offer_message_id"] longLongValue];
 		return [content[@"was_expired"] boolValue]
 				? [NSString stringWithFormat:@"%@ offer to buy a gift has expired",
 						TGServicePossessive(actor)]

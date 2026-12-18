@@ -77,6 +77,40 @@ NSString *TGMessageSenderLine(NSString *name, NSDictionary *m) {
 	return name;
 }
 
+CGFloat TGMessageSenderLineWidth(NSString *line, NSAttributedString *styled) {
+	if (!line.length)
+		return 0;
+	// iOS 6 looks for a font for every rare character again each time it is
+	// asked: one name in such letters took 1.0 s on an iPod touch 4, and it was
+	// measured for each of that person's messages. The styled length is in the
+	// key because the status emoji joins the line once it has loaded.
+	static NSCache *widths = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		widths = [[NSCache alloc] init];
+		widths.countLimit = 256;
+	});
+	UIFont *font = TGFontMetaStrong();
+	NSString *key = [NSString stringWithFormat:@"%lu|%.1f|%@", (unsigned long)styled.length,
+			font.pointSize, line];
+	NSNumber *known = [widths objectForKey:key];
+	if (known)
+		return [known floatValue];
+	CGFloat width = TGTextSize(line, font, 0).width;
+	// Only what the plain measure does not see: emoji in their own face and
+	// the status badge. A name without them was measured twice.
+	BOOL extra = styled.length != line.length || TGEmojiAttributedText(line, font) != nil;
+	if (extra && [styled respondsToSelector:@selector(boundingRectWithSize:options:context:)]) {
+		CGRect r = [styled boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, TGMetricSenderLineHeight)
+										options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+										context:nil];
+		// The attributed measure comes out a point short of what the label needs.
+		width = MAX(ceilf(width), ceilf(r.size.width));
+	}
+	[widths setObject:@(width) forKey:key];
+	return width;
+}
+
 /// The room a tag takes at the end of the name line: the word, the pill round
 /// an owner's or administrator's, and the gap before it.
 static CGFloat TGSenderTagWidth(TGMessageRowInput *in) {
@@ -796,6 +830,26 @@ TGMessageLayout *TGMessageRowLayout(TGMessageRowInput *in) {
 		layout.linkActionFrame = CGRectZero;
 		layout.linkPreviewFrame = CGRectZero;
 		layout.linkMediaFrame = CGRectZero;
+	}
+
+	// The sender may put the preview over the text (show_above_text): the two
+	// blocks trade places, the gap between them stays.
+	if (hasLinkPreview && body.height > 0 && [m[@"linkPreviewOnTop"] boolValue]){
+		CGFloat up = -(body.height + TGMetricPadSmall);
+		layout.linkPreviewFrame = CGRectOffset(layout.linkPreviewFrame, 0, up);
+		layout.linkBarFrame = CGRectOffset(layout.linkBarFrame, 0, up);
+		if (!CGRectIsEmpty(layout.linkMediaFrame))
+			layout.linkMediaFrame = CGRectOffset(layout.linkMediaFrame, 0, up);
+		if (linkSiteH > 0)
+			layout.linkSiteFrame = CGRectOffset(layout.linkSiteFrame, 0, up);
+		if (linkTitleH > 0)
+			layout.linkTitleFrame = CGRectOffset(layout.linkTitleFrame, 0, up);
+		if (linkDescH > 0)
+			layout.linkDescFrame = CGRectOffset(layout.linkDescFrame, 0, up);
+		if (linkActionH > 0)
+			layout.linkActionFrame = CGRectOffset(layout.linkActionFrame, 0, up);
+		layout.bodyFrame = CGRectOffset(layout.bodyFrame, 0,
+				linkPreviewH + linkActionH + TGMetricPadSmall);
 	}
 
 	// The comments footer is the bubble's last row; the time stays above it.

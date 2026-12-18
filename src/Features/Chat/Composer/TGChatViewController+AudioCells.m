@@ -281,7 +281,7 @@
 					CGRectGetMinX(inCell) + TGTextSize(cell.body.text, cell.body.font, 0).width + TGMetricPadSmall,
 					CGRectGetMinY(inCell) + TGCenteredOrigin(CGRectGetHeight(inCell), TGMetricUnreadDotSide),
 					TGMetricUnreadDotSide, TGMetricUnreadDotSide);
-			cell.unreadDot.layer.cornerRadius = TGHalf(TGMetricUnreadDotSide);
+			cell.unreadDot.layer.cornerRadius = TGCornerCapsule(TGMetricUnreadDotSide);
 			cell.unreadDot.backgroundColor = [voiceTheme accentColour];
 		}
 

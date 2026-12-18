@@ -19,6 +19,10 @@ FOUNDATION_EXPORT BOOL TGGroupMemberCanBePromoted(int64_t chatId, BOOL iAmOwner,
 
 FOUNDATION_EXPORT NSString *TGGroupMemberStatusName(NSDictionary *status);
 
+/// The lines of the card in front of an invite link: "count", "mark" (scam or
+/// fake), "note" (admins have to approve) and "button".
+FOUNDATION_EXPORT NSDictionary *TGInviteCardTexts(NSDictionary *card);
+
 @interface TGGroupStore : NSObject
 
 + (instancetype)shared;
@@ -322,10 +326,14 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 - (void)aggressiveAntiSpamForChat:(int64_t)chatId
 					   completion:(void (^)(BOOL on, BOOL canToggle,
 											NSString *error))completion;
-/// Details behind an invite link before joining it.
+/// What is behind an invite link before joining it: "title", "about",
+/// "members", "memberIds", "isChannel", "needsRequest", "photoId", "colourId",
+/// "verified", "scam", "fake" and "chatId" (set when the chat can be opened
+/// without joining). Nil with the reason when the link is dead.
 - (void)checkInviteLink:(NSString *)link
-			 completion:(void (^)(NSString *title, NSInteger members,
-								  BOOL alreadyMember))completion;
+			 completion:(void (^)(NSDictionary *card, NSString *error))completion;
+- (void)joinChatByInviteLink:(NSString *)inviteLink
+				  completion:(void (^)(int64_t chatId, BOOL requestSent, NSString *error))completion;
 - (void)setSupergroupHiddenMembersInChat:(int64_t)chatId
 									 on:(BOOL)on
 							 completion:(void (^)(BOOL ok, NSString *error))completion;

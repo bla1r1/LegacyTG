@@ -82,8 +82,9 @@ static const CGFloat kPollTextColumn  = TGMetricPadLarge + TGMetricPad;
 static const CGFloat kPollShareWidth  = 40.0f;
 /// An option's media picture, right of its text, one row high.
 static const CGFloat kPollMediaSide   = TGMetricPollRow;
-static const CGFloat kPollTrackDrop   = TGMetricPadSmall;
-static const CGFloat kPollTrackHeight = TGMetricPadTiny;
+static const CGFloat kPollTrackHeight = TGMetricPadSmall;
+/// The tick or cross left of a result's bar.
+static const CGFloat kPollBadgeSide   = TGMetricPollDotSide;
 /// The "N voted" line under a poll's question.
 static const CGFloat kPollVotedLine   = TGMetricPadTiny + TGMetricLineRow;
 /// A poll bubble's text stack: the description, then the kind line, then the
@@ -113,9 +114,13 @@ static const CGFloat kChecklistProgressLine = TGMetricLineMicro;
 static const CGFloat kChecklistStampRoom   = TGMetricLineBody;
 
 /// One poll option's row: the text measured at `rowWidth`, plus the row's own
-/// padding, and never under kPollRow. Layout and cell both call it, so the
-/// height they place and the height they draw cannot drift.
-FOUNDATION_EXPORT CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth);
+/// padding, and never under kPollRow. With results a line for the bar and its
+/// mark goes under the text. Layout and cell both call it, so the height they
+/// place and the height they draw cannot drift.
+FOUNDATION_EXPORT CGFloat TGPollOptionRowHeight(NSDictionary *option, CGFloat rowWidth, BOOL results);
+/// A result bar's length: the leading option's fills the track.
+FOUNDATION_EXPORT CGFloat TGPollBarWidth(NSArray *options, NSUInteger index, CGFloat trackWidth);
+FOUNDATION_EXPORT BOOL TGPollOptionHasMedia(NSDictionary *option);
 /// The width of an option's text: less the picture's column when it has media.
 FOUNDATION_EXPORT CGFloat TGPollOptionTextWidth(NSDictionary *option, CGFloat rowWidth);
 

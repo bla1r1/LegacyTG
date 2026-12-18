@@ -80,7 +80,9 @@ static NSDictionary *TGFolderObject(NSString *name, NSString *icon,
 									NSArray *chatIds, NSDictionary *basedOn) {
 	NSMutableDictionary *folder = [(basedOn ?: @{}) mutableCopy];
 	folder[@"@type"] = @"chatFolder";
-	if (name.length)
+	// The same name keeps its custom emoji and their animation.
+	NSString *held = basedOn[@"name"][@"text"][@"text"];
+	if (name.length && ![name isEqual:held])
 		folder[@"name"] = @{@"@type" : @"chatFolderName",
 							@"text"  : @{@"@type" : @"formattedText",
 										 @"text"  : name},

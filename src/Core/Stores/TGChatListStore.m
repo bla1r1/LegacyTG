@@ -108,6 +108,8 @@ NSString *const TGChatListPreviewImageLoadedNotification = @"TGChatListPreviewIm
 - (NSArray *)chats { return [TGClient shared].chats; }
 - (NSArray *)archivedChats { return [TGClient shared].archivedChats; }
 - (NSArray *)folders { return [TGClient shared].folders; }
+- (NSInteger)mainListPosition { return [TGClient shared].mainListPosition; }
+- (BOOL)folderTagsEnabled { return [TGClient shared].folderTagsEnabled; }
 - (NSUInteger)chatsCached { return [TGClient shared].chatsCached; }
 - (int64_t)savedMessagesChatId { return [[TGClient shared] savedMessagesChatId]; }
 - (NSDictionary *)me { return [TGClient shared].me; }
@@ -260,6 +262,8 @@ NSString *const TGChatListPreviewImageLoadedNotification = @"TGChatListPreviewIm
 /// Folder ids live on the chat as chatListFolder records; the names are the
 /// folder list's. Two at most, so the badge stays a badge.
 - (NSString *)folderTagForChat:(NSDictionary *)chat {
+	if (!self.folderTagsEnabled)
+		return @"";
 	id lists = chat[@"chatLists"];
 	if (![lists isKindOfClass:NSArray.class] || [(NSArray *)lists count] == 0)
 		lists = chat[@"folderIds"];

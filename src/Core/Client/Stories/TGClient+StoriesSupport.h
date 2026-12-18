@@ -10,6 +10,7 @@ NSNumber * TGStoryChatPhotoFileId(NSDictionary *chat);
 NSNumber * TGStoryVideoThumbFileId(NSDictionary *video);
 NSDictionary * TGStoryFlattenSender(NSDictionary *sender);
 NSString * TGStoryPrivacyName(NSDictionary *privacy);
+NSArray * TGStoryPrivacyUsers(NSDictionary *privacy);
 NSDictionary * TGStoryPrivacyObject(NSString *privacy, NSArray *userIds);
 id TGStoryReactionObject(NSString *reaction);
 NSArray * TGStoryReactionEmojis(NSArray *reactions);

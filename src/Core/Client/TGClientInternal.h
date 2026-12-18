@@ -109,6 +109,8 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 @property (nonatomic, copy) NSString *gifSearchProvider;
 @property (nonatomic, strong) NSArray *gifSearchEmojis;
 @property (nonatomic, strong) NSArray *folders;
+@property (nonatomic, assign) NSInteger mainListPosition;
+@property (nonatomic, assign) BOOL folderTagsEnabled;
 @property (nonatomic, strong) NSDictionary *archiveSettings;
 @property (nonatomic, strong) NSArray *chats;
 @property (nonatomic, assign) BOOL batchingUpdates;
@@ -318,6 +320,9 @@ NSNumber *TGPlayableVideoFileId(NSDictionary *video, NSArray *alternatives, int 
 NSNumber *TGPlayableVideoFileIdVintage(NSDictionary *video, NSArray *alternatives,
 									   NSNumber **fallback, int *width, int *height);
 NSDictionary *TGFlattenReplyMarkup(NSDictionary *markup);
+/// The keyboard a bot left on a chat, from the message that carries it, with
+/// that message's id as "messageId": a key's answer and a forced reply go to it.
+NSDictionary *TGChatKeyboardOfMessage(NSDictionary *message);
 /// Why a failed send cannot just be retried: "stars" (the chat's price went
 /// up, the retry has to pay it), "sender" (only another identity may send
 /// it), or empty when resendMessages will do.

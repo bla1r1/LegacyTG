@@ -62,7 +62,7 @@ static const NSTimeInterval kReactionAnimDuration = TGAnimationDurationFast;
 
 	_selectionIndicator = [[UIView alloc] init];
 	_selectionIndicator.backgroundColor = [theme skeuoShineColour];
-	_selectionIndicator.layer.cornerRadius = TGHalf(kReactionItemHeight);
+	_selectionIndicator.layer.cornerRadius = TGCornerCapsule(kReactionItemHeight);
 	_selectionIndicator.layer.borderWidth = 1.0f;
 	_selectionIndicator.layer.borderColor = [theme accentColour].CGColor;
 	_selectionIndicator.hidden = YES;

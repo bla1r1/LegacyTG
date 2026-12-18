@@ -19,8 +19,7 @@ enum { kRoundedVariants = 4 };
 
 typedef struct {
 	CGSize size;
-	CGFloat radius;
-	UIRectCorner corners;
+	TGCornerRadii corners;
 } TGRoundedKey;
 
 @interface TGRoundedVariants : NSObject {
@@ -41,24 +40,48 @@ static BOOL TGRoundable(UIImage *image, CGSize size) {
 			&& image.size.width >= 1 && image.size.height >= 1;
 }
 
-static UIImage *TGRoundedLookup(UIImage *image, CGSize size, CGFloat radius, UIRectCorner corners) {
+static BOOL TGSameCorners(TGCornerRadii a, TGCornerRadii b) {
+	return a.topLeft == b.topLeft && a.topRight == b.topRight &&
+			a.bottomRight == b.bottomRight && a.bottomLeft == b.bottomLeft;
+}
+
++ (UIBezierPath *)pathOfBox:(CGRect)box corners:(TGCornerRadii)c {
+	CGFloat cap = TGHalf(MIN(box.size.width, box.size.height));
+	CGFloat tl = MIN(c.topLeft, cap), tr = MIN(c.topRight, cap);
+	CGFloat br = MIN(c.bottomRight, cap), bl = MIN(c.bottomLeft, cap);
+	CGFloat x = CGRectGetMinX(box), y = CGRectGetMinY(box);
+	CGFloat r = CGRectGetMaxX(box), b = CGRectGetMaxY(box);
+	UIBezierPath *path = [UIBezierPath bezierPath];
+	[path moveToPoint:CGPointMake(x + tl, y)];
+	[path addLineToPoint:CGPointMake(r - tr, y)];
+	[path addArcWithCenter:CGPointMake(r - tr, y + tr) radius:tr startAngle:-M_PI_2 endAngle:0 clockwise:YES];
+	[path addLineToPoint:CGPointMake(r, b - br)];
+	[path addArcWithCenter:CGPointMake(r - br, b - br) radius:br startAngle:0 endAngle:M_PI_2 clockwise:YES];
+	[path addLineToPoint:CGPointMake(x + bl, b)];
+	[path addArcWithCenter:CGPointMake(x + bl, b - bl) radius:bl startAngle:M_PI_2 endAngle:M_PI clockwise:YES];
+	[path addLineToPoint:CGPointMake(x, y + tl)];
+	[path addArcWithCenter:CGPointMake(x + tl, y + tl) radius:tl startAngle:M_PI endAngle:M_PI * 1.5 clockwise:YES];
+	[path closePath];
+	return path;
+}
+
+static UIImage *TGRoundedLookup(UIImage *image, CGSize size, TGCornerRadii corners) {
 	TGRoundedVariants *v = objc_getAssociatedObject(image, &kRoundedVariantKey);
 	for (int i = 0; v && i < kRoundedVariants; i++) {
 		TGRoundedKey k = v->keys[i];
-		if (v->images[i] && CGSizeEqualToSize(k.size, size) && k.radius == radius && k.corners == corners)
+		if (v->images[i] && CGSizeEqualToSize(k.size, size) && TGSameCorners(k.corners, corners))
 			return v->images[i];
 	}
 	return nil;
 }
 
 /// Any thread: UIGraphics image contexts are per-thread since iOS 4.
-static UIImage *TGRoundedRender(UIImage *image, CGSize size, CGFloat radius, UIRectCorner corners) {
+static UIImage *TGRoundedRender(UIImage *image, CGSize size, TGCornerRadii corners) {
 	CGRect box = CGRectMake(0, 0, size.width, size.height);
 	CGFloat scale = (image.scale > 0.0f) ? image.scale : TGMainScreenScale();
 	UIGraphicsBeginImageContextWithOptions(size, NO, scale);
-	if (radius > 0)
-		[[UIBezierPath bezierPathWithRoundedRect:box byRoundingCorners:corners
-									 cornerRadii:CGSizeMake(radius, radius)] addClip];
+	if (!TGSameCorners(corners, (TGCornerRadii){ 0, 0, 0, 0 }))
+		[[TGIcons pathOfBox:box corners:corners] addClip];
 	CGFloat k = MAX(size.width / image.size.width, size.height / image.size.height);
 	CGSize fill = CGSizeMake(image.size.width * k, image.size.height * k);
 	[image drawInRect:CGRectMake(TGHalf(size.width - fill.width), TGHalf(size.height - fill.height),
@@ -69,7 +92,7 @@ static UIImage *TGRoundedRender(UIImage *image, CGSize size, CGFloat radius, UIR
 }
 
 /// Main thread only, like the lookup: the slots are not locked.
-static void TGRoundedStore(UIImage *image, CGSize size, CGFloat radius, UIRectCorner corners, UIImage *out) {
+static void TGRoundedStore(UIImage *image, CGSize size, TGCornerRadii corners, UIImage *out) {
 	TGRoundedVariants *v = objc_getAssociatedObject(image, &kRoundedVariantKey);
 	if (!v) {
 		v = [[TGRoundedVariants alloc] init];
@@ -79,22 +102,26 @@ static void TGRoundedStore(UIImage *image, CGSize size, CGFloat radius, UIRectCo
 		v->keys[i] = v->keys[i - 1];
 		v->images[i] = v->images[i - 1];
 	}
-	v->keys[0] = (TGRoundedKey){ size, radius, corners };
+	v->keys[0] = (TGRoundedKey){ size, corners };
 	v->images[0] = out;
 }
 
 + (UIImage *)roundedImage:(UIImage *)image size:(CGSize)size radius:(CGFloat)radius
-				  corners:(UIRectCorner)corners {
+				  corners:(UIRectCorner)which {
+	TGCornerRadii corners = {
+		(which & UIRectCornerTopLeft) ? radius : 0, (which & UIRectCornerTopRight) ? radius : 0,
+		(which & UIRectCornerBottomRight) ? radius : 0, (which & UIRectCornerBottomLeft) ? radius : 0,
+	};
 	if (!TGRoundable(image, size))
 		return image;
-	UIImage *hit = TGRoundedLookup(image, size, radius, corners);
+	UIImage *hit = TGRoundedLookup(image, size, corners);
 	if (hit)
 		return hit;
-	UIImage *out = TGRoundedRender(image, size, radius, corners);
+	UIImage *out = TGRoundedRender(image, size, corners);
 	if (!out)
 		return image;
 	if ([NSThread isMainThread])
-		TGRoundedStore(image, size, radius, corners, out);
+		TGRoundedStore(image, size, corners, out);
 	return out;
 }
 
@@ -102,13 +129,18 @@ static char kAwaitedKey;
 
 + (void)setRoundedImage:(UIImage *)image inView:(UIImageView *)view size:(CGSize)size
 				 radius:(CGFloat)radius {
-	UIRectCorner corners = UIRectCornerAllCorners;
+	[self setRoundedImage:image inView:view size:size
+				  corners:(TGCornerRadii){ radius, radius, radius, radius }];
+}
+
++ (void)setRoundedImage:(UIImage *)image inView:(UIImageView *)view size:(CGSize)size
+				corners:(TGCornerRadii)corners {
 	if (!TGRoundable(image, size)) {
 		objc_setAssociatedObject(view, &kAwaitedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		view.image = image;
 		return;
 	}
-	UIImage *hit = TGRoundedLookup(image, size, radius, corners);
+	UIImage *hit = TGRoundedLookup(image, size, corners);
 	objc_setAssociatedObject(view, &kAwaitedKey, hit ? nil : image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	view.image = hit;
 	if (hit)
@@ -121,11 +153,11 @@ static char kAwaitedKey;
 	});
 	__weak UIImageView *weakView = view;
 	dispatch_async(queue, ^{
-		UIImage *out = TGRoundedRender(image, size, radius, corners);
+		UIImage *out = TGRoundedRender(image, size, corners);
 		dispatch_async(dispatch_get_main_queue(), ^{
 			if (!out)
 				return;
-			TGRoundedStore(image, size, radius, corners, out);
+			TGRoundedStore(image, size, corners, out);
 			UIImageView *v = weakView;
 			// The row may have been reused for another message meanwhile.
 			if (v && objc_getAssociatedObject(v, &kAwaitedKey) == image) {

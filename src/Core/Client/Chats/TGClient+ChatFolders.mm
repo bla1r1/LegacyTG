@@ -307,6 +307,10 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 					 [status[@"rights"][@"is_anonymous"] boolValue]);
 			answer[@"canBeAnonymous"] = @(anonymous && !isChannel);
 			answer[@"memberCount"] = group[@"member_count"] ?: @0;
+			NSDictionary *restriction = [group[@"restriction_info"] isKindOfClass:NSDictionary.class]
+					? group[@"restriction_info"] : nil;
+			if ([restriction[@"restriction_reason"] length])
+				answer[@"restriction"] = restriction[@"restriction_reason"];
 			if (completion) completion(answer);
 		};
 
@@ -443,6 +447,11 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	// with nothing unread can still be marked, and the menu has to know.
 	if (chat[@"is_marked_as_unread"])
 		info[@"markedUnread"] = chat[@"is_marked_as_unread"];
+	// The server says which ways a chat may go; the delete sheet offers only those.
+	if (chat[@"can_be_deleted_for_all_users"])
+		info[@"canDeleteForAll"] = chat[@"can_be_deleted_for_all_users"];
+	if (chat[@"can_be_deleted_only_for_self"])
+		info[@"canDeleteForSelf"] = chat[@"can_be_deleted_only_for_self"];
 	if (chat[@"is_marked_as_spam"])
 		info[@"markedAsSpam"] = chat[@"is_marked_as_spam"];
 	if ([chat[@"text_composition_parameters"] isKindOfClass:NSDictionary.class])
@@ -749,9 +758,6 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		[info removeObjectForKey:@"emojiStatusId"];
 	}
 	if (update[@"theme"]) {
-		NSDictionary *theme = [update[@"theme"] isKindOfClass:NSDictionary.class] ? update[@"theme"] : nil;
-		if ([theme[@"@type"] isEqualToString:@"chatThemeGift"])
-			(void)theme[@"gift_theme"];
 		info[@"chatTheme"] = update[@"theme"];
 	}
 	if (update[@"accent_color_id"])

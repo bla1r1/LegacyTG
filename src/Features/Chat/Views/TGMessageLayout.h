@@ -33,6 +33,16 @@ BOOL TGIsEmojiScalar(UTF32Char c);
 /// Returns the same object when nothing goes.
 NSString *TGStripUndrawableScalars(NSString *text);
 
+/// The text with a box for each character no font here has, which is what is
+/// drawn for it anyway. iOS 6 searched every font for such a character on
+/// each measure and draw: one name cost 1 s of a scroll on an iPod touch 4.
+/// Later iOS, and text asked about before the fonts were read (in the
+/// background, on the first call), come back as they are. Any thread.
+NSString *TGBoxUndrawable(NSString *text);
+NSAttributedString *TGBoxUndrawableText(NSAttributedString *text);
+/// The same with the coverage test passed in, for host tests.
+NSAttributedString *TGBoxScalars(NSAttributedString *text, BOOL (*drawable)(UTF32Char));
+
 /// The first character of a title this device can draw, for a pack's
 /// letter tile; "?" when none can be.
 NSString *TGFirstDrawableCharacter(NSString *title);
@@ -167,6 +177,8 @@ CGFloat TGInlineStampY(CGRect bodyFrame);
 @property (nonatomic, assign) BOOL isUnreadSeparator;
 /// The final service line, worked out once with the layout and cached with it.
 @property (nonatomic, copy)   NSString *serviceText;
+/// The line was handed to the render queue (TGMessageServiceCell).
+@property (nonatomic, assign) BOOL serviceDrawnAhead;
 /// A stake dice's "Alice won 2 TON" plate under the sticker, and its frame.
 @property (nonatomic, copy)   NSString *outcomeText;
 @property (nonatomic, assign) CGRect outcomeFrame;

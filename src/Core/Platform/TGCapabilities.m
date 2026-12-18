@@ -335,8 +335,8 @@ static BOOL TGEmojiFontHasGlyphs(CTFontRef font, NSString *s) {
 + (BOOL)canDrawEmoji:(NSString *)emoji {
 	if (!emoji.length)
 		return NO;
-	// iOS 7 draws what the bundled face has a picture for (TGEmojiPictures).
-	if (TGEmojiPicturesActive())
+	// Below iOS 8 the app draws what the bundled face has a picture for.
+	if (TGEmojiPicturesReplaceFace())
 		return TGEmojiPicturePNG(emoji) != nil;
 	// Asked from the main thread and from the warm-up queue (TGWarmEmojiData),
 	// so the cache is shared under a lock; the shaping itself runs outside it.

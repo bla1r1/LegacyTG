@@ -61,6 +61,26 @@ static void TGSTAnswer(TGClient *c, NSDictionary *answer) {
 
 @implementation TGSettingsStoreTests
 
+/// Data Usage: mobile, Wi-Fi and all apart, by kind, calls included.
+- (void)testNetworkUsage_SplitsByNetworkAndKind {
+	TGClient *c = TGSTClient();
+	__block NSDictionary *usage = nil;
+	[[TGSettingsStore shared] networkUsageWithCompletion:^(NSDictionary *got){ usage = got; }];
+	NSDictionary *(^file)(NSString *, NSString *, int) = ^(NSString *type, NSString *network, int bytes){
+		return @{@"@type" : @"networkStatisticsEntryFile", @"file_type" : @{@"@type" : type},
+				 @"network_type" : @{@"@type" : network}, @"sent_bytes" : @(bytes), @"received_bytes" : @(bytes)};
+	};
+	TGSTAnswer(c, @{@"@type" : @"networkStatistics", @"since_date" : @(1700000000), @"entries" : @[
+		file(@"fileTypeVideo", @"networkTypeWiFi", 5), file(@"fileTypePhoto", @"networkTypeMobile", 1),
+		file(@"fileTypePhoto", @"networkTypeMobileRoaming", 2), file(@"fileTypeNone", @"networkTypeOther", 7),
+		@{@"@type" : @"networkStatisticsEntryCall", @"network_type" : @{@"@type" : @"networkTypeWiFi"},
+		  @"sent_bytes" : @3, @"received_bytes" : @4},
+	]});
+	XCTAssertEqualObjects([usage[@"all"] valueForKey:@"kind"], (@[@"Photos", @"Videos", @"Messages", @"Calls"]));
+	XCTAssertEqualObjects(usage[@"mobile"], (@[@{@"kind" : @"Photos", @"sent" : @3LL, @"received" : @3LL}]));
+	XCTAssertEqualObjects([usage[@"wifi"] valueForKey:@"kind"], (@[@"Videos", @"Calls"]));
+}
+
 - (void)setUp {
 	[super setUp];
 	TGSTClient();

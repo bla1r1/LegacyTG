@@ -215,6 +215,10 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 @interface TGSettingsStore (Storage)
 
 	- (void)networkStatsWithCompletion:(void (^)(long long sent, long long received))completion;
+	/// The same split the way official shows it: @"all", @"mobile" and @"wifi",
+	/// each an array of {kind, sent, received} in official's order, only the
+	/// kinds that moved any bytes.
+	- (void)networkUsageWithCompletion:(void (^)(NSDictionary *usage))completion;
 	/// When the totals last started counting (getNetworkStatistics since_date),
 	/// read by the last networkStatsWithCompletion answer; 0 before one.
 	- (NSTimeInterval)networkStatsSince;

@@ -128,7 +128,7 @@ static const NSTimeInterval kChromeStays = 3.5;
 
 	self.counterLabel = [self labelWithFont:TGFontCaption() alpha:TGAlphaOpaque];
 	self.counterLabel.backgroundColor = plate;
-	self.counterLabel.layer.cornerRadius = TGHalf(TGMetricLineRow);
+	self.counterLabel.layer.cornerRadius = TGCornerCapsule(TGMetricLineRow);
 	self.counterLabel.clipsToBounds = YES;
 	[self.backdrop addSubview:self.counterLabel];
 
@@ -276,7 +276,7 @@ static const NSTimeInterval kChromeStays = 3.5;
 		CGFloat side = button == self.playButton ? TGMetricViewerPlay : TGMetricViewerSeek;
 		button.frame = CGRectMake(x, TGCenteredOrigin(TGMetricViewerPlay, side), side, side);
 		button.backgroundColor = [[TGTheme shared] mediaOverlayColour];
-		button.layer.cornerRadius = TGHalf(side);
+		button.layer.cornerRadius = TGCornerCapsule(side);
 		if (TGViewerIsGlossy()){      // the ringed disc of iOS 6's Photos and Videos
 			button.layer.borderWidth = TGMetricBorderThick;
 			button.layer.borderColor = [[TGTheme shared] onMediaColour].CGColor;

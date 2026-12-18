@@ -5,6 +5,13 @@
 // Each test pins the request shape Telegram expects and the answer a screen
 // reads; a request that goes out with a missing id or a wrong story list is a
 // screen that lies even when the server says ok.
+#ifdef __cplusplus
+extern "C" {
+#endif
+#import "TGClient+StoriesSupport.h"
+#ifdef __cplusplus
+}
+#endif
 #import "TGTestRunner.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
@@ -441,6 +448,12 @@ static NSDictionary *albumAnswer(long long albumId) {
 	XCTAssertEqualObjects(r[@"privacy_settings"][@"user_ids"], (@[@7, @8]));
 	replyStoryRequest(c, @"setStoryPrivacySettings", @{@"@type" : @"ok"});
 	XCTAssertTrue(ok);
+}
+
+/// Choosing the same audience again must not drop the people it leaves out.
+- (void)testStoryPrivacyUsers_ReadsTheExceptions {
+	XCTAssertEqualObjects(TGStoryPrivacyUsers(@{@"@type" : @"storyPrivacySettingsContacts", @"except_user_ids" : @[@7]}), @[@7]);
+	XCTAssertEqualObjects(TGStoryPrivacyUsers(@{@"@type" : @"storyPrivacySettingsSelectedUsers", @"user_ids" : @[@8]}), @[@8]);
 }
 
 - (void)testDeleteBusinessStory_IsTheBusinessRequest {

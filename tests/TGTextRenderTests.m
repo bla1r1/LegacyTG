@@ -142,6 +142,27 @@ static NSMutableAttributedString *trText(NSString *s) {
 	XCTAssertTrue(builtOffMain);
 }
 
+/// A label's line (a group's "X added Y") is drawn off the main thread too.
+- (void)testPrefetchImage_DrawsOffMainAndStoresOnce {
+	__block NSUInteger drawn = 0;
+	__block BOOL offMain = NO;
+	CGImageRef (^draw)(void) = ^CGImageRef{
+		drawn++;
+		offMain = ![NSThread isMainThread];
+		return TGTextRenderCreateImage(trText(@"A added B"), CGSizeMake(100, 16), 2);
+	};
+	TGTextRenderPrefetchImage(@"line", draw);
+	TGTextRenderPrefetchImage(@"line", draw);
+	NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+	while (!TGTextRenderCached(@"line") && [deadline timeIntervalSinceNow] > 0)
+		[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+	TGTextRenderPrefetchImage(@"line", draw);
+	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+	XCTAssertTrue(TGTextRenderCached(@"line") != NULL);
+	XCTAssertTrue(offMain);
+	XCTAssertEqual(drawn, (NSUInteger)1);
+}
+
 /// The prefetch places the custom emoji from the layout it drew, so the
 /// cell does not lay the text out again on the main thread.
 - (void)testPrefetch_KeepsTheEmojiRectsOfThatLayout {

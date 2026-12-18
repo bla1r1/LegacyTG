@@ -117,9 +117,15 @@ void TGWarmEmojiData(void) {
 			// process: 0.4-1.8 s on a 4S, and it landed on the main thread in
 			// the middle of the panel's first layout. Shaping such a string in
 			// the system font here pays it off the main thread.
+			//
+			// Not on iOS 6: there the scan is 2 s under the font lock, and main
+			// stood on that lock as soon as the first chat was scrolled (2.6 s
+			// on an iPod touch 4). A character no font has is the one thing
+			// that still needs it, and those are boxed before they are shaped.
 			UIFont *system = TGFontBody();
-			CTFontRef font = CTFontCreateWithName((__bridge CFStringRef)system.fontName,
-					system.pointSize, NULL);
+			CTFontRef font = TGCustomEmojiInlineSupported()
+					? CTFontCreateWithName((__bridge CFStringRef)system.fontName,
+							system.pointSize, NULL) : NULL;
 			if (font){
 				NSAttributedString *text = [[NSAttributedString alloc]
 						initWithString:@"A\U0001F600\u4E2D\u0436\u2665"

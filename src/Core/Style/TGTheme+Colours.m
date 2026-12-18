@@ -360,6 +360,12 @@ static inline BOOL TGColourIsDark(UIColor *colour) {
 	return TGRole(@"ticks", rgb(0x51, 0x7D, 0xA2));
 }
 
+/// The list hairline is lighter than a bubble's grey gradient and vanished on
+/// it, so inside a bubble the line is a wash of the bubble's own grey text.
+- (UIColor *)bubbleSeparatorColour:(BOOL)mine {
+	return [[self bubbleSecondaryColour:mine] colorWithAlphaComponent:0.35f];
+}
+
 - (UIColor *)separatorColour {
 	///< hairlines between rows and around bars
 	return TGRole(@"separator", TG_STEEL_LIGHT3);

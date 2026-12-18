@@ -534,6 +534,16 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 	XCTAssertEqual([knownChat(c, 90)[@"readOutbox"] longLongValue], 4242);
 }
 
+- (void)testApplyChatUpdate_KeepsWhichWaysTheChatMayBeDeleted {
+	TGClient *c = T();
+	NSMutableDictionary *chat = [chatDict(93, @"Bot", 1100) mutableCopy];
+	chat[@"can_be_deleted_for_all_users"] = @NO;
+	chat[@"can_be_deleted_only_for_self"] = @YES;
+	deliverNewChat(c, chat);
+	XCTAssertEqualObjects(knownChat(c, 93)[@"canDeleteForAll"], @NO);
+	XCTAssertEqualObjects(knownChat(c, 93)[@"canDeleteForSelf"], @YES);
+}
+
 - (void)testApplyChatUpdate_PositionSwitchBetweenLists {
 	TGClient *c = T();
 	deliverNewChat(c, chatDict(91, @"Chat", 1200));
@@ -596,6 +606,22 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 
 // ──────────────────────────────────────────────────────────────────────────────
 #pragma mark - typing action handling
+
+/// Choosing a sticker and playing a game showed nothing, and a video being
+/// sent read as a file (official Activity.ChoosingSticker, PlayingGame,
+/// UploadingVideo).
+- (void)testUpdateChatAction_StickerGameAndVideoHaveTheirOwnPhrase {
+	TGClient *c = T();
+	deliverNewChat(c, chatDict(95, @"Chat", 1600));
+	NSDictionary *expected = @{@"chatActionChoosingSticker" : @"choosing a sticker...",
+							   @"chatActionStartPlayingGame" : @"playing a game...",
+							   @"chatActionUploadingVideo" : @"sending a video..."};
+	for (NSString *kind in expected) {
+		[c handleUpdate:@{@"@type" : @"updateChatAction", @"chat_id" : @(95),
+						  @"action" : @{@"@type" : kind}}];
+		XCTAssertEqualObjects(knownChat(c, 95)[@"action"], expected[kind], @"%@", kind);
+	}
+}
 
 - (void)testUpdateChatAction_PhrasesMapLikeTheDeviceShows {
 	TGClient *c = T();

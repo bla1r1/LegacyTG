@@ -17,6 +17,8 @@
 /// `message` is the flattened form; nil with a `deletedId` is a deletion, nil
 /// with 0 means "something changed, re-read".
 @property (nonatomic, copy) void (^onMessage)(NSDictionary *message, int64_t deletedId);
+/// The topic or thread the screen shows; 0 hears the whole chat.
+@property (nonatomic, assign) int64_t topicId;
 /// A phrase to show, or nil when they stopped.
 @property (nonatomic, copy) void (^onChatAction)(NSString *action);
 /// Secret chats have ids of their own, so every listener hears every one.
@@ -62,6 +64,10 @@
 
 /// Chat folders the user has configured: "id" and "title".
 @property (nonatomic, readonly) NSArray *folders;
+/// How many folders stand before All Chats in the strip; 0 without Premium.
+@property (nonatomic, readonly) NSInteger mainListPosition;
+/// Whether the account shows folder names on chat rows.
+@property (nonatomic, readonly) BOOL folderTagsEnabled;
 
 /// Chat list, most recent first. Each entry is a dictionary with keys
 /// "id" (NSNumber), "title", "text" (last message preview), "unread"
@@ -183,6 +189,6 @@
 - (BOOL)hasListenerForChat:(int64_t)chatId;
 /// The update handlers' one way out: the slot first, then the listeners.
 - (void)tellChat:(int64_t)chatId message:(NSDictionary *)message deletedId:(int64_t)deletedId;
-- (void)tellChat:(int64_t)chatId action:(NSString *)action;
+- (void)tellChat:(int64_t)chatId action:(NSString *)action topic:(int64_t)topicId;
 - (void)tellSecretChat:(NSInteger)secretChatId state:(NSString *)state;
 @end

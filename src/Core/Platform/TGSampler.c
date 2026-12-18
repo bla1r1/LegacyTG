@@ -21,6 +21,11 @@ static unsigned sInterval, sMax, sCount;
 static uintptr_t *sFrames;          // sMax * kDepth
 static uint8_t *sDepths;
 static uintptr_t sStackLo, sStackHi;
+// What the other threads ran while main stood still: a lock's holder never
+// shows in main's own stack.
+enum { kOthersMax = 2000 };
+static uintptr_t *sOthers;          // kOthersMax * kDepth
+static unsigned sOtherCount;
 
 static int takeSample(uintptr_t *out) {
 	uintptr_t pc, fp;
@@ -60,6 +65,63 @@ static int takeSample(uintptr_t *out) {
 	return d;
 }
 
+/// Another thread's stack. Its bounds are not known here, so every frame is
+/// read through the kernel, which refuses a bad address instead of faulting.
+static void takeOther(thread_act_t t, uintptr_t *out) {
+	uintptr_t pc, fp;
+#if defined(__arm64__)
+	arm_thread_state64_t st;
+	mach_msg_type_number_t n = ARM_THREAD_STATE64_COUNT;
+	if (thread_get_state(t, ARM_THREAD_STATE64, (thread_state_t)&st, &n) != KERN_SUCCESS)
+		return;
+	pc = (uintptr_t)st.__pc;
+	fp = (uintptr_t)st.__fp;
+#elif defined(__arm__)
+	arm_thread_state_t st;
+	mach_msg_type_number_t n = ARM_THREAD_STATE_COUNT;
+	if (thread_get_state(t, ARM_THREAD_STATE, (thread_state_t)&st, &n) != KERN_SUCCESS)
+		return;
+	pc = st.__pc;
+	fp = st.__r[7];
+#else
+	(void)t; (void)out;
+	return;
+#endif
+	int d = 0;
+	out[d++] = pc;
+	while (d < kDepth && fp) {
+		uintptr_t frame[2];
+		vm_size_t got = 0;
+		if (vm_read_overwrite(mach_task_self(), fp, sizeof(frame), (vm_address_t)frame, &got) != KERN_SUCCESS
+				|| !frame[1])
+			break;
+		out[d++] = frame[1];
+		if (frame[0] <= fp)
+			break;
+		fp = frame[0];
+	}
+}
+
+static void sampleOthers(void) {
+	thread_act_array_t threads = NULL;
+	mach_msg_type_number_t count = 0;
+	if (task_threads(mach_task_self(), &threads, &count) != KERN_SUCCESS)
+		return;
+	thread_act_t me = pthread_mach_thread_np(pthread_self());
+	for (mach_msg_type_number_t i = 0; i < count; i++) {
+		thread_basic_info_data_t info;
+		mach_msg_type_number_t n = THREAD_BASIC_INFO_COUNT;
+		if (threads[i] != me && threads[i] != sMain && sOtherCount < kOthersMax
+				&& thread_info(threads[i], THREAD_BASIC_INFO, (thread_info_t)&info, &n) == KERN_SUCCESS
+				&& info.run_state == TH_STATE_RUNNING && thread_suspend(threads[i]) == KERN_SUCCESS) {
+			takeOther(threads[i], sOthers + (size_t)sOtherCount++ * kDepth);
+			thread_resume(threads[i]);
+		}
+		mach_port_deallocate(mach_task_self(), threads[i]);
+	}
+	vm_deallocate(mach_task_self(), (vm_address_t)threads, count * sizeof(thread_act_t));
+}
+
 static void *samplerLoop(void *unused) {
 	(void)unused;
 	// Above the main thread, or the samples go missing exactly while main
@@ -67,12 +129,20 @@ static void *samplerLoop(void *unused) {
 	// trace, and a run of 9 s got 1800 samples of the 4500 asked for.
 	struct sched_param param = { .sched_priority = sched_get_priority_max(SCHED_RR) };
 	pthread_setschedparam(pthread_self(), SCHED_RR, &param);
+	unsigned still = 0;
+	uintptr_t last = 0;
 	while (sRunning && sCount < sMax) {
 		if (thread_suspend(sMain) == KERN_SUCCESS) {
 			int d = takeSample(sFrames + (size_t)sCount * kDepth);
 			thread_resume(sMain);
-			if (d > 0)
+			if (d > 0) {
+				uintptr_t here = sFrames[(size_t)sCount * kDepth];
+				still = here == last ? still + 1 : 0;
+				last = here;
 				sDepths[sCount++] = (uint8_t)d;
+				if (still >= 10 && still % 10 == 0)
+					sampleOthers();
+			}
 		}
 		usleep(sInterval);
 	}
@@ -93,7 +163,10 @@ int TGSamplerStart(unsigned intervalUs, unsigned maxSamples) {
 	free(sDepths);
 	sFrames = calloc((size_t)sMax * kDepth, sizeof(uintptr_t));
 	sDepths = calloc(sMax, 1);
-	if (!sFrames || !sDepths)
+	free(sOthers);
+	sOthers = calloc((size_t)kOthersMax * kDepth, sizeof(uintptr_t));
+	sOtherCount = 0;
+	if (!sFrames || !sDepths || !sOthers)
 		return 0;
 	sRunning = 1;
 	if (pthread_create(&sThread, NULL, samplerLoop, NULL) != 0) {
@@ -126,6 +199,12 @@ int TGSamplerStopAndWrite(const char *path) {
 		fprintf(f, "\n");
 		total += sDepths[i];
 	}
+	for (unsigned i = 0; i < sOtherCount; i++) {
+		fprintf(f, "B");
+		for (unsigned j = 0; j < kDepth && sOthers[(size_t)i * kDepth + j]; j++, total++)
+			fprintf(f, " %lx", (unsigned long)sOthers[(size_t)i * kDepth + j]);
+		fprintf(f, "\n");
+	}
 	// Then one line per distinct address: its image, image base and the
 	// nearest exported symbol. System frameworks only symbolicate here, on the
 	// device; the app's own frames get atos on the Mac from the unstripped
@@ -136,6 +215,9 @@ int TGSamplerStopAndWrite(const char *path) {
 		for (unsigned i = 0; i < sCount; i++)
 			for (unsigned j = 0; j < sDepths[i]; j++)
 				uniq[u++] = sFrames[(size_t)i * kDepth + j];
+		for (unsigned i = 0; i < sOtherCount; i++)
+			for (unsigned j = 0; j < kDepth && sOthers[(size_t)i * kDepth + j]; j++)
+				uniq[u++] = sOthers[(size_t)i * kDepth + j];
 		qsort(uniq, u, sizeof(uintptr_t), cmpAddr);
 		for (size_t i = 0; i < u; i++) {
 			if (i && uniq[i] == uniq[i - 1])
@@ -153,8 +235,10 @@ int TGSamplerStopAndWrite(const char *path) {
 	fclose(f);
 	free(sFrames);
 	free(sDepths);
+	free(sOthers);
 	sFrames = NULL;
 	sDepths = NULL;
+	sOthers = NULL;
 	return (int)sCount;
 }
 

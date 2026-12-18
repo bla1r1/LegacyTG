@@ -891,6 +891,7 @@ def run_tests(ninja_path, jobs=0):
         ("Declared-not-implemented lint", "scripts/lint_methods.sh"),
         ("iOS 6 hazard lint", "scripts/lint_ios6.sh"),
         ("Unread TDLib field lint", "scripts/lint_fields.sh"),
+        ("TDLib union kind lint", "scripts/lint_kinds.sh"),
         ("Pre-authentication request lint", "scripts/lint_preauth.sh"),
         ("TDLib type lint", "scripts/lint_tdtypes.sh"),
         ("TDLib status coverage lint", "scripts/lint_tdstatus.sh"),

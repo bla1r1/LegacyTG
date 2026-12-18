@@ -361,7 +361,7 @@ static void TGDrawVertical(CGContextRef ctx, UIColor *top, UIColor *bottom,
 		CGContextSetRGBStrokeColor(ctx, 1.0f, 1.0f, 1.0f, 0.38f);
 		CGContextSetLineWidth(ctx, 1.0f);
 		CGRect innerRect = CGRectInset(rect, kSkeuoRimInset, kSkeuoRimInset);
-		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:MAX(radius - kSkeuoRimInset, 0.0f)];
+		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:TGCornerInside(radius, kSkeuoRimInset)];
 		CGContextAddPath(ctx, innerPath.CGPath);
 		CGContextStrokePath(ctx);
 	} else {
@@ -380,7 +380,7 @@ static void TGDrawVertical(CGContextRef ctx, UIColor *top, UIColor *bottom,
 		CGContextSetRGBStrokeColor(ctx, 0.0f, 0.0f, 0.0f, 0.35f);
 		CGContextSetLineWidth(ctx, 1.0f);
 		CGRect innerRect = CGRectInset(rect, kSkeuoRimInset, kSkeuoRimInset);
-		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:MAX(radius - kSkeuoRimInset, 0.0f)];
+		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:TGCornerInside(radius, kSkeuoRimInset)];
 		CGContextAddPath(ctx, innerPath.CGPath);
 		CGContextStrokePath(ctx);
 	}
@@ -864,7 +864,7 @@ static NSUInteger sButtonImageCount;
 		CGContextSetRGBStrokeColor(ctx, 0.0f, 0.0f, 0.0f, 0.40f);
 		CGContextSetLineWidth(ctx, 1.0f);
 		CGRect innerRect = CGRectInset(rect, 1.0f, 1.0f);
-		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:radius - 1.0f];
+		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:TGCornerInside(radius, 1.0f)];
 		CGContextAddPath(ctx, innerPath.CGPath);
 		CGContextStrokePath(ctx);
 
@@ -888,7 +888,7 @@ static NSUInteger sButtonImageCount;
 		CGContextSetRGBStrokeColor(ctx, 0.0f, 0.0f, 0.0f, 0.30f);
 		CGContextSetLineWidth(ctx, 1.0f);
 		CGRect innerRect = CGRectInset(rect, 1.0f, 1.0f);
-		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:radius - 1.0f];
+		UIBezierPath *innerPath = [UIBezierPath bezierPathWithRoundedRect:innerRect cornerRadius:TGCornerInside(radius, 1.0f)];
 		CGContextAddPath(ctx, innerPath.CGPath);
 		CGContextStrokePath(ctx);
 

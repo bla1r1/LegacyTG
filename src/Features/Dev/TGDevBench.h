@@ -12,6 +12,7 @@
 //   itglegacy://bench/hold[/row]                open hold menu on row & measure
 //   itglegacy://bench/pref/<key>/<0|1>          flip a user default, for A/B runs
 //   itglegacy://bench/mem/<label>                resident memory by VM tag
+//   itglegacy://bench/heap/<mark|label>         live objects by class, see TGDevHeap.h
 //   itglegacy://bench/memwarn                    post a memory warning
 //   itglegacy://bench/record/<seconds>           framebuffer frames into Caches/cap
 //   itglegacy://bench/slow/<speed>               all animations at this speed

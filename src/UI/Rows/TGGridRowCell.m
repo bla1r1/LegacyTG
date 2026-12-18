@@ -192,7 +192,7 @@ UIImage *TGTemplateTinted(UIImage *image, UIColor *tint) {
 	CGFloat badgeSide = TGMetricBadgeH;
 	self.badgeLabel.frame = CGRectMake(side - badgeSide - TGMetricPadSmall,
 			TGMetricPadSmall, badgeSide, badgeSide);
-	self.badgeLabel.layer.cornerRadius = TGHalf(badgeSide);
+	self.badgeLabel.layer.cornerRadius = TGCornerCapsule(badgeSide);
 
 	self.captionLabel.frame = CGRectMake(0, side, side, TGMetricLineCaption);
 }

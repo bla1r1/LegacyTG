@@ -19,15 +19,71 @@ static NSTimeInterval TGNetworkStatsSince;
 }
 
 - (void)networkStatsWithCompletion:(void (^)(long long, long long))completion {
+	[self networkUsageWithCompletion:^(NSDictionary *usage){
+		long long sent = 0, received = 0;
+		for (NSDictionary *row in usage[@"all"]){
+			sent     += [row[@"sent"] longLongValue];
+			received += [row[@"received"] longLongValue];
+		}
+		if (completion) completion(sent, received);
+	}];
+}
+
+/// DataUsageScreen's categories. What no category names counts as messages:
+/// TDLib puts everything that is not a file under fileTypeNone.
+static NSString *TGNetworkUsageKind(NSDictionary *entry) {
+	if ([entry[@"@type"] isEqualToString:@"networkStatisticsEntryCall"])
+		return @"Calls";
+	static NSDictionary *kinds = nil;
+	if (!kinds)
+		kinds = @{
+			@"fileTypePhoto" : @"Photos", @"fileTypePhotoStory" : @"Photos",
+			@"fileTypeProfilePhoto" : @"Photos", @"fileTypeThumbnail" : @"Photos",
+			@"fileTypeSelfDestructingPhoto" : @"Photos", @"fileTypeWallpaper" : @"Photos",
+			@"fileTypeVideo" : @"Videos", @"fileTypeVideoStory" : @"Videos",
+			@"fileTypeAnimation" : @"Videos", @"fileTypeVideoNote" : @"Videos",
+			@"fileTypeLivePhotoVideo" : @"Videos", @"fileTypeSelfDestructingVideo" : @"Videos",
+			@"fileTypeSelfDestructingVideoNote" : @"Videos",
+			@"fileTypeSelfDestructingLivePhotoVideo" : @"Videos",
+			@"fileTypeDocument" : @"Files", @"fileTypeSecret" : @"Files", @"fileTypeSecure" : @"Files",
+			@"fileTypeAudio" : @"Music", @"fileTypeNotificationSound" : @"Music",
+			@"fileTypeSticker" : @"Stickers",
+			@"fileTypeVoiceNote" : @"Voice Messages", @"fileTypeSelfDestructingVoiceNote" : @"Voice Messages",
+		};
+	return kinds[entry[@"file_type"][@"@type"] ?: @""] ?: @"Messages";
+}
+
+- (void)networkUsageWithCompletion:(void (^)(NSDictionary *))completion {
 	[[TGClient shared] request:@{@"@type" : @"getNetworkStatistics", @"only_current" : @NO}
 	   completion:^(NSDictionary *stats){
 		TGNetworkStatsSince = [stats[@"since_date"] doubleValue];
-		long long sent = 0, received = 0;
+		NSArray *order = @[@"Photos", @"Videos", @"Files", @"Music", @"Messages",
+				@"Stickers", @"Voice Messages", @"Calls"];
+		NSMutableDictionary *sums = [NSMutableDictionary dictionary];
 		for (NSDictionary *entry in stats[@"entries"]){
-			sent     += [entry[@"sent_bytes"] longLongValue];
-			received += [entry[@"received_bytes"] longLongValue];
+			NSString *kind = TGNetworkUsageKind(entry);
+			NSString *network = entry[@"network_type"][@"@type"];
+			NSString *side = [network hasPrefix:@"networkTypeMobile"] ? @"mobile"
+					: [network isEqualToString:@"networkTypeWiFi"] ? @"wifi" : nil;
+			for (NSString *tab in side ? @[@"all", side] : @[@"all"]){
+				NSString *key = [tab stringByAppendingString:kind];
+				NSDictionary *was = sums[key];
+				sums[key] = @{@"kind" : kind,
+					@"sent" : @([was[@"sent"] longLongValue] + [entry[@"sent_bytes"] longLongValue]),
+					@"received" : @([was[@"received"] longLongValue] + [entry[@"received_bytes"] longLongValue])};
+			}
 		}
-		if (completion) completion(sent, received);
+		NSMutableDictionary *usage = [NSMutableDictionary dictionary];
+		for (NSString *tab in @[@"all", @"mobile", @"wifi"]){
+			NSMutableArray *rows = [NSMutableArray array];
+			for (NSString *kind in order){
+				NSDictionary *row = sums[[tab stringByAppendingString:kind]];
+				if ([row[@"sent"] longLongValue] + [row[@"received"] longLongValue] > 0)
+					[rows addObject:row];
+			}
+			usage[tab] = rows;
+		}
+		if (completion) completion(usage);
 	}];
 }
 

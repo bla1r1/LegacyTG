@@ -131,7 +131,7 @@
 				CGRectMake(-TGMetricPadSmall, kPlayerBarHeight - TGMetricPadSmall - kPlayerArtLift,
 						   TGMetricPlayerThumbSide, TGMetricPlayerThumbSide)];
 		self.playerThumb.backgroundColor = [theme accentColour];
-		self.playerThumb.layer.cornerRadius = TGHalf(TGMetricPlayerThumbSide);
+		self.playerThumb.layer.cornerRadius = TGCornerCapsule(TGMetricPlayerThumbSide);
 		[self.playerBar addSubview:self.playerThumb];
 
 		[self.playerBar addGestureRecognizer:[[UITapGestureRecognizer alloc]

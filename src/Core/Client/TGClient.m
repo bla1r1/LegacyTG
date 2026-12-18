@@ -132,6 +132,10 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 - (void)setSavedTopicsById:(NSMutableDictionary *)value { [TGState shared].savedTopicsById = value; }
 - (NSArray *)folders { return [TGState shared].folders; }
 - (void)setFolders:(NSArray *)value { [TGState shared].folders = value; }
+- (NSInteger)mainListPosition { return [TGState shared].mainListPosition; }
+- (void)setMainListPosition:(NSInteger)value { [TGState shared].mainListPosition = value; }
+- (BOOL)folderTagsEnabled { return [TGState shared].folderTagsEnabled; }
+- (void)setFolderTagsEnabled:(BOOL)value { [TGState shared].folderTagsEnabled = value; }
 - (NSDictionary *)archiveSettings { return [TGState shared].archiveSettings; }
 - (void)setArchiveSettings:(NSDictionary *)value { [TGState shared].archiveSettings = value; }
 - (NSArray *)chats { return [TGState shared].chats; }
@@ -428,13 +432,15 @@ static NSMutableArray *sChatListeners;
 			listener.onMessage(message, deletedId);
 }
 
-- (void)tellChat:(int64_t)chatId action:(NSString *)action {
+- (void)tellChat:(int64_t)chatId action:(NSString *)action topic:(int64_t)topicId {
 	if (self.onChatAction)
 		self.onChatAction(chatId, action);
 	if (!sChatListeners.count)
 		return;
+	// Someone typing in one topic is not typing in the topic you have open.
 	for (TGChatListener *listener in [sChatListeners copy])
-		if (listener.chatId == chatId && listener.onChatAction)
+		if (listener.chatId == chatId && listener.onChatAction &&
+				(!listener.topicId || listener.topicId == topicId))
 			listener.onChatAction(action);
 }
 
@@ -660,10 +666,6 @@ NSDictionary *TGFormattedText(NSString *text) {
 		s = TGAuthStateWaitEmailCode;
 		self.emailCodeInfo = state;
 	} else if ([type isEqualToString:@"authorizationStateWaitPremiumPurchase"]){
-		(void)state[@"store_product_id"];
-		(void)state[@"premium_day_count"];
-		(void)state[@"support_email_address"];
-		(void)state[@"support_email_subject"];
 		return;
 	} else if ([type isEqualToString:@"authorizationStateWaitRegistration"]){
 		s = TGAuthStateWaitRegistration;

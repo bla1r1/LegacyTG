@@ -288,6 +288,7 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 /// placeholder fill, for your own bubble or someone else's.
 - (UIColor *)bubbleSecondaryColour:(BOOL)mine;
 - (UIColor *)bubbleAccentColour:(BOOL)mine;
+- (UIColor *)bubbleSeparatorColour:(BOOL)mine; ///< a hairline or an empty bar inside a bubble
 - (UIColor *)bubblePlaceholderColour:(BOOL)mine;
 - (UIColor *)listDateColour;        ///< the date on a chat list row
 - (UIColor *)cellDetailColour;      ///< the value on the right of a settings row
