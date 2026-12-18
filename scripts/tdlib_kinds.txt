@@ -10,256 +10,256 @@ all   PollMedia  the option shows the thumbnail of whatever file the kind carrie
 skip  -  chatActionChoosingLocation  official shows no phrase for it (ChatListTypingNode)
 skip  -  chatActionChoosingContact  official shows no phrase for it (ChatListTypingNode)
 skip  -  chatActionWatchingAnimations  official shows no phrase for it (ChatListTypingNode .seeingEmojiInteraction)
-open  -  authorizationStateClosing
-open  -  botCommandScopeAllChatAdministrators
-open  -  botCommandScopeAllGroupChats
-open  -  botCommandScopeAllPrivateChats
-open  -  botCommandScopeChatAdministrators
-open  -  botCommandScopeChatMember
-open  -  botWriteAccessAllowReasonAcceptedRequest
-open  -  botWriteAccessAllowReasonLaunchedWebApp
-open  -  buttonStyleLink
-open  -  chatJoinRequestResultQueued
+skip  -  authorizationStateClosing  the app shows nothing while TDLib closes; authorizationStateClosed starts again
+skip  -  botCommandScopeAllChatAdministrators  command scopes are set by bots; the app reads commands per chat
+skip  -  botCommandScopeAllGroupChats  command scopes are set by bots; the app reads commands per chat
+skip  -  botCommandScopeAllPrivateChats  command scopes are set by bots; the app reads commands per chat
+skip  -  botCommandScopeChatAdministrators  command scopes are set by bots; the app reads commands per chat
+skip  -  botCommandScopeChatMember  command scopes are set by bots; the app reads commands per chat
+skip  -  botWriteAccessAllowReasonAcceptedRequest  the service line reads the same for every reason
+skip  -  botWriteAccessAllowReasonLaunchedWebApp  the service line reads the same for every reason
+skip  -  buttonStyleLink  the inline button is drawn as a button for every style; a link look needs a second button kind
+todo  JoinSheet  chatJoinRequestResultQueued  after a guard bot check, "your request is pending" is not said
 skip  -  chatJoinResultDeclined  official has no text for it; the join sheet shows the generic join error
-open  -  chatMembersFilterAdministrators
-open  -  chatMembersFilterBots
-open  -  chatMembersFilterContacts
-open  -  chatMembersFilterMention
-open  -  communityMemberStatusMember
-open  -  dateTimePartPrecisionNone
-open  -  deviceTokenApplePushVoIP
-open  -  deviceTokenBlackBerryPush
-open  -  deviceTokenFirebaseCloudMessaging
-open  -  deviceTokenHuaweiPush
-open  -  deviceTokenMicrosoftPush
-open  -  deviceTokenMicrosoftPushVoIP
-open  -  deviceTokenSimplePush
-open  -  deviceTokenTizenPush
-open  -  deviceTokenUbuntuPush
-open  -  deviceTokenWebPush
-open  -  deviceTokenWindowsPush
-open  -  draftMessageContentInputRichMessage
-open  -  draftMessageContentRichMessage
-open  -  emailAddressAuthenticationAppleId
-open  -  emailAddressAuthenticationGoogleId
-open  -  emojiTypeCustomEmoji
-open  -  fileTypeNone
-open  -  fileTypeSecretThumbnail
-open  -  giftForResaleOrderNumber
-open  -  giftForResaleOrderPriceChangeDate
-open  -  giveawayParticipantStatusEligible
-open  -  inlineKeyboardButtonTypeDisabled
-open  -  inlineQueryResultArticle
-open  -  inlineQueryResultAudio
-open  -  inlineQueryResultContact
-open  -  inlineQueryResultDocument
-open  -  inlineQueryResultGame
-open  -  inlineQueryResultLocation
-open  -  inlineQueryResultVenue
-open  -  inlineQueryResultVoiceNote
-open  -  inputBackgroundPrevious
-open  -  inputChatThemeGift
-open  -  inputFileRemote
-open  -  inputInlineQueryResultAnimation
-open  -  inputInlineQueryResultAudio
-open  -  inputInlineQueryResultContact
-open  -  inputInlineQueryResultDocument
-open  -  inputInlineQueryResultGame
-open  -  inputInlineQueryResultLocation
-open  -  inputInlineQueryResultPhoto
-open  -  inputInlineQueryResultSticker
-open  -  inputInlineQueryResultVenue
-open  -  inputInlineQueryResultVideo
-open  -  inputInlineQueryResultVoiceNote
-open  -  inputInvoiceTelegram
-open  -  inputMessageDice
-open  -  inputMessageForwarded
-open  -  inputMessageGame
-open  -  inputMessageInvoice
-open  -  inputMessagePaidMedia
-open  -  inputMessageReplyToExternalMessage
-open  -  inputMessageReplyToStory
-open  -  inputMessageSharedWidget
-open  -  inputMessageStakeDice
-open  -  inputMessageStory
-open  -  inputMessageVenue
-open  -  inputMessageWidget
-open  -  inputPageBlockAnchor
-open  -  inputPageBlockAnimation
-open  -  inputPageBlockAudio
-open  -  inputPageBlockButtonRow
-open  -  inputPageBlockCollage
-open  -  inputPageBlockDetails
-open  -  inputPageBlockDocument
-open  -  inputPageBlockExpandableBlockQuote
-open  -  inputPageBlockFooter
-open  -  inputPageBlockMap
-open  -  inputPageBlockSlideshow
-open  -  inputPageBlockThinking
-open  -  inputPageBlockVoiceNote
-open  -  inputPollMediaAnimation
-open  -  inputPollMediaAudio
-open  -  inputPollMediaLink
-open  -  inputPollMediaSticker
-open  -  inputPollMediaVenue
-open  -  inputProfileShareThemeUpgradedGift
-open  -  inviteGroupCallParticipantResultSuccess
-open  -  inviteLinkChatTypeBasicGroup
-open  -  inviteLinkChatTypeSupergroup
-open  -  keyboardButtonSourceWebApp
-open  -  messageFileTypeUnknown
-open  -  messageSchedulingStateSendWhenVideoProcessed
-open  -  messageSourceChatEventLog
-open  -  messageSourceChatHistory
-open  -  messageSourceChatList
-open  -  messageSourceDirectMessagesChatTopicHistory
-open  -  messageSourceForumTopicHistory
-open  -  messageSourceHistoryPreview
-open  -  messageSourceMessageThreadHistory
-open  -  messageSourceNewsfeed
-open  -  messageSourceNotification
-open  -  messageSourceOther
-open  -  messageSourceSearch
-open  -  messageSourceStory
-open  -  messageUpgradedGiftOnChainPurchaseOffer
-open  -  networkStatisticsEntryFile
-open  -  newsfeedActionCopyMessageLink
-open  -  newsfeedActionHideChat
-open  -  newsfeedActionOpenInstantView
-open  -  newsfeedActionOpenLink
-open  -  newsfeedActionOpenMedia
-open  -  newsfeedActionShareMessage
-open  -  optionValueEmpty
-open  -  pageBlockHorizontalAlignmentCenter
-open  -  pageBlockVerticalAlignmentBottom
-open  -  pageBlockVerticalAlignmentMiddle
-open  -  paidMediaUnsupported
-open  -  paidReactionTypeChat
-open  -  paymentFormTypeStarSubscription
-open  -  paymentProviderSmartGlocal
-open  -  paymentProviderStripe
-open  -  phoneNumberCodeTypeConfirmOwnership
-open  -  phoneNumberCodeTypeVerify
-open  -  pollVoteRestrictionReasonClosed
-open  -  pollVoteRestrictionReasonCountryRestricted
-open  -  pollVoteRestrictionReasonMembershipRequired
-open  -  pollVoteRestrictionReasonOther
-open  -  premiumSourceBusinessFeature
-open  -  premiumSourceFeature
-open  -  premiumSourceLimitExceeded
-open  -  premiumSourceSettings
-open  -  premiumSourceStoryFeature
-open  -  reactionTypePaid
-open  -  reportReasonIllegalDrugs
-open  -  reportReasonPersonalDetails
-open  -  resendCodeReasonVerificationFailed
-open  -  revenueWithdrawalStateSucceeded
-open  -  richMessageSourceHtml
-open  -  richMessageSourceMarkdown
-open  -  richTextDiff
-open  -  searchMessagesFilterFailedToSend
-open  -  searchMessagesFilterMention
-open  -  searchMessagesFilterVideoNote
-open  -  settingsSectionAskQuestion
-open  -  settingsSectionBusiness
-open  -  settingsSectionFaq
-open  -  settingsSectionFeatures
-open  -  settingsSectionInAppBrowser
-open  -  settingsSectionMyGrams
-open  -  settingsSectionMyStars
-open  -  settingsSectionPremium
-open  -  settingsSectionPrivacyPolicy
-open  -  settingsSectionQrCode
-open  -  settingsSectionSearch
-open  -  settingsSectionSendGift
-open  -  speechRecognitionResultError
-open  -  stickerFullTypeMask
-open  -  storyContentUnsupported
-open  -  storyInteractionTypeView
-open  -  storyOriginHiddenUser
-open  -  suggestedActionAddLoginPasskey
-open  -  suggestedActionCheckPassword
-open  -  suggestedActionCheckPhoneNumber
-open  -  suggestedActionEnableArchiveAndMuteNewChats
-open  -  suggestedActionExtendStarSubscriptions
-open  -  suggestedActionGiftPremiumForChristmas
-open  -  suggestedActionRestorePremium
-open  -  suggestedActionSetBirthdate
-open  -  suggestedActionSetLoginEmailAddress
-open  -  suggestedActionSetProfilePhoto
-open  -  suggestedActionSubscribeToAnnualPremium
-open  -  suggestedActionUpgradePremium
-open  -  suggestedActionViewChecksHint
-open  -  suggestedActionViewFirstTonWalletTransferHint
-open  -  supergroupMembersFilterAdministrators
-open  -  supergroupMembersFilterBanned
-open  -  supergroupMembersFilterBots
-open  -  supergroupMembersFilterContacts
-open  -  supergroupMembersFilterMention
-open  -  supergroupMembersFilterRestricted
-open  -  supergroupMembersFilterSearch
-open  -  targetChatCurrent
-open  -  targetChatInternalLink
-open  -  textEntityTypeTonAddress
+skip  -  chatMembersFilterAdministrators  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  chatMembersFilterBots  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  chatMembersFilterContacts  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  chatMembersFilterMention  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  communityMemberStatusMember  a plain member has no badge; the other statuses are named
+skip  -  dateTimePartPrecisionNone  the date part is left out by default
+skip  -  deviceTokenApplePushVoIP  no PushKit VoIP pushes: calls ring from the ordinary push
+skip  -  deviceTokenBlackBerryPush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenFirebaseCloudMessaging  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenHuaweiPush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenMicrosoftPush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenMicrosoftPushVoIP  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenSimplePush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenTizenPush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenUbuntuPush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenWebPush  iOS registers deviceTokenApplePush only
+skip  -  deviceTokenWindowsPush  iOS registers deviceTokenApplePush only
+skip  -  draftMessageContentInputRichMessage  rich messages are sent by bots only
+todo  Chat  draftMessageContentRichMessage  a rich message draft is dropped
+skip  -  emailAddressAuthenticationAppleId  Sign in with Apple needs iOS 13
+skip  -  emailAddressAuthenticationGoogleId  no Google sign-in SDK runs on iOS 6
+skip  -  emojiTypeCustomEmoji  emoji picked in the field are plain; custom emoji go as entities
+skip  -  fileTypeNone  not a file
+skip  -  fileTypeSecretThumbnail  thumbnails of secret media are read with the file
+skip  -  giftForResaleOrderNumber  the resale list sorts by price, the first order official offers
+skip  -  giftForResaleOrderPriceChangeDate  the resale list sorts by price, the first order official offers
+skip  -  giveawayParticipantStatusEligible  an eligible user sees the default text
+todo  Chat  inlineKeyboardButtonTypeDisabled  a disabled key is drawn greyed out
+todo  Chat  inlineQueryResultArticle  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultAudio  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultContact  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultDocument  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultGame  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultLocation  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultVenue  inline results of this kind drawn by title and thumbnail only
+todo  Chat  inlineQueryResultVoiceNote  inline results of this kind drawn by title and thumbnail only
+skip  -  inputBackgroundPrevious  backgrounds are set from the gallery only
+todo  Chat  inputChatThemeGift  a gift theme is offered among chat themes
+skip  -  inputFileRemote  files are sent by id or local path
+skip  -  inputInlineQueryResultAnimation  built by bots; this app never sends one
+skip  -  inputInlineQueryResultAudio  built by bots; this app never sends one
+skip  -  inputInlineQueryResultContact  built by bots; this app never sends one
+skip  -  inputInlineQueryResultDocument  built by bots; this app never sends one
+skip  -  inputInlineQueryResultGame  built by bots; this app never sends one
+skip  -  inputInlineQueryResultLocation  built by bots; this app never sends one
+skip  -  inputInlineQueryResultPhoto  built by bots; this app never sends one
+skip  -  inputInlineQueryResultSticker  built by bots; this app never sends one
+skip  -  inputInlineQueryResultVenue  built by bots; this app never sends one
+skip  -  inputInlineQueryResultVideo  built by bots; this app never sends one
+skip  -  inputInlineQueryResultVoiceNote  built by bots; this app never sends one
+skip  -  inputInvoiceTelegram  Telegram purchases go through StoreKit, n/a here
+todo  Chat  inputMessageDice  sending a dice from the emoji keyboard
+skip  -  inputMessageForwarded  forwards use forwardMessages
+skip  -  inputMessageGame  games are shared by bots in inline mode
+skip  -  inputMessageInvoice  bots only
+todo  Chat  inputMessagePaidMedia  a channel posts paid media
+todo  Chat  inputMessageReplyToExternalMessage  reply in another chat
+todo  Stories  inputMessageReplyToStory  a reply typed under a story names it
+skip  -  inputMessageSharedWidget  bots only; a user account never gets or sends it
+skip  -  inputMessageStakeDice  stake dice is a TON feature, n/a
+todo  Stories  inputMessageStory  share a story to a chat as a message
+todo  Chat  inputMessageVenue  sending a venue from the location picker
+skip  -  inputMessageWidget  bots only; a user account never gets or sends it
+skip  -  inputPageBlockAnchor  built by bots; this app never sends one
+skip  -  inputPageBlockAnimation  built by bots; this app never sends one
+skip  -  inputPageBlockAudio  built by bots; this app never sends one
+skip  -  inputPageBlockButtonRow  built by bots; this app never sends one
+skip  -  inputPageBlockCollage  built by bots; this app never sends one
+skip  -  inputPageBlockDetails  built by bots; this app never sends one
+skip  -  inputPageBlockDocument  built by bots; this app never sends one
+skip  -  inputPageBlockExpandableBlockQuote  built by bots; this app never sends one
+skip  -  inputPageBlockFooter  built by bots; this app never sends one
+skip  -  inputPageBlockMap  built by bots; this app never sends one
+skip  -  inputPageBlockSlideshow  built by bots; this app never sends one
+skip  -  inputPageBlockThinking  bots only; a user account never gets or sends it
+skip  -  inputPageBlockVoiceNote  built by bots; this app never sends one
+skip  -  inputPollMediaAnimation  the poll composer attaches a photo, video, file or place, as official iOS
+skip  -  inputPollMediaAudio  the poll composer attaches a photo, video, file or place, as official iOS
+skip  -  inputPollMediaLink  the poll composer attaches a photo, video, file or place, as official iOS
+skip  -  inputPollMediaSticker  the poll composer attaches a photo, video, file or place, as official iOS
+skip  -  inputPollMediaVenue  the poll composer attaches a photo, video, file or place, as official iOS
+skip  -  inputProfileShareThemeUpgradedGift  QR card themes are todo in tdlib_fields.txt
+skip  -  inviteGroupCallParticipantResultSuccess  success needs no words; failures are named
+skip  -  inviteLinkChatTypeBasicGroup  the join card reads group for every non-channel type
+skip  -  inviteLinkChatTypeSupergroup  the join card reads group for every non-channel type
+skip  -  keyboardButtonSourceWebApp  prepared keyboard buttons come from Mini Apps, which keep their own
+skip  -  messageFileTypeUnknown  an import from an unknown chat is refused with official text
+skip  -  messageSchedulingStateSendWhenVideoProcessed  server only; the message shows as sending
+skip  -  messageSourceChatEventLog  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceChatHistory  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceChatList  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceDirectMessagesChatTopicHistory  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceForumTopicHistory  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceHistoryPreview  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceMessageThreadHistory  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceNewsfeed  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceNotification  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceOther  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceSearch  viewMessages goes without a source and TDLib works it out from the open chat
+skip  -  messageSourceStory  viewMessages goes without a source and TDLib works it out from the open chat
+todo  Gifts  messageUpgradedGiftOnChainPurchaseOffer  an on-chain offer shows as a service line
+skip  -  networkStatisticsEntryFile  every entry that is not a call is a file entry (TGNetworkUsageKind)
+skip  -  newsfeedActionCopyMessageLink  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
+skip  -  newsfeedActionHideChat  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
+skip  -  newsfeedActionOpenInstantView  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
+skip  -  newsfeedActionOpenLink  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
+skip  -  newsfeedActionOpenMedia  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
+skip  -  newsfeedActionShareMessage  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
+skip  -  optionValueEmpty  an empty option keeps the default
+skip  -  pageBlockHorizontalAlignmentCenter  Instant View text is left aligned on the A4
+skip  -  pageBlockVerticalAlignmentBottom  table cells are drawn as lines, alignment unused
+skip  -  pageBlockVerticalAlignmentMiddle  table cells are drawn as lines, alignment unused
+skip  -  paidMediaUnsupported  an unsupported item shows as the generic media placeholder
+todo  Reactions  paidReactionTypeChat  a paid reaction sent on behalf of a channel
+todo  Payments  paymentFormTypeStarSubscription  a Stars subscription form names its period
+skip  -  paymentProviderSmartGlocal  card payments open the provider page in the browser
+skip  -  paymentProviderStripe  card payments open the provider page in the browser
+skip  -  phoneNumberCodeTypeConfirmOwnership  the confirm-phone link opens as a page
+skip  -  phoneNumberCodeTypeVerify  Telegram Passport is n/a
+todo  Poll  pollVoteRestrictionReasonClosed  why a vote is refused
+todo  Poll  pollVoteRestrictionReasonCountryRestricted  why a vote is refused
+todo  Poll  pollVoteRestrictionReasonMembershipRequired  why a vote is refused
+todo  Poll  pollVoteRestrictionReasonOther  why a vote is refused
+skip  -  premiumSourceBusinessFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
+skip  -  premiumSourceFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
+skip  -  premiumSourceLimitExceeded  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
+skip  -  premiumSourceSettings  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
+skip  -  premiumSourceStoryFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
+todo  Reactions  reactionTypePaid  the star reaction in channels
+todo  Chat  reportReasonIllegalDrugs  the report list offers Illegal Drugs
+todo  Chat  reportReasonPersonalDetails  the report list offers Personal Details
+skip  -  resendCodeReasonVerificationFailed  Firebase device check is Android only
+skip  -  revenueWithdrawalStateSucceeded  withdrawals are a Fragment page
+skip  -  richMessageSourceHtml  bots only; a user account never gets or sends it
+skip  -  richMessageSourceMarkdown  bots only; a user account never gets or sends it
+skip  -  richTextDiff  not in incoming messages
+skip  -  searchMessagesFilterFailedToSend  failed messages show in place in the chat
+todo  Chat  searchMessagesFilterMention  the @ button jumps to mentions
+todo  Profile  searchMessagesFilterVideoNote  round videos in shared media
+todo  Links  settingsSectionAskQuestion  t.me/settings link opens Ask a Question
+todo  Links  settingsSectionBusiness  t.me/settings link opens Telegram Business
+todo  Links  settingsSectionFaq  t.me/settings link opens FAQ
+skip  -  settingsSectionFeatures  Telegram Features is a Premium page, n/a
+todo  Links  settingsSectionInAppBrowser  t.me/settings link opens browser settings
+skip  -  settingsSectionMyGrams  TON is n/a
+todo  Links  settingsSectionMyStars  t.me/settings link opens My Stars
+skip  -  settingsSectionPremium  Premium is not sold in this app
+todo  Links  settingsSectionPrivacyPolicy  t.me/settings link opens Privacy Policy
+todo  Links  settingsSectionQrCode  t.me/settings link opens QR code
+todo  Links  settingsSectionSearch  t.me/settings link opens settings search
+todo  Links  settingsSectionSendGift  t.me/settings link opens Send a Gift
+skip  -  speechRecognitionResultError  the error text comes from the error object
+skip  -  stickerFullTypeMask  masks are not offered (official iOS hides them too)
+skip  -  storyContentUnsupported  an unsupported story shows the generic placeholder
+skip  -  storyInteractionTypeView  a view row reads the same as before; reactions are named
+skip  -  storyOriginHiddenUser  the repost reads the poster name it carries
+todo  ChatList  suggestedActionAddLoginPasskey  add a passkey banner
+todo  ChatList  suggestedActionCheckPassword  Do you remember your password? banner
+todo  ChatList  suggestedActionCheckPhoneNumber  Is this still your number? banner
+todo  ChatList  suggestedActionEnableArchiveAndMuteNewChats  archive and mute new chats banner
+todo  ChatList  suggestedActionExtendStarSubscriptions  expiring Stars subscriptions banner
+skip  -  suggestedActionGiftPremiumForChristmas  Premium is not sold in this app
+skip  -  suggestedActionRestorePremium  Premium is not sold in this app
+todo  ChatList  suggestedActionSetBirthdate  Add your birthday banner
+todo  ChatList  suggestedActionSetLoginEmailAddress  add a login email banner
+todo  ChatList  suggestedActionSetProfilePhoto  Set a profile photo banner
+skip  -  suggestedActionSubscribeToAnnualPremium  Premium is not sold in this app
+skip  -  suggestedActionUpgradePremium  Premium is not sold in this app
+todo  Chat  suggestedActionViewChecksHint  the hint on what one and two ticks mean
+skip  -  suggestedActionViewFirstTonWalletTransferHint  TON wallet is n/a
+skip  -  supergroupMembersFilterAdministrators  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterBanned  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterBots  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterContacts  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterMention  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterRestricted  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterSearch  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  targetChatCurrent  inline buttons that switch keep the current chat by default
+todo  Chat  targetChatInternalLink  a switch-inline button opens the chat by its link
+todo  Chat  textEntityTypeTonAddress  a TON address is tappable to copy
 skip  -  thumbnailFormatGif  the animation's minithumbnail stands in until the file itself plays; a second video decode per cell is too much for the A4
 skip  -  thumbnailFormatMpeg4  as thumbnailFormatGif
 skip  -  thumbnailFormatTgs  the sticker's own file is drawn in its place (thumbId 0 falls back to the sticker)
 skip  -  thumbnailFormatWebm  as thumbnailFormatTgs
-open  -  topChatCategoryBots
-open  -  topChatCategoryCalls
-open  -  topChatCategoryChannels
-open  -  topChatCategoryForwardChats
-open  -  topChatCategoryGroups
-open  -  topChatCategoryGuestBots
-open  -  topChatCategoryInlineBots
-open  -  topChatCategoryWebAppBots
-open  -  updateActiveEmojiReactions
-open  -  updateBusinessConnection
-open  -  updateBusinessMessageEdited
-open  -  updateBusinessMessagesDeleted
-open  -  updateDefaultPaidReactionType
-open  -  updateDiceEmojis
-open  -  updateGiftAuctionState
-open  -  updateGramRevenueStatus
-open  -  updateLiveStoryTopDonors
-open  -  updateManagedBot
-open  -  updateMessageSendAcknowledged
-open  -  updateNewBotProfileWidgetQuery
-open  -  updateNewBusinessCallbackQuery
-open  -  updateNewBusinessMessage
-open  -  updateNewCallbackQuery
-open  -  updateNewChosenInlineResult
-open  -  updateNewCustomEvent
-open  -  updateNewCustomQuery
-open  -  updateNewGroupCallPaidReaction
-open  -  updateNewGuestQuery
-open  -  updateNewInlineCallbackQuery
-open  -  updateNewInlineQuery
-open  -  updateNewInlineWidgetQuery
-open  -  updateNewOauthRequest
-open  -  updateNewPreCheckoutQuery
-open  -  updateNewShippingQuery
-open  -  updateNewWidgetCopyQuery
-open  -  updateNewWidgetQuery
-open  -  updateOwnedGramCount
-open  -  updatePaidMediaPurchased
-open  -  updatePendingMessage
-open  -  updatePoll
-open  -  updatePollAnswer
-open  -  updateSpeechRecognitionInFile
-open  -  updateTonWalletGaslessTransfersInfo
-open  -  updateTonWalletState
-open  -  updateTonWalletTonConnectSession
-open  -  updateTonWalletTonConnectSessionDisconnectRequired
-open  -  updateWebAppMessageSent
-open  -  updateWebProxyCarrierClosed
-open  -  updateWebProxyCarrierData
-open  -  updateWebProxyCarrierOpened
-open  -  userPrivacySettingRuleAllowBots
-open  -  userPrivacySettingRuleAllowChatMembers
-open  -  userPrivacySettingRuleAllowPremiumUsers
-open  -  userPrivacySettingRuleRestrictBots
-open  -  userPrivacySettingRuleRestrictChatMembers
-open  -  userTypeUnknown
+skip  -  topChatCategoryBots  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryCalls  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryChannels  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryForwardChats  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryGroups  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryGuestBots  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryInlineBots  search shows the people row only, from topChatCategoryUsers
+skip  -  topChatCategoryWebAppBots  search shows the people row only, from topChatCategoryUsers
+skip  -  updateActiveEmojiReactions  the picker asks getChatAvailableReactions each time
+skip  -  updateBusinessConnection  bots only; a user account never gets or sends it
+skip  -  updateBusinessMessageEdited  bots only; a user account never gets or sends it
+skip  -  updateBusinessMessagesDeleted  bots only; a user account never gets or sends it
+skip  -  updateDefaultPaidReactionType  paid reactions are todo (reactionTypePaid)
+todo  Chat  updateDiceEmojis  which emoji roll as dice
+todo  GiftAuction  updateGiftAuctionState  the auction screen updates live
+skip  -  updateGramRevenueStatus  TON wallet is n/a in this app
+todo  LiveStory  updateLiveStoryTopDonors  top donors of a live story
+skip  -  updateManagedBot  bots only; a user account never gets or sends it
+skip  -  updateMessageSendAcknowledged  the tick waits for updateMessageSendSucceeded, as official
+skip  -  updateNewBotProfileWidgetQuery  bots only; a user account never gets or sends it
+skip  -  updateNewBusinessCallbackQuery  bots only; a user account never gets or sends it
+skip  -  updateNewBusinessMessage  bots only; a user account never gets or sends it
+skip  -  updateNewCallbackQuery  bots only; a user account never gets or sends it
+skip  -  updateNewChosenInlineResult  bots only; a user account never gets or sends it
+skip  -  updateNewCustomEvent  bots only; a user account never gets or sends it
+skip  -  updateNewCustomQuery  bots only; a user account never gets or sends it
+todo  LiveStory  updateNewGroupCallPaidReaction  paid reactions in a live story
+skip  -  updateNewGuestQuery  bots only; a user account never gets or sends it
+skip  -  updateNewInlineCallbackQuery  bots only; a user account never gets or sends it
+skip  -  updateNewInlineQuery  bots only; a user account never gets or sends it
+skip  -  updateNewInlineWidgetQuery  bots only; a user account never gets or sends it
+todo  Login  updateNewOauthRequest  a site asks to log in with Telegram
+skip  -  updateNewPreCheckoutQuery  bots only; a user account never gets or sends it
+skip  -  updateNewShippingQuery  bots only; a user account never gets or sends it
+skip  -  updateNewWidgetCopyQuery  bots only; a user account never gets or sends it
+skip  -  updateNewWidgetQuery  bots only; a user account never gets or sends it
+skip  -  updateOwnedGramCount  TON wallet is n/a in this app
+skip  -  updatePaidMediaPurchased  bots only; a user account never gets or sends it
+todo  Chat  updatePendingMessage  a bot answer grows while it is written
+skip  -  updatePoll  bots only; a user account never gets or sends it
+skip  -  updatePollAnswer  bots only; a user account never gets or sends it
+skip  -  updateSpeechRecognitionInFile  recognizeSpeechInFile is not called
+skip  -  updateTonWalletGaslessTransfersInfo  TON wallet is n/a in this app
+skip  -  updateTonWalletState  TON wallet is n/a in this app
+skip  -  updateTonWalletTonConnectSession  TON wallet is n/a in this app
+skip  -  updateTonWalletTonConnectSessionDisconnectRequired  TON wallet is n/a in this app
+todo  BotsPayments  updateWebAppMessageSent  a Mini App closes after it sends a message
+skip  -  updateWebProxyCarrierClosed  web proxy carriers are for clients without sockets; this app connects directly
+skip  -  updateWebProxyCarrierData  web proxy carriers are for clients without sockets; this app connects directly
+skip  -  updateWebProxyCarrierOpened  web proxy carriers are for clients without sockets; this app connects directly
+todo  Privacy  userPrivacySettingRuleAllowBots  the exceptions page lists groups, Premium users and bots; they are kept when saving
+todo  Privacy  userPrivacySettingRuleAllowChatMembers  the exceptions page lists groups, Premium users and bots; they are kept when saving
+todo  Privacy  userPrivacySettingRuleAllowPremiumUsers  the exceptions page lists groups, Premium users and bots; they are kept when saving
+todo  Privacy  userPrivacySettingRuleRestrictBots  the exceptions page lists groups, Premium users and bots; they are kept when saving
+todo  Privacy  userPrivacySettingRuleRestrictChatMembers  the exceptions page lists groups, Premium users and bots; they are kept when saving
+skip  -  userTypeUnknown  an unknown user is drawn like a regular one until TDLib sends more
 skip  -  authenticationCodeTypeTelegramMessage  the default sentence of TGLoginCodeSentence is this one (Login.EnterCodeTelegramText)
 skip  -  storyAreaTypeWeather  official does nothing on a tap (activateMediaArea .weather); the sticker is in the picture

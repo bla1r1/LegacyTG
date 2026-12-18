@@ -128,10 +128,12 @@
 	if (_rightView){
 		CGFloat side = MIN(self.bounds.size.height - TGDoubled(TGMetricPadSmall),
 				TGMetricRow);
-		if (TGChatDrawableSize(CGSizeMake(side, side))) {
-			_rightView.frame = CGRectMake(self.bounds.size.width - side -
+		// A key is square; a bot's menu button is as wide as its words.
+		CGFloat wide = MAX(side, [_rightView sizeThatFits:CGSizeMake(TGMetricZero, side)].width);
+		if (TGChatDrawableSize(CGSizeMake(wide, side))) {
+			_rightView.frame = CGRectMake(self.bounds.size.width - wide -
 					TGMetricPadSmall, TGHalf(self.bounds.size.height - side),
-					side, side);
+					wide, side);
 		}
 	}
 	if (_inLayout)

@@ -366,8 +366,8 @@ the dev store only checks for `error`. `toggleSupergroupIsForum` gained
 `scripts/tdlib_fields.txt`.
 
 The kinds of each union the app tells apart are kept the same way by
-`scripts/lint_kinds.sh` in `scripts/tdlib_kinds.txt`: 246 kinds were `open` on
-18 December 2026, and four unions (InternalLinkType, LinkPreviewType,
+`scripts/lint_kinds.sh` in `scripts/tdlib_kinds.txt`: on 18 December 2026 every
+kind is triaged (62 `todo`, 194 `skip`, none `open`), and four unions (InternalLinkType, LinkPreviewType,
 StarTransactionType, PollMedia) are read through shared fields.
 
 `scripts/lint_tdtypes.sh` also fails on a key inside a literal request
