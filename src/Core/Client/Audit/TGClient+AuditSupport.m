@@ -32,7 +32,7 @@ NSString *TGAuditShortType(id value) {
 	if (!prefixes)
 		prefixes = @[@"premiumFeature", @"premiumLimitType", @"premiumSource",
 					 @"checkChatUsernameResult", @"canSendGiftResult",
-					 @"reportSponsoredResult", @"starTransactionType",
+					 @"starTransactionType",
 					 @"transactionDirection", @"giftForResaleOrder",
 					 @"logStream", @"chatTheme", @"emojiStatusType",
 					 @"businessRecipient", @"messageSender"];

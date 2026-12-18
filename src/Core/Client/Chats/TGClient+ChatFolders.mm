@@ -534,16 +534,16 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	if (photoFile)
 		info[@"photoFileId"] = photoFile;
 
-	NSDictionary *draftInput = [chat[@"draft_message"][@"input_message_text"] isKindOfClass:NSDictionary.class]
-			? chat[@"draft_message"][@"input_message_text"] : nil;
-	NSString *draft = draftInput[@"text"][@"text"];
+	NSDictionary *draftInput = [chat[@"draft_message"][@"content"] isKindOfClass:NSDictionary.class]
+			? chat[@"draft_message"][@"content"] : nil;
+	NSString *draft = TGDraftMessageText(chat[@"draft_message"]);
 	NSString *draftType = draftInput[@"@type"] ?: @"";
 	if ([draftType isEqualToString:@"draftMessageContentVoiceNote"]) {
-		NSString *fp = draftInput[@"voice_note"][@"file_path"] ?: draftInput[@"file_path"];
+		NSString *fp = draftInput[@"file_path"];
 		if (fp.length) info[@"draftVoicePath"] = fp;
 		if (!draft.length) draft = @"[Voice message]";
 	} else if ([draftType isEqualToString:@"draftMessageContentVideoNote"]) {
-		NSString *fp = draftInput[@"video_note"][@"file_path"] ?: draftInput[@"file_path"];
+		NSString *fp = draftInput[@"file_path"];
 		if (fp.length) info[@"draftVideoNotePath"] = fp;
 		if (!draft.length) draft = @"[Video message]";
 	}
@@ -785,16 +785,16 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	// Typed on another device, or here and then left: the list shows it and
 	// the composer is filled from it on open.
 	if ([update[@"@type"] isEqualToString:@"updateChatDraftMessage"]){
-		NSDictionary *draftInput = [update[@"draft_message"][@"input_message_text"] isKindOfClass:NSDictionary.class]
-				? update[@"draft_message"][@"input_message_text"] : nil;
-		NSString *draft = draftInput[@"text"][@"text"];
+		NSDictionary *draftInput = [update[@"draft_message"][@"content"] isKindOfClass:NSDictionary.class]
+			? update[@"draft_message"][@"content"] : nil;
+		NSString *draft = TGDraftMessageText(update[@"draft_message"]);
 		NSString *draftType = draftInput[@"@type"] ?: @"";
 		if ([draftType isEqualToString:@"draftMessageContentVoiceNote"]) {
-			NSString *fp = draftInput[@"voice_note"][@"file_path"] ?: draftInput[@"file_path"];
+			NSString *fp = draftInput[@"file_path"];
 			if (fp.length) info[@"draftVoicePath"] = fp;
 			if (!draft.length) draft = @"[Voice message]";
 		} else if ([draftType isEqualToString:@"draftMessageContentVideoNote"]) {
-			NSString *fp = draftInput[@"video_note"][@"file_path"] ?: draftInput[@"file_path"];
+			NSString *fp = draftInput[@"file_path"];
 			if (fp.length) info[@"draftVideoNotePath"] = fp;
 			if (!draft.length) draft = @"[Video message]";
 		} else {

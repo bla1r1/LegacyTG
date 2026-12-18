@@ -467,6 +467,34 @@ static NSMutableArray *sChatListeners;
 
 
 /// Runs on the receive thread only.
+- (void)requestPages:(NSDictionary *)request listKey:(NSString *)listKey cap:(NSUInteger)cap
+		  completion:(void (^)(NSDictionary *))completion {
+	[self requestPages:request listKey:listKey cap:cap held:@[] completion:completion];
+}
+
+- (void)requestPages:(NSDictionary *)request listKey:(NSString *)listKey cap:(NSUInteger)cap
+				held:(NSArray *)held completion:(void (^)(NSDictionary *))completion {
+	__weak typeof(self) weakSelf = self;
+	[self request:request completion:^(NSDictionary *page){
+		NSArray *items = [page[listKey] isKindOfClass:NSArray.class] ? page[listKey] : nil;
+		if (!items) {
+			if (completion) completion(held.count ? @{listKey : held} : page);
+			return;
+		}
+		NSArray *all = [held arrayByAddingObjectsFromArray:items];
+		NSString *next = [page[@"next_offset"] isKindOfClass:NSString.class] ? page[@"next_offset"] : @"";
+		if (!next.length || !items.count || all.count >= cap || !weakSelf) {
+			NSMutableDictionary *joined = [page mutableCopy];
+			joined[listKey] = all;
+			if (completion) completion(joined);
+			return;
+		}
+		NSMutableDictionary *again = [request mutableCopy];
+		again[@"offset"] = next;
+		[weakSelf requestPages:again listKey:listKey cap:cap held:all completion:completion];
+	}];
+}
+
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *))completion {
 	[[TGTransport shared] request:request completion:completion];
 }

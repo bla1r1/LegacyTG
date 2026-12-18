@@ -231,7 +231,7 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 	NSMutableDictionary *request = [@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread(self, chatId, threadId),
 		@"input_message_content": @{
 			@"@type" : @"inputMessageText",
 			// The markup the user typed is read here rather than sent as
@@ -273,7 +273,7 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 	NSMutableDictionary *request = [@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread(self, chatId, threadId),
 		@"input_message_content": @{
 			@"@type" : @"inputMessageText",
 			@"text"  : @{@"@type" : @"formattedText", @"text" : text ?: @""},
@@ -447,7 +447,7 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 	NSMutableDictionary *request = [@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread(self, chatId, threadId),
 		@"input_message_content": @{
 			@"@type" : @"inputMessageText",
 			@"text"  : textPayload,

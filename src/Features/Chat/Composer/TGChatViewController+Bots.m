@@ -177,6 +177,7 @@ static char kTGAutocompleteTokenRangeKey;
 		if (!me || me.replyKeyboard)
 			return;
 		me.botCommands = commands;
+		[me refreshBotMenuButton];
 		if (!commands.count){
 			[me hideBotCommands];
 			return;
@@ -202,6 +203,42 @@ static char kTGAutocompleteTokenRangeKey;
 	}
 #endif
 	[[TGMessageStore shared] botCommandsForChat:self.chatId completion:apply];
+}
+
+/// A bot's own menu button carries the bot's text and opens its Mini App
+/// (official ChatTextInputPanelNode menuButton). It takes the commands key's
+/// place in the field, as official shows one or the other.
+- (void)refreshBotMenuButton {
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] botMenuButtonForChat:self.chatId completion:^(NSString *text, NSString *url){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!text.length || me.replyKeyboard)
+			return;
+		UIButton *menu = [UIButton buttonWithType:UIButtonTypeCustom];
+		menu.titleLabel.font = TGFontBodyStrong();
+		[menu setTitle:text forState:UIControlStateNormal];
+		[menu setTitleColor:[[TGTheme shared] accentColour] forState:UIControlStateNormal];
+		[menu sizeToFit];
+		menu.frame = CGRectMake(0, 0, menu.bounds.size.width + TGMetricPadMedium, me.input.bounds.size.height);
+		int64_t bot = me.chatId;
+		NSString *title = me.chatTitle;
+		[menu addTarget:me action:@selector(botMenuButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
+		objc_setAssociatedObject(menu, @selector(botMenuButtonTapped:), ^{
+			TGChatViewController *again = weakSelf;
+			if (again)
+				[TGWebAppLauncher openURL:url ofBot:bot name:title chat:bot from:again];
+		}, OBJC_ASSOCIATION_COPY_NONATOMIC);
+		me.input.rightView = menu;
+		me.input.rightViewMode = UITextFieldViewModeAlways;
+	}];
+}
+
+- (void)botMenuButtonTapped:(UIButton *)menu {
+	void (^open)(void) = objc_getAssociatedObject(menu, @selector(botMenuButtonTapped:));
+	if (open)
+		open();
 }
 
 - (void)hideBotCommands {

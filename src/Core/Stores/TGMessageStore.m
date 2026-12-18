@@ -180,7 +180,7 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] send:@{
 		@"@type"             : @"sendChatAction",
 		@"chat_id"           : @(chatId),
-		@"message_thread_id" : @(threadId),
+		@"topic_id" : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"action"            : @{@"@type" : @"chatActionCancel"},
 	}];
 }
@@ -420,6 +420,15 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (NSString *)draftForChat:(int64_t)chatId {
 	return [[TGClient shared] draftForChat:chatId];
+}
+
+- (NSString *)draftForChat:(int64_t)chatId thread:(int64_t)threadId {
+	return [[TGClient shared] draftForChat:chatId thread:threadId];
+}
+
+- (void)loadDraftForChat:(int64_t)chatId thread:(int64_t)threadId
+			  completion:(void (^)(NSString *draft))completion {
+	[[TGClient shared] loadDraftForChat:chatId thread:threadId completion:completion];
 }
 
 - (void)editCaption:(NSString *)caption ofMessage:(int64_t)messageId inChat:(int64_t)chatId completion:(void (^)(BOOL ok))completion {
@@ -752,36 +761,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] markChecklistTasksAsDone:doneTaskIds notDoneTaskIds:notDoneTaskIds onMessage:messageId inChat:chatId completion:completion];
 }
 
-- (void)botCommandsForChat:(int64_t)chatId completion:(void (^)(NSArray *commands))completion {
-	TGClient *client = [TGClient shared];
-	void (^finish)(NSArray *) = ^(NSArray *sets){
-		if (completion)
-			completion(TGBotCommandRows(sets));
-	};
-	[client chatRecordForChat:chatId completion:^(NSDictionary *chat){
-		NSDictionary *type = chat[@"type"];
-		NSString *kind = type[@"@type"];
-		if ([kind isEqualToString:@"chatTypePrivate"]){
-			[client request:@{@"@type" : @"getUserFullInfo", @"user_id" : type[@"user_id"] ?: @0}
-				 completion:^(NSDictionary *full){
-				NSDictionary *bot = [full[@"bot_info"] isKindOfClass:NSDictionary.class] ? full[@"bot_info"] : nil;
-				finish(bot ? @[@{@"bot_user_id" : type[@"user_id"] ?: @0,
-								 @"commands" : bot[@"commands"] ?: @[]}] : @[]);
-			}];
-		} else if ([kind isEqualToString:@"chatTypeBasicGroup"]){
-			[client request:@{@"@type" : @"getBasicGroupFullInfo",
-							  @"basic_group_id" : type[@"basic_group_id"] ?: @0}
-				 completion:^(NSDictionary *full){ finish(full[@"bot_commands"]); }];
-		} else if ([kind isEqualToString:@"chatTypeSupergroup"] && ![type[@"is_channel"] boolValue]){
-			[client request:@{@"@type" : @"getSupergroupFullInfo",
-							  @"supergroup_id" : type[@"supergroup_id"] ?: @0}
-				 completion:^(NSDictionary *full){ finish(full[@"bot_commands"]); }];
-		} else {
-			finish(@[]);
-		}
-	}];
-}
-
 - (void)statisticalGraph:(NSString *)token inChat:(int64_t)chatId
 			  completion:(void (^)(NSString *json, NSString *error))completion {
 	[[TGClient shared] request:@{@"@type" : @"getStatisticalGraph", @"chat_id" : @(chatId),
@@ -893,7 +872,7 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 								  @"return_local" : @NO} mutableCopy];
 
 	if (threadId)
-		ask[@"topic_id"] = @{@"@type" : @"messageTopicThread", @"message_thread_id" : @(threadId)};
+		ask[@"topic_id"] = TGMessageTopicForThread([TGClient shared], chatId, threadId);
 	[[TGClient shared] request:ask
 	   completion:^(NSDictionary *result){
 		if (!completion)
@@ -1353,7 +1332,7 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] send:@{
 		@"@type"             : @"sendChatAction",
 		@"chat_id"           : @(chatId),
-		@"message_thread_id" : @(threadId),
+		@"topic_id" : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"action"            : @{@"@type" : @"chatActionTyping"},
 	}];
 }

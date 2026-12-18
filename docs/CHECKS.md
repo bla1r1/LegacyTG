@@ -366,9 +366,16 @@ the dev store only checks for `error`. `toggleSupergroupIsForum` gained
 `scripts/tdlib_fields.txt`.
 
 The kinds of each union the app tells apart are kept the same way by
-`scripts/lint_kinds.sh` in `scripts/tdlib_kinds.txt`: 264 kinds were `open` on
-18 December 2026, and three unions (InternalLinkType, LinkPreviewType,
-StarTransactionType) are read through shared fields.
+`scripts/lint_kinds.sh` in `scripts/tdlib_kinds.txt`: 246 kinds were `open` on
+18 December 2026, and four unions (InternalLinkType, LinkPreviewType,
+StarTransactionType, PollMedia) are read through shared fields.
+
+`scripts/lint_tdtypes.sh` also fails on a key inside a literal request
+(`@{@"@type" : @"name", ...}`) that the scheme's `name` does not have. TDLib
+drops unknown keys without an error, which is how sends into a forum topic
+(`message_thread_id` after the move to `topic_id`) and drafts
+(`input_message_text` after `content`) broke without a trace; 24 such keys
+were found on 18 December 2026.
 
 Checked on 18 November 2026: host suite 2643/2643, every `scripts/lint_*.sh`,
 `check_release.sh`, `make -j8`, `make -j8 DEV=1`; `scripts/emu.sh test` reaches

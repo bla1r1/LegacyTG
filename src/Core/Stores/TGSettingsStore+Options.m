@@ -79,7 +79,7 @@
 			for (NSDictionary *info in infos){
 				[[TGClient shared] request:@{
 					@"@type"                : @"getStory",
-					@"story_sender_chat_id" : @(chatId),
+					@"story_poster_chat_id" : @(chatId),
 					@"story_id"             : info[@"story_id"] ?: @(0),
 					@"only_local"           : @NO,
 				} completion:^(NSDictionary *story){

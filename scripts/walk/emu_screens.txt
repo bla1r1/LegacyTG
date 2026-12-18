@@ -111,7 +111,6 @@ channel-stats       chat/telegram vc/TGStatisticsViewController/current
 channel-similar     chat/telegram vc/TGSimilarChannelsViewController/current
 channel-scheduled   chat/telegram vc/TGScheduledViewController/current
 channel-tools       chat/telegram vc/TGChatToolsViewController/current
-channel-sponsored   chat/telegram vc/TGSponsoredMessagesViewController/current
 channel-affiliate   chat/telegram vc/TGChannelAffiliateViewController/current
 channel-stories     chat/telegram vc/TGStoryArchiveViewController/current
 channel-albums      chat/telegram vc/TGStoryAlbumsViewController/current

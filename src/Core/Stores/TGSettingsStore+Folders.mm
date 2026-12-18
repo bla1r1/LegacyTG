@@ -624,7 +624,7 @@ static NSDictionary *TGChatNotificationSettingsRecord(NSDictionary *current, BOO
 	if (photoFile)
 		info[@"photoFileId"] = photoFile;
 
-	NSString *draft = chat[@"draft_message"][@"input_message_text"][@"text"][@"text"];
+	NSString *draft = TGDraftMessageText(chat[@"draft_message"]);
 	info[@"draft"] = draft ?: @"";
 
 	NSDictionary *last = chat[@"last_message"];
@@ -857,7 +857,7 @@ static NSDictionary *TGChatNotificationSettingsRecord(NSDictionary *current, BOO
 	// Typed on another device, or here and then left: the list shows it and
 	// the composer is filled from it on open.
 	if ([update[@"@type"] isEqualToString:@"updateChatDraftMessage"]){
-		NSString *draft = update[@"draft_message"][@"input_message_text"][@"text"][@"text"];
+		NSString *draft = TGDraftMessageText(update[@"draft_message"]);
 		info[@"draft"] = draft ?: @"";
 	}
 	if (update[@"last_read_inbox_message_id"])

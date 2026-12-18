@@ -67,8 +67,9 @@ static NSUInteger countRequestsOfType(TGClient *c, NSString *type) {
 	NSDictionary *r = lastRequestOfType(c, @"setChatDraftMessage");
 	XCTAssertNotNil(r, @"setChatDraftMessage must reach the outbox");
 	XCTAssertEqual([r[@"chat_id"] longLongValue], 7LL);
-	XCTAssertEqualObjects(r[@"draft_message"][@"input_message_text"]
-							[@"text"][@"text"], @"half a thought");
+	XCTAssertEqualObjects(r[@"draft_message"][@"content"][@"@type"], @"draftMessageContentText");
+	XCTAssertEqualObjects(r[@"draft_message"][@"content"][@"text"][@"text"], @"half a thought");
+	XCTAssertNil(r[@"draft_message"][@"input_message_text"], @"TDLib no longer has this field");
 }
 
 /// Clearing is the absence of draft_message, not an empty one: TDLib reads an
@@ -119,7 +120,7 @@ static NSUInteger countRequestsOfType(TGClient *c, NSString *type) {
 	[[TGMessageStore shared] sendTypingToChat:5 thread:3];
 	NSDictionary *typing = lastRequestOfType(c, @"sendChatAction");
 	XCTAssertEqualObjects(typing[@"action"][@"@type"], @"chatActionTyping");
-	XCTAssertEqual([typing[@"message_thread_id"] longLongValue], 3LL);
+	XCTAssertNotNil(typing[@"topic_id"]);
 
 	[[TGMessageStore shared] cancelTypingInChat:5 thread:3];
 	XCTAssertEqualObjects(lastRequestOfType(c, @"sendChatAction")[@"action"][@"@type"],
@@ -395,6 +396,50 @@ static NSUInteger countRequestsOfType(TGClient *c, NSString *type) {
 	XCTAssertTrue(TGOpenSafeExternalURL([NSURL URLWithString:@"https://t.me/telegram"]));
 }
 
-@end
+#pragma mark - topics and the current draft shape
 
-// vim:ft=objc
+/// TDLib names the topic with topic_id: a message_thread_id key is dropped,
+/// and a message typed in a forum topic went to General.
+- (void)testSend_InAForumTopicNamesTheTopic {
+	TGClient *c = D();
+	c.chatsById[@(8)] = [@{@"id" : @(8), @"isForum" : @YES} mutableCopy];
+	[c sendText:@"hi" toChat:8 thread:12];
+	NSDictionary *r = lastRequestOfType(c, @"sendMessage");
+	XCTAssertNil(r[@"message_thread_id"]);
+	XCTAssertEqualObjects(r[@"topic_id"][@"@type"], @"messageTopicForum");
+	XCTAssertEqual([r[@"topic_id"][@"forum_topic_id"] intValue], 12);
+
+	[c setDraft:@"later" inChat:8 thread:12 replyTo:0];
+	NSDictionary *d = lastRequestOfType(c, @"setChatDraftMessage");
+	XCTAssertNil(d[@"message_thread_id"]);
+	XCTAssertEqual([d[@"topic_id"][@"forum_topic_id"] intValue], 12);
+
+	[[TGMessageStore shared] sendTypingToChat:8 thread:12];
+	NSDictionary *t = lastRequestOfType(c, @"sendChatAction");
+	XCTAssertNil(t[@"message_thread_id"]);
+	XCTAssertEqual([t[@"topic_id"][@"forum_topic_id"] intValue], 12);
+}
+
+/// A draft typed on another device arrives as content: draftMessageContentText.
+- (void)testDraft_FromAnotherDeviceIsRead {
+	TGClient *c = D();
+	c.chatsById[@(9)] = [@{@"id" : @(9), @"title" : @"Someone"} mutableCopy];
+	[c handleUpdate:@{@"@type" : @"updateChatDraftMessage", @"chat_id" : @(9),
+		@"draft_message" : @{@"@type" : @"draftMessage", @"date" : @1,
+			@"content" : @{@"@type" : @"draftMessageContentText",
+				@"text" : @{@"@type" : @"formattedText", @"text" : @"from the phone"}}}}];
+	XCTAssertEqualObjects([c draftForChat:9], @"from the phone");
+}
+
+/// A topic keeps its own draft: the chat's draft must not fill a topic, and
+/// the topic's comes back when the topic opens again.
+- (void)testDraft_ATopicKeepsItsOwn {
+	TGClient *c = D();
+	c.chatsById[@(10)] = [@{@"id" : @(10), @"isForum" : @YES, @"draft" : @"chat"} mutableCopy];
+	XCTAssertEqualObjects([c draftForChat:10 thread:5], @"");
+	[c setDraft:@"topic" inChat:10 thread:5 replyTo:0];
+	XCTAssertEqualObjects([c draftForChat:10 thread:5], @"topic");
+	XCTAssertEqualObjects([c draftForChat:10], @"chat");
+}
+
+@end

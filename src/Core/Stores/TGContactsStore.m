@@ -325,7 +325,6 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 		@"@type"         : @"addChatMembers",
 		@"chat_id"       : @(chatId),
 		@"user_ids"      : userIds,
-		@"forward_limit" : @(100),
 	} completion:^(NSDictionary *result){
 		if (!completion)
 			return;

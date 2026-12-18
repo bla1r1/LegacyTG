@@ -14,6 +14,7 @@
 #import "TGMessageLayout.h"
 #import "TGPopupMenu.h"
 #import "TGStoryAreas.h"
+#import "TGPublicStoriesViewController.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
 #import "TGSendStore.h"
@@ -917,13 +918,17 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 }
 
 - (void)offerStoryArea:(NSDictionary *)area atPoint:(CGPoint)point {
-	BOOL link = [area[@"kind"] isEqualToString:@"link"];
+	NSString *kind = area[@"kind"];
+	BOOL link = [kind isEqualToString:@"link"] || [kind isEqualToString:@"gift"];
+	BOOL place = [kind isEqualToString:@"location"] || [kind isEqualToString:@"venue"];
+	NSString *title = [kind isEqualToString:@"gift"] ? TGLocalized(@"View Gift")
+			: link ? TGLocalized(@"Open Link")
+			: place ? TGLocalized(@"View Location") : TGLocalized(@"View Message");
 	[self pause];
 	__weak typeof(self) weakSelf = self;
-	[TGPopupMenu showItems:@[@{@"title" : link ? TGLocalized(@"Open Link") : TGLocalized(@"View Message"),
-							   @"icon" : (link ? @"browser" : @"chat")}]
+	[TGPopupMenu showItems:@[@{@"title" : title, @"icon" : (link ? @"browser" : place ? @"location" : @"chat")}]
 				   atPoint:point inView:self.view reactions:nil selectedReaction:nil onReaction:nil
-				  onChoice:^(NSInteger index, NSString *title){
+				  onChoice:^(NSInteger index, NSString *chosen){
 		TGStoryViewerViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -934,13 +939,19 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 			[me resume];
 			return;
 		}
-		TGChatViewController *chat = [[TGChatViewController alloc] init];
-		chat.chatId = [area[@"chatId"] longLongValue];
-		chat.chatTitle = [[TGMessageStore shared] titleForChat:chat.chatId] ?: @"";
-		chat.initialMessageId = [area[@"messageId"] longLongValue];
-		chat.hidesBottomBarWhenPushed = YES;
+		UIViewController *next;
+		if (place) {
+			next = [[TGPublicStoriesViewController alloc] initWithMode:kind query:area[@"query"]];
+		} else {
+			TGChatViewController *chat = [[TGChatViewController alloc] init];
+			chat.chatId = [area[@"chatId"] longLongValue];
+			chat.chatTitle = [[TGMessageStore shared] titleForChat:chat.chatId] ?: @"";
+			chat.initialMessageId = [area[@"messageId"] longLongValue];
+			next = chat;
+		}
+		next.hidesBottomBarWhenPushed = YES;
 		if (me.navigationController)
-			[me.navigationController pushViewController:chat animated:YES];
+			[me.navigationController pushViewController:next animated:YES];
 		else
 			[me resume];
 	}];

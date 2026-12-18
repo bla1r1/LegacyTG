@@ -79,7 +79,6 @@
 #import "TGClient+Checklists.h"
 #import "TGClient+SuggestedPosts.h"
 #import "TGClient+AITools.h"
-#import "TGClient+Ads.h"
 #import "TGClient+Speech.h"
 #import "TGClient+Environment.h"
 #import "TGClient+OwnedBots.h"

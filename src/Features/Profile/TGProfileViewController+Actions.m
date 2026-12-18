@@ -20,7 +20,6 @@
 #import "TGNewContactViewController.h"
 #import "TGProfileBirthdaySuggestViewController.h"
 #import "TGProfileViewController+Tier2.h"
-#import "TGSponsoredMessagesViewController.h"
 #import "TGStoryComposerViewController.h"
 #import "TGURLSafety.h"
 #import "TGProfileLogic.h"
@@ -310,9 +309,6 @@
 			[items addObject:@{@"title" : self.isChannel ? @"Channel Settings"
 														 : @"Group Settings",
 							   @"icon" : @"settings"}];
-			if (self.isChannel)
-				[items addObject:@{@"title" : @"Telegram Ads",
-								   @"icon" : @"megaphone"}];
 			if (self.isChannel)
 				[items addObject:@{@"title" : @"Affiliate Programs",
 								   @"icon" : @"percent"}];
@@ -632,14 +628,6 @@
 
 
 
-	if ([title isEqualToString:@"Telegram Ads"]){
-		TGSponsoredMessagesViewController *ads =
-				[[TGSponsoredMessagesViewController alloc] init];
-		ads.chatId = self.chatId;
-		ads.hidesBottomBarWhenPushed = YES;
-		[TGPresent openController:ads from:self];
-		return;
-	}
 	// A channel joins programs as an affiliate; the bot row a visitor taps
 	// shows the programs this account can join, the bot's among them.
 	if ([title isEqualToString:@"Affiliate Programs"] || [title isEqualToString:@"Affiliate Program"]){

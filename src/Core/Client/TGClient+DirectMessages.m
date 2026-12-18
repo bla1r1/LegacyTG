@@ -60,8 +60,7 @@ static NSDictionary *TGDirectMessagesTopicRow(NSDictionary *topic) {
 		@"lastReadInbox"  : topic[@"last_read_inbox_message_id"] ?: @(0),
 		@"lastReadOutbox" : topic[@"last_read_outbox_message_id"] ?: @(0),
 		@"lastMessage"    : last ?: (id)[NSNull null],
-		@"draftText"      : topic[@"draft_message"][@"input_message_text"][@"text"]
-				?: @"",
+		@"draftText"      : TGDraftMessageText(topic[@"draft_message"]),
 	};
 }
 

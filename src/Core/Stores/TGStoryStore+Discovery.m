@@ -40,7 +40,7 @@ static NSDictionary *TGStoryFoundStoriesPage(NSDictionary *result) {
 		return;
 	}
 	[[TGClient shared] request:@{@"@type" : @"searchPublicStoriesByTag",
-					@"story_tag" : clean,
+					@"tag" : clean,
 					@"offset" : offset ?: @"",
 					@"limit" : @(limit > 0 ? limit : 20)}
 	   completion:^(NSDictionary *result){

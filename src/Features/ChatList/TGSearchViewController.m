@@ -1,6 +1,8 @@
 //
 // TGSearchViewController - search controller for chats and messages.
 //
+#import "TGWebAppLauncher.h"
+#import "TGMessageStore.h"
 #import "TGObservers.h"
 #import "TGPerformLater.h"
 #import "TGSearchViewController.h"
@@ -1296,7 +1298,11 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 				chat.chatTitle = title.length ? title : @"Chat";
 				chat.hidesBottomBarWhenPushed = YES;
 				[live.navigationController pushViewController:chat animated:YES];
-			}];
+			}
+				  guarded:^(int64_t botId, NSString *url){
+		[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+								ofBot:botId from:weakSelf];
+	}];
 			return;
 		}
 		NSURL *url = [NSURL URLWithString:link];

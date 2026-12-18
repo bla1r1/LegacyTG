@@ -11,6 +11,7 @@
 #import "TGTestRunner.h"
 #import "TGUpdateRouter.h"
 #import "TGClient.h"
+#import "TGMessageStore.h"
 #import "TGClientInternal.h"
 
 static TGClient *T(void) {
@@ -125,6 +126,20 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 }
 
 @implementation TGClientChatsTests
+
+/// A bot's menu button (botInfo.menu_button) was never read, so a bot whose
+/// whole UI is a Mini App had no way into it from the composer.
+- (void)testBotMenuButton_ReadsTextAndAddress {
+	TGClient *c = T();
+	__block NSString *text = nil, *url = nil;
+	[[TGMessageStore shared] botMenuButtonForChat:42 completion:^(NSString *t, NSString *u){ text = t; url = u; }];
+	NSDictionary *request = joinTestRequest(c, @"getUserFullInfo");
+	XCTAssertEqualObjects(request[@"user_id"], @42);
+	joinTestReply(c, request, @{@"@type" : @"userFullInfo", @"bot_info" : @{@"@type" : @"botInfo",
+			@"menu_button" : @{@"@type" : @"botMenuButton", @"text" : @"Shop", @"url" : @"https://shop.example"}}});
+	XCTAssertEqualObjects(text, @"Shop");
+	XCTAssertEqualObjects(url, @"https://shop.example");
+}
 
 // ──────────────────────────────────────────────────────────────────────────────
 #pragma mark - order parsing (the int64-as-string regression)

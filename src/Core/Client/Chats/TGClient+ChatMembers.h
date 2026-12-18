@@ -83,6 +83,12 @@
 /// when its admins have to approve, 0 with `error` when refused.
 - (void)joinChatByInviteLink:(NSString *)inviteLink
                   completion:(void (^)(int64_t chatId, BOOL requestSent, NSString *error))completion;
+/// The same, and when the chat's guard bot must approve first, `guard` gets
+/// the bot and the address of its Mini App instead of `completion`; the
+/// verdict arrives later as updateChatJoinResult.
+- (void)joinChatByInviteLink:(NSString *)inviteLink
+                       guard:(void (^)(int64_t botId, NSString *url))guard
+                  completion:(void (^)(int64_t chatId, BOOL requestSent, NSString *error))completion;
 
 /// The unsent message in the composer, kept on Telegram's side so it is
 /// there on the next launch and on every other device. Empty text clears it.
@@ -94,6 +100,11 @@
 /// What was last typed into this chat and not sent, by any client of this
 /// account. Empty when there is none.
 - (NSString *)draftForChat:(int64_t)chatId;
+/// A topic's or thread's own draft; the chat's when threadId is 0.
+- (NSString *)draftForChat:(int64_t)chatId thread:(int64_t)threadId;
+- (void)loadDraftForChat:(int64_t)chatId thread:(int64_t)threadId
+			  completion:(void (^)(NSString *draft))completion;
+- (void)rememberDraft:(NSString *)draft inChat:(int64_t)chatId thread:(int64_t)threadId;
 
 /// Clears the @ and the reaction badge. Reading the messages does not: those
 /// two counts are kept apart from unread.

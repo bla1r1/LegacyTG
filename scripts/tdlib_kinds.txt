@@ -6,6 +6,7 @@
 all   InternalLinkType  kinds without a screen open as a page (TGInternalLinkRoute "external"); the rest are routed by kind
 all   LinkPreviewType  media comes from the shared photo/thumbnail/cover/document keys (TGFlattenLinkPreviewMedia)
 all   StarTransactionType  the row shows the short type name and amount for every kind (TGAuditShortType)
+all   PollMedia  the option shows the thumbnail of whatever file the kind carries and its kind name (TGInteractivePollMedia)
 skip  -  chatActionChoosingLocation  official shows no phrase for it (ChatListTypingNode)
 skip  -  chatActionChoosingContact  official shows no phrase for it (ChatListTypingNode)
 skip  -  chatActionWatchingAnimations  official shows no phrase for it (ChatListTypingNode .seeingEmojiInteraction)
@@ -19,8 +20,7 @@ open  -  botWriteAccessAllowReasonAcceptedRequest
 open  -  botWriteAccessAllowReasonLaunchedWebApp
 open  -  buttonStyleLink
 open  -  chatJoinRequestResultQueued
-open  -  chatJoinResultDeclined
-open  -  chatJoinResultGuardBotApprovalRequired
+skip  -  chatJoinResultDeclined  official has no text for it; the join sheet shows the generic join error
 open  -  chatMembersFilterAdministrators
 open  -  chatMembersFilterBots
 open  -  chatMembersFilterContacts
@@ -40,7 +40,6 @@ open  -  deviceTokenWebPush
 open  -  deviceTokenWindowsPush
 open  -  draftMessageContentInputRichMessage
 open  -  draftMessageContentRichMessage
-open  -  draftMessageContentText
 open  -  emailAddressAuthenticationAppleId
 open  -  emailAddressAuthenticationGoogleId
 open  -  emojiTypeCustomEmoji
@@ -109,7 +108,6 @@ open  -  inviteLinkChatTypeBasicGroup
 open  -  inviteLinkChatTypeSupergroup
 open  -  keyboardButtonSourceWebApp
 open  -  messageFileTypeUnknown
-open  -  messageReplyToStory
 open  -  messageSchedulingStateSendWhenVideoProcessed
 open  -  messageSourceChatEventLog
 open  -  messageSourceChatHistory
@@ -142,12 +140,6 @@ open  -  paymentProviderSmartGlocal
 open  -  paymentProviderStripe
 open  -  phoneNumberCodeTypeConfirmOwnership
 open  -  phoneNumberCodeTypeVerify
-open  -  pollMediaAnimation
-open  -  pollMediaAudio
-open  -  pollMediaLink
-open  -  pollMediaSticker
-open  -  pollMediaVenue
-open  -  pollMediaVideo
 open  -  pollVoteRestrictionReasonClosed
 open  -  pollVoteRestrictionReasonCountryRestricted
 open  -  pollVoteRestrictionReasonMembershipRequired
@@ -182,10 +174,6 @@ open  -  settingsSectionSearch
 open  -  settingsSectionSendGift
 open  -  speechRecognitionResultError
 open  -  stickerFullTypeMask
-open  -  storyAreaTypeLocation
-open  -  storyAreaTypeUpgradedGift
-open  -  storyAreaTypeVenue
-open  -  storyAreaTypeWeather
 open  -  storyContentUnsupported
 open  -  storyInteractionTypeView
 open  -  storyOriginHiddenUser
@@ -213,10 +201,10 @@ open  -  supergroupMembersFilterSearch
 open  -  targetChatCurrent
 open  -  targetChatInternalLink
 open  -  textEntityTypeTonAddress
-open  -  thumbnailFormatGif
-open  -  thumbnailFormatMpeg4
-open  -  thumbnailFormatTgs
-open  -  thumbnailFormatWebm
+skip  -  thumbnailFormatGif  the animation's minithumbnail stands in until the file itself plays; a second video decode per cell is too much for the A4
+skip  -  thumbnailFormatMpeg4  as thumbnailFormatGif
+skip  -  thumbnailFormatTgs  the sticker's own file is drawn in its place (thumbId 0 falls back to the sticker)
+skip  -  thumbnailFormatWebm  as thumbnailFormatTgs
 open  -  topChatCategoryBots
 open  -  topChatCategoryCalls
 open  -  topChatCategoryChannels
@@ -274,3 +262,4 @@ open  -  userPrivacySettingRuleRestrictBots
 open  -  userPrivacySettingRuleRestrictChatMembers
 open  -  userTypeUnknown
 skip  -  authenticationCodeTypeTelegramMessage  the default sentence of TGLoginCodeSentence is this one (Login.EnterCodeTelegramText)
+skip  -  storyAreaTypeWeather  official does nothing on a tap (activateMediaArea .weather); the sticker is in the picture

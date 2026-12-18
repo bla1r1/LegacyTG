@@ -14,7 +14,6 @@
 #import "TGStoriesMenuViewController.h"
 #import "TGSettingsViewController+Tier2.h"
 #import "TGEmojiStatusViewController.h"
-#import "TGSponsoredMessagesViewController.h"
 #import "TGDevEnvironmentViewController.h"
 #import "TGDevBotConsoleViewController.h"
 #import "TGStarsGiftsViewController.h"
@@ -466,12 +465,6 @@ static NSString *TGOrderLines(NSDictionary *order) {
 						[[TGSupportInfoViewController alloc] init];
 				support.hidesBottomBarWhenPushed = YES;
 				[weakSelf.navigationController pushViewController:support animated:YES];
-			}),
-			TGOpenRow(@"Telegram Ads", nil, ^{
-				TGSponsoredMessagesViewController *ads =
-						[[TGSponsoredMessagesViewController alloc] init];
-				ads.hidesBottomBarWhenPushed = YES;
-				[weakSelf.navigationController pushViewController:ads animated:YES];
 			}),
 			TGOpenRow(@"TDLib Environment", nil, ^{
 				TGDevEnvironmentViewController *environment =

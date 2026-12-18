@@ -69,10 +69,10 @@
 - (void)grossingWebAppBotsOffset:(NSString *)offset
 						   limit:(int32_t)limit
 					  completion:(void (^)(NSArray *, NSString *))completion {
-	[[TGClient shared] request:@{@"@type" : @"getGrossingWebAppBots",
+	[[TGClient shared] requestPages:@{@"@type" : @"getGrossingWebAppBots",
 					@"offset" : (offset ?: @""),
 					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
-	   completion:^(NSDictionary *result){
+	   listKey:@"user_ids" cap:TGPagedListCap completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
 			if (completion) completion(nil, TGAuditError(result));
 			return;

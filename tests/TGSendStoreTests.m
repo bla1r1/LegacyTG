@@ -240,7 +240,7 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 
 	NSDictionary *request = TGSSRequest(c, @"sendMessage", YES);
 	XCTAssertNotNil(request);
-	XCTAssertEqual([request[@"message_thread_id"] longLongValue], 22LL);
+	XCTAssertEqual([request[@"topic_id"][@"message_thread_id"] longLongValue], 22LL);
 	XCTAssertEqual([request[@"reply_to"][@"message_id"] longLongValue], 33LL);
 	XCTAssertEqualObjects(request[@"scheduling_state"][@"@type"],
 						  @"messageSchedulingStateSendWhenOnline");
@@ -305,7 +305,7 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertNotNil(request);
 	NSDictionary *content = request[@"input_message_content"];
 	XCTAssertEqualObjects(content[@"@type"], @"inputMessageDocument");
-	XCTAssertTrue([content[@"document"][@"force_file"] boolValue]);
+	XCTAssertTrue([content[@"document"][@"disable_content_type_detection"] boolValue]);
 	XCTAssertEqualObjects(content[@"caption"][@"text"], @"report");
 }
 
@@ -348,7 +348,7 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 	NSDictionary *req = TGSSRequest(c, @"sendInlineQueryResultMessage", NO);
 	XCTAssertNotNil(req);
 	XCTAssertEqualObjects(req[@"chat_id"], @(42));
-	XCTAssertEqualObjects(req[@"message_thread_id"], @(100));
+	XCTAssertEqual([req[@"topic_id"][@"message_thread_id"] longLongValue], 100LL);
 	XCTAssertEqualObjects(req[@"query_id"], @(987654));
 	XCTAssertEqualObjects(req[@"result_id"], @"res123");
 }

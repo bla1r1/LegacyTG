@@ -155,7 +155,7 @@ static NSDictionary *TCSRequest(NSString *type) {
 	XCTAssertNotNil(request);
 	XCTAssertEqual([request[@"chat_id"] longLongValue], 9LL);
 	XCTAssertEqualObjects(request[@"user_ids"], (@[@7, @8]));
-	XCTAssertEqual([request[@"forward_limit"] integerValue], 100);
+	XCTAssertNil(request[@"forward_limit"], @"addChatMembers has no forward_limit");
 }
 
 - (void)testCreateGroupNamesTheChat {

@@ -181,7 +181,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] send:@{
 		@"@type"             : @"sendInlineQueryResultMessage",
 		@"chat_id"           : @(chatId),
-		@"message_thread_id" : @(threadId),
+		@"topic_id" : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"query_id"          : @(queryId),
 		@"result_id"         : resultId,
 	}];
@@ -197,7 +197,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 		[[TGClient shared] send:@{
 			@"@type"             : @"sendInlineQueryResultMessage",
 			@"chat_id"           : @(chatId),
-			@"message_thread_id" : @(threadId),
+			@"topic_id" : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 			@"query_id"          : animation[@"queryId"],
 			@"result_id"         : animation[@"resultId"],
 		}];
@@ -208,7 +208,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] send:@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		// Same nesting as stickers: inputMessageAnimation takes an
 		// inputAnimation, and that is what holds the InputFile.
 		@"input_message_content": @{
@@ -368,7 +368,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 		[[TGClient shared] send:@{
 			@"@type"                 : @"sendMessage",
 			@"chat_id"               : @(chatId),
-			@"message_thread_id"     : @(threadId),
+			@"topic_id"     : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 			@"input_message_content" : contents[0],
 		}];
 		return;
@@ -376,7 +376,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] send:@{
 		@"@type"                  : @"sendMessageAlbum",
 		@"chat_id"                : @(chatId),
-		@"message_thread_id"      : @(threadId),
+		@"topic_id"      : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"input_message_contents" : contents,
 	}];
 }
@@ -429,7 +429,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] send:@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"input_message_content": @{
 			@"@type"   : @"inputMessageSticker",
 			@"sticker" : @{
@@ -491,13 +491,13 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] send:@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"input_message_content": @{
 			@"@type"    : @"inputMessageDocument",
 			@"document" : @{
 				@"@type"      : @"inputDocument",
 				@"document"   : @{@"@type" : @"inputFileLocal", @"path" : path},
-				@"force_file" : @YES,
+				@"disable_content_type_detection" : @YES,
 			},
 			@"caption"  : text.length ? TGFormattedText(text) : [NSNull null],
 		},
@@ -514,7 +514,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] send:@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"input_message_content": @{
 			@"@type" : @"inputMessageAudio",
 			@"audio" : @{
@@ -589,7 +589,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] request:@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"input_message_content": @{
 			@"@type" : @"inputMessageVideoNote",
 			@"video_note" : @{
@@ -662,7 +662,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	[[TGClient shared] request:@{
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
-		@"message_thread_id"    : @(threadId),
+		@"topic_id"    : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"input_message_content": @{
 			@"@type"      : @"inputMessageVoiceNote",
 			@"voice_note" : @{
@@ -1044,8 +1044,8 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 					completion:(void (^)(BOOL ok, NSString *error))completion {
 	[[TGClient shared] request:@{
 		@"@type" : @"shareChatWithBot",
-		@"chat_id" : @(chatId),
-		@"message_id" : @(messageId),
+		@"source" : @{@"@type" : @"keyboardButtonSourceMessage",
+					  @"chat_id" : @(chatId), @"message_id" : @(messageId)},
 		@"button_id" : @(buttonId),
 		@"shared_chat_id" : @(sharedChatId),
 		@"only_check" : @(onlyCheck),
@@ -1064,8 +1064,8 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 					 completion:(void (^)(BOOL ok, NSString *error))completion {
 	[[TGClient shared] request:@{
 		@"@type" : @"shareUsersWithBot",
-		@"chat_id" : @(chatId),
-		@"message_id" : @(messageId),
+		@"source" : @{@"@type" : @"keyboardButtonSourceMessage",
+					  @"chat_id" : @(chatId), @"message_id" : @(messageId)},
 		@"button_id" : @(buttonId),
 		@"shared_user_ids" : sharedUserIds ?: @[],
 		@"only_check" : @(onlyCheck),

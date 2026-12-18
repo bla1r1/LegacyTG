@@ -84,9 +84,7 @@
 		@"input_message_content" : @{
 			@"@type"   : @"inputMessagePhoto",
 			@"photo"   : @{@"@type" : @"inputPhoto",
-						   @"id" : @(photoId),
-						   @"access_hash" : @(0),
-						   @"file_reference" : @""},
+						   @"photo" : @{@"@type" : @"inputFileId", @"id" : @(photoId)}},
 			@"caption" : TGFormattedText(caption ?: @""),
 			@"show_caption_above_media" : @NO,
 			@"self_destruct_type" : [NSNull null],

@@ -163,6 +163,13 @@
 		// loadSavedMessagesTopics, changing while the topics screen is open.
 		// The tags update patches the row the tag belonged to.
 		NSDictionary *topic = obj[@"topic"];
+		// The topic's own draft (savedMessagesTopic.draft_message) fills the
+		// composer when the topic opens.
+		if (kind == TGUpdateSavedMessagesTopic && [topic isKindOfClass:NSDictionary.class] &&
+				[topic[@"id"] longLongValue])
+			[self.client rememberDraft:TGDraftMessageText(topic[@"draft_message"])
+								inChat:[self.client.me[@"id"] longLongValue]
+								thread:[topic[@"id"] longLongValue]];
 		NSString *topicId = [topic[@"id"] isKindOfClass:NSString.class] ?
 				topic[@"id"] : [@(topic[@"id"] ? [topic[@"id"] longLongValue] : 0) stringValue];
 		if (topicId && !self.client.savedTopicsById)

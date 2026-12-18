@@ -65,4 +65,25 @@ static NSDictionary *saArea(double x, double y, double w, double h, double rotat
 	XCTAssertEqualObjects([all valueForKey:@"storyId"], (@[ @2, @9, @7, @5 ]));
 }
 
+/// A place, a venue and a gift on a story did nothing when tapped; official
+/// offers View Location (stories found there) and View Gift (t.me/nft/…).
+- (void)testPlaceVenueAndGiftAnswerATap {
+	NSDictionary *pos = @{@"x_percentage" : @50, @"y_percentage" : @50,
+						  @"width_percentage" : @10, @"height_percentage" : @10, @"rotation_angle" : @0};
+	NSArray *areas = TGStoryAreasFromTD(@[
+		@{@"position" : pos, @"type" : @{@"@type" : @"storyAreaTypeLocation",
+			@"address" : @{@"country_code" : @"UA", @"state" : @"", @"city" : @"Kyiv", @"street" : @"Khreshchatyk"}}},
+		@{@"position" : pos, @"type" : @{@"@type" : @"storyAreaTypeVenue",
+			@"venue" : @{@"provider" : @"foursquare", @"id" : @"42", @"title" : @"Cafe"}}},
+		@{@"position" : pos, @"type" : @{@"@type" : @"storyAreaTypeUpgradedGift", @"gift_name" : @"Cake-7"}},
+		@{@"position" : pos, @"type" : @{@"@type" : @"storyAreaTypeWeather", @"temperature" : @3, @"emoji" : @"x"}}]);
+	XCTAssertEqual(areas.count, (NSUInteger)3, @"weather has nothing to do on a tap");
+	XCTAssertEqualObjects(areas[0][@"kind"], @"location");
+	XCTAssertEqualObjects(areas[0][@"query"], @"UA, , Kyiv, Khreshchatyk");
+	XCTAssertEqualObjects(areas[1][@"kind"], @"venue");
+	XCTAssertEqualObjects(areas[1][@"query"], @"foursquare, 42");
+	XCTAssertEqualObjects(areas[2][@"kind"], @"gift");
+	XCTAssertEqualObjects(areas[2][@"url"], @"https://t.me/nft/Cake-7");
+}
+
 @end

@@ -25,9 +25,9 @@ NSArray *TGStoryAreasFromTD(NSArray *areas) {
 			@"rotation" : position[@"rotation_angle"] ?: @0,
 		} mutableCopy];
 		NSString *kind = type[@"@type"];
-		// A location opens official's location story search and a reaction
-		// widget is tapped through its own view; neither is built here, so
-		// only links and channel messages answer a tap.
+		// A reaction widget is tapped through its own view; a place or venue
+		// opens the stories found there (official makeStorySearchController
+		// .location), a gift its t.me/nft page.
 		if ([kind isEqualToString:@"storyAreaTypeLink"] && [type[@"url"] isKindOfClass:NSString.class]) {
 			row[@"kind"] = @"link";
 			row[@"url"] = type[@"url"];
@@ -38,7 +38,22 @@ NSArray *TGStoryAreasFromTD(NSArray *areas) {
 		} else if ([kind isEqualToString:@"storyAreaTypeSuggestedReaction"]) {
 			row[@"kind"] = @"reaction";
 			row[@"isFlipped"] = @([type[@"is_flipped"] boolValue]);
+		} else if ([kind isEqualToString:@"storyAreaTypeLocation"]) {
+			// The country-state-city-street order the stories search reads.
+			NSDictionary *a = [type[@"address"] isKindOfClass:NSDictionary.class] ? type[@"address"] : @{};
+			row[@"kind"] = @"location";
+			row[@"query"] = [NSString stringWithFormat:@"%@, %@, %@, %@", a[@"country_code"] ?: @"",
+					a[@"state"] ?: @"", a[@"city"] ?: @"", a[@"street"] ?: @""];
+		} else if ([kind isEqualToString:@"storyAreaTypeVenue"]) {
+			NSDictionary *v = [type[@"venue"] isKindOfClass:NSDictionary.class] ? type[@"venue"] : @{};
+			row[@"kind"] = @"venue";
+			row[@"query"] = [NSString stringWithFormat:@"%@, %@", v[@"provider"] ?: @"", v[@"id"] ?: @""];
+		} else if ([kind isEqualToString:@"storyAreaTypeUpgradedGift"] &&
+				[type[@"gift_name"] isKindOfClass:NSString.class]) {
+			row[@"kind"] = @"gift";
+			row[@"url"] = [@"https://t.me/nft/" stringByAppendingString:type[@"gift_name"]];
 		} else {
+			// Weather and anything newer: official does nothing on a tap.
 			continue;
 		}
 		[out addObject:row];

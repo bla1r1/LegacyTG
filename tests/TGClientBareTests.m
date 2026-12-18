@@ -64,6 +64,20 @@ static NSDictionary *plainB(NSDictionary *d) {
 
 @implementation TGClientBareTests
 
+/// Six lists read only their first page and dropped next_offset; the
+/// helper asks again with that offset and joins the pages.
+- (void)testRequestPages_FollowsNextOffsetAndJoins {
+	TGClient *c = B();
+	__block NSArray *all = nil;
+	[c requestPages:@{@"@type" : @"getGiftChatThemes", @"offset" : @"", @"limit" : @2}
+			listKey:@"themes" cap:TGPagedListCap completion:^(NSDictionary *r){ all = r[@"themes"]; }];
+	answerB(c, @{@"@type" : @"giftChatThemes", @"themes" : @[@{@"n" : @1}, @{@"n" : @2}], @"next_offset" : @"p2"});
+	XCTAssertNil(all);
+	XCTAssertEqualObjects(lastB(c, @"getGiftChatThemes")[@"offset"], @"p2");
+	answerB(c, @{@"@type" : @"giftChatThemes", @"themes" : @[@{@"n" : @3}], @"next_offset" : @""});
+	XCTAssertEqual(all.count, (NSUInteger)3);
+}
+
 // ─── downloads ───────────────────────────────────────────────────────────────
 
 - (void)testAddFileToDownloads_CarriesTheFileChatAndMessage {
@@ -245,7 +259,7 @@ static NSDictionary *plainB(NSDictionary *d) {
 	[[TGStickerStore shared] installedStickerSetsWithCompletion:^(NSArray *sets){ got = sets; }];
 
 	NSDictionary *r = lastB(c, @"getInstalledStickerSets");
-	XCTAssertEqualObjects(r[@"is_masks"], @NO);
+	XCTAssertNil(r[@"is_masks"], @"TDLib has no is_masks any more");
 	XCTAssertEqualObjects(r[@"sticker_type"][@"@type"], @"stickerTypeRegular");
 
 	answerB(c, plainB(@{@"@type" : @"stickerSets",

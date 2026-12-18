@@ -397,6 +397,23 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertTrue(sent);
 }
 
+/// A chat guarded by a bot answered the join with
+/// chatJoinResultGuardBotApprovalRequired, which read as "An error occurred."
+- (void)testJoinByInviteLink_GuardBotOpensItsMiniApp {
+	TGClient *c = G();
+	__block NSString *opened = nil;
+	__block int64_t bot = 0;
+	__block BOOL failed = NO;
+	[[TGGroupStore shared] joinChatByInviteLink:@"https://t.me/+abc"
+			guard:^(int64_t botId, NSString *url){ bot = botId; opened = url; }
+			completion:^(int64_t chatId, BOOL requestSent, NSString *error){ failed = YES; }];
+	answerG(c, @{@"@type" : @"chatJoinResultGuardBotApprovalRequired", @"bot_user_id" : @(55), @"query_id" : @(9)});
+	answerG(c, @{@"@type" : @"webAppUrl", @"url" : @"https://guard.example/x"});
+	XCTAssertFalse(failed);
+	XCTAssertEqual(bot, (int64_t)55);
+	XCTAssertEqualObjects(opened, @"https://guard.example/x");
+}
+
 - (void)testJoinRequests_ApproveAndDeclineAreTheSameRequestWithOneFlag {
 	TGClient *c = G();
 	[c processJoinRequest:6 inChat:-70 approve:YES];
@@ -708,7 +725,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 
 	[[TGStickerStore shared] reorderInstalledStickerSets:@[@"500", @"77"]];
 	NSDictionary *r = lastG(c, @"reorderInstalledStickerSets");
-	XCTAssertEqualObjects(r[@"set_ids"], (@[@"500", @"77"]));
+	XCTAssertEqualObjects(r[@"sticker_set_ids"], (@[@"500", @"77"]));
 	XCTAssertEqualObjects(r[@"sticker_type"][@"@type"], @"stickerTypeRegular");
 }
 
@@ -816,7 +833,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqual([r[@"chat_id"] longLongValue], -70LL);
 	// forward_limit is what a basic group shows a new member of the history
 	// before they arrived; the same 100 the single-member call carries.
-	XCTAssertEqual([r[@"forward_limit"] integerValue], 100);
+	XCTAssertNil(r[@"forward_limit"], @"addChatMembers has no forward_limit any more");
 
 	// The failed half reads out of the answer the same way the one-member
 	// call does, and an error is refused rather than called success.

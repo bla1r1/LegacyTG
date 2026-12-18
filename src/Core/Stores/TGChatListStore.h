@@ -142,17 +142,6 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
                 messageId:(int64_t)messageId
                durationMs:(int32_t)durationMs
                completion:(void (^)(BOOL ok))completion;
-- (void)newsfeedSponsoredMessagesForRecommendations:(BOOL)forRecommendations
-                                         completion:(void (^)(NSArray *messages, NSString *error))completion;
-- (void)viewNewsfeedSponsoredMessage:(int64_t)messageId
-                          completion:(void (^)(BOOL ok))completion;
-- (void)clickNewsfeedSponsoredMessage:(int64_t)messageId
-                         isMediaClick:(BOOL)isMediaClick
-                       fromFullscreen:(BOOL)fromFullscreen
-                           completion:(void (^)(BOOL ok))completion;
-- (void)reportNewsfeedSponsoredMessage:(int64_t)messageId
-                              optionId:(NSString *)optionIdBase64
-                            completion:(void (^)(NSDictionary *result, NSString *error))completion;
 - (void)setChat:(int64_t)chatId hiddenFromChatLists:(BOOL)hidden
      completion:(void (^)(BOOL ok, NSString *error))completion;
 

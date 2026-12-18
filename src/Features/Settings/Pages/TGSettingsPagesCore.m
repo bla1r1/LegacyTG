@@ -17,7 +17,6 @@
 #import "TGStoriesMenuViewController.h"
 #import "TGSettingsViewController+Tier2.h"
 #import "TGEmojiStatusViewController.h"
-#import "TGSponsoredMessagesViewController.h"
 #import "TGDevEnvironmentViewController.h"
 #import "TGDevBotConsoleViewController.h"
 #import "TGStarsGiftsViewController.h"

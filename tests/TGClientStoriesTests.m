@@ -456,15 +456,17 @@ static NSDictionary *albumAnswer(long long albumId) {
 	XCTAssertEqualObjects(TGStoryPrivacyUsers(@{@"@type" : @"storyPrivacySettingsSelectedUsers", @"user_ids" : @[@8]}), @[@8]);
 }
 
-- (void)testDeleteBusinessStory_IsTheBusinessRequest {
+/// deleteBusinessStory is refused for user accounts ("This method is not
+/// available for user accounts"); the account's own business story goes
+/// through deleteStory.
+- (void)testDeleteBusinessStory_IsAnOrdinaryDelete {
 	TGClient *c = StoriesClient();
-	__block NSString *error = nil;
-	[[TGStoryStore shared] deleteBusinessStory:5 fromChat:-71 completion:^(BOOL ok, NSString *why){ error = why; }];
-	XCTAssertEqual(countStoryRequests(c, @"deleteBusinessStory"), (NSUInteger)1);
-	replyStoryRequest(c, @"deleteBusinessStory",
-			@{@"@type" : @"error", @"code" : @(400),
-			  @"message" : @"This method is not available for user accounts"});
-	XCTAssertEqualObjects(error, @"This method is not available for user accounts");
+	__block BOOL done = NO;
+	[[TGStoryStore shared] deleteBusinessStory:5 fromChat:-71 completion:^(BOOL ok, NSString *why){ done = ok; }];
+	XCTAssertEqual(countStoryRequests(c, @"deleteBusinessStory"), (NSUInteger)0);
+	XCTAssertEqual(countStoryRequests(c, @"deleteStory"), (NSUInteger)1);
+	replyStoryRequest(c, @"deleteStory", @{@"@type" : @"ok"});
+	XCTAssertTrue(done);
 }
 
 - (void)testEditBusinessStory_SendsTheBusinessRequest {
@@ -680,7 +682,7 @@ static NSDictionary *albumAnswer(long long albumId) {
 	[[TGStoryStore shared] searchPublicStoriesByTag:@"#kyiv" offset:@"" limit:20
 					 completion:^(NSDictionary *got, NSString *error){ page = got; }];
 	NSDictionary *r = lastStoryRequest(c, @"searchPublicStoriesByTag");
-	XCTAssertEqualObjects(r[@"story_tag"], @"kyiv");
+	XCTAssertEqualObjects(r[@"tag"], @"kyiv");
 	replyStoryRequest(c, @"searchPublicStoriesByTag",
 			@{@"@type" : @"foundStories", @"total_count" : @(1), @"next_offset" : @"",
 			  @"stories" : @[storyPhotoAnswer(5, -71)]});

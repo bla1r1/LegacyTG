@@ -1646,15 +1646,9 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		[self.navigationController pushViewController:vc animated:YES];
 		break;
 	}
-	case TGMessageCardActionOpenStory: {
-		TGStoryViewerViewController *viewer = [[TGStoryViewerViewController alloc]
-				initWithChatId:card.actionChatId title:@"Story"
-					   stories:@[@(card.actionTargetId)] startIndex:0 canManage:NO];
-		UINavigationController *nav = [TGPresent presentModal:viewer kind:TGModalBare from:self];
-		nav.navigationBar.barStyle = UIBarStyleBlack;
-		nav.navigationBar.translucent = YES;
+	case TGMessageCardActionOpenStory:
+		[self openStory:(int32_t)card.actionTargetId ofChat:card.actionChatId];
 		break;
-	}
 	case TGMessageCardActionPay:
 		[self payInvoiceOfMessage:m];
 		break;

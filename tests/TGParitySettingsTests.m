@@ -505,6 +505,31 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertTrue(ok);
 }
 
+/// The exceptions page wrote users and the catch-all only, so group,
+/// Premium and bot exceptions made in another app were erased on save.
+- (void)testPrivacyExceptionsWrite_KeepsGroupPremiumAndBotRules {
+	TGClient *c = TPSSettingsClient();
+	[[TGSettingsStore shared] setPrivacyRule:@"ShowStatus" type:@"contacts"
+								allowUserIds:@[@(7)] restrictUserIds:@[] completion:nil];
+	TPSAnswer(c, @{@"@type" : @"userPrivacySettingRules",
+				   @"rules" : @[@{@"@type" : @"userPrivacySettingRuleAllowChatMembers", @"chat_ids" : @[@(-100)]},
+								@{@"@type" : @"userPrivacySettingRuleAllowPremiumUsers"},
+								@{@"@type" : @"userPrivacySettingRuleRestrictBots"},
+								@{@"@type" : @"userPrivacySettingRuleAllowUsers", @"user_ids" : @[@(9)]},
+								@{@"@type" : @"userPrivacySettingRuleAllowAll"}]});
+	NSArray *rules = TPSLastRequest(c, @"setUserPrivacySettingRules")[@"rules"][@"rules"];
+	NSMutableArray *types = [NSMutableArray array];
+	for (NSDictionary *rule in rules)
+		[types addObject:rule[@"@type"]];
+	XCTAssertTrue([types containsObject:@"userPrivacySettingRuleAllowChatMembers"]);
+	XCTAssertTrue([types containsObject:@"userPrivacySettingRuleAllowPremiumUsers"]);
+	XCTAssertTrue([types containsObject:@"userPrivacySettingRuleRestrictBots"]);
+	XCTAssertEqualObjects(types.lastObject, @"userPrivacySettingRuleAllowContacts");
+	XCTAssertFalse([types containsObject:@"userPrivacySettingRuleAllowAll"]);
+	NSUInteger users = [types indexOfObject:@"userPrivacySettingRuleAllowUsers"];
+	XCTAssertEqualObjects(rules[users][@"user_ids"], @[@(7)], @"the page's own user list replaces the old one");
+}
+
 - (void)testPrivacyRuleDetails_ExtractsRuleTypeAndExceptionLists {
 	TGClient *c = TPSSettingsClient();
 	__block NSString *type = nil;
@@ -539,6 +564,7 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 		   completion:^(BOOL ok, NSString *error){
 		done = ok;
 	}];
+	TPSAnswer(c, @{@"@type" : @"userPrivacySettingRules", @"rules" : @[]});
 	NSDictionary *req = TPSLastRequest(c, @"setUserPrivacySettingRules");
 	XCTAssertEqualObjects(req[@"setting"][@"@type"], @"userPrivacySettingShowProfilePhoto");
 	NSArray *rules = req[@"rules"][@"rules"];

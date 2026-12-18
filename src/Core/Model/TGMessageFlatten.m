@@ -614,6 +614,10 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 	NSDictionary *replyTo = [m[@"reply_to"] isKindOfClass:NSDictionary.class] ? m[@"reply_to"] : nil;
 	if ([replyTo[@"checklist_task_id"] longLongValue] > 0)
 		TG_EXTRA(@"replyTaskId", replyTo[@"checklist_task_id"]);
+	if ([replyTo[@"@type"] isEqualToString:@"messageReplyToStory"]) {
+		TG_EXTRA(@"replyStoryId", replyTo[@"story_id"] ?: @0);
+		TG_EXTRA(@"replyStoryChatId", replyTo[@"story_poster_chat_id"] ?: @0);
+	}
 	// 18+ media stays under official's veil until the viewer agrees
 	// (ChatMessageInteractiveMediaNode isSensitiveContent).
 	NSDictionary *restriction = [m[@"restriction_info"] isKindOfClass:NSDictionary.class]
@@ -1251,7 +1255,12 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	NSNumber *replyId = nil;
 	NSString *replyText = nil;
 	NSArray *quoteEntities = nil;
-	if ([replyTo[@"@type"] isEqualToString:@"messageReplyToMessage"]){
+	if ([replyTo[@"@type"] isEqualToString:@"messageReplyToStory"]){
+		// Official's reply header reads "Story" under the poster's name
+		// (ChatMessageReplyInfoNode, story case); id 0 finds no message.
+		replyId = @0;
+		replyText = TGLocalized(@"Story");
+	} else if ([replyTo[@"@type"] isEqualToString:@"messageReplyToMessage"]){
 		replyId = replyTo[@"message_id"];
 		// Newer TDLib carries the quoted text inline; otherwise the chat view
 		// fetches the original by id.

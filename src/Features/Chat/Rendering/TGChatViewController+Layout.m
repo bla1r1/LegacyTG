@@ -333,6 +333,8 @@ UIImage *TGImageFromMinithumbnail(id mini) {
 	input.replied = replied;
 	input.quoteAuthor = TGMessageQuoteAuthor(replied, replied
 			? [[TGMessageStore shared] nameForUserId:[replied[@"senderId"] longLongValue]] : nil);
+	if ([m[@"replyStoryChatId"] longLongValue])
+		input.quoteAuthor = [[TGMessageStore shared] titleForChat:[m[@"replyStoryChatId"] longLongValue]];
 	if (self.isGroup && !mine) {
 		int64_t senderId = [m[@"senderId"] longLongValue];
 		input.senderName = [[TGMessageStore shared] nameForUserId:senderId];

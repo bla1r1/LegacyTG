@@ -10,7 +10,6 @@
 #import "TGMessageStore.h"
 #import "TGInstantViewController.h"
 #import "TGMessageAudienceViewController.h"
-#import "TGSponsoredMessagesViewController.h"
 #import "TGGameScoresViewController.h"
 #import "TGPollPresentation.h"
 #import "TGDevShowcase.h"

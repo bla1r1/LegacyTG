@@ -1,3 +1,4 @@
+#import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGBrowserViewController.h"
 #import "TGDevice.h"
@@ -11,7 +12,6 @@
 #import "TGMessageStore.h"
 #import "TGInstantViewController.h"
 #import "TGMessageAudienceViewController.h"
-#import "TGSponsoredMessagesViewController.h"
 #import "TGGameScoresViewController.h"
 #import "TGPollPresentation.h"
 #import "TGInternalLinkRoute.h"
@@ -757,6 +757,10 @@
 		chatVC.chatTitle = title.length ? title : @"Chat";
 		chatVC.hidesBottomBarWhenPushed = YES;
 		[me.navigationController pushViewController:chatVC animated:YES];
+	}
+				  guarded:^(int64_t botId, NSString *url){
+		[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+								ofBot:botId from:weakSelf];
 	}];
 }
 

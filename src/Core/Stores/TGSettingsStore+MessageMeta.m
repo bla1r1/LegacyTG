@@ -45,7 +45,7 @@
 
 - (void)setDefaultMessageAutoDeleteTime:(NSInteger)seconds {
 	[[TGClient shared] request:@{@"@type"          : @"setDefaultMessageAutoDeleteTime",
-					@"auto_delete_seconds" : @(seconds)}
+					@"message_auto_delete_time" : @{@"@type" : @"messageAutoDeleteTime", @"time" : @(seconds)}}
 		 completion:nil];
 }
 

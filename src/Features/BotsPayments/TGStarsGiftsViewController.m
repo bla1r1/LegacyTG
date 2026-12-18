@@ -130,7 +130,6 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 	[paid addObject:TGBAction(@"Call Paid Message Price", nil, @"callPaidPrice")];
 	[paid addObject:TGBAction(@"Topic Unpaid Messages", nil, @"topicUnpaid")];
 	[paid addObject:TGBAction(@"Receipt", nil, @"receipt")];
-	[paid addObject:TGBAction(@"Star Ads Account URL", nil, @"adAccount")];
 	[paid addObject:TGBAction(@"Unrestrict Boost Count", nil, @"unrestrict")];
 
 	NSMutableArray *discovery = [NSMutableArray array];
@@ -458,10 +457,9 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 				return;
 			}
 			[weakSelf showText:[NSString stringWithFormat:
-					@"%@ levels\nEmoji status from %@\nSpeech from %@\nNo ads from %@",
+					@"%@ levels\nEmoji status from %@\nSpeech from %@",
 					features[@"levels"], features[@"minEmojiStatusBoostLevel"],
-					features[@"minSpeechRecognitionBoostLevel"],
-					features[@"minSponsoredMessageDisableBoostLevel"]]
+					features[@"minSpeechRecognitionBoostLevel"]]
 						   title:@"Boost Features"];
 		}];
 	} else if ([action isEqualToString:@"boostLevelFeatures"]){
@@ -475,10 +473,9 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 					return;
 				}
 				[weakSelf showText:[NSString stringWithFormat:
-						@"Level %@\nStory per day: %@\nSpeech: %@\nNo ads: %@",
+						@"Level %@\nStory per day: %@\nSpeech: %@",
 						features[@"level"], features[@"storyPerDay"],
-						[features[@"canRecognizeSpeech"] boolValue] ? @"yes" : @"no",
-						[features[@"canDisableSponsoredMessages"] boolValue] ? @"yes" : @"no"]
+						[features[@"canRecognizeSpeech"] boolValue] ? @"yes" : @"no"]
 							   title:@"Boost Level"];
 			}];
 		}];
@@ -749,17 +746,6 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 							receipt[@"kind"], receipt[@"starCount"]] title:@"Receipt"];
 				}];
 			}];
-		}];
-	} else if ([action isEqualToString:@"adAccount"]){
-		int64_t ownerId = self.ownerId;
-		if (!ownerId) ownerId = [[TGProfileStore shared].me[@"id"] longLongValue];
-		[[TGStarsStore shared] starAdAccountURLForOwner:self.ownerKind ownerId:ownerId
-										 completion:^(NSString *link, NSString *error){
-			[weakSelf finish:error == nil error:error title:@"Telegram Ads"];
-			if (link.length){
-				[UIPasteboard generalPasteboard].string = link;
-				[weakSelf showText:link title:@"Telegram Ads"];
-			}
 		}];
 	} else if ([action isEqualToString:@"unrestrict"]){
 		[self askText:@"Unrestrict Boost Count" message:@"Supergroup"

@@ -1,36 +1,5 @@
 # Changelog
 
-## 3.1 (10) - 2026-12-19
-
-### New
-- Invite links show the chat's card first: photo, name, members, about, and Join or Request to Join.
-- Browser: a page's photos and videos open in the media viewer.
-- Data Usage is split into All, Mobile and Wi-Fi, by kind of file.
-- Channel admin rights have every switch official has, stories and direct messages among them.
-- Link previews above the text, join request bios, more channel statistics graphs, the app version in Active Sessions, the reason a chat is restricted.
-
-### Faster
-- The first chat after launch no longer freezes for up to 2.6 s when scrolled on iOS 6, and big groups no longer stall on names in unusual letters.
-- Peak memory on an iPod touch 4 is down from 96 to 69 MB.
-
-### Fixed
-- Crashes reported after 3.0: opening a screen while another closes, closing the browser while a page loads, the end of a group call, the app being closed by the system, lists calling a screen that is gone, heavy scripts in the browser.
-- Joining by a link now opens the chat.
-- Scheduled messages show the right time and their repeat; moving one keeps the repeat.
-- Editing no longer drops a message's link preview settings, a folder's emoji or a story's exceptions.
-- Dates and service lines have round ends on iOS 6 again, and the pinned bar shows a file by its name.
-- Photos, albums and maps follow the corners of their bubble, whatever radius is set.
-- Proxy, chat folder and language links ask before adding them, and video chat links open the chat; other Telegram links no longer open a chat named after the link.
-- The chat shows when someone is choosing a sticker, playing a game or sending a video.
-- Bot keys that ask for your phone number or location send them, after asking, instead of their label.
-- The login screen says where the code went for Fragment numbers, flash calls and Firebase SMS.
-- Poll results: the tick and cross no longer cover the percentages, and the bars are readable. The comments row has a visible arrow and line.
-- Deleting a chat offers "Delete for All" only where it is allowed.
-- "typing..." shows only in the forum topic where someone is typing.
-- When a bot asks for an answer, the field opens as a reply to its message.
-- Retrying a failed message too early says how long to wait instead of failing again.
-- Reactions that need Premium are no longer offered to free accounts.
-
 ## 3.0 (9) - 2026-12-13
 
 ### Calls

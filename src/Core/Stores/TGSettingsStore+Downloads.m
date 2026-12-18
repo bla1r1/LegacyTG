@@ -44,14 +44,14 @@
 				   activeOnly:(BOOL)activeOnly
 				   completion:(void (^)(NSArray *downloads,
 										NSInteger activeCount))completion {
-	[[TGClient shared] request:@{
+	[[TGClient shared] requestPages:@{
 		@"@type"          : @"searchFileDownloads",
 		@"query"          : query ?: @"",
 		@"only_active"    : @(activeOnly),
 		@"only_completed" : @NO,
 		@"offset"         : @"",
 		@"limit"          : @(50),
-	} completion:^(NSDictionary *result){
+	} listKey:@"files" cap:TGPagedListCap completion:^(NSDictionary *result){
 		NSMutableArray *out = [NSMutableArray array];
 		for (NSDictionary *download in result[@"files"]){
 			NSDictionary *message = download[@"message"];

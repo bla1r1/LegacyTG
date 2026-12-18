@@ -312,11 +312,11 @@
                           offset:(NSString *)offset
                            limit:(int32_t)limit
                       completion:(void (^)(NSArray *, NSString *))completion {
-	[[TGClient shared] request:@{@"@type" : @"getCommunityAddChatRequests",
+	[[TGClient shared] requestPages:@{@"@type" : @"getCommunityAddChatRequests",
 					@"community_id" : @(communityId),
 					@"offset" : (offset ?: @""),
 					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
-	   completion:^(NSDictionary *result){
+	   listKey:@"requests" cap:TGPagedListCap completion:^(NSDictionary *result){
 		if (!TGFeatureOK(result)){
 			if (completion) completion(nil, TGFeatureErrorText(result));
 			return;
@@ -374,7 +374,7 @@
 		@"use_default_show_preview" : @YES,
 		@"use_default_mute_stories" : @YES,
 		@"use_default_story_sound" : @YES,
-		@"use_default_show_story_sender" : @YES,
+		@"use_default_show_story_poster" : @YES,
 		@"use_default_disable_pinned_message_notifications" : @YES,
 		@"use_default_disable_mention_notifications" : @YES,
 	};

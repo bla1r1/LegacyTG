@@ -248,11 +248,16 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 		[[TGMessageStore shared] readAllChatPollVotes:self.chatId];
 
 		// Whatever was typed here last and not sent - here or on another device.
-		NSString *draft = [[TGMessageStore shared] draftForChat:self.chatId];
-		if (draft.length && !self.input.text.length){
-			self.input.text = draft;
-			[self inputChanged];
-		}
+		// A topic has its own, asked for when it opens.
+		__weak typeof(self) weakSelf = self;
+		[[TGMessageStore shared] loadDraftForChat:self.chatId thread:self.threadId
+									   completion:^(NSString *draft) {
+			typeof(self) me = weakSelf;
+			if (me && draft.length && !me.input.text.length){
+				me.input.text = draft;
+				[me inputChanged];
+			}
+		}];
 	}
 
 	[self reload];
@@ -679,7 +684,7 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 		// filled with "Need administrator rights in the channel chat" for
 		// drafts nobody had typed.
 		NSString *typed = self.input.text ?: @"";
-		NSString *stored = [[TGMessageStore shared] draftForChat:self.chatId] ?: @"";
+		NSString *stored = [[TGMessageStore shared] draftForChat:self.chatId thread:self.threadId] ?: @"";
 		if (self.editingId == 0 && ![typed isEqualToString:stored])
 			[[TGMessageStore shared] setDraft:typed
 								 inChat:self.chatId

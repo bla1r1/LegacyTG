@@ -1,24 +1,65 @@
 #import "TGChatCellLogic.h"
+#import "TGStoryViewerViewController.h"
 #import "TGSettingsStore.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGRenderedLabel.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGMessageServiceCell.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGTextRender.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGBubbleBackImage.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGPerf.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGLocalization.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGChatViewControllerInternal.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGMessageCellFactory.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGNameWithStatus.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import <QuartzCore/QuartzCore.h>
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import <objc/runtime.h>
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGCapabilities.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGStyle.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGMusicPlayer.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGMessageAudienceViewController.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGCustomEmojiStore.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGStickerBudget.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGDevice.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 #import "TGMessageModel.h"
+#import "TGPresent.h"
+#import "TGStoryViewerViewController.h"
 
 /// A background link's colours as the swatch official draws for a plain or
 /// gradient wallpaper: one colour, or the colours top to bottom. Small and
@@ -306,7 +347,9 @@ static char kTGReactionChipsShownKey;
 		NSNumber *replyId = [m[@"replyId"] isKindOfClass:NSNumber.class]
 				? m[@"replyId"] : nil;
 		__weak typeof(self) weakCells = self;
-		cell.onQuoteTapped = replyId ? ^{
+		cell.onQuoteTapped = [m[@"replyStoryId"] intValue] ? ^{
+			[weakCells openRepliedStoryOf:m];
+		} : replyId ? ^{
 			[weakCells jumpToReplyById:replyId.longLongValue];
 		} : nil;
 	}
@@ -1460,6 +1503,18 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 			return plain;
 		});
 	}
+}
+
+- (void)openStory:(int32_t)storyId ofChat:(int64_t)chatId {
+	TGStoryViewerViewController *viewer = [[TGStoryViewerViewController alloc]
+			initWithChatId:chatId title:@"Story" stories:@[@(storyId)] startIndex:0 canManage:NO];
+	UINavigationController *nav = [TGPresent presentModal:viewer kind:TGModalBare from:self];
+	nav.navigationBar.barStyle = UIBarStyleBlack;
+	nav.navigationBar.translucent = YES;
+}
+
+- (void)openRepliedStoryOf:(NSDictionary *)m {
+	[self openStory:[m[@"replyStoryId"] intValue] ofChat:[m[@"replyStoryChatId"] longLongValue]];
 }
 
 @end

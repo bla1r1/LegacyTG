@@ -262,7 +262,6 @@ NSDictionary *TGInviteCardTexts(NSDictionary *card) {
 		@"@type"         : @"addChatMembers",
 		@"chat_id"       : @(chatId),
 		@"user_ids"      : userIds,
-		@"forward_limit" : @(100),
 	} completion:^(NSDictionary *result){
 		if (!completion)
 			return;
@@ -973,6 +972,12 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 - (void)joinChatByInviteLink:(NSString *)inviteLink
 				  completion:(void (^)(int64_t, BOOL, NSString *))completion {
 	[[TGClient shared] joinChatByInviteLink:inviteLink completion:completion];
+}
+
+- (void)joinChatByInviteLink:(NSString *)inviteLink
+					   guard:(void (^)(int64_t, NSString *))guard
+				  completion:(void (^)(int64_t, BOOL, NSString *))completion {
+	[[TGClient shared] joinChatByInviteLink:inviteLink guard:guard completion:completion];
 }
 
 - (void)processJoinRequest:(int64_t)userId

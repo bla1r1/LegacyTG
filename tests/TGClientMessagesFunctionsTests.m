@@ -1265,7 +1265,7 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 				   completion:^(BOOL made){ ok = made; }];
 	r = lastM(c, @"editInlineMessageMedia");
 	XCTAssertEqualObjects(r[@"input_message_content"][@"@type"], @"inputMessagePhoto");
-	XCTAssertEqualObjects(r[@"input_message_content"][@"photo"][@"id"], @(55));
+	XCTAssertEqualObjects(r[@"input_message_content"][@"photo"][@"photo"][@"id"], @(55));
 	answerM(c, plain(@{@"@type" : @"ok"}));
 	XCTAssertTrue(ok);
 
@@ -1355,7 +1355,7 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 
 	NSDictionary *sent = lastM(c, @"sendMessage");
 	XCTAssertEqualObjects(sent[@"chat_id"], @(123));
-	XCTAssertEqualObjects(sent[@"message_thread_id"], @(0));
+	XCTAssertTrue(sent[@"topic_id"] == nil || [sent[@"topic_id"] isKindOfClass:NSNull.class]);
 	XCTAssertTrue(sent[@"reply_to"] == nil);
 
 	NSDictionary *content = sent[@"input_message_content"];
@@ -1395,7 +1395,7 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 
 	NSDictionary *sent = lastM(c, @"sendMessage");
 	XCTAssertEqualObjects(sent[@"chat_id"], @(100));
-	XCTAssertEqualObjects(sent[@"message_thread_id"], @(200));
+	XCTAssertEqual([sent[@"topic_id"][@"message_thread_id"] longLongValue], 200LL);
 	XCTAssertEqualObjects(sent[@"reply_to"][@"@type"], @"inputMessageReplyToMessage");
 	XCTAssertEqualObjects(sent[@"reply_to"][@"message_id"], @(300));
 }

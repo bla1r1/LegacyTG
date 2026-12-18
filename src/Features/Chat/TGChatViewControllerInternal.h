@@ -181,6 +181,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)refreshSlowModeWait;
 /// Following a reply: the quote header is the button; this is where it lands.
 - (void)jumpToReplyById:(int64_t)replyId;
+/// The story a message answers, in the story viewer.
+- (void)openRepliedStoryOf:(NSDictionary *)m;
+- (void)openStory:(int32_t)storyId ofChat:(int64_t)chatId;
 - (void)refreshActionBar;
 - (void)blockActionBarUser;
 - (void)openProfile;

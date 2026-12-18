@@ -20,12 +20,19 @@ static const NSInteger kAboutLines = 4;
 @property (nonatomic, weak) UIView *host;
 @property (nonatomic, weak) TGButton *button;
 @property (nonatomic, copy) void (^opened)(int64_t chatId, NSString *title);
+@property (nonatomic, copy) void (^guarded)(int64_t botId, NSString *url);
 @end
 
 @implementation TGJoinSheet
 
 + (void)openLink:(NSString *)link inView:(UIView *)host
 		  opened:(void (^)(int64_t, NSString *))opened {
+	[self openLink:link inView:host opened:opened guarded:nil];
+}
+
++ (void)openLink:(NSString *)link inView:(UIView *)host
+		  opened:(void (^)(int64_t, NSString *))opened
+		 guarded:(void (^)(int64_t, NSString *))guarded {
 	__weak UIView *weakHost = host;
 	[[TGGroupStore shared] checkInviteLink:link completion:^(NSDictionary *card, NSString *error){
 		UIView *view = weakHost;
@@ -40,17 +47,23 @@ static const NSInteger kAboutLines = 4;
 			if (opened) opened(chatId, card[@"title"]);
 			return;
 		}
-		[self showCard:card link:link inView:view opened:opened];
+		[self showCard:card link:link inView:view opened:opened guarded:guarded];
 	}];
 }
 
 + (void)showCard:(NSDictionary *)card link:(NSString *)link inView:(UIView *)host
 		  opened:(void (^)(int64_t, NSString *))opened {
+	[self showCard:card link:link inView:host opened:opened guarded:nil];
+}
+
++ (void)showCard:(NSDictionary *)card link:(NSString *)link inView:(UIView *)host
+		  opened:(void (^)(int64_t, NSString *))opened guarded:(void (^)(int64_t, NSString *))guarded {
 	TGJoinSheet *sheet = [self sheetForView:host];
 	sheet.link = link;
 	sheet.card = card;
 	sheet.host = host;
 	sheet.opened = opened;
+	sheet.guarded = guarded;
 	[sheet fill];
 	[sheet present];
 }
@@ -175,7 +188,12 @@ static const NSInteger kAboutLines = 4;
 	NSDictionary *card = self.card;
 	void (^opened)(int64_t, NSString *) = self.opened;
 	__weak typeof(self) weakSelf = self;
+	void (^guarded)(int64_t, NSString *) = self.guarded;
 	[[TGGroupStore shared] joinChatByInviteLink:self.link
+			guard:guarded ? ^(int64_t botId, NSString *url){
+				[weakSelf dismiss];
+				guarded(botId, url);
+			} : nil
 			completion:^(int64_t chatId, BOOL requestSent, NSString *error){
 		[weakSelf dismiss];
 		if (chatId != 0){

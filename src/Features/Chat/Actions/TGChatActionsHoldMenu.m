@@ -14,7 +14,6 @@
 #import "TGMessageAudienceViewController.h"
 #import "TGChecklistViewController.h"
 #import "TGSuggestedPostViewController.h"
-#import "TGSponsoredMessagesViewController.h"
 #import "TGGameScoresViewController.h"
 #import "TGPollPresentation.h"
 #import "TGChatActionMenuModel.h"
@@ -1300,14 +1299,6 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 								   inView:weakSelf.view];
 			}];
 		}];
-
-	} else if ([action isEqualToString:@"Video Advertisements"]){
-		TGSponsoredMessagesViewController *ads =
-				[[TGSponsoredMessagesViewController alloc] init];
-		ads.chatId = self.chatId;
-		ads.messageId = messageId;
-		ads.hidesBottomBarWhenPushed = YES;
-		[self.navigationController pushViewController:ads animated:YES];
 
 	} else if ([action isEqualToString:@"Share to Story"]){
 		[[TGMessageStore shared] forwardMessages:@[@(messageId)] fromChat:self.chatId toChat:self.chatId];

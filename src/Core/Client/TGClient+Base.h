@@ -12,6 +12,10 @@
 /// Send Message. The inner chat took the slots and cleared them on its way
 /// out, so the outer one stopped hearing anything. Any number of listeners
 /// can be registered; each hears its own chat only.
+/// How many rows a paged list gathers before it stops asking: 5 pages of
+/// 100, far past any list these screens show; a Show More row is the step up.
+static const NSUInteger TGPagedListCap = 500;
+
 @interface TGChatListener : NSObject
 @property (nonatomic, assign) int64_t chatId;
 /// `message` is the flattened form; nil with a `deletedId` is a deletion, nil
@@ -101,6 +105,12 @@
 /// Request with a reply. `completion` runs on the main queue with the raw
 /// TDLib object, or an object of @type "error".
 - (void)request:(NSDictionary *)request completion:(void (^)(NSDictionary *result))completion;
+
+/// A paged request (offset / next_offset) asked again until the list under
+/// `listKey` has `cap` items or no next page; `completion` gets the last page
+/// with every page's items joined under `listKey`, or the first error.
+- (void)requestPages:(NSDictionary *)request listKey:(NSString *)listKey cap:(NSUInteger)cap
+		  completion:(void (^)(NSDictionary *result))completion;
 
 #pragma mark - files
 

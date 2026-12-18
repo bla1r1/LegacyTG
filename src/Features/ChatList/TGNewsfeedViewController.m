@@ -1,6 +1,6 @@
 //
 // TGNewsfeedViewController.m - official-style News tab: Added | For You stream
-// with channel post cards, search, interest categories, and sponsored posts.
+// with channel post cards, search, interest categories.
 //
 #import "TGNewsfeedViewController.h"
 #import "TGChatListStore.h"
@@ -16,7 +16,6 @@
 @property (nonatomic, assign) BOOL showingForYou;
 @property (nonatomic, strong) NSArray *feedMessages;
 @property (nonatomic, strong) NSArray *recommendedMessages;
-@property (nonatomic, strong) NSArray *sponsoredMessages;
 @property (nonatomic, copy) NSString *activeSearchQuery;
 @end
 
@@ -87,18 +86,6 @@
 			[weakSelf rebuild];
 		}];
 	}
-	[[TGChatListStore shared] newsfeedSponsoredMessagesForRecommendations:forYou
-															   completion:^(NSArray *messages, NSString *error){
-		if (!error){
-			weakSelf.sponsoredMessages = messages ?: @[];
-			for (NSDictionary *m in weakSelf.sponsoredMessages){
-				int64_t mid = [m[@"message_id"] longLongValue];
-				if (mid)
-					[[TGChatListStore shared] viewNewsfeedSponsoredMessage:mid completion:nil];
-			}
-			[weakSelf rebuild];
-		}
-	}];
 }
 
 - (NSString *)summaryForMessage:(NSDictionary *)msg {
@@ -185,27 +172,6 @@
 					}
 				}];
 			}
-		});
-		[rows addObject:row];
-	}
-
-	for (NSDictionary *s in (self.sponsoredMessages ?: @[])){
-		int64_t mid = [s[@"message_id"] longLongValue];
-		NSString *title = s[@"title"] ?: @"Sponsored";
-		NSString *body = [self summaryForMessage:s];
-		NSMutableDictionary *row = TGMessageResultRow(@(mid), title, body, @"Ad", ^{
-			[TGAlertSheet showChoices:@[@"Open", @"Report"] title:title message:nil
-					 destructiveIndex:1 inView:weakSelf.view onChoice:^(NSInteger idx){
-				if (idx == 0){
-					[[TGChatListStore shared] clickNewsfeedSponsoredMessage:mid
-															   isMediaClick:NO fromFullscreen:NO completion:nil];
-				} else {
-					[[TGChatListStore shared] reportNewsfeedSponsoredMessage:mid optionId:@""
-																  completion:^(NSDictionary *res, NSString *err){
-						[weakSelf toast:err ?: @"Reported."];
-					}];
-				}
-			}];
 		});
 		[rows addObject:row];
 	}

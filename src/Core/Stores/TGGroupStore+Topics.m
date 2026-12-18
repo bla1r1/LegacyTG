@@ -788,44 +788,11 @@ static NSInteger TGGForumTopicColour(NSInteger index) {
 	}];
 }
 
-/// The unsent message in the composer, kept on Telegram's side so it is there
-/// on the next launch and on every other device. An empty text clears it.
 - (void)setDraft:(NSString *)text
 		  inChat:(int64_t)chatId
 		  thread:(int64_t)threadId
 		 replyTo:(int64_t)replyToId {
-	NSMutableDictionary *request = [@{
-		@"@type"             : @"setChatDraftMessage",
-		@"chat_id"           : @(chatId),
-		@"message_thread_id" : @(threadId),
-	} mutableCopy];
-
-	if (text.length){
-		NSMutableDictionary *draft = [@{
-			@"@type"                : @"draftMessage",
-			@"input_message_text"   : @{
-				@"@type" : @"inputMessageText",
-				@"text"  : @{@"@type" : @"formattedText", @"text" : text},
-			},
-		} mutableCopy];
-		if (replyToId != 0)
-			draft[@"reply_to"] = @{@"@type" : @"inputMessageReplyToMessage",
-								   @"message_id" : @(replyToId)};
-		request[@"draft_message"] = draft;
-	}
-	// With no draft_message at all the draft is cleared, which is what an
-	// empty composer means.
-
-	[[TGClient shared] send:request];
-
-	// The chat list shows the draft in place of the last message, and the
-	// update that confirms this takes a round trip.
-	NSMutableDictionary *cached = [[TGClient shared].chatsById[@(chatId)] mutableCopy];
-	if (cached){
-		cached[@"draft"] = text ?: @"";
-		[TGClient shared].chatsById[@(chatId)] = cached;
-		[[TGClient shared] rebuildChats];
-	}
+	[[TGClient shared] setDraft:text inChat:chatId thread:threadId replyTo:replyToId];
 }
 
 /// What was last typed into this chat and not sent, from whichever client

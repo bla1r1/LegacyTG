@@ -43,6 +43,15 @@ NSArray *TGMediaPageAppending(NSArray *existing, NSArray *more);
 }
 #endif
 
+/// The MessageTopic a chat view's threadId names: a Saved Messages topic, a
+/// forum topic or a message thread; NSNull for the whole chat. Requests take
+/// it as topic_id - TDLib drops a message_thread_id key.
+FOUNDATION_EXPORT id TGMessageTopicForThread(TGClient *client, int64_t chatId, int64_t threadId);
+/// draftMessage with draftMessageContentText, as setChatDraftMessage takes it.
+FOUNDATION_EXPORT NSDictionary *TGDraftMessageObject(NSString *text, int64_t replyToId);
+/// The text of a draftMessage's draftMessageContentText; "" otherwise.
+FOUNDATION_EXPORT NSString *TGDraftMessageText(NSDictionary *draftMessage);
+
 @interface TGClient ()
 /// td_json_client_execute, for the handful of td_api functions that answer
 /// without a round trip. Null when the dylib is missing the symbol, which

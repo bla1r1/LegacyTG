@@ -252,7 +252,9 @@
 - (void)deleteBusinessStory:(int32_t)storyId
 				   fromChat:(int64_t)chatId
 				 completion:(void (^)(BOOL, NSString *))completion {
-	[[TGClient shared] request:@{@"@type" : @"deleteBusinessStory",
+	// deleteBusinessStory is a bot's, through a business connection; the
+	// account's own business story is deleted like any of its stories.
+	[[TGClient shared] request:@{@"@type" : @"deleteStory",
 					@"story_poster_chat_id" : @(chatId),
 					@"story_id" : @(storyId)}
 	   completion:^(NSDictionary *result){

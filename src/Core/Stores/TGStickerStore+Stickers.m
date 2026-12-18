@@ -130,10 +130,7 @@ static NSArray *TGSFlattenStickerSets(NSArray *sets) {
 }
 
 - (void)installedStickerSetsWithCompletion:(void (^)(NSArray *))completion {
-	// Both spellings of "regular stickers, not masks": TDLib changed the
-	// parameter, and it ignores the one it does not know.
 	[[TGClient shared] request:@{@"@type"        : @"getInstalledStickerSets",
-					@"is_masks"     : @NO,
 					@"sticker_type" : @{@"@type" : @"stickerTypeRegular"}}
 	   completion:^(NSDictionary *result){
 		if (completion) completion(TGSFlattenStickerSets(result[@"sets"]));
@@ -344,7 +341,7 @@ static NSArray *TGSFlattenStickerSets(NSArray *sets) {
 	// assumed, which is why this is a request and not a send.
 	[[TGClient shared] request:@{@"@type"   : @"reorderInstalledStickerSets",
 					@"sticker_type" : @{@"@type" : @"stickerTypeRegular"},
-					@"set_ids"  : setIds}
+					@"sticker_set_ids" : setIds}
 	   completion:^(NSDictionary *result){
 		NSLog(@"TGClient: reorder installed sets -> %@", result[@"@type"]);
 	}];

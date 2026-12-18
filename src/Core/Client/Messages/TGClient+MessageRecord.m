@@ -26,7 +26,7 @@
 /// The MessageTopic a chat view's threadId names: a Saved Messages topic, a
 /// forum topic, or an ordinary message thread. Null when the whole chat is
 /// meant, which is what a non-forum chat without a thread passes.
-static id TGMessageTopicForThread(TGClient *client, int64_t chatId, int64_t threadId) {
+id TGMessageTopicForThread(TGClient *client, int64_t chatId, int64_t threadId) {
 	if (threadId == 0)
 		return [NSNull null];
 	if ([client chatIsSavedMessages:chatId])

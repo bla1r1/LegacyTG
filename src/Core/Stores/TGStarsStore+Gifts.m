@@ -352,11 +352,11 @@
 		if (completion) completion(nil, @"A regular gift id is needed.");
 		return;
 	}
-	[[TGClient shared] request:@{@"@type" : @"getGiftsForCrafting",
+	[[TGClient shared] requestPages:@{@"@type" : @"getGiftsForCrafting",
 					@"regular_gift_id" : @(regularGiftId),
 					@"offset" : (offset ?: @""),
 					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
-	   completion:^(NSDictionary *result){
+	   listKey:@"gifts" cap:TGPagedListCap completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
 			if (completion) completion(nil, TGAuditError(result));
 			return;
@@ -382,7 +382,7 @@
 	}
 	NSString *orderType = [order hasPrefix:@"giftForResaleOrder"]
 			? order : @"giftForResaleOrderPrice";
-	[[TGClient shared] request:@{@"@type" : @"searchGiftsForResale",
+	[[TGClient shared] requestPages:@{@"@type" : @"searchGiftsForResale",
 					@"gift_ids" : @[@(regularGiftId)],
 					@"query" : @"",
 					@"order" : @{@"@type" : orderType},
@@ -392,7 +392,7 @@
 					@"attributes" : @[],
 					@"offset" : (offset ?: @""),
 					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
-	   completion:^(NSDictionary *result){
+	   listKey:@"gifts" cap:TGPagedListCap completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
 			if (completion) completion(nil, TGAuditError(result));
 			return;
@@ -439,10 +439,10 @@
 - (void)giftChatThemesWithOffset:(NSString *)offset
 						   limit:(int32_t)limit
 					  completion:(void (^)(NSArray *, NSString *))completion {
-	[[TGClient shared] request:@{@"@type" : @"getGiftChatThemes",
+	[[TGClient shared] requestPages:@{@"@type" : @"getGiftChatThemes",
 					@"offset" : (offset ?: @""),
 					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
-	   completion:^(NSDictionary *result){
+	   listKey:@"themes" cap:TGPagedListCap completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
 			if (completion) completion(nil, TGAuditError(result));
 			return;

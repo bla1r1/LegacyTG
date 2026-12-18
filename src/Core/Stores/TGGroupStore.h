@@ -334,6 +334,10 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 			 completion:(void (^)(NSDictionary *card, NSString *error))completion;
 - (void)joinChatByInviteLink:(NSString *)inviteLink
 				  completion:(void (^)(int64_t chatId, BOOL requestSent, NSString *error))completion;
+/// With a guard bot on the chat, `guard` gets its Mini App to open.
+- (void)joinChatByInviteLink:(NSString *)inviteLink
+					   guard:(void (^)(int64_t botId, NSString *url))guard
+				  completion:(void (^)(int64_t chatId, BOOL requestSent, NSString *error))completion;
 - (void)setSupergroupHiddenMembersInChat:(int64_t)chatId
 									 on:(BOOL)on
 							 completion:(void (^)(BOOL ok, NSString *error))completion;

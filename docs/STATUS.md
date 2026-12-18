@@ -3,13 +3,13 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1041 / 1139` `td_api` functions called (91%), `157 / 205` updates acted on (76%)
+- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `157 / 205` updates acted on (76%)
 - **Done:** 953
 - **Partial:** 0
 - **Missing:** 14
 - **Dev-only:** 14
-- **n/a:** 111
-- **Total tracked features:** 1092
+- **n/a:** 130
+- **Total tracked features:** 1111
 
 ---
 
@@ -1086,7 +1086,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ## Uncalled TDLib 1.8.72 Methods & Dropped Updates
 
-Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1041** called / 91%, **98** uncalled) and **205** updates (**157** acted on / 76%, **48** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
+Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**157** acted on / 76%, **48** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
@@ -1104,6 +1104,25 @@ Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **11
 | `parseTextEntities` | `missing` | `td_api.tl` | Parses Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, BlockQuote, ExpandableBlockQuote, Code, Pre, PreCode, TextUrl, MentionName, and DateTime entities from a marked-up text. |
 | `recognizeSpeechInFile` | `missing` | `td_api.tl` | Recognizes speech in an audio file and returns the recognized text; for Telegram Premium users only, unless a speech recognition trial is available; must not be used in secret chats. |
 | `searchQuote` | `missing` | `td_api.tl` | Searches for a given quote in a text. |
+| `clickChatSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user opened the sponsored chat via the button, the name, the chat photo, a mention in the sponsored message text, or the media in the sponsored message |
+| `clickNewsfeedSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user opened the sponsored chat from a sponsored message in the newsfeed via the button, the name, the chat photo, |
+| `clickVideoMessageAdvertisement` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user clicked a video message advertisement |
+| `getChatSponsoredMessages` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Returns sponsored messages to be shown in a chat; for channel chats and chats with bots only |
+| `getNewsfeedSponsoredMessages` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Returns sponsored messages to be shown in the newsfeed. If all received sponsored messages were shown, then the method must be called again to receive more |
+| `getSearchSponsoredChats` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Returns sponsored chats to be shown in the search results |
+| `getStarAdAccountUrl` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Returns a URL for a Telegram Ad platform account that can be used to set up advertisements for the chat paid in the owned Telegram Stars |
+| `getVideoMessageAdvertisements` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Returns advertisements to be shown while a video from a message is watched. Available only if messageProperties.can_get_video_advertisements |
+| `openSponsoredChat` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user opened a sponsored chat |
+| `reportChatSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Reports a sponsored message to Telegram moderators |
+| `reportNewsfeedSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Reports a sponsored message from the newsfeed to Telegram moderators |
+| `reportSponsoredChat` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Reports a sponsored chat to Telegram moderators |
+| `reportVideoMessageAdvertisement` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Reports a video message advertisement to Telegram moderators |
+| `toggleHasSponsoredMessagesEnabled` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Toggles whether the current user has sponsored messages enabled. The setting has no effect for users without Telegram Premium for whom sponsored messages are always enabled |
+| `toggleSupergroupCanHaveSponsoredMessages` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Toggles whether sponsored messages are shown in the channel chat; requires owner privileges in the channel. |
+| `viewNewsfeedSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user viewed a sponsored message from the newsfeed |
+| `viewSponsoredChat` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user fully viewed a sponsored chat |
+| `viewVideoMessageAdvertisement` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user viewed a video message advertisement |
+| `deleteBusinessStory` | `n/a` | `td_api.tl` | A bot's call through a business connection; the account deletes its own business stories with `deleteStory`. |
 | `acceptGiftOnChainPurchaseOffer` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Accepts an on-chain gift purchase offer received by the current user; can be used only if getOption("can_use_ton_wallet"). |
 | `answerTonConnectRequest` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sends an answer for a request received through TON Connect |
 | `answerWidgetQuery` | `n/a` | `td_api.tl` | Bot HTML widgets (not rendered on iOS 6–12). Sets the result of a widget query; for bots only |

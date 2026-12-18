@@ -266,6 +266,11 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 - (void)downloadFile:(NSInteger)fileId priority:(NSInteger)priority completion:(void (^)(NSString *path))completion;
 
 - (NSString *)draftForChat:(int64_t)chatId;
+/// A topic's or thread's own draft (the chat's when threadId is 0); load asks
+/// TDLib for it, the getter answers from what is known.
+- (NSString *)draftForChat:(int64_t)chatId thread:(int64_t)threadId;
+- (void)loadDraftForChat:(int64_t)chatId thread:(int64_t)threadId
+			  completion:(void (^)(NSString *draft))completion;
 
 - (void)editCaption:(NSString *)caption
 		  ofMessage:(int64_t)messageId
@@ -475,6 +480,9 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 /// and botId: a bot's own (userFullInfo.bot_info) in a private chat, every
 /// member bot's (bot_commands) in a group. Empty for a channel.
 - (void)botCommandsForChat:(int64_t)chatId completion:(void (^)(NSArray *commands))completion;
+/// A bot chat's menu button (botInfo.menu_button): its text and the Mini App
+/// address it opens. Nil text when the bot has none or the chat is no bot.
+- (void)botMenuButtonForChat:(int64_t)chatId completion:(void (^)(NSString *text, NSString *url))completion;
 
 /// Free voice transcriptions left this week for an account without
 /// Premium; -1 when unknown or unlimited.

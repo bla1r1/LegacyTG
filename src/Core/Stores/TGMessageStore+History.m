@@ -339,4 +339,51 @@ NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user) {
 	}];
 }
 
+- (void)botCommandsForChat:(int64_t)chatId completion:(void (^)(NSArray *commands))completion {
+	TGClient *client = [TGClient shared];
+	void (^finish)(NSArray *) = ^(NSArray *sets){
+		if (completion)
+			completion(TGBotCommandRows(sets));
+	};
+	[client chatRecordForChat:chatId completion:^(NSDictionary *chat){
+		NSDictionary *type = chat[@"type"];
+		NSString *kind = type[@"@type"];
+		if ([kind isEqualToString:@"chatTypePrivate"]){
+			[client request:@{@"@type" : @"getUserFullInfo", @"user_id" : type[@"user_id"] ?: @0}
+				 completion:^(NSDictionary *full){
+				NSDictionary *bot = [full[@"bot_info"] isKindOfClass:NSDictionary.class] ? full[@"bot_info"] : nil;
+				finish(bot ? @[@{@"bot_user_id" : type[@"user_id"] ?: @0,
+								 @"commands" : bot[@"commands"] ?: @[]}] : @[]);
+			}];
+		} else if ([kind isEqualToString:@"chatTypeBasicGroup"]){
+			[client request:@{@"@type" : @"getBasicGroupFullInfo",
+							  @"basic_group_id" : type[@"basic_group_id"] ?: @0}
+				 completion:^(NSDictionary *full){ finish(full[@"bot_commands"]); }];
+		} else if ([kind isEqualToString:@"chatTypeSupergroup"] && ![type[@"is_channel"] boolValue]){
+			[client request:@{@"@type" : @"getSupergroupFullInfo",
+							  @"supergroup_id" : type[@"supergroup_id"] ?: @0}
+				 completion:^(NSDictionary *full){ finish(full[@"bot_commands"]); }];
+		} else {
+			finish(@[]);
+		}
+	}];
+}
+
+- (void)botMenuButtonForChat:(int64_t)chatId completion:(void (^)(NSString *, NSString *))completion {
+	// A private chat's id is its user's id.
+	if (chatId <= 0) {
+		if (completion) completion(nil, nil);
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"getUserFullInfo", @"user_id" : @(chatId)}
+				   completion:^(NSDictionary *full){
+		NSDictionary *button = [full[@"bot_info"] isKindOfClass:NSDictionary.class]
+				? full[@"bot_info"][@"menu_button"] : nil;
+		NSString *text = [button isKindOfClass:NSDictionary.class] ? button[@"text"] : nil;
+		NSString *url = [button isKindOfClass:NSDictionary.class] ? button[@"url"] : nil;
+		BOOL ok = [text isKindOfClass:NSString.class] && text.length && [url isKindOfClass:NSString.class];
+		if (completion) completion(ok ? text : nil, ok ? url : nil);
+	}];
+}
+
 @end

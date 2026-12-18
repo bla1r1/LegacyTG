@@ -28,6 +28,15 @@
 	return self;
 }
 
+- (instancetype)initWithMode:(NSString *)mode query:(NSString *)query {
+	self = [self initWithTag:nil];
+	if (self) {
+		_mode = [mode copy];
+		_query = [query copy];
+	}
+	return self;
+}
+
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.pageKind = TGPageKindList;

@@ -66,7 +66,6 @@ static NSString *TGGGroupErrorText(NSDictionary *result) {
 		@"@type"     : @"deleteChatMessagesBySender",
 		@"chat_id"   : @(chatId),
 		@"sender_id" : sender,
-		@"revoke"    : @(revoke),
 	}];
 }
 

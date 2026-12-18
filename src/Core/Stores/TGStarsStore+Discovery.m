@@ -178,24 +178,6 @@
 	}];
 }
 
-- (void)starAdAccountURLForOwner:(NSString *)ownerKind
-						 ownerId:(int64_t)ownerId
-					  completion:(void (^)(NSString *, NSString *))completion {
-	if (!ownerId){
-		if (completion) completion(nil, @"An owner id is needed.");
-		return;
-	}
-	[[TGClient shared] request:@{@"@type" : @"getStarAdAccountUrl",
-					@"owner_id" : TGAuditSender(ownerKind, ownerId)}
-	   completion:^(NSDictionary *result){
-		if (TGAuditFailed(result)){
-			if (completion) completion(nil, TGAuditError(result));
-			return;
-		}
-		if (completion) completion(TGAuditString(result, @"url"), nil);
-	}];
-}
-
 - (void)setSupergroupUnrestrictBoostCount:(int32_t)count
 							  supergroupId:(int64_t)supergroupId
 							   completion:(void (^)(BOOL, NSString *))completion {

@@ -50,7 +50,7 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	[c handleUpdate:@{@"@type"   : @"updateChatDraftMessage",
 					  @"chat_id" : @(5),
 					  @"draft_message" : @{@"@type" : @"draftMessage",
-						  @"input_message_text" : @{@"@type" : @"inputMessageText",
+						  @"content" : @{@"@type" : @"draftMessageContentText",
 							  @"text" : @{@"@type" : @"formattedText",
 										  @"text"  : @"half a sentence"}}}}];
 
@@ -62,7 +62,7 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	TGClient *c = U();
 	[c handleUpdate:@{@"@type" : @"updateChatDraftMessage", @"chat_id" : @(5),
 					  @"draft_message" : @{@"@type" : @"draftMessage",
-						  @"input_message_text" : @{@"@type" : @"inputMessageText",
+						  @"content" : @{@"@type" : @"draftMessageContentText",
 							  @"text" : @{@"@type" : @"formattedText", @"text" : @"x"}}}}];
 	// Sent, or cleared elsewhere: TDLib omits draft_message entirely.
 	[c handleUpdate:@{@"@type" : @"updateChatDraftMessage", @"chat_id" : @(5)}];
@@ -887,7 +887,7 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 			queue:nil usingBlock:^(NSNotification *n){ stopped = n.userInfo; }];
 	[c handleUpdate:@{@"@type" : @"updateChatDraftMessage", @"chat_id" : @(5),
 					  @"draft_message" : @{@"@type" : @"draftMessage",
-						  @"input_message_text" : @{@"@type" : @"inputMessageText",
+						  @"content" : @{@"@type" : @"draftMessageContentText",
 							  @"text" : @{@"@type" : @"formattedText",
 										  @"text" : @"half a sentence"}}}}];
 

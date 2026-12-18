@@ -123,7 +123,6 @@ skip  -         richTextBotCommand.bot_command  the same characters as the run's
 skip  -         richTextCashtag.cashtag  the same characters as the run's text; official's reader draws rich text runs and has no cashtag handling (InstantPageUI)
 skip  -         richTextDiff.old_text  AI text diff is not offered
 skip  -         secretChat.layer  protocol layer; TDLib negotiates it
-skip  -         sponsoredMessages.messages_between  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         stickerSet.thumbnail_outline  the outline is official's loading placeholder under a set's thumbnail (EntityKeyboard immediateThumbnailData), an effect this client draws without
 skip  -         stickerSetInfo.thumbnail_outline  the outline is official's loading placeholder under a set's thumbnail (EntityKeyboard immediateThumbnailData), an effect this client draws without
 skip  -         storageStatisticsFast.language_pack_database_size  official's storage screen has no language pack category (TelegramUI StorageUsageScreen)
@@ -189,8 +188,6 @@ skip  -         vectorPathCommandCubicBezierCurve.end_control_point  sticker out
 skip  -         vectorPathCommandCubicBezierCurve.end_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandCubicBezierCurve.start_control_point  sticker outlines; thumbnails stand in
 skip  -         vectorPathCommandLine.end_point  sticker outlines; thumbnails stand in
-skip  -         videoMessageAdvertisements.between_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
-skip  -         videoMessageAdvertisements.start_delay  the owner decided against ads (2026-11-17); official shows sponsored messages and video ads, LegacyTG shows neither
 skip  -         videoStoryboard.map_file  scrubbing storyboards are not drawn
 skip  -         videoStoryboard.storyboard_file  scrubbing storyboards are not drawn
 skip  -         webAppUrl.require_same_origin  only the top document has the bridge; a frame of another origin cannot reach it
@@ -308,15 +305,11 @@ skip  -         giftOnChainSaleTransactionFragment.nft_address  TON wallet and o
 skip  -         newsfeedItemMessage.recommendation_rank  the app has no news feed
 skip  -         newsfeedItemMessageAlbum.first_recommendation_rank  the app has no news feed
 skip  -         newsfeedRecommendations.recommendation_id  the app has no news feed
-skip  -         newsfeedSponsoredMessages.messages_before_first  the app has no news feed
-skip  -         newsfeedSponsoredMessages.messages_between  the app has no news feed
 skip  -         tonWalletMessage.destination_address  TON wallet and on-chain sales are not offered
 skip  -         tonWalletMessage.send_mode  TON wallet and on-chain sales are not offered
 skip  -         upgradedGiftDepositInfo.nft_address  TON wallet and on-chain sales are not offered
 skip  -         activeStoryStateLive.story_id  an identifier; nothing on the screen names it
 skip  -         addedProxy.comment  official shows no sign of it
-todo  Ads       advertisementSponsor.photo  the sponsor's picture, link and background
-todo  Ads       advertisementSponsor.url  the sponsor's picture, link and background
 todo  Payments  affiliateInfo.star_amount  the share an affiliate got in a transaction
 skip  -         ageVerificationParameters.country  the server picks by country; nothing to show
 skip  -         autoDownloadSettings.preload_stories  part of the server's presets; there is no such row here
@@ -325,9 +318,7 @@ todo  Reactions availableReactions.are_tags  a big reaction, tags in Saved Messa
 skip  -         basicGroupFullInfo.creator_user_id  the owner comes from the member list
 skip  -         botInfo.default_channel_administrator_rights  the bot's new rights are asked for by its own link
 skip  -         botInfo.default_group_administrator_rights  the bot's new rights are asked for by its own link
-todo  Chat      botInfo.menu_button  the bot's button beside the field
 open  -         botProfileWidget.html
-open  -         botVerification.bot_user_id
 open  -         botVerification.icon_custom_emoji_id
 open  -         botVerificationParameters.icon_custom_emoji_id
 open  -         businessBotManageBar.bot_user_id
@@ -353,8 +344,6 @@ skip  -         chatInviteLink.edit_date  official shows no sign of it
 skip  -         chatInviteLinkInfo.is_public  tells our own link from a channel's; Copy Link does not need it
 todo  InviteLinks chatInviteLinkMember.via_chat_folder_invite_link  who made a link and how people came by it
 todo  InviteLinks chatJoinRequestsInfo.user_ids  the faces on the join requests bar
-todo  JoinSheet chatJoinResultGuardBotApprovalRequired.bot_user_id  a group whose bot must let people in
-todo  JoinSheet chatJoinResultGuardBotApprovalRequired.query_id  a group whose bot must let people in
 skip  -         chatMemberStatusBanned.banned_until_date  official shows no end date for a removed member, in the list or the admin log
 open  -         chatMemberStatusMember.member_until_date
 read  TGVideoAvatar.m chatPhotoInfo.has_animation
@@ -366,7 +355,6 @@ skip  -         chatStatisticsObjectTypeStory.story_id  an identifier; nothing o
 skip  -         chatStatisticsSupergroup.period  the period of a graph is on its axis
 open  -         chatThemeGift.gift_theme
 todo  Community communityAddChatRequest.sender_user_id  who banned a member, when, and who asked to add a chat
-todo  Lists     communityAddChatRequests.next_offset  only the first page is asked for
 todo  Community communityFullInfo.notification_settings  who banned a member, when, and who asked to add a chat
 todo  Crafting  craftGiftResultSuccess.gift  the result of crafting a gift
 skip  -         craftGiftResultSuccess.received_gift_id  an identifier; nothing on the screen names it
@@ -380,13 +368,10 @@ skip  -         emojiStatusTypeUpgradedGift.upgraded_gift_id  an identifier; not
 skip  -         factCheck.country_code  the server picks by country; nothing to show
 open  -         forumTopic.last_read_inbox_message_id
 open  -         forumTopic.last_read_outbox_message_id
-todo  Lists     foundFileDownloads.next_offset  only the first page is asked for
-todo  Lists     foundUsers.next_offset  only the first page is asked for
 todo  GiftAuction giftAuctionAcquiredGift.is_private  the auction card in a link preview
 read  TGGiftFlatten.m giftBackground.center_color
 read  TGGiftFlatten.m giftBackground.edge_color
 read  TGGiftFlatten.m giftBackground.text_color
-todo  Lists     giftChatThemes.next_offset  only the first page is asked for
 skip  -         giftOnChainSaleTransactionFixedPrice.messages  TON wallet and on-chain sales are not offered
 skip  -         giftOnChainSaleTransactionFragment.gram_amount  TON wallet and on-chain sales are not offered
 skip  -         giftOnChainSaleTransactionFragment.payload  TON wallet and on-chain sales are not offered
@@ -395,8 +380,6 @@ skip  -         giftResaleParameters.gram_amount  TON wallet and on-chain sales 
 todo  Gifts     giftResaleParameters.gram_cent_count  what a gift cost and how its price changed
 todo  Gifts     giftResaleResultPriceIncreased.price  what a gift cost and how its price changed
 todo  Crafting  giftsForCrafting.attribute_persistence_probabilities  the result of crafting a gift
-todo  Lists     giftsForCrafting.next_offset  only the first page is asked for
-todo  Lists     giftsForResale.next_offset  only the first page is asked for
 todo  Giveaway  giveawayInfoCompleted.actual_winners_selection_date  refunded, unclaimed and the code of a giveaway
 todo  Giveaway  giveawayInfoCompleted.was_refunded  refunded, unclaimed and the code of a giveaway
 todo  Chat      inlineQueryResultContact.contact  inline results of these kinds are drawn by title and thumbnail only
@@ -444,9 +427,7 @@ skip  -         messageProperties.custom_emoji_ids  the action is offered by the
 skip  -         messageRefundedUpgradedGift.receiver_id  an identifier; nothing on the screen names it
 skip  -         messageReplyInfo.last_read_inbox_message_id  read and unread come from the chat and the topic list
 skip  -         messageReplyInfo.last_read_outbox_message_id  read and unread come from the chat and the topic list
-todo  Chat      messageReplyToStory.story_id  a reply to a story says which story
 open  -         messageSticker.is_premium
-todo  Chat      messageThreadInfo.draft_message  the text left in a thread or topic
 open  -         messageThreadInfo.reply_info
 skip  -         messageTopicDirectMessages.direct_messages_chat_topic_id  an identifier; nothing on the screen names it
 skip  -         messageTopicSavedMessages.saved_messages_topic_id  an identifier; nothing on the screen names it
@@ -492,15 +473,12 @@ skip  -         replyMarkupRemoveKeyboard.is_personal  the keyboard is shown to 
 skip  -         replyMarkupShowKeyboard.is_personal  the keyboard is shown to whoever gets it
 read  TGReportStep.m reportChatResultOptionRequired.options
 read  TGReportStep.m reportChatResultOptionRequired.title
-read  TGReportStep.m reportSponsoredResultOptionRequired.options
 read  TGReportStep.m reportStoryResultOptionRequired.options
 todo  Chat      richTextBankCardNumber.bank_card_number  a tap on a card number names the bank
 todo  Payments  savedCredentials.id  a saved card is offered before a new one
 todo  Payments  savedCredentials.title  a saved card is offered before a new one
 read  TGSavedTopicsViewController.m savedMessagesTag.count
 read  TGSavedTopicsViewController.m savedMessagesTag.label
-todo  Chat      savedMessagesTopic.draft_message  the text left in a thread or topic
-todo  Ads       sponsoredMessage.background_custom_emoji_id  the sponsor's picture, link and background
 skip  -         starTransactionTypeGiveawayDeposit.giveaway_message_id  an identifier; nothing on the screen names it
 open  -         stickerSet.is_official
 todo  Stickers  stickerSet.is_viewed  new packs are marked
@@ -517,7 +495,7 @@ skip  -         storyVideo.is_animation  the file itself says it
 open  -         suggestedActionCustom.description
 open  -         suggestedActionSetLoginEmailAddress.can_be_hidden
 open  -         supergroupFullInfo.can_get_statistics
-todo  Ads       supergroupFullInfo.can_have_sponsored_messages  the sponsor's picture, link and background
+skip  -         supergroupFullInfo.can_have_sponsored_messages  no Telegram ads in this app (owner, 2026-12-18)
 skip  -         supergroupFullInfo.gift_count  the tab opens on its own answer, which carries the count
 todo  Chat      textQuote.position  a quote is found by its place when the words repeat
 skip  -         trendingStickerSets.is_premium  the file itself says it
@@ -566,7 +544,6 @@ open  -         userFullInfo.community_id
 skip  -         userFullInfo.gift_count  the tab opens on its own answer, which carries the count
 skip  -         userFullInfo.incoming_paid_message_star_count  asked of canSendMessageToUser for the person being written to
 skip  -         userLink.expires_in  our own link is asked for as a permanent one
-skip  -         venue.provider  only sent when the venue is, taken from what the search answered
 open  -         videoChat.default_participant_id
 skip  -         videoNote.minithumbnail  avatars and round videos are drawn from the small file
 skip  -         videoStoryboard.height  the preview player has no scrub pictures
@@ -646,7 +623,6 @@ skip  -         inputMessagePaidMedia.payload  we fill it in when sending; TDLib
 skip  -         inputMessagePoll.*  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageReplyToExternalMessage.poll_option_id  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageReplyToMessage.poll_option_id  we fill it in when sending; TDLib never hands it to us
-skip  -         inputMessageReplyToStory.story_id  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageRichMessage.clear_draft  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageStakeDice.*  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageText.clear_draft  we fill it in when sending; TDLib never hands it to us
@@ -727,7 +703,6 @@ skip  -         updateChatMember.*  arrives only in a bot session
 skip  -         updateCommunityFullInfo.community_id  the update makes the screen re-read the object it names
 skip  -         updateFileDownload.*  the update makes the screen re-read the object it names
 skip  -         updateFileRemovedFromDownloads.file_id  the update makes the screen re-read the object it names
-skip  -         updateForumTopic.draft_message  the update makes the screen re-read the object it names
 skip  -         updateInstalledStickerSets.*  the update makes the screen re-read the object it names
 skip  -         updateManagedBot.*  arrives only in a bot session
 skip  -         updateMessageContainsUnreadPollVotes.contains_unread_poll_votes  the update makes the screen re-read the object it names
@@ -827,3 +802,15 @@ todo  Reactions chatAvailableReactionsSome.max_reaction_count  a channel has a s
 todo  ReceivedGifts receivedGifts.are_notifications_enabled  the notifications row starts from the held value
 skip  -         updateMessageEdited.reply_markup  the edit makes the chat re-read the message, which carries its markup
 skip  -         quickReplyMessage.reply_markup  a shortcut's messages are your own and carry no bot keyboard
+read  TGClient.m communityAddChatRequests.next_offset
+read  TGClient.m foundFileDownloads.next_offset
+read  TGClient.m foundUsers.next_offset
+read  TGClient.m giftChatThemes.next_offset
+read  TGClient.m giftsForCrafting.next_offset
+read  TGClient.m giftsForResale.next_offset
+skip  -         chatBoostFeatures.min_sponsored_message_disable_boost_level  no Telegram ads in this app (owner, 2026-12-18)
+skip  -         chatBoostLevelFeatures.can_disable_sponsored_messages  no Telegram ads in this app (owner, 2026-12-18)
+open  -         chat.can_be_reported
+open  -         messageCall.unique_id
+open  -         messageWebAppDataReceived.button_text
+open  -         messageWebAppDataSent.button_text

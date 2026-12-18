@@ -251,12 +251,12 @@ static NSDictionary *fxTextContent(NSString *text) {
 
 /// A reply to a story is not a reply to a message, and treating it as one
 /// would have the chat fetching a message id that does not exist.
-- (void)testFlatten_AReplyToSomethingOtherThanAMessageIsNotAReply {
+- (void)testFlatten_AReplyToAStoryIsAReplyHeaderWithNoMessage {
 	NSDictionary *flat = TGFlattenMessage(fxMsg(fxTextContent(@"nice"), @{
 			@"reply_to" : @{@"@type" : @"messageReplyToStory",
 							@"story_id" : @(9)}}));
-	XCTAssertEqualObjects(flat[@"replyId"], [NSNull null]);
-	XCTAssertEqualObjects(flat[@"replyText"], @"");
+	XCTAssertEqualObjects(flat[@"replyId"], @0);
+	XCTAssertEqualObjects(flat[@"replyText"], @"Story");
 }
 
 #pragma mark - forwards

@@ -304,36 +304,46 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
           allowUserIds:(NSArray *)allowUserIds
        restrictUserIds:(NSArray *)restrictUserIds
             completion:(void (^)(BOOL ok, NSString *error))completion {
-	NSMutableArray *rules = [NSMutableArray array];
-	if (allowUserIds.count > 0) {
-		[rules addObject:@{
-			@"@type" : @"userPrivacySettingRuleAllowUsers",
-			@"user_ids" : allowUserIds,
-		}];
-	}
-	if (restrictUserIds.count > 0) {
-		[rules addObject:@{
-			@"@type" : @"userPrivacySettingRuleRestrictUsers",
-			@"user_ids" : restrictUserIds,
-		}];
-	}
 	NSString *base = @"userPrivacySettingRuleRestrictAll";
 	if ([ruleType isEqualToString:@"everybody"]) {
 		base = @"userPrivacySettingRuleAllowAll";
 	} else if ([ruleType isEqualToString:@"contacts"]) {
 		base = @"userPrivacySettingRuleAllowContacts";
 	}
-	[rules addObject:@{@"@type" : base}];
-
-	[[TGClient shared] request:@{
-		@"@type"   : @"setUserPrivacySettingRules",
-		@"setting" : @{@"@type" : [@"userPrivacySetting" stringByAppendingString:setting]},
-		@"rules"   : @{@"@type" : @"userPrivacySettingRules",
-					   @"rules" : rules},
-	} completion:^(NSDictionary *result){
-		BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
-		NSString *error = ok ? nil : (TGErrorTextFromTDError(result));
-		if (completion) completion(ok, error);
+	NSDictionary *settingObject = @{@"@type" : [@"userPrivacySetting" stringByAppendingString:setting]};
+	// This page edits the user lists and the catch-all; the rules it does not
+	// show (group members, Premium, bots, close friends) are read first and
+	// written back, since setUserPrivacySettingRules replaces the whole list.
+	[[TGClient shared] request:@{@"@type" : @"getUserPrivacySettingRules", @"setting" : settingObject}
+	   completion:^(NSDictionary *current){
+		if (![current[@"@type"] isEqualToString:@"userPrivacySettingRules"]){
+			if (completion) completion(NO, TGErrorTextFromTDError(current));
+			return;
+		}
+		static NSSet *ours = nil;
+		static dispatch_once_t once;
+		dispatch_once(&once, ^{
+			ours = [NSSet setWithObjects:@"userPrivacySettingRuleAllowAll",
+					@"userPrivacySettingRuleAllowContacts", @"userPrivacySettingRuleRestrictAll",
+					@"userPrivacySettingRuleAllowUsers", @"userPrivacySettingRuleRestrictUsers", nil];
+		});
+		NSMutableArray *rules = [NSMutableArray array];
+		for (NSDictionary *entry in current[@"rules"])
+			if ([entry isKindOfClass:NSDictionary.class] && ![ours containsObject:entry[@"@type"]])
+				[rules addObject:entry];
+		if (allowUserIds.count)
+			[rules addObject:@{@"@type" : @"userPrivacySettingRuleAllowUsers", @"user_ids" : allowUserIds}];
+		if (restrictUserIds.count)
+			[rules addObject:@{@"@type" : @"userPrivacySettingRuleRestrictUsers", @"user_ids" : restrictUserIds}];
+		[rules addObject:@{@"@type" : base}];
+		[[TGClient shared] request:@{
+			@"@type"   : @"setUserPrivacySettingRules",
+			@"setting" : settingObject,
+			@"rules"   : @{@"@type" : @"userPrivacySettingRules", @"rules" : rules},
+		} completion:^(NSDictionary *result){
+			BOOL ok = ![result[@"@type"] isEqualToString:@"error"];
+			if (completion) completion(ok, ok ? nil : TGErrorTextFromTDError(result));
+		}];
 	}];
 }
 

@@ -10,7 +10,8 @@
 #import <CoreGraphics/CoreGraphics.h>
 
 /// Each TDLib storyArea as @{x, y (centre), w, h (fractions of the picture),
-/// rotation (degrees), kind, ...}: "link" url, "message" chatId messageId.
+/// rotation (degrees), kind, ...}: "link" url, "message" chatId messageId,
+/// "location" / "venue" query (as the public stories search reads it), "gift" url.
 /// Areas with nothing to do on a tap here are left out.
 FOUNDATION_EXPORT NSArray *TGStoryAreasFromTD(NSArray *areas);
 

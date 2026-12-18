@@ -1,6 +1,9 @@
 #import "TGClient+ChatMembers.h"
 #import "TGErrorText.h"
 #import "TGClientInternal.h"
+extern "C" {
+#import "TGClient+AuditSupport.h"
+}
 #import "TGTransport.h"
 #import "TGVideoAvatar.h"
 #ifndef typeof
@@ -16,6 +19,27 @@
 /// and the badge both read, and "owner" is the one status that is allowed to
 /// hand the group over - so it travels as a flag rather than being spelled
 /// out again by every caller.
+NSDictionary *TGDraftMessageObject(NSString *text, int64_t replyToId) {
+	NSMutableDictionary *draft = [@{
+		@"@type"   : @"draftMessage",
+		@"content" : @{@"@type" : @"draftMessageContentText",
+					   @"text"  : @{@"@type" : @"formattedText", @"text" : text ?: @""}},
+	} mutableCopy];
+	if (replyToId != 0)
+		draft[@"reply_to"] = @{@"@type" : @"inputMessageReplyToMessage", @"message_id" : @(replyToId)};
+	return draft;
+}
+
+NSString *TGDraftMessageText(NSDictionary *draftMessage) {
+	if (![draftMessage isKindOfClass:NSDictionary.class])
+		return @"";
+	NSDictionary *content = [draftMessage[@"content"] isKindOfClass:NSDictionary.class] ? draftMessage[@"content"] : nil;
+	if (![content[@"@type"] isEqualToString:@"draftMessageContentText"])
+		return @"";
+	NSString *text = content[@"text"][@"text"];
+	return [text isKindOfClass:NSString.class] ? text : @"";
+}
+
 NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 	if (![member isKindOfClass:NSDictionary.class])
 		return nil;
@@ -349,6 +373,13 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 
 - (void)joinChatByInviteLink:(NSString *)inviteLink
                   completion:(void (^)(int64_t, BOOL, NSString *))completion {
+	[self joinChatByInviteLink:inviteLink guard:nil completion:completion];
+}
+
+- (void)joinChatByInviteLink:(NSString *)inviteLink
+                       guard:(void (^)(int64_t, NSString *))guard
+                  completion:(void (^)(int64_t, BOOL, NSString *))completion {
+	__weak typeof(self) weakSelf = self;
 	[self request:@{
 		@"@type"       : @"joinChatByInviteLink",
 		@"invite_link" : inviteLink ?: @"",
@@ -357,6 +388,18 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			return;
 		// The answer is a ChatJoinResult, not the chat.
 		NSString *kind = result[@"@type"];
+		if (guard && [kind isEqualToString:@"chatJoinResultGuardBotApprovalRequired"]) {
+			int64_t botId = [result[@"bot_user_id"] longLongValue];
+			[weakSelf request:@{@"@type" : @"getGuardBotWebAppUrl", @"query_id" : result[@"query_id"] ?: @0,
+								@"parameters" : TGAuditWebAppParameters(@"fullSize")}
+				   completion:^(NSDictionary *answer){
+				if ([answer[@"url"] isKindOfClass:NSString.class])
+					guard(botId, answer[@"url"]);
+				else
+					completion(0, NO, TGErrorTextFromTDError(answer));
+			}];
+			return;
+		}
 		BOOL sent = [kind isEqualToString:@"chatJoinResultRequestSent"] ||
 				([result[@"message"] isKindOfClass:NSString.class] &&
 				 [result[@"message"] rangeOfString:@"INVITE_REQUEST_SENT"].location != NSNotFound);
@@ -390,34 +433,31 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 	NSMutableDictionary *request = [@{
 		@"@type"             : @"setChatDraftMessage",
 		@"chat_id"           : @(chatId),
-		@"message_thread_id" : @(threadId),
+		@"topic_id" : TGMessageTopicForThread(self, chatId, threadId),
 	} mutableCopy];
 
-	if (text.length){
-		NSMutableDictionary *draft = [@{
-			@"@type"                : @"draftMessage",
-			@"input_message_text"   : @{
-				@"@type" : @"inputMessageText",
-				@"text"  : @{@"@type" : @"formattedText", @"text" : text},
-			},
-		} mutableCopy];
-		if (replyToId != 0)
-			draft[@"reply_to"] = @{@"@type" : @"inputMessageReplyToMessage",
-								   @"message_id" : @(replyToId)};
-		request[@"draft_message"] = draft;
-	}
+	if (text.length)
+		request[@"draft_message"] = TGDraftMessageObject(text, replyToId);
 	// With no draft_message at all the draft is cleared, which is what an
 	// empty composer means.
 
 	[self send:request];
 
 	// The chat list shows the draft in place of the last message, and the
-	// update that confirms this takes a round trip.
+	// update that confirms this takes a round trip. A topic's draft is its
+	// own and stays off the chat's row.
 	NSMutableDictionary *cached = [self.chatsById[@(chatId)] mutableCopy];
 	if (cached){
-		cached[@"draft"] = text ?: @"";
+		if (threadId) {
+			NSMutableDictionary *threads = [cached[@"threadDrafts"] mutableCopy] ?: [NSMutableDictionary dictionary];
+			threads[@(threadId)] = text ?: @"";
+			cached[@"threadDrafts"] = threads;
+		} else {
+			cached[@"draft"] = text ?: @"";
+		}
 		self.chatsById[@(chatId)] = cached;
-		[self rebuildChats];
+		if (!threadId)
+			[self rebuildChats];
 	}
 }
 
@@ -426,6 +466,48 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 - (NSString *)draftForChat:(int64_t)chatId {
 	NSString *draft = self.chatsById[@(chatId)][@"draft"];
 	return [draft isKindOfClass:NSString.class] ? draft : @"";
+}
+
+- (NSString *)draftForChat:(int64_t)chatId thread:(int64_t)threadId {
+	if (!threadId)
+		return [self draftForChat:chatId];
+	NSString *draft = self.chatsById[@(chatId)][@"threadDrafts"][@(threadId)];
+	return [draft isKindOfClass:NSString.class] ? draft : @"";
+}
+
+/// A topic's or thread's draft lives on the topic (forumTopic,
+/// messageThreadInfo, savedMessagesTopic), so it is asked for when the
+/// topic opens.
+- (void)loadDraftForChat:(int64_t)chatId thread:(int64_t)threadId
+			  completion:(void (^)(NSString *draft))completion {
+	// A Saved Messages topic's draft comes with updateSavedMessagesTopic.
+	if (!threadId || [self chatIsSavedMessages:chatId]) {
+		if (completion) completion([self draftForChat:chatId thread:threadId]);
+		return;
+	}
+	NSDictionary *ask = [self.chatsById[@(chatId)][@"isForum"] boolValue]
+			? @{@"@type" : @"getForumTopic", @"chat_id" : @(chatId), @"forum_topic_id" : @(threadId)}
+			: @{@"@type" : @"getMessageThread", @"chat_id" : @(chatId), @"message_id" : @(threadId)};
+	__weak typeof(self) weakSelf = self;
+	[self request:ask completion:^(NSDictionary *result) {
+		if ([result[@"@type"] isEqualToString:@"error"])
+			return;
+		NSString *draft = TGDraftMessageText(result[@"draft_message"]);
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[weakSelf rememberDraft:draft inChat:chatId thread:threadId];
+			if (completion) completion(draft);
+		});
+	}];
+}
+
+- (void)rememberDraft:(NSString *)draft inChat:(int64_t)chatId thread:(int64_t)threadId {
+	NSMutableDictionary *cached = [self.chatsById[@(chatId)] mutableCopy];
+	if (!cached || !threadId)
+		return;
+	NSMutableDictionary *threads = [cached[@"threadDrafts"] mutableCopy] ?: [NSMutableDictionary dictionary];
+	threads[@(threadId)] = draft ?: @"";
+	cached[@"threadDrafts"] = threads;
+	self.chatsById[@(chatId)] = cached;
 }
 
 /// The blue dot you put there yourself. Telegram keeps it per chat, and it

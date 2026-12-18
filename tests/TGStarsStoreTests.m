@@ -100,43 +100,6 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 
 #pragma mark - ads and speech
 
-- (void)testSponsoredClickRequestShape {
-	TGClient *c = TGStarsTestClient();
-	[[TGStarsStore shared] clickSponsoredMessage:15
-										  inChat:7
-									   mediaClick:YES
-									fromFullscreen:NO
-										completion:nil];
-	NSDictionary *request = TGStarsTestRequest(c, @"clickChatSponsoredMessage");
-	XCTAssertNotNil(request);
-	XCTAssertEqual([request[@"chat_id"] longLongValue], 7LL);
-	XCTAssertEqual([request[@"message_id"] longLongValue], 15LL);
-	XCTAssertTrue([request[@"is_media_click"] boolValue]);
-	XCTAssertFalse([request[@"from_fullscreen"] boolValue]);
-}
-
-- (void)testSponsoredReportRequestShape {
-	TGClient *c = TGStarsTestClient();
-	[[TGStarsStore shared] reportSponsoredMessage:15
-										   inChat:7
-										   option:@"reason"
-									   completion:nil];
-	NSDictionary *request = TGStarsTestRequest(c, @"reportChatSponsoredMessage");
-	XCTAssertNotNil(request);
-	XCTAssertEqualObjects(request[@"option_id"], @"reason");
-}
-
-- (void)testVideoAdvertisementRequestShape {
-	TGClient *c = TGStarsTestClient();
-	[[TGStarsStore shared] videoAdvertisementsForChat:7
-											  message:9
-										   completion:nil];
-	NSDictionary *request = TGStarsTestRequest(c, @"getVideoMessageAdvertisements");
-	XCTAssertNotNil(request);
-	XCTAssertEqual([request[@"chat_id"] longLongValue], 7LL);
-	XCTAssertEqual([request[@"message_id"] longLongValue], 9LL);
-}
-
 - (void)testSpeechRequestShape {
 	TGClient *c = TGStarsTestClient();
 	[[TGStarsStore shared] recognizeSpeechInChat:7 message:9 completion:nil];

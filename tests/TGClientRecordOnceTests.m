@@ -166,4 +166,17 @@ static NSString *ORDocPath(void) {
 	XCTAssertEqual([flat[@"sensitive"] boolValue], YES);
 	XCTAssertEqual([flat[@"replyTaskId"] integerValue], 3);
 }
+/// A reply to a story showed no header at all: messageReplyToStory was
+/// never read, so the answer lost what it answered.
+- (void)testFlatten_ReplyToAStoryNamesTheStory {
+	NSDictionary *m = @{@"@type" : @"message", @"id" : @(17),
+			@"chat_id" : @(42), @"sender_id" : @{@"user_id" : @(2)}, @"date" : @100,
+			@"reply_to" : @{@"@type" : @"messageReplyToStory", @"story_poster_chat_id" : @(77), @"story_id" : @(5)},
+			@"content" : @{@"@type" : @"messageText", @"text" : @{@"text" : @"nice"}}};
+	NSDictionary *flat = TGFlattenMessage(m);
+	XCTAssertEqual([flat[@"replyStoryId"] intValue], 5);
+	XCTAssertEqual([flat[@"replyStoryChatId"] longLongValue], 77);
+	XCTAssertEqualObjects(flat[@"replyText"], @"Story");
+	XCTAssertTrue([flat[@"replyId"] isKindOfClass:NSNumber.class], @"the bubble draws a header only for a reply");
+}
 @end
