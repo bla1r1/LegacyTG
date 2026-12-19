@@ -12,7 +12,7 @@ TARGET   := tg-bgd
 SRCS     := main.c td_backend.c alert_filter.c $(IPC_DIR)/TGIpcProtocol.c
 HDRS     := td_backend.h alert_filter.h $(IPC_DIR)/TGIpcProtocol.h
 
-IOS_CC      ?= /opt/homebrew/opt/llvm/bin/clang
+IOS_CC      ?= $(shell xcrun -f clang 2>/dev/null || command -v clang)
 IOS_MIN     ?= 6.0
 IOS_SDK     ?= $(firstword $(wildcard ../../build/deps/sdks/iPhoneOS15.6.sdk ../../../iTgLegacy/build/deps/sdks/iPhoneOS15.6.sdk))
 IOS_LDID    ?= $(shell command -v ldid 2>/dev/null)
@@ -33,7 +33,7 @@ $(TARGET): $(SRCS) $(HDRS)
 
 ios-armv7: $(SRCS) $(HDRS)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }
-	$(IOS_CC) $(CFLAGS) -arch armv7 -isysroot "$(IOS_SDK)" -miphoneos-version-min=$(IOS_MIN) \
+	$(IOS_CC) $(CFLAGS) -arch armv7 -mthumb -isysroot "$(IOS_SDK)" -miphoneos-version-min=$(IOS_MIN) \
 		-I$(IPC_DIR) -o $(TARGET)-armv7 $(SRCS)
 
 ios-arm64: $(SRCS) $(HDRS)

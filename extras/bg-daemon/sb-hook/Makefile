@@ -1,7 +1,7 @@
 # Build the optional SpringBoard helper dylib (TGBgdSpringBoardHook.dylib).
 # Targets iOS 6.0+ (armv7 + arm64 universal dylib), signed ad-hoc with ldid -S.
 
-IOS_CC   ?= /opt/homebrew/opt/llvm/bin/clang
+IOS_CC   ?= $(shell xcrun -f clang 2>/dev/null || command -v clang)
 IOS_MIN  ?= 6.0
 IOS_SDK  ?= $(firstword $(wildcard ../../../build/deps/sdks/iPhoneOS15.6.sdk ../../../../iTgLegacy/build/deps/sdks/iPhoneOS15.6.sdk))
 IOS_LDID ?= $(shell command -v ldid 2>/dev/null)
@@ -21,7 +21,7 @@ all: armv7 arm64
 
 armv7: $(SRC)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }
-	$(IOS_CC) $(FLAGS) -arch armv7 -isysroot "$(IOS_SDK)" -o $(TARGET)-armv7 $(SRC)
+	$(IOS_CC) $(FLAGS) -arch armv7 -mthumb -isysroot "$(IOS_SDK)" -o $(TARGET)-armv7 $(SRC)
 
 arm64: $(SRC)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }
