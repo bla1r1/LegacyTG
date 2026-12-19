@@ -40,12 +40,17 @@ The startup log line ends with the backend status, e.g.
 `[tg-bgd] listening on /tmp/tg-bgd.sock (pid 4242) [TDLib attached from /usr/lib/libtdjson.dylib]`
 or `... [dlopen failed for libtdjson.dylib]`.
 
+## Build (iOS armv7 + arm64 universal binary + .deb)
+```sh
+make ios IOS_SDK=/path/to/iPhoneOS15.6.sdk
+./build_deb.sh ./tg-bgd
+```
+`make ios` creates a fat Mach-O (`armv7` + `arm64`) with `lipo` and ad-hoc signs it with `ldid -S` when available. `./build_deb.sh` stages the package and runs `dpkg-deb -b` if installed.
+
 ## Remaining phases
-1. ~~Attach `libtdjson` (`tg_td_*`) inside `tg-bgd` and forward `SendJson` /
-   `EventJson` / `ExecuteJson`.~~ Done (dynamic, optional).
-2. Add an IPC backend mode inside `TGTransport` (keeping in-process mode as
-   the default fallback for non-jailbreak installs). The Foundation-only client
-   lives in `../../src/Core/Platform/TGIpcClient.{h,m}`.
-3. Add notification/call delivery from `tg-bgd` (BulletinBoard / SpringBoard
-   helper on iOS 6–12) and optional call-screen launch hook.
-4. Add iOS armv7/arm64 cross-compile + optional `.deb` packaging.
+1. ~~Attach `libtdjson` (`tg_td_*`) inside `tg-bgd` and forward `SendJson` / `EventJson` / `ExecuteJson`.~~ Done (dynamic, optional).
+2. ~~Add an IPC backend mode inside `TGTransport` (in-process remains the default).~~ Done (`usingDaemon` / `startWithDaemonAtPath:`).
+3. ~~Add iOS armv7/arm64 cross-compile + optional `.deb` staging/packaging.~~ Done (`make ios`, `build_deb.sh`).
+4. Test `tg-bgd --tdlib /path/to/libtdjson.dylib` on real hardware (armv7/arm64) with a real session.
+5. Add SpringBoard notification/call delivery hook for iOS 6–12 (including waking the call screen on incoming calls).
+6. Wire an optional Settings toggle for `TGUseBackgroundDaemon` once hardware verification is complete.
