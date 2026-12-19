@@ -7,6 +7,7 @@
 // and answers with structured "not attached" errors.
 //
 #include "TGIpcProtocol.h"
+#include "alert_filter.h"
 #include "td_backend.h"
 
 #include <errno.h>
@@ -67,10 +68,31 @@ static void conn_send_event(TGBgdConn *conn, uint64_t request_id, const char *js
 	free(buf);
 }
 
+/* uint32 kind + int64 alert_id + UTF-8 JSON, per TGIpcMsgIncomingAlert. */
+static void conn_send_alert(TGBgdConn *conn, TGAlertKind kind, int64_t alert_id, const char *json) {
+	size_t json_len = json ? strlen(json) : 0;
+	uint32_t out_len = (uint32_t)(sizeof(uint32_t) + sizeof(int64_t) + json_len);
+	uint8_t *buf = (uint8_t *)malloc(out_len);
+	if (!buf)
+		return;
+	uint32_t kind_u32 = (uint32_t)kind;
+	memcpy(buf, &kind_u32, sizeof(kind_u32));
+	memcpy(buf + sizeof(uint32_t), &alert_id, sizeof(alert_id));
+	if (json_len)
+		memcpy(buf + sizeof(uint32_t) + sizeof(int64_t), json, json_len);
+	(void)tg_ipc_send_frame(conn->fd, TGIpcMsgIncomingAlert, 0, buf, out_len);
+	free(buf);
+}
+
 static void conn_on_td_event(const char *json, void *user) {
 	TGBgdConn *conn = (TGBgdConn *)user;
-	if (conn)
-		conn_send_event(conn, 0, json);
+	if (!conn)
+		return;
+	int64_t alert_id = 0;
+	TGAlertKind kind = tg_alert_classify_json(json, &alert_id);
+	if (kind != TGAlertNone)
+		conn_send_alert(conn, kind, alert_id, json);
+	conn_send_event(conn, 0, json);
 }
 
 static void conn_pump_td_events(TGBgdConn *conn) {

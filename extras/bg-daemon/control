@@ -1,0 +1,7 @@
+Package: org.legacy.itg.bgd
+Name: LegacyTG Background Daemon
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Optional UIKit-less LaunchDaemon keeping TDLib connected in background without silent audio.
+Maintainer: LegacyTG
+Section: Networking

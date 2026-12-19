@@ -17,7 +17,11 @@ keeping the UI process or the silent audio loop (`TGBackgroundKeeper`) alive.
   the library is missing: `ExecuteJson` then answers with the structured stub
   `{"@type":"error","code":501,"message":"TDLib backend not attached yet"}` and
   `SendJson` is accepted and ignored (the connection stays up).
-- `org.legacy.itg.bgd.plist` — `launchd` manifest (runs as `mobile`).
+- `alert_filter.{h,c}` — allocation-free C99 classifier that tags incoming
+  `updateNewMessage` and ringing `updateCall` JSON updates and emits
+  `TGIpcMsgIncomingAlert` frames.
+- `org.legacy.itg.bgd.plist`, `control`, `postinst`, `prerm`, `build_deb.sh` —
+  `launchd` manifest (runs as `mobile`) and optional `.deb` staging/packaging.
 
 ## Build (host smoke build)
 ```sh
