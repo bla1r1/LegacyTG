@@ -17,6 +17,11 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <notify.h>
+#define TG_NOTIFY_INCOMING_MSG  "org.legacy.itg.bgd.message"
+#define TG_NOTIFY_INCOMING_CALL "org.legacy.itg.bgd.incoming_call"
+#endif
 
 static volatile sig_atomic_t g_stop = 0;
 
@@ -90,8 +95,12 @@ static void conn_on_td_event(const char *json, void *user) {
 		return;
 	int64_t alert_id = 0;
 	TGAlertKind kind = tg_alert_classify_json(json, &alert_id);
-	if (kind != TGAlertNone)
+	if (kind != TGAlertNone) {
+#ifdef __APPLE__
+		notify_post(kind == TGAlertIncomingCall ? TG_NOTIFY_INCOMING_CALL : TG_NOTIFY_INCOMING_MSG);
+#endif
 		conn_send_alert(conn, kind, alert_id, json);
+	}
 	conn_send_event(conn, 0, json);
 }
 

@@ -25,6 +25,14 @@ cp "$DIR/postinst" "$STAGE/DEBIAN/postinst"
 cp "$DIR/prerm" "$STAGE/DEBIAN/prerm"
 chmod 755 "$STAGE/DEBIAN/postinst" "$STAGE/DEBIAN/prerm"
 
+if [ -f "$DIR/sb-hook/TGBgdSpringBoardHook.dylib" ]; then
+	mkdir -p "$STAGE/Library/MobileSubstrate/DynamicLibraries"
+	cp "$DIR/sb-hook/TGBgdSpringBoardHook.dylib" "$STAGE/Library/MobileSubstrate/DynamicLibraries/"
+	cp "$DIR/sb-hook/TGBgdSpringBoardHook.plist" "$STAGE/Library/MobileSubstrate/DynamicLibraries/"
+	chmod 755 "$STAGE/Library/MobileSubstrate/DynamicLibraries/TGBgdSpringBoardHook.dylib"
+	chmod 644 "$STAGE/Library/MobileSubstrate/DynamicLibraries/TGBgdSpringBoardHook.plist"
+fi
+
 if command -v dpkg-deb >/dev/null 2>&1; then
 	dpkg-deb -b "$STAGE" "$OUT"
 	echo "built $OUT"

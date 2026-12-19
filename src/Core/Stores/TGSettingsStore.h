@@ -74,6 +74,7 @@
 @interface TGSettingsStore (Notifications)
 
 @property (nonatomic, assign) BOOL keepAliveEnabled;
+@property (nonatomic, assign) BOOL useBackgroundDaemon;
 
 	- (void)notificationsMutedForScope:(NSString *)scope completion:(void (^)(BOOL muted))completion;
 	- (void)setScope:(NSString *)scope muted:(BOOL)muted;

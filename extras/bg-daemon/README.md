@@ -22,6 +22,12 @@ keeping the UI process or the silent audio loop (`TGBackgroundKeeper`) alive.
   `TGIpcMsgIncomingAlert` frames.
 - `org.legacy.itg.bgd.plist`, `control`, `postinst`, `prerm`, `build_deb.sh` —
   `launchd` manifest (runs as `mobile`) and optional `.deb` staging/packaging.
+- `sb-hook/{TGBgdSpringBoardHook.m,TGBgdSpringBoardHook.plist,Makefile}` —
+  optional MobileSubstrate helper loaded into `SpringBoard`. Listens for
+  `org.legacy.itg.bgd.incoming_call` / `org.legacy.itg.bgd.message` Darwin
+  notifications posted by `tg-bgd` and wakes `org.legacy.itg` on incoming calls
+  via `SBSLaunchApplicationWithIdentifier` (iOS 6–7) or `LSApplicationWorkspace`
+  (iOS 8–12).
 
 ## Build (host smoke build)
 ```sh
@@ -51,6 +57,6 @@ make ios IOS_SDK=/path/to/iPhoneOS15.6.sdk
 1. ~~Attach `libtdjson` (`tg_td_*`) inside `tg-bgd` and forward `SendJson` / `EventJson` / `ExecuteJson`.~~ Done (dynamic, optional).
 2. ~~Add an IPC backend mode inside `TGTransport` (in-process remains the default).~~ Done (`usingDaemon` / `startWithDaemonAtPath:`).
 3. ~~Add iOS armv7/arm64 cross-compile + optional `.deb` staging/packaging.~~ Done (`make ios`, `build_deb.sh`).
-4. Test `tg-bgd --tdlib /path/to/libtdjson.dylib` on real hardware (armv7/arm64) with a real session.
-5. Add SpringBoard notification/call delivery hook for iOS 6–12 (including waking the call screen on incoming calls).
-6. Wire an optional Settings toggle for `TGUseBackgroundDaemon` once hardware verification is complete.
+4. ~~Add SpringBoard alert/call-launch helper hook for iOS 6–12.~~ Done (`sb-hook/`).
+5. ~~Wire an optional Settings toggle for `TGUseBackgroundDaemon`.~~ Done (`Notifications > Background Daemon`).
+6. Test `tg-bgd --tdlib /path/to/libtdjson.dylib` + `TGBgdSpringBoardHook.dylib` on real hardware (`armv7`/`arm64`) with a live session.

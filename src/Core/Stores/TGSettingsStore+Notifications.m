@@ -106,6 +106,7 @@ static NSString *TGScopeType(NSString *scope) {
 }
 
 static NSString *const TGBackgroundKeepAliveKey = @"TGBackgroundKeepAliveEnabled";
+static NSString *const TGUseBackgroundDaemonKey = @"TGUseBackgroundDaemon";
 
 - (BOOL)keepAliveEnabled {
 	return [[NSUserDefaults standardUserDefaults] boolForKey:TGBackgroundKeepAliveKey];
@@ -113,6 +114,15 @@ static NSString *const TGBackgroundKeepAliveKey = @"TGBackgroundKeepAliveEnabled
 
 - (void)setKeepAliveEnabled:(BOOL)enabled {
 	[[NSUserDefaults standardUserDefaults] setBool:enabled forKey:TGBackgroundKeepAliveKey];
+	[[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+- (BOOL)useBackgroundDaemon {
+	return [[NSUserDefaults standardUserDefaults] boolForKey:TGUseBackgroundDaemonKey];
+}
+
+- (void)setUseBackgroundDaemon:(BOOL)enabled {
+	[[NSUserDefaults standardUserDefaults] setBool:enabled forKey:TGUseBackgroundDaemonKey];
 	[[NSUserDefaults standardUserDefaults] synchronize];
 }
 
