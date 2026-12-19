@@ -21,7 +21,7 @@ all: armv7 arm64
 
 armv7: $(SRC)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }
-	$(IOS_CC) $(FLAGS) -arch armv7 -mthumb -isysroot "$(IOS_SDK)" -o $(TARGET)-armv7 $(SRC)
+	$(IOS_CC) $(FLAGS) -arch armv7 -mno-thumb -isysroot "$(IOS_SDK)" -o $(TARGET)-armv7 $(SRC)
 
 arm64: $(SRC)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }

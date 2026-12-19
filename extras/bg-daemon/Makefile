@@ -33,7 +33,7 @@ $(TARGET): $(SRCS) $(HDRS)
 
 ios-armv7: $(SRCS) $(HDRS)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }
-	$(IOS_CC) $(CFLAGS) -arch armv7 -mthumb -isysroot "$(IOS_SDK)" -miphoneos-version-min=$(IOS_MIN) \
+	$(IOS_CC) $(CFLAGS) -arch armv7 -mno-thumb -isysroot "$(IOS_SDK)" -miphoneos-version-min=$(IOS_MIN) \
 		-I$(IPC_DIR) -o $(TARGET)-armv7 $(SRCS)
 
 ios-arm64: $(SRCS) $(HDRS)
