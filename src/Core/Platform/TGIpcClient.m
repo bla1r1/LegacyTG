@@ -7,6 +7,7 @@
 #import "TGIpcClient.h"
 #import "TGIpcProtocol.h"
 
+#import <poll.h>
 #import <unistd.h>
 
 static NSString *const kTGIpcClientErrorDomain = @"TGIpcClientErrorDomain";
@@ -121,7 +122,11 @@ enum {
 	}
 
 	_state = TGIpcClientStateReady;
-	[self poll]; /* pick up the initial DaemonState if it already arrived */
+	/* Accepted HelloAck is always followed by an initial DaemonState frame. */
+	if (tg_ipc_recv_frame(fd, &hdr, &payload) == 1) {
+		[self handleFrame:&hdr payload:payload length:hdr.payload_len];
+		free(payload);
+	}
 	return YES;
 }
 
@@ -162,19 +167,25 @@ enum {
 		return nil;
 	}
 
-	TGIpcHeader hdr;
-	uint8_t *got = NULL;
-	if (tg_ipc_recv_frame(self.fileDescriptor, &hdr, &got) != 1) {
+	for (;;) {
+		TGIpcHeader hdr;
+		uint8_t *got = NULL;
+		if (tg_ipc_recv_frame(self.fileDescriptor, &hdr, &got) != 1) {
+			free(got);
+			if (error)
+				*error = [self errorWithCode:kTGIpcClientErrIO message:@"no pong"];
+			return nil;
+		}
+		if (hdr.msg_type == TGIpcMsgPong) {
+			NSData *reply = (hdr.payload_len && got)
+			                  ? [NSData dataWithBytes:got length:hdr.payload_len]
+			                  : [NSData data];
+			free(got);
+			return reply;
+		}
+		[self handleFrame:&hdr payload:got length:hdr.payload_len];
 		free(got);
-		if (error)
-			*error = [self errorWithCode:kTGIpcClientErrIO message:@"no pong"];
-		return nil;
 	}
-	NSData *reply = (hdr.payload_len && got)
-	                  ? [NSData dataWithBytes:got length:hdr.payload_len]
-	                  : [NSData data];
-	free(got);
-	return reply;
 }
 
 - (BOOL)sendJson:(NSDictionary *)json requestId:(uint64_t)requestId error:(NSError **)error {
@@ -199,24 +210,32 @@ enum {
 		return nil;
 	}
 
-	TGIpcHeader hdr;
-	uint8_t *got = NULL;
-	if (tg_ipc_recv_frame(self.fileDescriptor, &hdr, &got) != 1) {
+	for (;;) {
+		TGIpcHeader hdr;
+		uint8_t *got = NULL;
+		if (tg_ipc_recv_frame(self.fileDescriptor, &hdr, &got) != 1) {
+			free(got);
+			if (error)
+				*error = [self errorWithCode:kTGIpcClientErrIO message:@"no execute reply"];
+			return nil;
+		}
+		if (hdr.msg_type == TGIpcMsgExecuteReply) {
+			NSDictionary *reply = nil;
+			if (hdr.payload_len > sizeof(uint64_t) && got)
+				reply = [self jsonFromBytes:got + sizeof(uint64_t) length:hdr.payload_len - sizeof(uint64_t)];
+			free(got);
+			return reply;
+		}
+		[self handleFrame:&hdr payload:got length:hdr.payload_len];
 		free(got);
-		if (error)
-			*error = [self errorWithCode:kTGIpcClientErrIO message:@"no execute reply"];
-		return nil;
 	}
-	NSDictionary *reply = nil;
-	if (hdr.msg_type == TGIpcMsgExecuteReply && hdr.payload_len > sizeof(uint64_t) && got) {
-		reply = [self jsonFromBytes:got + sizeof(uint64_t) length:hdr.payload_len - sizeof(uint64_t)];
-	}
-	free(got);
-	return reply;
 }
 
 - (void)poll {
 	while (self.connected) {
+		struct pollfd pfd = { .fd = self.fileDescriptor, .events = POLLIN, .revents = 0 };
+		if (poll(&pfd, 1, 0) <= 0)
+			return;
 		TGIpcHeader hdr;
 		uint8_t *payload = NULL;
 		int r = tg_ipc_recv_frame(self.fileDescriptor, &hdr, &payload);

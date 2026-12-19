@@ -18,6 +18,13 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 /// NO when the dylib or its symbols are missing.
 - (BOOL)start;
 
+/// Opt-in: talks to the optional tg-bgd daemon over `socketPath` instead of
+/// loading libtdjson. Falls back to the in-process path when the daemon is
+/// unreachable. `nil` reads TG_BGD_SOCKET / the default socket path.
+- (BOOL)startWithDaemonAtPath:(nullable NSString *)socketPath;
+/// YES while requests go to tg-bgd instead of the in-process libtdjson.
+@property (nonatomic, readonly) BOOL usingDaemon;
+
 /// Runs on the receive thread only: every parsed object batch is handed to
 /// this block on the main queue.
 @property (nonatomic, copy) void (^onUpdateBatch)(NSArray *batch);
