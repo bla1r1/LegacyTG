@@ -3,7 +3,7 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `157 / 205` updates acted on (76%)
+- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `158 / 205` updates acted on (77%)
 - **Done:** 953
 - **Partial:** 0
 - **Missing:** 14
@@ -1086,7 +1086,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ## Uncalled TDLib 1.8.72 Methods & Dropped Updates
 
-Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**157** acted on / 76%, **48** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
+Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**158** acted on / 77%, **47** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|

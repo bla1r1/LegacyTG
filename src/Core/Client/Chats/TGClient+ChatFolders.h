@@ -32,7 +32,9 @@ FOUNDATION_EXPORT NSDictionary *TGMemberRowForMember(NSDictionary *member,
 
 /// Joins a public group or channel. `ok` only when TDLib says the account is now a
 /// member; `requestSent` when an admin has to approve it first.
-- (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion;
+/// `guard` gets the Mini App of the bot that decides on joins to this chat.
+- (void)joinChat:(int64_t)chatId guard:(void (^)(int64_t botId, NSString *url))guard
+	  completion:(void (^)(BOOL ok, BOOL requestSent))completion;
 
 - (void)closeChat:(int64_t)chatId;
 

@@ -152,6 +152,10 @@ extern NSString *const TGMessageEffectsChangedNotification;
 /// "forumTopicId", "draftId" and "draftText" (what was cached before the stop).
 extern NSString *const TGChatDraftStoppedNotification;
 
+/// A bot's answer as far as it is written. userInfo: chat_id, forum_topic_id,
+/// draft_id, can_stop, keep_on_stop and "message", a flat message.
+extern NSString *const TGPendingAnswerNotification;
+
 /// A scheduled video was published and the message now carries it. userInfo
 /// carries "chatId" and "messageId"; the open chat re-reads that message.
 extern NSString *const TGChatVideoPublishedNotification;

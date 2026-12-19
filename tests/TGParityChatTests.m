@@ -442,12 +442,14 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 
 - (void)testStatusNotificationRefreshesOnlyPrivatePresence {
 	XCTAssertTrue(TGChatStatusNotificationRefreshesPresence(
-			TGUserStatusChangedNotification, NO, NO));
+			TGUserStatusChangedNotification, 42, NO));
 	XCTAssertFalse(TGChatStatusNotificationRefreshesPresence(
-			TGUserStatusChangedNotification, YES, NO));
+			TGUserStatusChangedNotification, -1001, NO));
 	XCTAssertFalse(TGChatStatusNotificationRefreshesPresence(
-			TGUserStatusChangedNotification, NO, YES));
-	XCTAssertFalse(TGChatStatusNotificationRefreshesPresence(@"Other", NO, NO));
+			TGUserStatusChangedNotification, 42, YES));
+	XCTAssertFalse(TGChatStatusNotificationRefreshesPresence(@"Other", 42, NO));
+	XCTAssertEqualObjects(TGChatMembersLine(YES, 1), @"1 subscriber");
+	XCTAssertEqualObjects(TGChatMembersLine(NO, 5), @"5 members");
 }
 
 // Delete hung on "mine", so an incoming message in a private chat had no

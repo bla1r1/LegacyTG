@@ -201,6 +201,8 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 	// video went live. Both arrive as updates, not as a re-open.
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(draftStopped:)
 			name:TGChatDraftStoppedNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(pendingAnswerArrived:)
+			name:TGPendingAnswerNotification object:nil];
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(videoPublished:)
 			name:TGChatVideoPublishedNotification object:nil];
 	// A custom emoji's picture arrived: the bubbles on screen swap the clear
@@ -605,6 +607,9 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 				// jump button instead. Your own message always brings you down.
 				[[TGSendStore shared] adoptMessages:@[message] inChat:chatId];
 				BOOL follow = [me isNearBottom] || [message[@"outgoing"] boolValue];
+				// Any incoming message ends the answer being written.
+				if (![message[@"outgoing"] boolValue])
+					[me dropPendingAnswer];
 				[me.streamStore appendNewerMessages:@[message]];
 				me.rawMessages = [me.streamStore messages];
 				me.messages = [me groupedMessagesFromMessages:me.rawMessages];

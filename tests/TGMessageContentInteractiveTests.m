@@ -195,6 +195,7 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 			@"options" : @[option, option, option],
 			@"option_order" : @[@2, @0, @1],
 			@"can_see_results" : @NO,
+			@"members_only" : @YES, @"country_codes" : @[@"DE"],
 			@"vote_restriction_reason" : @{@"@type" : @"pollVoteRestrictionReasonCountryRestricted",
 					@"country_code" : @"RU"},
 		},
@@ -203,6 +204,8 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 	XCTAssertEqualObjects(poll[@"displayOrder"], (@[@2, @0, @1]));
 	XCTAssertFalse([poll[@"canSeeResults"] boolValue]);
 	XCTAssertEqualObjects(poll[@"voteRestriction"], @"pollVoteRestrictionReasonCountryRestricted");
+	XCTAssertTrue([poll[@"membersOnly"] boolValue]);
+	XCTAssertEqualObjects(poll[@"countryCodes"], @[@"DE"]);
 }
 
 - (void)testPoll_MissingResultsFlagMeansVisible {

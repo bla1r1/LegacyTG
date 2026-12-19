@@ -40,6 +40,7 @@ viewer-chat|chat/telegram:2.5 viewer/chat:2|reset:1 tab/1:1.5
 search|search:1.5|reset:0.5 tab/1:1.5
 story-camera|storycam:2.5|touch/30/30:1.5
 story-post|storypost:2.5|touch/30/30:1.5
+video-note|videonote:8 videonote/stop:12|tab/1:1.5
 call-screen|callscreen/Test:2|touch/273/360:2.5
 sticker-packs|screen/stickerpacks:2|tab/1:1.5
 sticker-gallery|vc/TGStickerGalleryViewController:2.5|tab/1:1.5

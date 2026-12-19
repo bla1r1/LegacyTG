@@ -608,6 +608,17 @@ static NSDictionary *ctPlain(NSDictionary *d) {
 	XCTAssertTrue(ok);
 }
 
+- (void)testReportChatPhoto_DrugsAndPersonalDetailsAreNotSpam {
+	NSDictionary *kinds = @{@"drugs" : @"reportReasonIllegalDrugs", @"personal" : @"reportReasonPersonalDetails"};
+	for (NSString *reason in kinds){
+		TGClient *c = CT();
+		[c reportChatPhotoInChat:77 reason:reason detail:@"" completion:nil];
+		ctAnswer(c, ctPlain(@{@"@type" : @"chat", @"id" : @(77),
+							  @"photo" : @{@"sizes" : @[@{@"photo" : @{@"id" : @(10)}}]}}));
+		XCTAssertEqualObjects(ctLast(c, @"reportChatPhoto")[@"reason"][@"@type"], kinds[reason]);
+	}
+}
+
 - (void)testEmojiPhoto_ReadsTheDefaultsAndSetsTheSticker {
 	TGClient *c = CT();
 	__block NSArray *stickers = nil;

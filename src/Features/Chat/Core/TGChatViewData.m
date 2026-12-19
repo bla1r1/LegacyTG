@@ -35,6 +35,7 @@
 #import "TGMediaViewer.h"
 #import "TGPollPresentation.h"
 #import "TGChatParityModel.h"
+#import "TGWebAppLauncher.h"
 #import "TGChecklistPresentation.h"
 #import "TGGiftViewController.h"
 #import "TGStoryViewerViewController.h"
@@ -203,19 +204,8 @@ static const double kTGHoldBottomSeconds = 6.0;
 }
 
 - (void)draftStopped:(NSNotification *)note {
-	NSDictionary *info = note.userInfo;
-	if ([info[@"chat_id"] longLongValue] != self.chatId)
-		return;
-	int64_t topicId = [info[@"forum_topic_id"] longLongValue];
-	if (topicId && topicId != self.threadId)
-		return;
-	NSString *draft = info[@"draft_text"];
-	if ([draft isKindOfClass:NSString.class] && draft.length &&
-			[self.input.text isEqualToString:draft]){
-		self.input.text = @"";
-		[self inputChanged];
-	}
-	[self reloadTableDebounced];
+	if ([note.userInfo[@"chat_id"] longLongValue] == self.chatId)
+		[self pendingAnswerStopped:[note.userInfo[@"draft_id"] longLongValue]];
 }
 
 /// updateVideoPublished says which message gained the video. The history is
@@ -313,7 +303,7 @@ static inline NSString *TGAlbumIdString(id raw) {
 }
 
 - (NSArray *)groupedMessagesFromMessages:(NSArray *)rawMessages {
-	if (!rawMessages.count) return @[];
+	if (!rawMessages.count && !self.pendingAnswer) return @[];
 	NSMutableArray *grouped = [NSMutableArray arrayWithCapacity:rawMessages.count];
 	NSMutableArray *currentAlbum = nil;
 	NSString *currentAlbumId = nil;
@@ -365,6 +355,9 @@ static inline NSString *TGAlbumIdString(id raw) {
 		}
 	}
 
+	// An older page is grouped here too, to be measured: the answer is not in it.
+	if (self.pendingAnswer && rawMessages.lastObject == self.rawMessages.lastObject)
+		[grouped addObject:self.pendingAnswer[@"message"]];
 	return [self messagesWithSeparators:[self decoratedMessages:[self translatedMessages:grouped]]];
 }
 
@@ -805,9 +798,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		}
 		NSInteger count = [known[@"memberCount"] integerValue];
 		if (count > 0){
-			self.restingSubtitle = isChannel
-					? TGStatusGroupDigits(TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count), count)
-					: TGStatusGroupDigits(TGLocalizedPlural(@"%d member", @"%d members", count), count);
+			self.restingSubtitle = TGChatMembersLine(isChannel, count);
 			[self titleSubtitleOwnerChanged:nil];
 		}
 		[self applyPostingRightsForGroup:YES channel:isChannel member:isMember];
@@ -847,9 +838,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 				[again titleSubtitleOwnerChanged:nil];
 			}];
 		} else if (count > 0){
-			NSString *members = isChannel
-					? TGStatusGroupDigits(TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count), count)
-					: TGStatusGroupDigits(TGLocalizedPlural(@"%d member", @"%d members", count), count);
+			NSString *members = TGChatMembersLine(isChannel, count);
 			NSInteger onlineCount = 0;
 			for (NSDictionary *row in [TGMessageStore shared].chats){
 				if ([row[@"id"] longLongValue] == me.chatId){
@@ -877,6 +866,12 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 				TGChatViewController *again = weakSelf;
 				if (!again || !info) return;
 				TGChatProfileMemo()[@(again.chatId)] = info;
+				// getSupergroup answers 0 until the full info is loaded.
+				NSInteger full = [info[@"members"] integerValue];
+				if (count <= 0 && full > 0){
+					again.restingSubtitle = TGChatMembersLine(isChannel, full);
+					[again titleSubtitleOwnerChanged:nil];
+				}
 				again.streamStore.upgradedFromBasicGroupId = [info[@"upgradedFromBasicGroupId"] longLongValue];
 				again.streamStore.upgradedFromMaxMessageId = [info[@"upgradedFromMaxMessageId"] longLongValue];
 				if (isChannel) {
@@ -1171,7 +1166,11 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	BOOL isChannel = button.tag == kChatJoinChannelBarTag;
 	button.enabled = NO;
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] joinChat:self.chatId completion:^(BOOL ok, BOOL requestSent){
+	[[TGMessageStore shared] joinChat:self.chatId guard:^(int64_t botId, NSString *url){
+		button.enabled = YES;
+		[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+								ofBot:botId from:weakSelf];
+	} completion:^(BOOL ok, BOOL requestSent){
 		TGChatViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -1513,8 +1512,12 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		return;
 	// Closed polls, polls this account voted in and polls it may not vote in
 	// have labels, not votes.
-	if (!TGPollCanVote(poll))
+	if (!TGPollCanVote(poll)){
+		NSString *why = TGPollRefusalText(poll, self.chatTitle, self.isChannelMember);
+		if (why)
+			[TGSnackbar showInView:self.view text:why seconds:3 onCommit:nil];
 		return;
+	}
 
 	int64_t messageId = cell.pollMessageId;
 	int64_t chatId = self.chatId;

@@ -184,6 +184,9 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 		@"displayOrder"    : order,
 		@"canSeeResults"   : seeResults ? TGInteractiveBool(seeResults) : @YES,
 		@"voteRestriction" : restrictionType,
+		@"membersOnly"     : TGInteractiveBool(poll[@"members_only"]),
+		@"countryCodes"    : [poll[@"country_codes"] isKindOfClass:NSArray.class]
+				? poll[@"country_codes"] : @[],
 		@"pollId"          : TGInteractiveInt64(poll[@"id"]),
 		@"question"        : TGInteractiveText(poll[@"question"]),
 		@"questionEntities": TGInteractiveEntities(poll[@"question"]),

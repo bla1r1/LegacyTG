@@ -995,7 +995,7 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 	TGClient *c = T();
 	__block BOOL called = NO;
 	__block BOOL joined = NO;
-	[c joinChat:903 completion:^(BOOL ok, BOOL requestSent){ called = YES; joined = ok; }];
+	[c joinChat:903 guard:nil completion:^(BOOL ok, BOOL requestSent){ called = YES; joined = ok; }];
 
 	NSDictionary *request = joinTestRequest(c, @"joinChat");
 	XCTAssertEqualObjects(request[@"chat_id"], @(903));
@@ -1010,7 +1010,7 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 	TGClient *c = T();
 	__block BOOL called = NO;
 	__block BOOL joined = NO;
-	[c joinChat:905 completion:^(BOOL ok, BOOL requestSent){ called = YES; joined = ok; }];
+	[c joinChat:905 guard:nil completion:^(BOOL ok, BOOL requestSent){ called = YES; joined = ok; }];
 
 	NSDictionary *request = joinTestRequest(c, @"joinChat");
 	XCTAssertEqualObjects(request[@"chat_id"], @(905));
@@ -1022,10 +1022,26 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 - (void)testJoinChat_ARequestWaitingForAnAdminIsNotAJoin {
 	TGClient *c = T();
 	__block BOOL joined = YES, sent = NO;
-	[c joinChat:904 completion:^(BOOL ok, BOOL requestSent){ joined = ok; sent = requestSent; }];
+	[c joinChat:904 guard:nil completion:^(BOOL ok, BOOL requestSent){ joined = ok; sent = requestSent; }];
 	joinTestReply(c, joinTestRequest(c, @"joinChat"), @{@"@type" : @"chatJoinResultRequestSent"});
 	XCTAssertFalse(joined);
 	XCTAssertTrue(sent);
+}
+
+/// The Join bar of a public chat whose joins a bot decides on.
+- (void)testJoinChat_AGuardBotOpensItsMiniApp {
+	TGClient *c = T();
+	__block int64_t bot = 0;
+	__block NSString *opened = nil;
+	__block BOOL answered = NO;
+	[c joinChat:906 guard:^(int64_t botId, NSString *url){ bot = botId; opened = url; }
+	 completion:^(BOOL ok, BOOL requestSent){ answered = YES; }];
+	joinTestReply(c, joinTestRequest(c, @"joinChat"), @{
+		@"@type" : @"chatJoinResultGuardBotApprovalRequired", @"bot_user_id" : @55, @"query_id" : @9});
+	joinTestReply(c, joinTestRequest(c, @"getGuardBotWebAppUrl"), @{@"@type" : @"httpUrl", @"url" : @"https://g.example"});
+	XCTAssertEqual(bot, (int64_t)55);
+	XCTAssertEqualObjects(opened, @"https://g.example");
+	XCTAssertFalse(answered, @"the bot has not decided yet");
 }
 
 /// The Folders page used to take onChatsChanged over, and the chat list never

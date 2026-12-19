@@ -64,6 +64,7 @@ NSString *const TGAccountStatusChangedNotification = @"TGAccountStatusChangedNot
 NSString *const TGAppearanceDefaultsChangedNotification = @"TGAppearanceDefaultsChangedNotification";
 NSString *const TGMessageEffectsChangedNotification = @"TGMessageEffectsChangedNotification";
 NSString *const TGChatDraftStoppedNotification = @"TGChatDraftStoppedNotification";
+NSString *const TGPendingAnswerNotification = @"TGPendingAnswerNotification";
 NSString *const TGChatVideoPublishedNotification = @"TGChatVideoPublishedNotification";
 NSString *const TGActiveNotificationsChangedNotification = @"TGActiveNotificationsChangedNotification";
 NSString *const TGAutosaveSettingsChangedNotification = @"TGAutosaveSettingsChangedNotification";

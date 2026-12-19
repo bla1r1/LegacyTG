@@ -140,6 +140,34 @@ BOOL TGPollCanVote(NSDictionary *poll) {
 	return !([type isKindOfClass:NSString.class] && [type length]);
 }
 
+NSString *TGPollRefusalText(NSDictionary *poll, NSString *chatTitle, BOOL isMember) {
+	NSString *why = [poll isKindOfClass:NSDictionary.class] ? poll[@"voteRestriction"] : nil;
+	if (![why isKindOfClass:NSString.class] || TGPollBool(poll[@"isClosed"]))
+		return nil;
+	NSString *text = nil;
+	if ([why isEqualToString:@"pollVoteRestrictionReasonCountryRestricted"]){
+		NSArray *codes = [poll[@"countryCodes"] isKindOfClass:NSArray.class] ? poll[@"countryCodes"] : @[];
+		NSMutableString *countries = [NSMutableString string];
+		[codes enumerateObjectsUsingBlock:^(NSString *code, NSUInteger i, BOOL *stop){
+			if (i)
+				[countries appendString:i + 1 == codes.count ? TGLocalized(@" and ") : @", "];
+			// FT is the code of an anonymous Fragment number.
+			[countries appendString:[code isEqualToString:@"FT"] ? @"Fragment"
+					: [[NSLocale currentLocale] displayNameForKey:NSLocaleCountryCode value:code] ?: code];
+		}];
+		if (!countries.length)
+			return nil;
+		text = TGPollBool(poll[@"membersOnly"])
+				? TGLocalizedFormat(@"Only subscribers of **%@** from %@ can vote.", chatTitle ?: @"", countries)
+				: TGLocalizedFormat(@"Only users from %@ can vote.", countries);
+	} else if ([why isEqualToString:@"pollVoteRestrictionReasonMembershipRequired"]){
+		text = isMember
+				? TGLocalized(@"Only subscribers who joined more than **24 hours** ago can vote.")
+				: TGLocalizedFormat(@"Only subscribers of **%@** can vote.", chatTitle ?: @"");
+	}
+	return [text stringByReplacingOccurrencesOfString:@"**" withString:@""];
+}
+
 NSUInteger TGPollDisplayIndex(NSDictionary *poll, NSUInteger row) {
 	NSArray *order = [poll isKindOfClass:NSDictionary.class] ? poll[@"displayOrder"] : nil;
 	NSUInteger count = TGPollOptions(poll).count;

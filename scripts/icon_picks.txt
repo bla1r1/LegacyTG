@@ -15,6 +15,7 @@
 12 checkboxSelected mdi mdiCheckCircle
 17 checkboxUnselected mdi mdiCheckboxBlankCircleOutline
 18 reply fa reply
+123 stop fa stop
 19 forward fa share
 20 copy mdi mdiContentCopy
 21 edit mdi mdiPencil

@@ -422,7 +422,9 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (void)isUserBlocked:(int64_t)userId completion:(void (^)(BOOL blocked))completion;
 
-- (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion;
+/// `guard` gets the Mini App of the bot that decides on joins to this chat.
+- (void)joinChat:(int64_t)chatId guard:(void (^)(int64_t botId, NSString *url))guard
+	  completion:(void (^)(BOOL ok, BOOL requestSent))completion;
 
 - (void)joinRequestsForChat:(int64_t)chatId
 				 completion:(void (^)(NSArray *requests))completion;

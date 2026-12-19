@@ -82,6 +82,7 @@
       "src/Features/Dev/TGDevFeedback.m",
       "src/Features/Dev/TGiPadSimulator.m",
       "src/Features/Dev/TGDevScreenRoute.m",
+      "src/Features/Dev/TGDevVideoNote.m",
       "src/Core/Client/TGClient.m",
       "src/Core/Client/TGTransport.m",
       "src/Core/Client/TGUpdateRouter.m",

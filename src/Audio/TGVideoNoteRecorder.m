@@ -35,6 +35,7 @@ static const NSInteger kVideoNoteAudioBitRate = 64000;
 /// the main thread: what is already animating keeps moving in the render server,
 /// what is not yet committed would not start until the camera is up.
 static const NSTimeInterval kSessionStartDelay = 0.08;
+static const NSTimeInterval kLeftoverAge = 3600;
 /// startRecording in the same breath as startRunning killed the note on iOS 6: the
 /// output gave up before the first frame found a connection.
 static const NSTimeInterval kFileOpenDelay = 0.15;
@@ -42,14 +43,32 @@ static const NSTimeInterval kFileOpenDelay = 0.15;
 /// A4 every main-queue wake is paid for by the transcode.
 static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 
+/// A stopped note on its way to one square file. It owns its blocks, so the next
+/// recording can start before this one is written.
+@interface TGVideoNoteExport : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, strong) NSArray *paths;
+@property (nonatomic, assign) NSTimeInterval duration;
+@property (nonatomic, copy) void (^progress)(CGFloat);
+@property (nonatomic, copy) void (^completion)(NSString *, NSTimeInterval);
+@end
+
+@implementation TGVideoNoteExport
+@end
+
 @interface TGVideoNoteRecorder () <AVCaptureFileOutputRecordingDelegate>
 @property (nonatomic, strong) AVCaptureSession *session;
 @property (nonatomic, strong) AVCaptureMovieFileOutput *output;
 @property (nonatomic, strong) NSDate *startedAt;
 @property (nonatomic, copy) NSString *rawPath;
-@property (nonatomic, copy) NSString *finalPath;
+/// Part of every file name of this note: TDLib may still be uploading the last one.
+@property (nonatomic, copy) NSString *noteName;
+/// Stopped notes; the first is being written. One at a time: the A4 has the
+/// memory for one decoder and one encoder.
+@property (nonatomic, strong) NSMutableArray *exports;
 @property (nonatomic, copy, readwrite) NSString *thumbnailPath;
 @property (nonatomic, copy) void (^completion)(NSString *, NSTimeInterval);
+@property (nonatomic, copy) void (^progress)(CGFloat);
 @property (nonatomic, assign) NSTimeInterval recordedDuration;
 @property (nonatomic, assign) BOOL isRecordingFlag;
 @property (nonatomic, assign) BOOL isStartingFlag;
@@ -139,13 +158,17 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	// bookkeeping: wait until the stashed count caught up.
 	if (self.segmentPaths.count < self.expectedSegments)
 		return;
+	// The app may have been away since the pause, and a file opened on a session
+	// that is not running fails.
+	if (!self.session.isRunning)
+		[self.session startRunning];
 	[self recordSegment];
 	self.startedAt = [NSDate date];
 }
 
 - (void)recordSegment {
 	NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
-			[NSString stringWithFormat:@"video-note-raw-%lu.mov",
+			[NSString stringWithFormat:@"video-note-raw-%@-%lu.mov", self.noteName,
 					(unsigned long)self.segmentPaths.count]];
 	[[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 	NSLog(@"TGVideoNoteRecorder: opening segment %@", path.lastPathComponent);
@@ -155,22 +178,19 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 }
 
 - (BOOL)start {
+	if (self.pendingStop)
+		return NO;    // the last note's file is still closing on the old session
 	if (self.isRecordingFlag)
 		return YES;
 
-	// Leftovers of a previous note: each file was the answer to a send or a
-	// cancel that never cleaned up behind itself.
-	for (NSInteger i = 0; i < 32; i++){
-		NSString *base = [NSTemporaryDirectory() stringByAppendingPathComponent:
-				[NSString stringWithFormat:@"video-note-%lu.mov", (long)i]];
-		[[NSFileManager defaultManager] removeItemAtPath:base error:nil];
-		for (NSString *name in @[@"video-note-square", @"video-note-raw"]){
-			NSString *path = [NSString stringWithFormat:@"%@-%ld.mov",
-					name, (long)i];
-			NSString *full = [NSTemporaryDirectory()
-					stringByAppendingPathComponent:path];
-			[[NSFileManager defaultManager] removeItemAtPath:full error:nil];
-		}
+	// Leftovers of notes sent or cut short. An hour, because TDLib uploads a note
+	// from where it lies.
+	NSFileManager *files = [NSFileManager defaultManager];
+	for (NSString *name in [files contentsOfDirectoryAtPath:NSTemporaryDirectory() error:nil]){
+		NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:name];
+		if ([name hasPrefix:@"video-note"] && -[[files attributesOfItemAtPath:path
+				error:nil].fileModificationDate timeIntervalSinceNow] > kLeftoverAge)
+			[files removeItemAtPath:path error:nil];
 	}
 
 	AVCaptureSession *session = [[AVCaptureSession alloc] init];
@@ -219,14 +239,12 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	self.session = session;
 	self.output = output;
 	self.segmentPaths = [[NSMutableArray alloc] init];
-	self.finalPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
-			@"video-note.mov"];
-	[[NSFileManager defaultManager] removeItemAtPath:self.finalPath error:nil];
-	self.thumbnailPath = nil;
+	self.noteName = [NSString stringWithFormat:@"%.0f", [NSDate date].timeIntervalSince1970 * 1000];
 	self.recordedDuration = 0;
 	self.expectedSegments = 0;
 	self.pendingStop = NO;
 	self.completion = nil;
+	self.progress = nil;
 
 	// On the main thread, a turn after the overlay is up. iOS 6 will not finish
 	// starting a session anywhere else: from a dispatch queue or from a thread
@@ -279,13 +297,15 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	});
 }
 
-- (void)stopWithCompletion:(void (^)(NSString *, NSTimeInterval))completion {
+- (void)stopWithProgress:(void (^)(CGFloat))progress
+			  completion:(void (^)(NSString *, NSTimeInterval))completion {
 	if (!self.isRecordingFlag){
 		if (completion) completion(nil, 0);
 		return;
 	}
 	// An export ends on a thread of its own; whoever asked is drawing a screen,
 	// and UIKit off the main thread is a crash waiting for its moment.
+	self.progress = progress;
 	void (^asked)(NSString *, NSTimeInterval) = [completion copy];
 	self.completion = ^(NSString *path, NSTimeInterval seconds){
 		dispatch_async(dispatch_get_main_queue(), ^{
@@ -297,7 +317,6 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	// and a note of zero seconds is treated as a stray tap and not sent.
 	if (self.startedAt)
 		self.recordedDuration += -[self.startedAt timeIntervalSinceNow];
-	NSTimeInterval seconds = self.recordedDuration;
 	if (self.output.isRecording){
 		// A running segment is the tail of the note: the delegate closes it
 		// and exports everything as one.
@@ -308,8 +327,10 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 		// Already paused with every file closed: nothing is in flight.
 		self.startedAt = nil;
 		[self.session stopRunning];
+		self.session = nil;
+		self.output = nil;
 		self.isRecordingFlag = NO;
-		[self exportSquaresFrom:self.segmentPaths duration:seconds];
+		[self exportRecordedNote];
 	} else {
 		// Paused, but the pause's segment is still closing; the delegate
 		// finds pendingStop and exports then.
@@ -391,14 +412,11 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 
 - (void)cancel {
 	self.completion = nil;
+	self.progress = nil;
 	self.flipCompletion = nil;
-	self.onExportProgress = nil;
-	self.thumbnailPath = nil;
 	self.pendingStop = NO;
 	self.isRecordingFlag = NO;
 	self.isStartingFlag = NO;
-	self.exportSegmentIndex = 0;
-	self.exportSegmentCount = 0;
 	self.warmupToken++;    // any warm-up callback still in flight stops now
 	// The delegate can answer inside stopRecording, before anything below has
 	// run, and would export a note nobody wants on the way out.
@@ -414,8 +432,18 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	for (NSString *path in self.segmentPaths)
 		[[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 	self.segmentPaths = nil;
-	[[NSFileManager defaultManager] removeItemAtPath:self.rawPath error:nil];
-	[[NSFileManager defaultManager] removeItemAtPath:self.finalPath error:nil];
+	if (self.rawPath)
+		[[NSFileManager defaultManager] removeItemAtPath:self.rawPath error:nil];
+	self.rawPath = nil;
+}
+
+- (void)cancelAll {
+	[self cancel];
+	// The one being written runs to its end; with no blocks it tells nobody.
+	for (TGVideoNoteExport *note in self.exports){
+		note.progress = nil;
+		note.completion = nil;
+	}
 }
 
 - (void)captureOutput:(AVCaptureFileOutput *)captureOutput
@@ -428,16 +456,24 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 		[[NSFileManager defaultManager] removeItemAtPath:closed error:nil];
 		return;
 	}
-	BOOL finalStop = (self.startedAt != nil) || self.pendingStop;
+	BOOL finalStop = self.pendingStop;
 	NSLog(@"TGVideoNoteRecorder: segment closed (%d, error=%@)",
 			finalStop, error.localizedDescription ?: @"none");
 
-	if (error){
+	if (error && ![error.userInfo[AVErrorRecordingSuccessfullyFinishedKey] boolValue]){
 		// A half-written segment is worth as much as none: leave it out and
 		// keep counting from the ones that made it.
 		NSLog(@"TGVideoNoteRecorder: segment failed: %@", error);
 	} else {
 		[self.segmentPaths addObject:closed];
+	}
+	// One file is open at a time, so nothing else is promised now.
+	self.expectedSegments = self.segmentPaths.count;
+	if (!finalStop && self.startedAt){
+		// The system closed it: no space left, or the camera was taken. What is
+		// recorded stays, as after a pause.
+		self.recordedDuration += -[self.startedAt timeIntervalSinceNow];
+		self.startedAt = nil;
 	}
 
 	if (!finalStop){
@@ -453,9 +489,6 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 		return;
 	}
 
-	if (self.startedAt == nil && self.segmentPaths.count < self.expectedSegments)
-		return;   // the tail behind pendingStop; the next file closes it
-
 	self.pendingStop = NO;
 	[self.session stopRunning];
 	self.session = nil;
@@ -463,24 +496,49 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	self.startedAt = nil;
 	self.isRecordingFlag = NO;
 
-	if (self.segmentPaths.count == 0){
-		void (^done)(NSString *, NSTimeInterval) = self.completion;
-		self.completion = nil;
-		if (done)
-			done(nil, 0);
-		return;
-	}
-	[self exportSquaresFrom:self.segmentPaths duration:self.recordedDuration];
+	[self exportRecordedNote];
 }
 
-- (void)exportSquaresFrom:(NSArray *)paths duration:(NSTimeInterval)duration {
+/// Takes the note out of the recorder, which is free for the next one from here.
+- (void)exportRecordedNote {
+	TGVideoNoteExport *note = [[TGVideoNoteExport alloc] init];
+	note.name = self.noteName;
+	note.paths = [self.segmentPaths copy];
+	note.duration = note.paths.count ? self.recordedDuration : 0;
+	note.progress = self.progress;
+	note.completion = self.completion;
+	self.segmentPaths = nil;
+	self.rawPath = nil;
+	self.progress = nil;
+	self.completion = nil;
+	if (!self.exports)
+		self.exports = [NSMutableArray array];
+	[self.exports addObject:note];
+	if (self.exports.count == 1)
+		[self writeNextNote];
+}
+
+- (void)writeNextNote {
+	TGVideoNoteExport *note = self.exports.firstObject;
+	if (!note)
+		return;
 	NSMutableArray *squares = [[NSMutableArray alloc] init];
-	self.exportSegmentCount = paths.count;
+	self.exportSegmentCount = note.paths.count;
 	self.exportSegmentIndex = 0;
 	__weak typeof(self) weakSelf = self;
-	[self exportSegment:0 of:paths squares:squares duration:duration done:^{
-		[weakSelf joinSquares:squares duration:duration];
+	[self exportSegment:0 of:note.paths squares:squares duration:note.duration done:^{
+		[weakSelf joinSquares:squares ofNote:note];
 	}];
+}
+
+- (void)finishNote:(TGVideoNoteExport *)note path:(NSString *)path {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (note.completion)
+			note.completion(path, note.duration);
+		[self.exports removeObject:note];
+		// A turn later: the completion reads noteSide and thumbnailPath in its own.
+		dispatch_async(dispatch_get_main_queue(), ^{ [self writeNextNote]; });
+	});
 }
 
 /// Crops and scales one raw segment into a square file, then moves to the
@@ -656,6 +714,7 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	[writer startSessionAtSourceTime:kCMTimeZero];
 
 	dispatch_group_t tracks = dispatch_group_create();
+	void (^report)(CGFloat) = [(TGVideoNoteExport *)self.exports.firstObject progress];
 	// The pump is shared with audio, and only the video samples say where the
 	// note has got to. Reports are throttled to five a second so a thirty-frame
 	// second costs five main-queue wakes, not thirty; nothing is allocated for
@@ -663,17 +722,20 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 	NSUInteger segmentIndex = self.exportSegmentIndex;
 	NSUInteger segmentCount = self.exportSegmentCount;
 	NSTimeInterval segmentSeconds = CMTimeGetSeconds(asset.duration);
-	__weak typeof(self) weakSelf = self;
 	void (^pump)(AVAssetWriterInput *, AVAssetReaderOutput *, const char *, BOOL) =
-			^(AVAssetWriterInput *input, AVAssetReaderOutput *output, const char *name,
+			^(AVAssetWriterInput *strongInput, AVAssetReaderOutput *strongOutput, const char *name,
 					BOOL reportsProgress){
+		// An input keeps its block, so the block does not keep the input; the
+		// group's notify holds them all until the tracks are done.
+		__weak AVAssetWriterInput *input = strongInput;
+		__weak AVAssetReaderOutput *output = strongOutput;
 		dispatch_group_enter(tracks);
 		__block BOOL over = NO;
 		__block CFAbsoluteTime nextReport = 0;
-		[input requestMediaDataWhenReadyOnQueue:dispatch_queue_create(name, NULL) usingBlock:^{
+		[strongInput requestMediaDataWhenReadyOnQueue:dispatch_queue_create(name, NULL) usingBlock:^{
 			while (!over && input.readyForMoreMediaData){
 				CMSampleBufferRef sample = [output copyNextSampleBuffer];
-				if (sample && reportsProgress && segmentCount > 0 && segmentSeconds > 0){
+				if (sample && report && reportsProgress && segmentCount > 0 && segmentSeconds > 0){
 					// Wall clock, not the sample's own time: the callback budget
 					// is calls per second of the A4's work, wherever the encode
 					// happens to be relative to real time.
@@ -686,11 +748,7 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 								segmentSeconds);
 						CGFloat fraction = ((CGFloat)segmentIndex + into) /
 								(CGFloat)segmentCount;
-						dispatch_async(dispatch_get_main_queue(), ^{
-							TGVideoNoteRecorder *me = weakSelf;
-							if (me.onExportProgress)
-								me.onExportProgress(fraction);
-						});
+						dispatch_async(dispatch_get_main_queue(), ^{ report(fraction); });
 					}
 				}
 				BOOL appended = sample && [input appendSampleBuffer:sample];
@@ -698,7 +756,10 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 					CFRelease(sample);
 				if (!appended){
 					over = YES;
-					[input markAsFinished];
+					// A writer that failed (the app left the screen, the encoder was
+					// taken) throws at both this and finishWriting.
+					if (writer.status == AVAssetWriterStatusWriting)
+						[input markAsFinished];
 					dispatch_group_leave(tracks);
 				}
 			}
@@ -710,10 +771,22 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 
 	dispatch_group_notify(tracks, dispatch_get_main_queue(), ^{
 		BOOL readAll = reader.status == AVAssetReaderStatusCompleted;
+		if (writer.status != AVAssetWriterStatusWriting){
+			NSLog(@"TGVideoNoteRecorder: transcode broke off: %@ %@", reader.error, writer.error);
+			[reader cancelReading];
+			completion(NO);
+			return;
+		}
+		// The writer keeps this block for good on iOS 6, so the block lets go of the
+		// writer itself: each one left alive held its encoder and the decoder of the
+		// piece, 15 MB, until the system killed the app.
+		NSError *readError = reader.error;
+		__block AVAssetWriter *held = writer;
 		[writer finishWritingWithCompletionHandler:^{
-			BOOL written = readAll && writer.status == AVAssetWriterStatusCompleted;
+			BOOL written = readAll && held.status == AVAssetWriterStatusCompleted;
 			if (!written)
-				NSLog(@"TGVideoNoteRecorder: transcode ended: %@ %@", reader.error, writer.error);
+				NSLog(@"TGVideoNoteRecorder: transcode ended: %@ %@", readError, held.error);
+			held = nil;
 			dispatch_async(dispatch_get_main_queue(), ^{
 				completion(written);
 			});
@@ -723,8 +796,8 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 
 - (NSString *)squarePathForIndex:(NSUInteger)index {
 	return [NSTemporaryDirectory() stringByAppendingPathComponent:
-			[NSString stringWithFormat:@"video-note-square-%lu.mov",
-					(unsigned long)index]];
+			[NSString stringWithFormat:@"video-note-square-%@-%lu.mov",
+					[(TGVideoNoteExport *)self.exports.firstObject name], (unsigned long)index]];
 }
 
 /// Reads the note's first frame into a JPEG. The export has finished by then;
@@ -734,8 +807,7 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 - (NSString *)writeThumbnailAtPath:(NSString *)path {
 	if (!path.length)
 		return nil;
-	NSString *out = [NSTemporaryDirectory() stringByAppendingPathComponent:
-			@"video-note-thumb.jpg"];
+	NSString *out = [[path stringByDeletingPathExtension] stringByAppendingPathExtension:@"jpg"];
 	[[NSFileManager defaultManager] removeItemAtPath:out error:nil];
 
 	AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path]
@@ -761,13 +833,10 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 
 /// The note is finished; the thumbnail is the last thing before its completion
 /// so the caller never sends a note whose preview is still being written.
-- (void)finishNoteAtPath:(NSString *)path duration:(NSTimeInterval)duration
-					done:(void (^)(NSString *, NSTimeInterval))done {
-	if (!done)
-		return;
+- (void)finishNoteAtPath:(NSString *)path ofNote:(TGVideoNoteExport *)note {
 	if (!path){
 		self.thumbnailPath = nil;
-		done(nil, duration);
+		[self finishNote:note path:nil];
 		return;
 	}
 	__weak typeof(self) weakSelf = self;
@@ -776,9 +845,8 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 		NSString *thumbnail = [me writeThumbnailAtPath:path];
 		dispatch_async(dispatch_get_main_queue(), ^{
 			TGVideoNoteRecorder *strong = weakSelf;
-			if (strong)
-				strong.thumbnailPath = thumbnail;
-			done(path, duration);
+			strong.thumbnailPath = thumbnail;
+			[strong finishNote:note path:path];
 		});
 	});
 }
@@ -786,19 +854,13 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 /// One square per segment becomes one note: the tracks are laid end to end and
 /// the reel is written out once, untouched. The pieces were cropped and encoded on
 /// their own way in, and a third encode is where a paused note would lose detail.
-- (void)joinSquares:(NSArray *)squares duration:(NSTimeInterval)duration {
-	void (^done)(NSString *, NSTimeInterval) = self.completion;
-	self.completion = nil;
-	if (!done)
-		return;
-
+- (void)joinSquares:(NSArray *)squares ofNote:(TGVideoNoteExport *)note {
 	NSString *answer = nil;
 	NSString *joinedPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
-			@"video-note-joined.mov"];
+			[NSString stringWithFormat:@"video-note-joined-%@.mov", note.name]];
 
 	if (squares.count == 0){
-		self.thumbnailPath = nil;
-		done(nil, 0);
+		[self finishNoteAtPath:nil ofNote:note];
 		return;
 	}
 
@@ -843,13 +905,13 @@ static const NSTimeInterval kExportProgressStep = 1.0 / 5.0;
 			[export exportAsynchronouslyWithCompletionHandler:^{
 				NSString *finalAnswer = export.status ==
 						AVAssetExportSessionStatusCompleted ? thisAnswer : nil;
-				[self finishNoteAtPath:finalAnswer duration:duration done:done];
+				[self finishNoteAtPath:finalAnswer ofNote:note];
 			}];
 			return;
 		}
 	}
 
-	[self finishNoteAtPath:answer duration:duration done:done];
+	[self finishNoteAtPath:answer ofNote:note];
 }
 
 @end

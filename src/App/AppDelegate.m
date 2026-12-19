@@ -496,7 +496,7 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 			[[TGCustomEmojiStore shared] reset];
 			[[TGMusicPlayer shared] stop];
 			[[TGVoiceRecorder shared] cancel];
-			[[TGVideoNoteRecorder shared] cancel];
+			[[TGVideoNoteRecorder shared] cancelAll];
 			[[TGCall shared] reset];
 			me.rootViewController = nil;
 			me.loginVC = nil;

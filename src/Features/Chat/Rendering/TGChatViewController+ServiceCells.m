@@ -439,7 +439,8 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 				UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
 				row.frame = CGRectMake(kPadH, rowY, rowW, rowH);
 				row.tag = 0x9100 + (NSInteger)i;
-				row.enabled = canVote;
+				// A refused vote still takes the tap, to say why.
+				row.enabled = canVote || TGPollRefusalText(poll, nil, NO) != nil;
 				[row addTarget:self action:@selector(pollOptionTapped:) forControlEvents:UIControlEventTouchUpInside];
 				[cell.bubble addSubview:row];
 

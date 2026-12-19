@@ -265,6 +265,12 @@ static const CGFloat kStageScaleOver = 1.03f;
 		[self.view addSubview:self.flipButton];
 	}
 
+	NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+	[center addObserver:self selector:@selector(appWillResignActive)
+				   name:UIApplicationWillResignActiveNotification object:nil];
+	[center addObserver:self selector:@selector(appDidEnterBackground)
+				   name:UIApplicationDidEnterBackgroundNotification object:nil];
+
 	self.timer = [NSTimer timerWithTimeInterval:0.1 target:self
 									   selector:@selector(tick) userInfo:nil repeats:YES];
 	[[NSRunLoop currentRunLoop] addTimer:self.timer forMode:NSRunLoopCommonModes];
@@ -320,8 +326,7 @@ static const CGFloat kStageScaleOver = 1.03f;
 	recorder.onReady = nil;
 	recorder.onCameraSwitched = nil;
 	self.onSend = nil;
-	// onExportProgress stays: the export outlives this screen, and its
-	// completion is what clears it.
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	[self.timer invalidate];
 	self.timer = nil;
 	[recorder setTorchEnabled:NO];
@@ -441,6 +446,19 @@ static const CGFloat kStageScaleOver = 1.03f;
 		[TGIcons tintButton:self.bar.pauseButton colour:[[TGTheme shared] primaryTextColour]];
 		[self freezeRingAt:recorder.duration];
 	}
+}
+
+/// The camera goes with the app, and a file left open then is never closed: the
+/// note hung at Send and no other could start. Paused, it waits for the person.
+- (void)appWillResignActive {
+	if (![TGVideoNoteRecorder shared].paused)
+		[self pauseTapped];
+}
+
+/// Not on resigning: the permission alert resigns the app too, during the start.
+- (void)appDidEnterBackground {
+	if (!self.ready)
+		[self cancelTapped];
 }
 
 /// On the rear camera, toggles the hardware LED torch; on the front camera,

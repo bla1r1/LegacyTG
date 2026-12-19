@@ -390,6 +390,7 @@
 		self.aiButton.frame = f.ai;
 		self.sendButton.frame = f.send;
 		self.micButton.frame = f.send;
+		self.stopAnswerButton.frame = f.send;
 		self.table.frame = f.table;
 		if (self.inlineBotPanel) {
 			CGRect ibf = self.inlineBotPanel.frame;

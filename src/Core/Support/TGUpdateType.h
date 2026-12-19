@@ -141,6 +141,7 @@
 	X(TGUpdateDefaultBackground,           "updateDefaultBackground") \
 	X(TGUpdateEmojiChatThemes,             "updateEmojiChatThemes") \
 	X(TGUpdateAvailableMessageEffects,     "updateAvailableMessageEffects") \
+	X(TGUpdatePendingMessage,         "updatePendingMessage") \
 	X(TGUpdateStopMessageDraft,            "updateStopMessageDraft") \
 	X(TGUpdateVideoPublished,              "updateVideoPublished") \
 	X(TGUpdateGroupCall,                   "updateGroupCall") \

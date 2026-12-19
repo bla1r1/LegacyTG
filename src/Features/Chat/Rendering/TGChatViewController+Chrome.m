@@ -1012,7 +1012,7 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 	if (!path || path.row >= (NSInteger)self.messages.count)
 		return NO;
 	NSDictionary *m = self.messages[path.row];
-	return ![m[@"service"] boolValue] && [m[@"id"] longLongValue] != 0;
+	return ![m[@"service"] boolValue] && !m[@"pendingAnswer"] && [m[@"id"] longLongValue] != 0;
 }
 
 - (void)replyPan:(UIPanGestureRecognizer *)pan {
@@ -1091,7 +1091,7 @@ static const CGFloat kReplyPull = TGMetricReplyPull;   // how far a bubble trave
 	// returned when no network line was handing back, so "online" froze
 	// until the chat was reopened.
 	if (note && TGChatStatusNotificationRefreshesPresence(note.name,
-			self.isGroup, self.secretChatId != 0)){
+			self.chatId, self.secretChatId != 0)){
 		__weak typeof(self) weakSelf = self;
 		[[TGMessageStore shared] statusForUser:self.chatId completion:^(NSString *status){
 			TGChatViewController *me = weakSelf;

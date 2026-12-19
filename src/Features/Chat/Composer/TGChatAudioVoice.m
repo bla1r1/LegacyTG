@@ -702,7 +702,6 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	self.pendingNoteRowId = rowId;
 	self.pendingNoteRealId = 0;
 	self.pendingNoteProgress = 0;
-	self.pendingNoteCancelled = NO;
 
 	// The same append the live update uses, so the row is laid out, grouped
 	// and scrolled to exactly like one that arrived from TDLib.
@@ -713,19 +712,16 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	[self scrollToBottomAnimated:YES];
 
 	__weak typeof(self) weakSelf = self;
-	recorder.onExportProgress = ^(CGFloat fraction){
+	__block int64_t sentMessageId = 0;
+	// Strong self on purpose: leaving the chat must not cancel the note.
+	[recorder stopWithProgress:^(CGFloat fraction){
 		TGChatViewController *me = weakSelf;
 		if (!me)
 			return;
 		if (me.pendingNoteRowId == localId)
 			me.pendingNoteProgress = fraction * 0.5f;
 		[me refreshSendRings];
-	};
-
-	__block int64_t sentMessageId = 0;
-	// Strong self on purpose: leaving the chat must not cancel the note.
-	[recorder stopWithCompletion:^(NSString *path, NSTimeInterval seconds){
-		recorder.onExportProgress = nil;
+	} completion:^(NSString *path, NSTimeInterval seconds){
 		if (seconds < 0.5){
 			// A stray tap: there is no note, so there is nothing to report.
 			BOOL current = (self.pendingNoteRowId == localId);
@@ -749,9 +745,9 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 								 title:nil inView:self.view];
 			return;
 		}
-		// The X landed just as the transcode finished; the row is already
-		// gone, so the request must not leave either.
-		if (self.pendingNoteCancelled){
+		// The X landed before the transcode finished; the row is already gone,
+		// so the request must not leave either.
+		if ([self.cancelledNoteRows containsObject:@(localId)]){
 			BOOL current = (self.pendingNoteRowId == localId);
 			[self removeLocalNoteRowWithId:localId];
 			if (current)
@@ -776,7 +772,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 			// The cancel waits a turn because the waiter is registered after
 			// this block returns, and the cancel's own completion is what
 			// clears the pending state.
-			if (self.pendingNoteCancelled){
+			if ([self.cancelledNoteRows containsObject:@(localId)]){
 				sentMessageId = messageId;
 				self.pendingNoteRealId = messageId;
 				__weak typeof(self) weakChat = self;
@@ -793,7 +789,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 			self.pendingNoteRealId = messageId;
 			[self refreshSendRings];
 		} completion:^(BOOL sent){
-			BOOL cancelled = self.pendingNoteCancelled;
+			BOOL cancelled = [self.cancelledNoteRows containsObject:@(localId)];
 			[self removeLocalNoteRowWithId:localId];
 			if (sentMessageId && self.pendingNoteRealId == sentMessageId)
 				self.pendingNoteRealId = 0;
@@ -808,12 +804,7 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 }
 
 /// Takes the local row out and rebuilds the two arrays the same way the
-/// deletion branch of onMessage does.
-- (void)removeLocalNoteRow {
-	[self removeLocalNoteRowWithId:self.pendingNoteRowId];
-}
-
-/// The id is explicit so a completion that lands while a second note is
+/// deletion branch of onMessage does. The id is explicit so a completion that lands while a second note is
 /// already waiting cannot take that newer row out by mistake.
 - (void)removeLocalNoteRowWithId:(int64_t)rowId {
 	if (rowId <= 0)
@@ -865,13 +856,16 @@ static const NSTimeInterval kRecordHintSeconds = 1.6;
 	if (![m[@"sending"] boolValue])
 		return;
 	if ([m[@"localNote"] boolValue]){
-		TGVideoNoteRecorder *recorder = [TGVideoNoteRecorder shared];
-		recorder.onExportProgress = nil;
-		[recorder cancel];
-		self.pendingNoteCancelled = YES;
-		self.pendingNoteProgress = 0;
-		self.pendingNoteRealId = 0;
-		[self removeLocalNoteRow];
+		// The recorder is left alone: it may be recording the next note by now.
+		int64_t rowId = [m[@"id"] longLongValue];
+		if (!self.cancelledNoteRows)
+			self.cancelledNoteRows = [NSMutableSet set];
+		[self.cancelledNoteRows addObject:@(rowId)];
+		if (self.pendingNoteRowId == rowId){
+			self.pendingNoteProgress = 0;
+			self.pendingNoteRealId = 0;
+		}
+		[self removeLocalNoteRowWithId:rowId];
 		[self refreshSendRings];
 		return;
 	}

@@ -291,6 +291,24 @@ static NSDictionary *ppOtherOption(void) {
 	XCTAssertFalse(TGPollCanVote(poll));
 }
 
+/// A refused vote used to do nothing at all on a tap.
+- (void)testRefusal_SaysWhoMayVote {
+	NSMutableDictionary *poll = [ppPoll(NO, NO, NO, NO, @[ppOtherOption()], 0) mutableCopy];
+	XCTAssertNil(TGPollRefusalText(poll, @"News", YES));
+	poll[@"voteRestriction"] = @"pollVoteRestrictionReasonMembershipRequired";
+	XCTAssertEqualObjects(TGPollRefusalText(poll, @"News", NO), @"Only subscribers of News can vote.");
+	XCTAssertEqualObjects(TGPollRefusalText(poll, @"News", YES),
+			@"Only subscribers who joined more than 24 hours ago can vote.");
+	poll[@"voteRestriction"] = @"pollVoteRestrictionReasonCountryRestricted";
+	XCTAssertNil(TGPollRefusalText(poll, @"News", YES), @"no country to name");
+	poll[@"countryCodes"] = @[@"FT"];
+	XCTAssertEqualObjects(TGPollRefusalText(poll, @"News", YES), @"Only users from Fragment can vote.");
+	poll[@"membersOnly"] = @YES;
+	XCTAssertEqualObjects(TGPollRefusalText(poll, @"News", YES), @"Only subscribers of News from Fragment can vote.");
+	poll[@"voteRestriction"] = @"pollVoteRestrictionReasonOther";
+	XCTAssertNil(TGPollRefusalText(poll, @"News", YES));
+}
+
 - (void)testRestricted_UnsentPollShowsNoTally {
 	NSMutableDictionary *poll = [ppPoll(NO, NO, NO, NO, @[ppOtherOption()], 0) mutableCopy];
 	poll[@"voteRestriction"] = @"pollVoteRestrictionReasonYetUnsent";

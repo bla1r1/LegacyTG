@@ -30,14 +30,13 @@ static const CGFloat kIconDumpSide = 52.0f;
 #import "TGiPadSimulator.h"
 #import "TGTopicsViewController.h"
 #import "TGDevGalleryViewController.h"
-#import "TGVideoNoteRecorder.h"
 #import "TGStoryCameraViewController.h"
 #import "TGStoryComposerViewController.h"
 #import "TGPlayerView.h"
 #import "TGMusicStreamer.h"
-#import "TGVideoNoteViewController.h"
 #import "TGIcons.h"
 #import "TGDevBench.h"
+#import "TGDevVideoNote.h"
 #import "TGLoginViewController.h"
 #import "TGUpdateStore.h"
 #import "TGUpdateInfoViewController.h"
@@ -323,8 +322,13 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 				[chat togglePlayback];
 				return;
 			}
-			[chat playVideoNoteAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
-					@"video-note-square-0.mov"] row:[arg integerValue]];
+			NSString *note = [[[NSFileManager defaultManager]
+					contentsOfDirectoryAtPath:NSTemporaryDirectory() error:nil]
+					filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:
+					@"SELF BEGINSWITH 'video-note-square-'"]].lastObject;
+			if (note)
+				[chat playVideoNoteAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:note]
+									  row:[arg integerValue]];
 		});
 		return YES;
 	}
@@ -995,6 +999,17 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 		return YES;
 	}
 
+	// itglegacy://botanswer/<text> - a piece of a bot's streamed answer in the
+	// open chat; without a text, the answer is stopped.
+	if ([host isEqualToString:@"botanswer"]){
+		NSNumber *chatId = @([TGChatViewController activeChatId]);
+		[[TGClient shared] handleUpdate:arg.length
+				? @{@"@type" : @"updatePendingMessage", @"chat_id" : chatId, @"draft_id" : @7, @"can_stop" : @YES,
+					@"content" : @{@"@type" : @"messageText", @"text" : @{@"@type" : @"formattedText", @"text" : arg}}}
+				: @{@"@type" : @"updateStopMessageDraft", @"chat_id" : chatId, @"draft_id" : @7}];
+		return YES;
+	}
+
 	// itglegacy://holdrow/N - hold the Nth row. A long press cannot be sent
 	// through touch/, which only drives controls, and the menus behind it are
 	// the ones most worth looking at.
@@ -1147,38 +1162,10 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 		return YES;
 	}
 
-	// itglegacy://videonote - the round video recorder over whatever is showing,
-	// bound to a chat that does not exist: its look and its clock can be checked
-	// without opening a real conversation, which would mark it read.
+	// itglegacy://videonote[/stop|/pause|/resume|/cancel] - the round video recorder.
 	if ([host isEqualToString:@"videonote"]){
 		dispatch_async(dispatch_get_main_queue(), ^{
-			UITabBarController *tabs = [self activeTabBarController];
-			// In a chat this is the chat's own start, so what comes after a
-			// cancel or a send can be checked as well. The mode is only set on
-			// this controller, not written down as the user's choice.
-			UINavigationController *shown = (UINavigationController *)tabs.selectedViewController;
-			UIViewController *top = [shown isKindOfClass:UINavigationController.class]
-					? shown.topViewController : nil;
-			if ([top isKindOfClass:[TGChatViewController class]]){
-				[top setValue:@YES forKey:@"videoNoteMode"];
-				[top performSelector:NSSelectorFromString(@"recordStart")];
-				return;
-			}
-			if (!tabs || ![[TGVideoNoteRecorder shared] start])
-				return;
-			UIView *hostView = tabs.view;
-			CGRect covered = [hostView convertRect:[UIScreen mainScreen].applicationFrame fromView:nil];
-			UIGraphicsBeginImageContextWithOptions(covered.size, YES, 0.0f);
-			CGContextTranslateCTM(UIGraphicsGetCurrentContext(), -covered.origin.x, -covered.origin.y);
-			[hostView.layer renderInContext:UIGraphicsGetCurrentContext()];
-			UIImage *background = UIGraphicsGetImageFromCurrentImageContext();
-			UIGraphicsEndImageContext();
-			static TGVideoNoteViewController *recorder;
-			recorder = [[TGVideoNoteViewController alloc]
-					initWithChatId:-7777777LL threadId:0 background:background];
-			recorder.overlayFrame = [hostView convertRect:[UIScreen mainScreen].applicationFrame
-												 fromView:nil];
-			[hostView addSubview:recorder.view];
+			TGDevVideoNote(url.lastPathComponent, [self activeTabBarController]);
 		});
 		return YES;
 	}

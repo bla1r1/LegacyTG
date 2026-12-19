@@ -142,6 +142,37 @@
 		[self.client handleInAppNotificationForNewMessage:m];
 		return YES;
 	}
+	case TGUpdatePendingMessage: {
+		int64_t chatId = [obj[@"chat_id"] longLongValue];
+		if (!chatId || ![obj[@"content"] isKindOfClass:NSDictionary.class] ||
+				![self.client hasListenerForChat:chatId])
+			return YES;
+		// The row is not a message yet. An id above every real one keeps it
+		// last, and a new one each time keeps a cached layout from outliving
+		// the text it measured.
+		static int64_t sequence = 0;
+		NSMutableDictionary *flat = [TGFlattenMessage(@{
+			@"@type"     : @"message",
+			@"id"        : @((1LL << 52) + ++sequence),
+			@"chat_id"   : @(chatId),
+			@"sender_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(chatId)},
+			@"date"      : @((NSInteger)[NSDate date].timeIntervalSince1970),
+			@"content"   : obj[@"content"],
+		}) mutableCopy];
+		if (!flat)
+			return YES;
+		flat[@"pendingAnswer"] = @YES;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGPendingAnswerNotification object:self userInfo:@{
+			@"chat_id"        : @(chatId),
+			@"forum_topic_id" : @([obj[@"forum_topic_id"] longLongValue]),
+			@"draft_id"       : @([obj[@"draft_id"] longLongValue]),
+			@"can_stop"       : @([obj[@"can_stop"] boolValue]),
+			@"keep_on_stop"   : @([obj[@"keep_on_stop"] boolValue]),
+			@"message"        : flat,
+		}];
+		return YES;
+	}
 	case TGUpdateMessageSendSucceeded:
 	case TGUpdateMessageSendFailed: {
 		// The echo we showed carries a temporary id, larger than any real one,

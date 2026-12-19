@@ -69,7 +69,7 @@
 
 	NSDictionary *m = self.messages[row];
 	int64_t heldMessageId = [m[@"id"] longLongValue];
-	if ([m[@"service"] boolValue])
+	if ([m[@"service"] boolValue] || m[@"pendingAnswer"])
 		return;
 
 	// What this message may do is TDLib's answer, not a guess: Copy in a

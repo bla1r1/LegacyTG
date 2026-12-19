@@ -39,6 +39,10 @@ BOOL TGPollShowsResults(NSDictionary *poll);
 /// An open poll this account has not answered and may answer.
 BOOL TGPollCanVote(NSDictionary *poll);
 
+/// Why a tap on an option does nothing for this account, in official's words
+/// (displayPollRestrictedToast); nil when there is nothing to explain.
+NSString *TGPollRefusalText(NSDictionary *poll, NSString *chatTitle, BOOL isMember);
+
 /// The option shown at row `row`: TDLib's per-account order when the poll
 /// shuffles its options, else `row` itself.
 NSUInteger TGPollDisplayIndex(NSDictionary *poll, NSUInteger row);

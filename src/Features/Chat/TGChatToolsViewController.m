@@ -454,9 +454,11 @@ static NSInteger TGRGB(UIColor *colour) {
 
 - (void)reportPhoto {
 	NSArray *titles = @[@"Spam", @"Violence", @"Pornography", @"Child abuse",
-						@"Copyright", @"Wrong location", @"Fake", @"Other"];
+						@"Copyright", @"Wrong location", @"Fake",
+						@"Illegal Drugs", @"Personal Details", @"Other"];
 	NSArray *reasons = @[@"spam", @"violence", @"pornography", @"childAbuse",
-						 @"copyright", @"location", @"fake", @"custom"];
+						 @"copyright", @"location", @"fake",
+						 @"drugs", @"personal", @"custom"];
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showChoices:titles title:@"Report Profile Photo" destructiveIndex:0
 			inView:self.view onChoice:^(NSInteger index){

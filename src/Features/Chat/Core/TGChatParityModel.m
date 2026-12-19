@@ -1,4 +1,5 @@
 #import "TGChatParityModel.h"
+#import "TGStatusText.h"
 #import "TGDateFormat.h"
 #import "TGLocalization.h"
 #import "TGUIFormat.h"
@@ -181,10 +182,18 @@ BOOL TGChatDeleteDefersToCommit(BOOL revoke) {
 	return !revoke;
 }
 
-BOOL TGChatStatusNotificationRefreshesPresence(NSString *noteName, BOOL isGroup,
+NSString *TGChatMembersLine(BOOL isChannel, NSInteger count) {
+	return TGStatusGroupDigits(isChannel
+			? TGLocalizedPlural(@"%d subscriber", @"%d subscribers", count)
+			: TGLocalizedPlural(@"%d member", @"%d members", count), count);
+}
+
+BOOL TGChatStatusNotificationRefreshesPresence(NSString *noteName, int64_t chatId,
 		BOOL isSecret) {
+	// Only a private chat's id is a user's. The chat kind arrives later than the
+	// first status update, so a channel asked for its own "last seen".
 	return [noteName isEqualToString:TGUserStatusChangedNotification] &&
-			!isGroup && !isSecret;
+			chatId > 0 && !isSecret;
 }
 
 NSString *TGChatChannelMuteTitle(BOOL muted) {

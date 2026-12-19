@@ -518,12 +518,6 @@ todo  Login     updateNewOauthRequest.domain  signing in to a site with Telegram
 todo  Login     updateNewOauthRequest.location  signing in to a site with Telegram: site, browser, place
 todo  Login     updateNewOauthRequest.url  signing in to a site with Telegram: site, browser, place
 skip  -         updateOwnedGramCount.gram_amount  TON wallet and on-chain sales are not offered
-todo  Chat      updatePendingMessage.can_stop  a bot's answer grows while it is written
-todo  Chat      updatePendingMessage.chat_id  a bot's answer grows while it is written
-todo  Chat      updatePendingMessage.content  a bot's answer grows while it is written
-todo  Chat      updatePendingMessage.draft_id  a bot's answer grows while it is written
-todo  Chat      updatePendingMessage.forum_topic_id  a bot's answer grows while it is written
-todo  Chat      updatePendingMessage.keep_on_stop  a bot's answer grows while it is written
 open  -         updateSpeechRecognitionInFile.partial_text
 todo  Stories   updateStory.story  a story edited or reacted to while it is open
 todo  Stories   updateStoryPostFailed.error_type  why a story was not posted
@@ -795,8 +789,7 @@ todo  LiveStory updateLiveStoryTopDonors.group_call_id  paid comment levels set 
 todo  LiveStory updateNewGroupCallPaidReaction.*  paid comment levels set the colour, length and pin time
 todo  Login     authorizationStateWaitPremiumPurchase.*  paid sign-in shows what Telegram asks for
 todo  Permissions supergroupFullInfo.unrestrict_boost_count  "Do not restrict boosters" under slow mode
-todo  Poll      poll.*  who may vote: members, countries
-todo  Poll      pollVoteRestrictionReasonCountryRestricted.country_code  who may vote: members, countries
+skip  -         pollVoteRestrictionReasonCountryRestricted.country_code  official names the countries that may vote (poll.country_codes)
 todo  Reactions chatAvailableReactionsAll.max_reaction_count  a channel has a slider for how many different reactions a post may carry
 todo  Reactions chatAvailableReactionsSome.max_reaction_count  a channel has a slider for how many different reactions a post may carry
 todo  ReceivedGifts receivedGifts.are_notifications_enabled  the notifications row starts from the held value

@@ -6,6 +6,7 @@
 // tap on the bubble brings the original back.
 //
 #import "TGChatViewControllerInternal.h"
+#import "TGWebAppLauncher.h"
 #import "TGMessageFlatten.h"
 #import "TGMessageStore.h"
 #import "TGStarsStore.h"
@@ -152,7 +153,10 @@
 							  destructive:NO
 								   inView:me.view
 								onConfirm:^{
-					[[TGMessageStore shared] joinChat:me.chatId completion:^(BOOL ok, BOOL requestSent){
+					[[TGMessageStore shared] joinChat:me.chatId guard:^(int64_t botId, NSString *url){
+						[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+												ofBot:botId from:weakSelf];
+					} completion:^(BOOL ok, BOOL requestSent){
 						dispatch_async(dispatch_get_main_queue(), ^{
 							TGChatViewController *s = weakSelf;
 							if (!s)

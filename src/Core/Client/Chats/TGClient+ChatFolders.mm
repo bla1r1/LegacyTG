@@ -326,10 +326,15 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 	}];
 }
 
-- (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion {
+- (void)joinChat:(int64_t)chatId guard:(void (^)(int64_t botId, NSString *url))guard
+	  completion:(void (^)(BOOL ok, BOOL requestSent))completion {
 	__weak typeof(self) weakSelf = self;
 	[self request:@{@"@type" : @"joinChat", @"chat_id" : @(chatId)}
 	   completion:^(NSDictionary *result){
+		if ([weakSelf openGuardOfJoinResult:result guard:guard failed:^(NSDictionary *error){
+			if (completion) completion(NO, NO);
+		}])
+			return;
 		NSString *kind = result[@"@type"];
 		BOOL ok = [kind isEqualToString:@"ok"] || [kind isEqualToString:@"chatJoinResultSuccess"];
 		BOOL reqSent = [kind isEqualToString:@"chatJoinResultRequestSent"] ||

@@ -80,6 +80,13 @@ history at `cf71bc9`.
 | B76 | A reply to a story had no header, and place, venue and gift areas on a story did nothing | all | `messageReplyToStory` reads as "Story" under the poster and opens the story; areas offer View Location and View Gift as official | `testFlatten_ReplyToAStoryNamesTheStory`, `testPlaceVenueAndGiftAnswerATap` |
 | B77 | Joining a chat with a guard bot ended in "An error occurred." | all | `chatJoinResultGuardBotApprovalRequired` opens the bot's Mini App from `getGuardBotWebAppUrl` | `testJoinByInviteLink_GuardBotOpensItsMiniApp` |
 | B78 | Six lists stopped at their first page (next_offset was never asked for) | all | `requestPages:` follows next_offset up to 500 rows | `testRequestPages_FollowsNextOffsetAndJoins` |
+| B79 | A channel opened by link read "last seen recently", its profile "group" | all | Presence is asked only for a positive chat id; the count falls back to the full info; no word before the type is known | `testStatusNotificationRefreshesOnlyPrivatePresence` |
+| B80 | Join in a public chat guarded by a bot failed with an error | all | `joinChat:guard:` opens the bot's Mini App, as invite links do | `testJoinChat_AGuardBotOpensItsMiniApp` |
+| B81 | Stopping a bot's answer wiped the text typed in the composer | all | `updateStopMessageDraft` ends the streamed answer and leaves the draft | `testStopMessageDraft_LeavesTheTypedDraftAndNamesTheAnswer` |
+| B82 | A tap on a poll this account may not vote in did nothing | all | `TGPollRefusalText`: official's words for countries and subscribers | `testRefusal_SaysWhoMayVote` |
+| B83 | Recording video notes killed the app after a few notes, sooner with a pause | all, worst at 256 MB | iOS 6 never frees the `finishWriting` block, and ours held the writer and the reader: 15 MB of wired memory per piece. The block now lets go of the writer | none: needs the hardware encoder. `scripts/leaks.sh video-note`; iPod, 19 December 2026: wired 59 to 47 MB over six notes, 57 to 119 over four before |
+| B84 | A video note recorded while the last one was being written overwrote its file, and one of the two never went out | all | Each note has its own file names and blocks; exports queue | none: AVFoundation capture. `itglegacy://videonote` then `/stop` twice: two `videonote stopped` lines |
+| B85 | Leaving the app while recording a video note: Send hung, and no note could be recorded until a restart | all | The recorder pauses on resign and cancels if the camera was still starting | none: app lifecycle. `itglegacy://videonote`, Home, back, `/resume`, `/stop` |
 
 Suggested order when something regresses: `TGClient+Files.m` (B1+B2), status
 formatter (B4), tab kinds (B1 UI), gifts flatten (B5), contacts `getChat` on open

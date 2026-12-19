@@ -164,7 +164,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, assign) CGFloat pendingNoteProgress;
 /// Set when the local row is cancelled while the transcode has already ended
 /// and sendMessage is in flight; the answer is deleted instead of sent.
-@property (nonatomic, assign) BOOL pendingNoteCancelled;
+@property (nonatomic, strong) NSMutableSet *cancelledNoteRows;
 - (NSArray *)groupedMessagesFromMessages:(NSArray *)messages;
 - (void)resumeGifAutoplayAfterScrolling;
 - (void)refreshSendRings;
@@ -362,6 +362,14 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// The other side of this private chat refuses voice and round messages.
 @property (nonatomic, assign) BOOL voiceRestricted;
 @property (nonatomic, strong) UIButton *botCommandsToggle;
+/// A bot's answer still being written (TGChatViewController+Bots.m):
+/// the TGPendingAnswerNotification userInfo, nil when there is none.
+@property (nonatomic, copy) NSDictionary *pendingAnswer;
+@property (nonatomic, assign) int64_t stoppedAnswerId;
+@property (nonatomic, strong) UIButton *stopAnswerButton;
+- (void)pendingAnswerArrived:(NSNotification *)note;
+- (void)pendingAnswerStopped:(int64_t)draftId;
+- (void)dropPendingAnswer;
 @property (nonatomic, strong) UIScrollView *botCommandsPanel;
 - (void)hideBotCommands;
 @property (nonatomic, strong) UIScrollView *inlineBotPanel;
@@ -567,7 +575,6 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)recordStart;
 - (void)recordFinish;
 - (void)sendRecordedNoteOnce:(BOOL)once;
-- (void)removeLocalNoteRow;
 - (void)removeLocalNoteRowWithId:(int64_t)rowId;
 - (void)recordPauseToggled;
 - (void)toggleRecordOnce;

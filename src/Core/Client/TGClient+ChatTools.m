@@ -299,8 +299,10 @@ static NSDictionary *TGFilterFromName(NSString *name) {
 				: ([reason isEqualToString:@"copyright"] ? @"reportReasonCopyright"
 				: ([reason isEqualToString:@"fake"] ? @"reportReasonFake"
 				: ([reason isEqualToString:@"location"] ? @"reportReasonUnrelatedLocation"
+				: ([reason isEqualToString:@"drugs"] ? @"reportReasonIllegalDrugs"
+				: ([reason isEqualToString:@"personal"] ? @"reportReasonPersonalDetails"
 				: ([reason isEqualToString:@"custom"] ? @"reportReasonCustom"
-				: @"reportReasonSpam"))))));
+				: @"reportReasonSpam"))))))));
 		[me request:@{@"@type" : @"reportChatPhoto",
 					  @"chat_id" : @(chatId),
 					  @"file_id" : fileId,

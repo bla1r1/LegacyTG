@@ -371,6 +371,23 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 	}];
 }
 
+- (BOOL)openGuardOfJoinResult:(NSDictionary *)result
+                        guard:(void (^)(int64_t, NSString *))guard
+                       failed:(void (^)(NSDictionary *error))failed {
+	if (!guard || ![result[@"@type"] isEqualToString:@"chatJoinResultGuardBotApprovalRequired"])
+		return NO;
+	int64_t botId = [result[@"bot_user_id"] longLongValue];
+	[self request:@{@"@type" : @"getGuardBotWebAppUrl", @"query_id" : result[@"query_id"] ?: @0,
+					@"parameters" : TGAuditWebAppParameters(@"fullSize")}
+	   completion:^(NSDictionary *answer){
+		if ([answer[@"url"] isKindOfClass:NSString.class])
+			guard(botId, answer[@"url"]);
+		else
+			failed(answer);
+	}];
+	return YES;
+}
+
 - (void)joinChatByInviteLink:(NSString *)inviteLink
                   completion:(void (^)(int64_t, BOOL, NSString *))completion {
 	[self joinChatByInviteLink:inviteLink guard:nil completion:completion];
@@ -388,18 +405,10 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			return;
 		// The answer is a ChatJoinResult, not the chat.
 		NSString *kind = result[@"@type"];
-		if (guard && [kind isEqualToString:@"chatJoinResultGuardBotApprovalRequired"]) {
-			int64_t botId = [result[@"bot_user_id"] longLongValue];
-			[weakSelf request:@{@"@type" : @"getGuardBotWebAppUrl", @"query_id" : result[@"query_id"] ?: @0,
-								@"parameters" : TGAuditWebAppParameters(@"fullSize")}
-				   completion:^(NSDictionary *answer){
-				if ([answer[@"url"] isKindOfClass:NSString.class])
-					guard(botId, answer[@"url"]);
-				else
-					completion(0, NO, TGErrorTextFromTDError(answer));
-			}];
+		if ([weakSelf openGuardOfJoinResult:result guard:guard failed:^(NSDictionary *error){
+			completion(0, NO, TGErrorTextFromTDError(error));
+		}])
 			return;
-		}
 		BOOL sent = [kind isEqualToString:@"chatJoinResultRequestSent"] ||
 				([result[@"message"] isKindOfClass:NSString.class] &&
 				 [result[@"message"] rangeOfString:@"INVITE_REQUEST_SENT"].location != NSNotFound);

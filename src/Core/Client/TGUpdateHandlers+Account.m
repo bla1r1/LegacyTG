@@ -40,6 +40,17 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 
 @implementation TGUpdateHandlers (Account)
 
+- (void)noteStoppedDraft:(int64_t)draftId inChat:(int64_t)chatId topic:(int64_t)topicId {
+	NSDictionary *state = @{
+		@"chat_id"        : @(chatId),
+		@"forum_topic_id" : @(topicId),
+		@"draft_id"       : @(draftId),
+	};
+	self.client.stoppedMessageDraftValue = state;
+	[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGChatDraftStoppedNotification object:self userInfo:state];
+}
+
 - (BOOL)handleAccountUpdates:(NSString *)type kind:(TGUpdateType)kind obj:(NSDictionary *)obj {
 	switch (kind){
 	case TGUpdateDefaultReactionType: {
@@ -326,32 +337,12 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 		return YES;
 	}
 	case TGUpdateStopMessageDraft: {
-		// A streaming draft was stopped. The cached text in the chat row is
-		// what the composer would put back, so it is cleared here; the open
-		// chat hears which text it was and clears the field only when the
-		// field still holds that text, not something typed over it.
+		// The bot's answer was stopped, here or on another device. It says
+		// nothing about the text typed in the composer.
 		if (!obj[@"chat_id"])
 			return YES;
-		int64_t chat = [obj[@"chat_id"] longLongValue];
-		NSNumber *chatId = @(chat);
-		NSString *previous = self.client.chatsById[chatId][@"draft"];
-		if (![previous isKindOfClass:NSString.class])
-			previous = @"";
-		NSMutableDictionary *row = self.client.chatsById[chatId];
-		if (row) {
-			row[@"draft"] = @"";
-			[self.client markChatRowDirty:chat];
-		}
-		NSDictionary *state = @{
-			@"chat_id"       : @(chat),
-			@"forum_topic_id": obj[@"forum_topic_id"] ?: @(0),
-			@"draft_id"      : @([obj[@"draft_id"] longLongValue]),
-			@"draft_text"    : previous,
-		};
-		self.client.stoppedMessageDraftValue = state;
-		[[NSNotificationCenter defaultCenter]
-				postNotificationName:TGChatDraftStoppedNotification object:self
-							userInfo:state];
+		[self noteStoppedDraft:[obj[@"draft_id"] longLongValue] inChat:[obj[@"chat_id"] longLongValue]
+						 topic:[obj[@"forum_topic_id"] longLongValue]];
 		return YES;
 	}
 
@@ -497,25 +488,7 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 	}
 	case TG_TYPE_updateStopMessageDraft: {
 		const TGNative_updateStopMessageDraft *u = (const TGNative_updateStopMessageDraft *)data;
-		NSNumber *chatId = @(u->chat_id);
-		NSString *previous = self.client.chatsById[chatId][@"draft"];
-		if (![previous isKindOfClass:NSString.class])
-			previous = @"";
-		NSMutableDictionary *row = self.client.chatsById[chatId];
-		if (row) {
-			row[@"draft"] = @"";
-			[self.client markChatRowDirty:u->chat_id];
-		}
-		NSDictionary *state = @{
-			@"chat_id"        : chatId,
-			@"forum_topic_id" : @(u->forum_topic_id),
-			@"draft_id"       : @(u->draft_id),
-			@"draft_text"     : previous,
-		};
-		self.client.stoppedMessageDraftValue = state;
-		[[NSNotificationCenter defaultCenter]
-				postNotificationName:TGChatDraftStoppedNotification object:self
-							userInfo:state];
+		[self noteStoppedDraft:u->draft_id inChat:u->chat_id topic:u->forum_topic_id];
 		return YES;
 	}
 	case TG_TYPE_updateAllowedBotUsernamePremiumSuffixes: {

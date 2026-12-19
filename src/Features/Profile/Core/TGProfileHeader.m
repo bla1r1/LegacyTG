@@ -347,7 +347,9 @@
 		return;
 	}
 	if (self.memberCount <= 0){
-		self.restingStatus = TGLocalized(self.isChannel ? @"channel" : @"group");
+		// Neither word before the chat's type is known.
+		self.restingStatus = self.isChannel ? TGLocalized(@"channel")
+				: self.isGroup ? TGLocalized(@"group") : @"";
 		[self statusLabelOwnerChanged:nil];
 		return;
 	}

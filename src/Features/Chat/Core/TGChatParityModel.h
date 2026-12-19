@@ -72,8 +72,11 @@ BOOL TGChatDeleteDefersToCommit(BOOL revoke);
 
 /// A status notification refreshes a private chat's presence; a group or a
 /// secret chat has no user status to re-ask.
-BOOL TGChatStatusNotificationRefreshesPresence(NSString *noteName, BOOL isGroup,
+BOOL TGChatStatusNotificationRefreshesPresence(NSString *noteName, int64_t chatId,
 		BOOL isSecret);
+
+/// "N subscribers" or "N members" with grouped digits.
+NSString *TGChatMembersLine(BOOL isChannel, NSInteger count);
 
 /// The channel bar's centre word for the current mute state.
 NSString *TGChatChannelMuteTitle(BOOL muted);

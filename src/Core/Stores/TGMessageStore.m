@@ -666,8 +666,9 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] isUserBlocked:userId completion:completion];
 }
 
-- (void)joinChat:(int64_t)chatId completion:(void (^)(BOOL ok, BOOL requestSent))completion {
-	[[TGClient shared] joinChat:chatId completion:completion];
+- (void)joinChat:(int64_t)chatId guard:(void (^)(int64_t botId, NSString *url))guard
+	  completion:(void (^)(BOOL ok, BOOL requestSent))completion {
+	[[TGClient shared] joinChat:chatId guard:guard completion:completion];
 }
 
 - (void)joinRequestsForChat:(int64_t)chatId completion:(void (^)(NSArray *requests))completion {

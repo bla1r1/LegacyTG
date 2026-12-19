@@ -21,10 +21,10 @@ skip  -  botWriteAccessAllowReasonLaunchedWebApp  the service line reads the sam
 skip  -  buttonStyleLink  the inline button is drawn as a button for every style; a link look needs a second button kind
 todo  JoinSheet  chatJoinRequestResultQueued  after a guard bot check, "your request is pending" is not said
 skip  -  chatJoinResultDeclined  official has no text for it; the join sheet shows the generic join error
-skip  -  chatMembersFilterAdministrators  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  chatMembersFilterBots  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  chatMembersFilterContacts  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  chatMembersFilterMention  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  chatMembersFilterAdministrators  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  chatMembersFilterBots  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  chatMembersFilterContacts  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  chatMembersFilterMention  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  communityMemberStatusMember  a plain member has no badge; the other statuses are named
 skip  -  dateTimePartPrecisionNone  the date part is left out by default
 skip  -  deviceTokenApplePushVoIP  no PushKit VoIP pushes: calls ring from the ordinary push
@@ -45,8 +45,8 @@ skip  -  emailAddressAuthenticationGoogleId  no Google sign-in SDK runs on iOS 6
 skip  -  emojiTypeCustomEmoji  emoji picked in the field are plain; custom emoji go as entities
 skip  -  fileTypeNone  not a file
 skip  -  fileTypeSecretThumbnail  thumbnails of secret media are read with the file
-skip  -  giftForResaleOrderNumber  the resale list sorts by price, the first order official offers
-skip  -  giftForResaleOrderPriceChangeDate  the resale list sorts by price, the first order official offers
+todo  Gifts  giftForResaleOrderNumber  official sorts the resale list by price, date or number
+todo  Gifts  giftForResaleOrderPriceChangeDate  official sorts the resale list by price, date or number
 skip  -  giveawayParticipantStatusEligible  an eligible user sees the default text
 todo  Chat  inlineKeyboardButtonTypeDisabled  a disabled key is drawn greyed out
 todo  Chat  inlineQueryResultArticle  inline results of this kind drawn by title and thumbnail only
@@ -108,7 +108,7 @@ skip  -  inviteLinkChatTypeBasicGroup  the join card reads group for every non-c
 skip  -  inviteLinkChatTypeSupergroup  the join card reads group for every non-channel type
 skip  -  keyboardButtonSourceWebApp  prepared keyboard buttons come from Mini Apps, which keep their own
 skip  -  messageFileTypeUnknown  an import from an unknown chat is refused with official text
-skip  -  messageSchedulingStateSendWhenVideoProcessed  server only; the message shows as sending
+todo  Chat  messageSchedulingStateSendWhenVideoProcessed  official says the video is published once converted
 skip  -  messageSourceChatEventLog  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceChatHistory  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceChatList  viewMessages goes without a source and TDLib works it out from the open chat
@@ -140,18 +140,14 @@ skip  -  paymentProviderSmartGlocal  card payments open the provider page in the
 skip  -  paymentProviderStripe  card payments open the provider page in the browser
 skip  -  phoneNumberCodeTypeConfirmOwnership  the confirm-phone link opens as a page
 skip  -  phoneNumberCodeTypeVerify  Telegram Passport is n/a
-todo  Poll  pollVoteRestrictionReasonClosed  why a vote is refused
-todo  Poll  pollVoteRestrictionReasonCountryRestricted  why a vote is refused
-todo  Poll  pollVoteRestrictionReasonMembershipRequired  why a vote is refused
-todo  Poll  pollVoteRestrictionReasonOther  why a vote is refused
+skip  -  pollVoteRestrictionReasonClosed  is_closed says the same
+skip  -  pollVoteRestrictionReasonOther  official has no words for it
 skip  -  premiumSourceBusinessFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 skip  -  premiumSourceFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 skip  -  premiumSourceLimitExceeded  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 skip  -  premiumSourceSettings  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 skip  -  premiumSourceStoryFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 todo  Reactions  reactionTypePaid  the star reaction in channels
-todo  Chat  reportReasonIllegalDrugs  the report list offers Illegal Drugs
-todo  Chat  reportReasonPersonalDetails  the report list offers Personal Details
 skip  -  resendCodeReasonVerificationFailed  Firebase device check is Android only
 skip  -  revenueWithdrawalStateSucceeded  withdrawals are a Fragment page
 skip  -  richMessageSourceHtml  bots only; a user account never gets or sends it
@@ -191,13 +187,13 @@ skip  -  suggestedActionSubscribeToAnnualPremium  Premium is not sold in this ap
 skip  -  suggestedActionUpgradePremium  Premium is not sold in this app
 todo  Chat  suggestedActionViewChecksHint  the hint on what one and two ticks mean
 skip  -  suggestedActionViewFirstTonWalletTransferHint  TON wallet is n/a
-skip  -  supergroupMembersFilterAdministrators  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  supergroupMembersFilterBanned  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  supergroupMembersFilterBots  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  supergroupMembersFilterContacts  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  supergroupMembersFilterMention  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  supergroupMembersFilterRestricted  member lists ask Recent with a query, and admins come from getChatAdministrators
-skip  -  supergroupMembersFilterSearch  member lists ask Recent with a query, and admins come from getChatAdministrators
+skip  -  supergroupMembersFilterAdministrators  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  supergroupMembersFilterBanned  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  supergroupMembersFilterBots  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  supergroupMembersFilterContacts  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  supergroupMembersFilterMention  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  supergroupMembersFilterRestricted  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
+skip  -  supergroupMembersFilterSearch  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  targetChatCurrent  inline buttons that switch keep the current chat by default
 todo  Chat  targetChatInternalLink  a switch-inline button opens the chat by its link
 todo  Chat  textEntityTypeTonAddress  a TON address is tappable to copy
@@ -211,7 +207,7 @@ skip  -  topChatCategoryChannels  search shows the people row only, from topChat
 skip  -  topChatCategoryForwardChats  search shows the people row only, from topChatCategoryUsers
 skip  -  topChatCategoryGroups  search shows the people row only, from topChatCategoryUsers
 skip  -  topChatCategoryGuestBots  search shows the people row only, from topChatCategoryUsers
-skip  -  topChatCategoryInlineBots  search shows the people row only, from topChatCategoryUsers
+todo  Chat  topChatCategoryInlineBots  official offers recent inline bots after a lone @
 skip  -  topChatCategoryWebAppBots  search shows the people row only, from topChatCategoryUsers
 skip  -  updateActiveEmojiReactions  the picker asks getChatAvailableReactions each time
 skip  -  updateBusinessConnection  bots only; a user account never gets or sends it
@@ -243,7 +239,6 @@ skip  -  updateNewWidgetCopyQuery  bots only; a user account never gets or sends
 skip  -  updateNewWidgetQuery  bots only; a user account never gets or sends it
 skip  -  updateOwnedGramCount  TON wallet is n/a in this app
 skip  -  updatePaidMediaPurchased  bots only; a user account never gets or sends it
-todo  Chat  updatePendingMessage  a bot answer grows while it is written
 skip  -  updatePoll  bots only; a user account never gets or sends it
 skip  -  updatePollAnswer  bots only; a user account never gets or sends it
 skip  -  updateSpeechRecognitionInFile  recognizeSpeechInFile is not called

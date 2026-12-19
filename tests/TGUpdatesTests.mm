@@ -10,6 +10,7 @@
 #import "TGOptions.h"
 #import "TGOptionStore.hpp"
 #import "TGSettingsStore.h"
+#import "TGMessageStore.h"
 
 @interface TGUpdatesTests : XCTestCase @end
 
@@ -879,7 +880,7 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	XCTAssertEqualObjects(c.emojiChatThemes[0][@"name"], @"Sunset");
 }
 
-- (void)testStopMessageDraft_ClearsTheCachedTextAndNamesTheDraft {
+- (void)testStopMessageDraft_LeavesTheTypedDraftAndNamesTheAnswer {
 	TGClient *c = U();
 	__block NSDictionary *stopped = nil;
 	id token = [[NSNotificationCenter defaultCenter]
@@ -895,10 +896,41 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 					  @"forum_topic_id" : @(0), @"draft_id" : @"77"}];
 
 	[[NSNotificationCenter defaultCenter] removeObserver:token];
-	XCTAssertEqualObjects([c draftForChat:5], @"");
+	XCTAssertEqualObjects([c draftForChat:5], @"half a sentence");
 	XCTAssertEqualObjects(c.stoppedMessageDraft[@"chat_id"], @(5));
 	XCTAssertEqualObjects(c.stoppedMessageDraft[@"draft_id"], @(77));
-	XCTAssertEqualObjects(stopped[@"draft_text"], @"half a sentence");
+	XCTAssertEqualObjects(stopped[@"draft_id"], @(77));
+}
+
+/// A bot's streamed answer reaches the open chat piece by piece.
+- (void)testPendingMessage_IsARowAboveEveryRealId {
+	TGClient *c = U();
+	NSMutableArray *pieces = [NSMutableArray array];
+	id token = [[NSNotificationCenter defaultCenter]
+			addObserverForName:TGPendingAnswerNotification object:nil
+			queue:nil usingBlock:^(NSNotification *n){ [pieces addObject:n.userInfo]; }];
+	void (^piece)(NSString *) = ^(NSString *text){
+		[c handleUpdate:@{@"@type" : @"updatePendingMessage", @"chat_id" : @(5), @"draft_id" : @"77",
+						  @"forum_topic_id" : @(0), @"can_stop" : @YES, @"keep_on_stop" : @NO,
+						  @"content" : @{@"@type" : @"messageText",
+							  @"text" : @{@"@type" : @"formattedText", @"text" : text}}}];
+	};
+	piece(@"nobody listens");
+	XCTAssertEqual(pieces.count, (NSUInteger)0);
+	id listener = [[TGMessageStore shared] addListenerForChat:5 thread:0 onMessage:nil onChatAction:nil onSecretChat:nil];
+	piece(@"Hel");
+	piece(@"Hello");
+	[[TGMessageStore shared] removeChatListener:listener];
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+
+	XCTAssertEqual(pieces.count, (NSUInteger)2);
+	NSDictionary *first = pieces[0][@"message"], *last = pieces[1][@"message"];
+	XCTAssertEqualObjects(last[@"text"], @"Hello");
+	XCTAssertFalse([last[@"outgoing"] boolValue]);
+	XCTAssertTrue([last[@"id"] longLongValue] > [first[@"id"] longLongValue]);
+	XCTAssertTrue([first[@"id"] longLongValue] > (1LL << 52));
+	XCTAssertEqualObjects(pieces[1][@"draft_id"], @(77));
+	XCTAssertEqualObjects(pieces[1][@"can_stop"], @YES);
 }
 
 - (void)testVideoPublished_NudgesTheMessageChatAndAnnouncesIt {

@@ -7,6 +7,9 @@
 #import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGLocalization.h"
+#import "TGOptions.h"
+#import "TGClientNotifications.h"
+#import "TGSettingsStore.h"
 #import "TGProfileViewController.h"
 #import "TGDevShowcase.h"
 #import "TGForwardPicker.h"
@@ -1242,6 +1245,103 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 	[self clearComposeState];
 	[self inputChanged];
 	[self hideInlineBotResults];
+}
+
+#pragma mark - an answer being written
+
+- (void)pendingAnswerArrived:(NSNotification *)note {
+	NSDictionary *info = note.userInfo;
+	int64_t topicId = [info[@"forum_topic_id"] longLongValue];
+	int64_t draftId = [info[@"draft_id"] longLongValue];
+	if ([info[@"chat_id"] longLongValue] != self.chatId || draftId == self.stoppedAnswerId ||
+			(topicId && self.threadId && topicId != self.threadId))
+		return;
+	BOOL first = !self.pendingAnswer;
+	self.pendingAnswer = info;
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(dropPendingAnswer) object:nil];
+	[self performSelector:@selector(dropPendingAnswer) withObject:nil
+			   afterDelay:TGOptionInteger("pending_text_message_period", 30)];
+	// Pieces come several times a second, and each redraw lays the table out.
+	if (first)
+		[self showPendingAnswer];
+	else {
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(showPendingAnswer) object:nil];
+		static NSTimeInterval drawn = 0;
+		NSTimeInterval now = CACurrentMediaTime();
+		if (now - drawn >= TGAnimationDurationSlow){
+			drawn = now;
+			[self showPendingAnswer];
+		} else {
+			[self performSelector:@selector(showPendingAnswer) withObject:nil afterDelay:TGAnimationDurationSlow];
+		}
+	}
+}
+
+- (void)showPendingAnswer {
+	BOOL follow = [self isNearBottom];
+	NSNumber *shown = self.messages.lastObject[@"pendingAnswer"] ? self.messages.lastObject[@"id"] : nil;
+	if (shown)
+		[self.layoutCache removeLayoutForMessageId:shown.longLongValue];
+	self.messages = [self groupedMessagesFromMessages:self.rawMessages];
+	[self.table reloadData];
+	if (follow)
+		[self scrollToBottomAnimated:NO];
+	[self refreshStopAnswerButton];
+}
+
+/// Official covers Send and the microphone with Stop while the answer runs.
+- (void)refreshStopAnswerButton {
+	BOOL canStop = [self.pendingAnswer[@"can_stop"] boolValue] &&
+			[self.pendingAnswer[@"draft_id"] longLongValue] != self.stoppedAnswerId;
+	if (canStop && !self.stopAnswerButton){
+		UIButton *stop = [UIButton buttonWithType:UIButtonTypeCustom];
+		CGFloat side = self.sendButton.bounds.size.height;
+		[stop setBackgroundImage:[TGTheme buttonImageForStyle:TGButtonStyleAction highlighted:NO height:side]
+						forState:UIControlStateNormal];
+		[stop setBackgroundImage:[TGTheme buttonImageForStyle:TGButtonStyleAction highlighted:YES height:side]
+						forState:UIControlStateHighlighted];
+		[stop setImage:[TGIcons glyphNamed:@"stop" colour:[[TGTheme shared] onAccentColour] side:TGMetricMenuGlyph]
+			  forState:UIControlStateNormal];
+		stop.accessibilityLabel = TGLocalized(@"Stop");
+		[stop addTarget:self action:@selector(stopAnswerTapped) forControlEvents:UIControlEventTouchUpInside];
+		self.stopAnswerButton = stop;
+	}
+	if (canStop){
+		self.stopAnswerButton.frame = self.sendButton.frame;
+		[self.inputBar addSubview:self.stopAnswerButton];
+	} else {
+		[self.stopAnswerButton removeFromSuperview];
+	}
+}
+
+- (void)stopAnswerTapped {
+	int64_t draftId = [self.pendingAnswer[@"draft_id"] longLongValue];
+	[[TGSettingsStore shared] stopTextDraft:draftId inChat:self.chatId
+									  topic:[self.pendingAnswer[@"forum_topic_id"] longLongValue]
+								 completion:nil];
+	[self pendingAnswerStopped:draftId];
+}
+
+/// The device that stopped it hears no update, so the tap comes here too.
+- (void)pendingAnswerStopped:(int64_t)draftId {
+	if (!self.pendingAnswer || [self.pendingAnswer[@"draft_id"] longLongValue] != draftId)
+		return;
+	self.stoppedAnswerId = draftId;
+	if ([self.pendingAnswer[@"keep_on_stop"] boolValue]){
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(dropPendingAnswer) object:nil];
+		[self refreshStopAnswerButton];
+	} else {
+		[self dropPendingAnswer];
+	}
+}
+
+- (void)dropPendingAnswer {
+	if (!self.pendingAnswer)
+		return;
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(showPendingAnswer) object:nil];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(dropPendingAnswer) object:nil];
+	self.pendingAnswer = nil;
+	[self showPendingAnswer];
 }
 
 @end

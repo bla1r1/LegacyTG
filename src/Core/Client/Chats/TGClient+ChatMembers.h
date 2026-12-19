@@ -79,6 +79,11 @@
 - (void)chatWithUsername:(NSString *)username
               completion:(void (^)(int64_t chatId, NSString *title))completion;
 
+/// YES when a guard bot has to approve the join: `guard` then gets its Mini App.
+- (BOOL)openGuardOfJoinResult:(NSDictionary *)result
+                        guard:(void (^)(int64_t botId, NSString *url))guard
+                       failed:(void (^)(NSDictionary *error))failed;
+
 /// Joins by a link. `chatId` is the chat once in it; 0 with `requestSent`
 /// when its admins have to approve, 0 with `error` when refused.
 - (void)joinChatByInviteLink:(NSString *)inviteLink

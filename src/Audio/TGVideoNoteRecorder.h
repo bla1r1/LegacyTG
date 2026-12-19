@@ -26,10 +26,6 @@
 @property (nonatomic, copy) void (^onReady)(void);
 /// The lens changed; a preview must ask for portrait again (main queue).
 @property (nonatomic, copy) void (^onCameraSwitched)(void);
-/// The export's share of the note, 0..1 across every segment, on the main
-/// queue. Fires at most five times a second and only while a note is being
-/// written; nil when nobody is waiting on it.
-@property (nonatomic, copy) void (^onExportProgress)(CGFloat progress);
 /// The side of the square a finished note was exported at.
 @property (nonatomic, readonly) NSInteger noteSide;
 /// The note's first frame as a JPEG, made after the transcode; nil when it
@@ -40,13 +36,20 @@
 - (BOOL)start;
 - (void)pause;
 - (void)resume;
-/// `completion` runs on the main queue, after the export.
-- (void)stopWithCompletion:(void (^)(NSString *path, NSTimeInterval duration))completion;
+/// Both blocks run on the main queue: `progress` is the export's share of the
+/// note, 0..1 across every segment, at most five times a second; `completion`
+/// comes after the export. Another note may be recorded meanwhile: exports wait
+/// for each other, and each keeps its own files and blocks.
+- (void)stopWithProgress:(void (^)(CGFloat progress))progress
+			  completion:(void (^)(NSString *path, NSTimeInterval duration))completion;
 - (void)switchCamera;
 /// Changes lens without losing the note: the running file closes, the lens
 /// changes, a new file opens. `completion` runs on the main queue.
 - (void)flipCameraWithCompletion:(void (^)(void))completion;
 - (BOOL)setTorchEnabled:(BOOL)enabled;
+/// Throws away what is being recorded. Notes already stopped still go out.
 - (void)cancel;
+/// The account is going away: stopped notes are dropped as well.
+- (void)cancelAll;
 
 @end
