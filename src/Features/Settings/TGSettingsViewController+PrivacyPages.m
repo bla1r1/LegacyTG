@@ -162,10 +162,12 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 			}
 			[weakSelf rebuild];
 		}),
+#if TG_DEV   // until extras/bg-daemon receives messages by itself
 		TGSwitchRow(@"Background Daemon", [TGSettingsStore shared].useBackgroundDaemon, ^(BOOL on){
 			[TGSettingsStore shared].useBackgroundDaemon = on;
 			[weakSelf rebuild];
 		}),
+#endif
 	];
 
 	NSUInteger activeGroups = [TGSettingsStore shared].activeNotificationGroups.count;

@@ -58,5 +58,5 @@ make ios IOS_SDK=/path/to/iPhoneOS15.6.sdk
 2. ~~Add an IPC backend mode inside `TGTransport` (in-process remains the default).~~ Done (`usingDaemon` / `startWithDaemonAtPath:`).
 3. ~~Add iOS armv7/arm64 cross-compile + optional `.deb` staging/packaging.~~ Done (`make ios`, `build_deb.sh`).
 4. ~~Add SpringBoard alert/call-launch helper hook for iOS 6–12.~~ Done (`sb-hook/`).
-5. ~~Wire an optional Settings toggle for `TGUseBackgroundDaemon`.~~ Done (`Notifications > Background Daemon`).
+5. ~~Wire an optional Settings toggle for `TGUseBackgroundDaemon`.~~ Done (`Notifications > Background Daemon`, dev builds only until the daemon works on a device).
 6. Test `tg-bgd --tdlib /path/to/libtdjson.dylib` + `TGBgdSpringBoardHook.dylib` on real hardware (`armv7`/`arm64`) with a live session.

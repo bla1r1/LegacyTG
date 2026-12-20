@@ -93,6 +93,7 @@ history at `cf71bc9`.
 | B89 | A Mini App stayed open after it had sent its message | iOS 9+ | `updateWebAppMessageSent` closes the window of the same launch id | `testWebAppMessageSent_ClosesTheApp` (the update); closing needs a real bot, not checked on a device |
 | B90 | A key a bot had disabled looked live | all | Kind "disabled": greyed and not tappable | `testBots_DisabledKeyFlattensToTheDisabledKind` |
 | B91 | Telegram FAQ in Settings ended in "An error occurred." | all | Telegram answers 404 to the Instant View of telegram.org/faq; the site opens then | none: needs the server; found on the iPod touch 4 by its 404 |
+| B92 | With Background Daemon on and a tg-bgd that has no TDLib, the app loaded nothing | jailbroken, tweak installed | The handshake was taken for a working TDLib. The app asks for one answer first and starts its own TDLib without it; a silent daemon is given 2 s | `testDaemonWithoutTDLibIsNotUsed` |
 
 Suggested order when something regresses: `TGClient+Files.m` (B1+B2), status
 formatter (B4), tab kinds (B1 UI), gifts flatten (B5), contacts `getChat` on open

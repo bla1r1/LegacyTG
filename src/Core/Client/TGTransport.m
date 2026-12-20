@@ -132,8 +132,15 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 	return [self startInProcess];
 }
 
-/// YES when tg-bgd answered the handshake. On NO the caller keeps the
-/// in-process path untouched.
+/// The handshake alone proves nothing: a daemon without TDLib answers it, then
+/// 501 to every request, and one that dies on its first request answers nil.
+static BOOL TGBgdHasTDLib(TGIpcClient *ipc) {
+	NSDictionary *reply = [ipc executeJson:@{@"@type" : @"getTextEntities", @"text" : @""}
+			requestId:0 error:NULL];
+	return [reply[@"@type"] isEqual:@"textEntities"];
+}
+
+/// Uses tg-bgd when it answers with a working TDLib, else the in-process path.
 - (BOOL)startWithDaemonAtPath:(NSString *)socketPath {
 	if (self.running)
 		return self.available;
@@ -143,6 +150,11 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 	if (![ipc connectToPath:socketPath error:&error]) {
 		NSLog(@"TGClient: tg-bgd unavailable (%@) - using in-process TDLib",
 				error.localizedDescription);
+		return [self startInProcess];
+	}
+	if (!TGBgdHasTDLib(ipc)) {
+		NSLog(@"TGClient: tg-bgd has no TDLib - using in-process TDLib");
+		[ipc close];
 		return [self startInProcess];
 	}
 

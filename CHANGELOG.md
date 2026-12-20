@@ -1,5 +1,48 @@
 # Changelog
 
+## 3.1 (10) - 2026-12-20
+
+### Crashes and memory
+- Recording video notes no longer kills the app: on iOS 6 every recorded piece kept 15 MB of memory.
+- Fixed crashes when a screen opened while another was still closing, when the browser closed during a load, at the end of a group call and while the system was closing the app.
+- Lists and text fields on iOS 6-8 no longer call a screen that is gone (24 classes).
+- A photo in a chat no longer costs up to 35 MB while it is scaled; the emoji face no longer takes 14 MB on iOS 6; Forward no longer keeps every picture in memory.
+- A web page with very long or deep scripts, or with many files, no longer crashes or freezes the app.
+- A file downloaded in the browser cannot leave the downloads folder, whatever its server names it.
+
+### Speed on iOS 6
+- The first chat after launch scrolls at once instead of freezing for about 2 s.
+- Big groups no longer stop for 1-3 s on names in letters no font has.
+- The first message with an emoji no longer takes 1.9 s to lay out.
+
+### Chats
+- Messages sent in a forum topic stay in that topic, and drafts are kept per topic and read from your other devices.
+- Invite links show the chat's card first and open the chat after joining. Chats guarded by a bot open its Mini App.
+- A single 🎲 🎯 🏀 ⚽ 🎰 🎳 is sent as a dice and rolls.
+- Bank card numbers and TON addresses in messages copy on a tap.
+- A bot's streamed answer shows as it is written and can be stopped. Bot keys that ask for your phone number or location send them after a question; keys a bot has disabled are grey.
+- Force reply, the bot menu button's Mini App, and a Mini App that closes once it has sent its message.
+- "Delete for All" is offered only where Telegram allows it. Retrying a message too early says how long to wait.
+- Editing a message keeps its link preview options. Scheduled messages show their time, repeat and video processing.
+- Video notes: two in a row no longer overwrite each other, and leaving the app pauses the recording.
+- Poll results have their own line for the bar and the mark, and a poll says why you may not vote in it.
+- Photos follow the corners of their bubble, and round plates are round again on iOS 6.
+
+### Groups and channels
+- Channels have the limit of different reactions per post, and changing the reactions no longer resets it.
+- Do Not Restrict Boosters in group permissions; the chosen sticker and emoji packs are shown by name.
+- A channel opened by link shows its subscriber count.
+
+### Stories, privacy and links
+- A reply to a story shows the story and opens it; places, venues and gifts on a story answer a tap.
+- Saving the exceptions of a privacy setting no longer erases its group, Premium and bot exceptions.
+- Proxy, folder, language, video chat and settings links open the page they name.
+- Telegram FAQ opens again.
+- Telegram ads are not shown anywhere in the app.
+
+### Browser
+- A tap on a picture opens it in the media viewer with the others of the page; the menu has Photos and Videos.
+
 ## 3.0 (9) - 2026-12-13
 
 ### Calls

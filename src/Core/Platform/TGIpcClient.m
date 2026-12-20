@@ -8,6 +8,8 @@
 #import "TGIpcProtocol.h"
 
 #import <poll.h>
+#import <sys/socket.h>
+#import <sys/time.h>
 #import <unistd.h>
 
 static NSString *const kTGIpcClientErrorDomain = @"TGIpcClientErrorDomain";
@@ -73,6 +75,11 @@ enum {
 	                              message:[NSString stringWithFormat:@"cannot connect to %@", target]];
 		return NO;
 	}
+
+	/* The app starts on main through here: a daemon busy with another client
+	 * accepts the connection and never answers. */
+	struct timeval wait = { .tv_sec = 2 };
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
 
 	_fileDescriptor = fd;
 	_state = TGIpcClientStateConnected;

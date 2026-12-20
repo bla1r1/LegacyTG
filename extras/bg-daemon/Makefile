@@ -24,12 +24,26 @@ ifeq ($(UNAME_S),Linux)
 LDFLAGS += -ldl
 endif
 
-.PHONY: all ios ios-armv7 ios-arm64 clean
+.PHONY: all check ios ios-armv7 ios-arm64 clean
 
 all: $(TARGET)
 
 $(TARGET): $(SRCS) $(HDRS)
 	$(CC) $(CFLAGS) -I$(IPC_DIR) -o $@ $(SRCS) $(LDFLAGS)
+
+# Host tests, run by ./build.sh test. Everything lands in OUT, not in the sources.
+OUT   ?= ../../build/obj/bg-daemon
+TESTS := ../../tests
+check:
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -I$(IPC_DIR) -o $(OUT)/tg-bgd $(SRCS) $(LDFLAGS)
+	$(CC) -std=c99 -I$(IPC_DIR) -o $(OUT)/protocol $(TESTS)/TGIpcProtocolTests.c $(IPC_DIR)/TGIpcProtocol.c
+	$(CC) -std=c99 -I. -o $(OUT)/alert $(TESTS)/TGAlertFilterTests.c alert_filter.c
+	$(CC) -fobjc-arc -framework Foundation -I$(IPC_DIR) -o $(OUT)/client $(TESTS)/TGIpcClientTests.m \
+		$(IPC_DIR)/TGIpcClient.m $(IPC_DIR)/TGIpcProtocol.c
+	$(OUT)/protocol $(OUT)/tg-bgd
+	$(OUT)/alert
+	$(OUT)/client $(OUT)/tg-bgd
 
 ios-armv7: $(SRCS) $(HDRS)
 	@test -d "$(IOS_SDK)" || { echo "error: set IOS_SDK=/path/to/iPhoneOS*.sdk" >&2; exit 1; }
