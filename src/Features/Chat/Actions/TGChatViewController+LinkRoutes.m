@@ -19,8 +19,12 @@
 #import "TGContactsViewController.h"
 #import "TGNewContactViewController.h"
 #import "TGProfileViewController.h"
+#import "TGAccountQRViewController.h"
 #import "TGBackgroundsViewController.h"
 #import "TGStarsGiftsViewController.h"
+#import "TGStarsViewController.h"
+#import "TGBusinessViewController.h"
+#import "TGURLSafety.h"
 #import "TGForwardPicker.h"
 #import "TGSendStore.h"
 #import "TGAlertSheet.h"
@@ -357,6 +361,33 @@
 	}
 	if ([page isEqualToString:@"editProfile"]) {
 		[self pushLinkedScreen:[[TGEditProfileViewController alloc] init]];
+		return;
+	}
+	if ([page isEqualToString:@"stars"]) {
+		[self pushLinkedScreen:[[TGStarsViewController alloc] initWithStyle:UITableViewStyleGrouped]];
+		return;
+	}
+	if ([page isEqualToString:@"business"]) {
+		[self pushLinkedScreen:[[TGBusinessViewController alloc] init]];
+		return;
+	}
+	if ([page isEqualToString:@"privacyPolicy"]) {
+		TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/privacy"]);
+		return;
+	}
+	if ([page isEqualToString:@"faq"]) {
+		[self openLinkedInstantView:@"https://telegram.org/faq" fallback:@"https://telegram.org/faq"];
+		return;
+	}
+	if ([page isEqualToString:@"qrCode"]) {
+		NSDictionary *me = [[TGMessageStore shared] me];
+		NSString *username = [me[@"username"] isKindOfClass:NSString.class] ? me[@"username"] : nil;
+		NSString *code = username.length
+				? [NSString stringWithFormat:@"https://t.me/%@", username]
+				: [NSString stringWithFormat:@"tg://user?id=%lld", (long long)[me[@"id"] longLongValue]];
+		TGAccountQRViewController *qr = [[TGAccountQRViewController alloc] init];
+		qr.code = code;
+		[self pushLinkedScreen:qr];
 		return;
 	}
 	NSDictionary *pages = @{

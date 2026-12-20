@@ -5,6 +5,20 @@
 
 static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictionary *options);
 
+/// A lone dice emoji goes out as a dice, as in official
+/// (ChatControllerNode.sendCurrentMessage). Telegram refuses a dice in a
+/// secret chat, so there it stays text.
+static NSDictionary *TGTextOrDiceContent(TGClient *client, int64_t chatId, NSDictionary *formattedText) {
+	NSString *text = [formattedText[@"text"] isKindOfClass:NSString.class] ? formattedText[@"text"] : @"";
+	// Keyboards add U+FE0F to a ball; Telegram's list has it without.
+	NSString *emoji = [[text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+			stringByReplacingOccurrencesOfString:@"\uFE0F" withString:@""];
+	if (emoji.length && [client.diceEmojis containsObject:emoji] &&
+			![formattedText[@"entities"] count] && ![client.chatsById[@(chatId)][@"isSecret"] boolValue])
+		return @{@"@type" : @"inputMessageDice", @"emoji" : emoji, @"clear_draft" : @YES};
+	return @{@"@type" : @"inputMessageText", @"text" : formattedText};
+}
+
 @implementation TGClient (Messages)
 
 #pragma mark - messages
@@ -232,12 +246,9 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
 		@"topic_id"    : TGMessageTopicForThread(self, chatId, threadId),
-		@"input_message_content": @{
-			@"@type" : @"inputMessageText",
-			// The markup the user typed is read here rather than sent as
-			// literal asterisks.
-			@"text"  : TGFormattedText(text),
-		},
+		// The markup the user typed is read here rather than sent as
+		// literal asterisks.
+		@"input_message_content": TGTextOrDiceContent(self, chatId, TGFormattedText(text)),
 	} mutableCopy];
 
 	if (replyToId != 0)
@@ -274,10 +285,8 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
 		@"topic_id"    : TGMessageTopicForThread(self, chatId, threadId),
-		@"input_message_content": @{
-			@"@type" : @"inputMessageText",
-			@"text"  : @{@"@type" : @"formattedText", @"text" : text ?: @""},
-		},
+		@"input_message_content": TGTextOrDiceContent(
+				self, chatId, @{@"@type" : @"formattedText", @"text" : text ?: @""}),
 	} mutableCopy];
 
 	if (replyToId != 0){
@@ -389,6 +398,10 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 				flat[@"date"] = state[@"send_date"];
 			flat[@"repeatPeriod"] = state[@"repeat_period"] ?: @0;
 			flat[@"whenOnline"] = @([state[@"@type"] isEqualToString:@"messageSchedulingStateSendWhenOnline"]);
+			// A video Telegram is still converting: it has a send_date and no
+			// repeat_period, and goes out once the conversion is done.
+			flat[@"whenVideoProcessed"] = @([state[@"@type"]
+					isEqualToString:@"messageSchedulingStateSendWhenVideoProcessed"]);
 			[out addObject:flat];
 		}
 		if (completion) completion(out);
@@ -448,10 +461,7 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 		@"@type"                : @"sendMessage",
 		@"chat_id"              : @(chatId),
 		@"topic_id"    : TGMessageTopicForThread(self, chatId, threadId),
-		@"input_message_content": @{
-			@"@type" : @"inputMessageText",
-			@"text"  : textPayload,
-		},
+		@"input_message_content": TGTextOrDiceContent(self, chatId, textPayload),
 	} mutableCopy];
 
 	if (replyToId != 0){

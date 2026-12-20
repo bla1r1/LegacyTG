@@ -521,6 +521,32 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 	}), @"You have an unclaimed prize from a giveaway by News.\n\nThis prize is a Telegram Premium subscription for 3 months.");
 }
 
+- (void)testPremiumGiftCode_WonFromChatGiveaway {
+	XCTAssertEqualObjects(svcSentence(@{
+		@"@type" : @"messagePremiumGiftCode",
+		@"creator_id" : @{@"@type" : @"messageSenderChat", @"chat_id" : @(2001)},
+		@"text" : svcFormatted(@""),
+		@"is_from_giveaway" : @YES,
+		@"is_unclaimed" : @NO,
+		@"month_count" : @(3),
+		@"day_count" : @(0),
+		@"code" : @"CODE",
+	}), @"You won a prize in a giveaway organized by News.\n\nYour prize is a Telegram Premium subscription for 3 months.");
+}
+
+- (void)testPremiumGiftCode_GiftFromChat {
+	XCTAssertEqualObjects(svcSentence(@{
+		@"@type" : @"messagePremiumGiftCode",
+		@"creator_id" : @{@"@type" : @"messageSenderChat", @"chat_id" : @(2001)},
+		@"text" : svcFormatted(@""),
+		@"is_from_giveaway" : @NO,
+		@"is_unclaimed" : @NO,
+		@"month_count" : @(3),
+		@"day_count" : @(0),
+		@"code" : @"CODE",
+	}), @"You've received a gift from News.\n\nYour gift is a Telegram Premium subscription for 3 months.");
+}
+
 - (void)testGiftedStars {
 	XCTAssertEqualObjects(svcSentence(@{
 		@"@type" : @"messageGiftedStars",
@@ -568,6 +594,17 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 		@"star_count" : @(50),
 		@"transaction_id" : @"tx",
 		@"boosted_chat_id" : @(2001),
+		@"giveaway_message_id" : @(42),
+		@"is_unclaimed" : @NO,
+		@"sticker" : [NSNull null],
+	}), @"You won a prize in a giveaway organized by News.\n\nYour prize is 50 Stars.");
+}
+
+- (void)testGiveawayPrizeStars_NoBoostedChat {
+	XCTAssertEqualObjects(svcSentence(@{
+		@"@type" : @"messageGiveawayPrizeStars",
+		@"star_count" : @(50),
+		@"transaction_id" : @"tx",
 		@"giveaway_message_id" : @(42),
 		@"is_unclaimed" : @NO,
 		@"sticker" : [NSNull null],

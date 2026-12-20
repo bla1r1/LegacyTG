@@ -246,8 +246,8 @@ static NSArray *TGFlattenReactionGroups(NSDictionary *m) {
 }
 
 /// One button as the chat needs it: "text", a "kind" (callback, url, login,
-/// switch, copy, user, webApp, game, callbackPassword, buy, or unsupported
-/// for a type TDLib adds later) and what that kind needs.
+/// switch, copy, user, webApp, game, callbackPassword, buy, disabled, or
+/// unsupported for a type TDLib adds later) and what that kind needs.
 NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 	NSDictionary *type = button[@"type"];
 	NSString *t = type[@"@type"] ?: @"";
@@ -280,6 +280,8 @@ NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeWebApp"]) {
 		out[@"kind"] = @"webApp";
 		out[@"url"] = type[@"url"] ?: @"";
+	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeDisabled"]) {
+		out[@"kind"] = @"disabled";   // shown, but nothing may happen on it
 	}
 	NSDictionary *style = [button[@"style"] isKindOfClass:NSDictionary.class] ? button[@"style"] : nil;
 	NSString *styleType = style[@"@type"];

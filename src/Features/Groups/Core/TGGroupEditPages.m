@@ -14,6 +14,7 @@
 #import "TGCommunitiesViewController.h"
 #import "TGCommunityViewController.h"
 #import "TGProfileStore.h"
+#import "TGStickerStore.h"
 
 //
 // TGGroupSettingsViewController (TGGroupEditPages) - a group's edit page as
@@ -295,15 +296,18 @@
 			if ([r[@"emoji"] isKindOfClass:NSString.class])
 				[chosen addObject:r[@"emoji"]];
 		BOOL none = !all && !chosen.count;
+		NSInteger maxCount = [available[@"max_reaction_count"] integerValue];
+		if (!maxCount)
+			maxCount = 11;
 		NSString *footer = all ? TGLocalized(@"Members of this group can use any emoji as reactions to messages.")
 				: none ? TGLocalized(@"Members of the group can't add any reactions to messages.")
 					   : TGLocalized(@"Members of the group can use only some allowed emoji as reactions to messages.");
 		NSMutableArray *sections = [NSMutableArray arrayWithObject:TGSection(nil, footer, @[
-			TGCheckRow(TGLocalized(@"All Reactions"), nil, all, ^{ [weakSelf setReactions:nil]; }),
+			TGCheckRow(TGLocalized(@"All Reactions"), nil, all, ^{ [weakSelf setReactions:nil maxCount:maxCount]; }),
 			TGCheckRow(TGLocalized(@"Some Reactions"), nil, !all && !none, ^{
-				[weakSelf setReactions:[TGReactionPicker defaultReactions]];
+				[weakSelf setReactions:[TGReactionPicker defaultReactions] maxCount:maxCount];
 			}),
-			TGCheckRow(TGLocalized(@"No Reactions"), nil, none, ^{ [weakSelf setReactions:@[]]; }),
+			TGCheckRow(TGLocalized(@"No Reactions"), nil, none, ^{ [weakSelf setReactions:@[] maxCount:maxCount]; }),
 		])];
 		if (!all && !none) {
 			NSMutableArray *rows = [NSMutableArray array];
@@ -314,20 +318,34 @@
 						[next addObject:emoji];
 					else
 						[next removeObject:emoji];
-					[weakSelf setReactions:next];
+					[weakSelf setReactions:next maxCount:maxCount];
 				}) mutableCopy];
 				row[TGRowRawTitle] = @YES;
 				[rows addObject:row];
 			}
 			[sections addObject:TGSection(TGLocalized(@"AVAILABLE REACTIONS"), nil, rows)];
 		}
+		// Only a channel limits how many different reactions a post carries.
+		if ([me isChannelChat] && !none) {
+			NSMutableArray *steps = [NSMutableArray array];
+			for (NSInteger n = 1; n <= 11; n++) {
+				NSInteger count = n;
+				[steps addObject:TGCheckRow(TGLocalizedPlural(@"1 reaction", @"%d reactions", count),
+						nil, count == maxCount, ^{
+					[weakSelf setReactions:all ? nil : chosen maxCount:count];
+				})];
+			}
+			[sections addObject:TGSection(TGLocalized(@"MAXIMUM REACTIONS PER POST"),
+					TGLocalized(@"Limit the number of different reactions that can be added to a post, including already published posts."),
+					steps)];
+		}
 		return sections;
 	}];
 }
 
-- (void)setReactions:(NSArray *)emojis {
+- (void)setReactions:(NSArray *)emojis maxCount:(NSInteger)maxCount {
 	__weak typeof(self) weakSelf = self;
-	[[TGGroupStore shared] setAvailableReactions:emojis inChat:self.chatId completion:^(BOOL ok, NSString *error){
+	[[TGGroupStore shared] setAvailableReactions:emojis maxCount:maxCount inChat:self.chatId completion:^(BOOL ok, NSString *error){
 		TGGroupSettingsViewController *me = weakSelf;
 		if (!me)
 			return;
@@ -337,12 +355,14 @@
 		}
 		NSMutableDictionary *chat = [me.chat mutableCopy];
 		if (!emojis) {
-			chat[@"available_reactions"] = @{@"@type" : @"chatAvailableReactionsAll"};
+			chat[@"available_reactions"] = @{@"@type" : @"chatAvailableReactionsAll",
+					@"max_reaction_count" : @(maxCount)};
 		} else {
 			NSMutableArray *list = [NSMutableArray array];
 			for (NSString *emoji in emojis)
 				[list addObject:@{@"@type" : @"reactionTypeEmoji", @"emoji" : emoji}];
-			chat[@"available_reactions"] = @{@"@type" : @"chatAvailableReactionsSome", @"reactions" : list};
+			chat[@"available_reactions"] = @{@"@type" : @"chatAvailableReactionsSome", @"reactions" : list,
+					@"max_reaction_count" : @(maxCount)};
 		}
 		me.chat = chat;
 		[me rebuild];
@@ -365,16 +385,37 @@
 /// draw yet.
 - (void)openAppearancePage {
 	__weak typeof(self) weakSelf = self;
+	// Set ids are int64 and TDLib sends them as strings: integerValue would
+	// clamp them on armv7.
+	self.packTitles = [NSMutableDictionary dictionary];
+	NSDictionary *packs = @{
+		@"customEmojiStickers" : @([self.groupInfo[@"custom_emoji_sticker_set_id"] longLongValue]),
+		@"groupStickers"       : @([self.groupInfo[@"sticker_set_id"] longLongValue]),
+	};
+	[packs enumerateKeysAndObjectsUsingBlock:^(NSString *action, NSNumber *setId, BOOL *stop){
+		[[TGStickerStore shared] titleOfSet:setId completion:^(NSString *title){
+			TGGroupSettingsViewController *me = weakSelf;
+			if (!me || !title.length)
+				return;
+			me.packTitles[action] = title;
+			if (me.pageRefresh)
+				me.pageRefresh();
+		}];
+	}];
 	[self openPage:TGLocalized(@"Appearance") build:^NSArray *{
 		TGGroupSettingsViewController *me = weakSelf;
 		NSMutableArray *sections = [NSMutableArray arrayWithObject:TGSection(nil,
 				TGLocalized(@"Choose an emoji pack that will be available to all members within the group."), @[
-			[me valueRow:TGLocalized(@"Group Emoji Pack") detail:nil action:@"customEmojiStickers"
+			[me valueRow:TGLocalized(@"Group Emoji Pack")
+					detail:me.packTitles[@"customEmojiStickers"]
+					action:@"customEmojiStickers"
 					opens:YES destructive:NO disabled:!me.canChangeInfo],
 		])];
 		if ([me.groupInfo[@"can_set_sticker_set"] boolValue])
 			[sections addObject:TGSection(nil, nil, @[
-				[me valueRow:TGLocalized(@"Group Stickers") detail:nil action:@"groupStickers"
+				[me valueRow:TGLocalized(@"Group Stickers")
+						detail:me.packTitles[@"groupStickers"]
+						action:@"groupStickers"
 						opens:YES destructive:NO disabled:!me.canChangeInfo],
 			])];
 		return sections;
@@ -416,6 +457,41 @@
 				TGSection(TGLocalized(@"WHAT CAN MEMBERS OF THIS GROUP DO?"), nil, rows)];
 		if (![me isBasicGroupChat]) {
 			NSInteger delay = [me.groupInfo[@"slow_mode_delay"] integerValue];
+			// Official's "Do Not Restrict Boosters": a group that already
+			// slows people down, or that mutes sending altogether, can lift
+			// both for the users who boosted it.
+			NSInteger boostCount = [me.groupInfo[@"unrestrict_boost_count"] integerValue];
+			BOOL restrictsSending = NO;
+			for (NSString *key in permissions){
+				if ([key hasPrefix:@"can_send_"] && ![permissions[key] boolValue])
+					restrictsSending = YES;
+			}
+			if ([me isSupergroupChat] && (delay > 0 || restrictsSending)) {
+				NSMutableArray *boostRows = [NSMutableArray array];
+				NSMutableDictionary *boostSwitch = [TGSwitchRow(
+						TGLocalized(@"Do Not Restrict Boosters"), boostCount > 0, ^(BOOL on){
+					[weakSelf setUnrestrictBoosters:on ? 1 : 0];
+				}) mutableCopy];
+				boostSwitch[TGRowEnabled] = @(me.canRestrict);
+				[boostRows addObject:boostSwitch];
+				if (boostCount > 0) {
+					for (NSInteger n = 1; n <= 5; n++) {
+						NSInteger count = n;
+						NSMutableDictionary *step = [TGCheckRow(
+								TGLocalizedPlural(@"%d Boost", @"%d Boosts", count), nil,
+								count == boostCount, ^{
+							[weakSelf setUnrestrictBoosters:count];
+						}) mutableCopy];
+						step[TGRowEnabled] = @(me.canRestrict);
+						[boostRows addObject:step];
+					}
+				}
+				[sections addObject:TGSection(nil,
+						boostCount > 0
+								? TGLocalized(@"Choose how many boosts a user must give to the group to bypass restrictions on sending messages.")
+								: TGLocalized(@"Turn this on to always allow users who boosted your group to send messages and media."),
+						boostRows)];
+			}
 			NSMutableArray *steps = [NSMutableArray array];
 			for (NSNumber *step in TGSlowModeSteps()) {
 				NSInteger seconds = step.integerValue;
@@ -489,6 +565,23 @@
 			me.groupInfo = info;
 		} else {
 			[me showRefusal:error title:TGLocalized(@"Slow Mode")];
+		}
+		[me rebuild];
+	}];
+}
+
+- (void)setUnrestrictBoosters:(NSInteger)count {
+	__weak typeof(self) weakSelf = self;
+	[[TGGroupStore shared] setUnrestrictBoostCount:count inChat:self.chatId completion:^(BOOL ok, NSString *error){
+		TGGroupSettingsViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (ok) {
+			NSMutableDictionary *info = [me.groupInfo mutableCopy] ?: [NSMutableDictionary dictionary];
+			info[@"unrestrict_boost_count"] = @(count);
+			me.groupInfo = info;
+		} else {
+			[me showRefusal:error title:TGLocalized(@"Do Not Restrict Boosters")];
 		}
 		[me rebuild];
 	}];

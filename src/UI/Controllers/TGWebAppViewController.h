@@ -26,4 +26,7 @@
 		void (^reply)(NSString *name, NSDictionary *data));
 @property (nonatomic, copy) void (^onClosed)(void);
 
+/// Closes without asking about unsaved changes, then runs `after`.
+- (void)closeThen:(void (^)(void))after;
+
 @end

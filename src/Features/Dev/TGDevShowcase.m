@@ -791,6 +791,26 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"text" : @"This chat now charges Stars.", @"failed" : @YES, @"failBlocker" : @"stars",
 		@"failStars" : @10, @"errorMessage" : @"PAYMENT_REQUIRED"}];
 
+	// A card number and a TON address, each tappable to copy.
+	NSString *copied = @"Card 4111 1111 1111 1111, wallet UQAbcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ.";
+	[list addObject:@{@"id" : @96, @"chatId" : @(kDevChatId), @"senderId" : @(senderPeer),
+		@"outgoing" : @NO, @"date" : @(baseTime + 299), @"kind" : @"messageText", @"text" : copied,
+		@"entities" : @[
+			TGShowcaseEntity(copied, @"4111 1111 1111 1111", @{@"@type" : @"textEntityTypeBankCardNumber"}),
+			TGShowcaseEntity(copied, @"UQAbcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ", @{@"@type" : @"textEntityTypeTonAddress"}),
+		]}];
+
+	// Links into Settings, one to a line.
+	NSArray *pages = @[@"tg://settings/stars", @"tg://settings/business", @"tg://settings/qr-code",
+			@"tg://settings/chat/browser", @"tg://settings/faq"];
+	NSString *pagesText = [pages componentsJoinedByString:@"\n"];
+	NSMutableArray *pageLinks = [NSMutableArray array];
+	for (NSString *page in pages)
+		[pageLinks addObject:TGShowcaseEntity(pagesText, page, @{@"@type" : @"textEntityTypeUrl"})];
+	[list addObject:@{@"id" : @97, @"chatId" : @(kDevChatId), @"senderId" : @(senderPeer),
+		@"outgoing" : @NO, @"date" : @(baseTime + 299), @"kind" : @"messageText",
+		@"text" : pagesText, @"entities" : pageLinks}];
+
 	// 43-44. Batch 4: a message on an auto-delete timer (its Delete row says
 	// when) and a reply whose quote the sender picked by hand.
 	[list addObject:@{@"id" : @43, @"chatId" : @(kDevChatId), @"senderId" : @(senderBot),
@@ -980,7 +1000,8 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"id" : @(kDevChatId),
 		@"title" : @"LegacyTG Dev Group",
 		@"type" : @{@"@type" : @"chatTypeSupergroup", @"supergroup_id" : @7777777, @"is_channel" : @NO},
-		@"permissions" : @{@"can_invite_users" : @YES, @"can_send_basic_messages" : @YES},
+		@"permissions" : @{@"can_invite_users" : @YES, @"can_send_basic_messages" : @YES,
+			@"can_send_photos" : @NO},
 	};
 }
 
@@ -989,6 +1010,7 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"@type" : @"supergroupFullInfo",
 		@"linked_chat_id" : @(kDevDurovChatId),
 		@"can_set_sticker_set" : @YES,
+		@"unrestrict_boost_count" : @2,
 		@"has_aggressive_anti_spam_enabled" : @YES,
 		@"can_toggle_aggressive_anti_spam" : @YES,
 		@"member_count" : @128,

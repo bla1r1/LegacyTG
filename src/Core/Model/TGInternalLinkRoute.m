@@ -22,6 +22,12 @@ static NSString *TGLinkSettingsPage(NSDictionary *section) {
 		@"settingsSectionPrivacyAndSecurity" : @"privacy",
 		@"settingsSectionDevices"            : @"sessions",
 		@"settingsSectionEditProfile"        : @"editProfile",
+		@"settingsSectionMyStars"            : @"stars",
+		@"settingsSectionBusiness"           : @"business",
+		@"settingsSectionInAppBrowser"       : @"data",
+		@"settingsSectionPrivacyPolicy"      : @"privacyPolicy",
+		@"settingsSectionFaq"                : @"faq",
+		@"settingsSectionQrCode"             : @"qrCode",
 	};
 	return pages[kind] ?: @"root";
 }

@@ -69,7 +69,7 @@ static NSString *TGBigEmojiUpdate(NSUInteger count) {
 	XCTAssertNotNil(err);
 
 	err = nil;
-	const char *dropped = "{\"@type\":\"updateDiceEmojis\"}";
+	const char *dropped = "{\"@type\":\"updateTonWalletState\"}";
 	XCTAssertNil(TGJsonParseUpdate(dropped, strlen(dropped), &err));
 	XCTAssertNil(err);
 }
@@ -83,7 +83,7 @@ static NSString *TGBigEmojiUpdate(NSUInteger count) {
 	TG_HANDLED_UPDATES(TG_CHECK_ROW)
 #undef TG_CHECK_ROW
 
-	XCTAssertEqual(TGUpdateTypeFor("updateDiceEmojis", 16), TGUpdateUnknown);
+	XCTAssertEqual(TGUpdateTypeFor("updateTonWalletState", 20), TGUpdateUnknown);
 	XCTAssertEqual(TGUpdateTypeFor("updateFil", 9), TGUpdateUnknown);
 	XCTAssertEqual(TGUpdateTypeFor(NULL, 0), TGUpdateUnknown);
 	XCTAssertEqual(TGUpdateTypeIsUpdateName("user", 4), 0);

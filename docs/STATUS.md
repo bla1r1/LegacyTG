@@ -3,11 +3,11 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `158 / 205` updates acted on (77%)
-- **Done:** 953
+- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `160 / 205` updates acted on (78%)
+- **Done:** 954
 - **Partial:** 0
 - **Missing:** 14
-- **Dev-only:** 14
+- **Dev-only:** 13
 - **n/a:** 130
 - **Total tracked features:** 1111
 
@@ -213,7 +213,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageVenue | `done` | ``Core/Model/TGMessageFlatten.m`` | Map card with title and address. |
 | messageContact | `done` | ``Core/Model/TGMessageFlatten.m`` | Contact card with name and phone; official MESSAGE / ADD / ADD CONTACT / VIEW CONTACT buttons by whether the user is on Telegram and in contacts. |
 | messageAnimatedEmoji | `done` | ``Core/Model/TGMessageFlatten.m`` | Drawn through the sticker path; TGS/WebM animates, WebP stays still. |
-| messageDice | `done` | ``Core/Model/TGMessageFlatten.m`` | The throw plays as its sticker animation; slot-machine reels and lever are not drawn. |
+| messageDice | `done` | ``Core/Model/TGMessageFlatten.m`` | The throw plays as its sticker animation; slot-machine reels and lever are not drawn. A lone emoji from `updateDiceEmojis` is sent as a dice, except in a secret chat. |
 | messageGame | `done` | ``Core/Model/TGMessageFlatten.m`` | Attached content as official: a link-preview block, media first, title and description; Play comes from the bot keyboard. |
 | messagePoll | `done` | ``Core/Model/TGMessageFlatten.m`` | Question, options, share bars, quiz marks, retract, voters, close, statistics. |
 | messageStakeDice | `done` | ``Core/Model/TGMessageFlatten.m`` | The dice with the TON stake in its time plate and official's "X won / lost N TON" line under it. |
@@ -1059,7 +1059,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Affiliate programs | `done` | ``Features/BotsPayments/TGAffiliateProgramsViewController.m`` | See Groups & Forums: Affiliate program row. |
 | Revenue statistics | `dev-only` | ``src/Features/Settings/Pages/TGSettingsPagesPayments.m`` | Read-only rows in the `TG_DEV` Stars console. |
 | Saved orders and payment data | `n/a` | ``Core/Client/TGClient+Payments.m`` | Card checkout is intentionally disabled on iOS 6 for security; `getSavedOrderInfo` / `deleteSavedOrderInfo` remain available for cleanup. |
-| Bank card lookup | `dev-only` | ``Core/Client/TGClient+Payments.m`` | `getBankCardInfo` is a console row; no release surface. |
+| Bank card lookup | `done` | ``Features/Chat/Core/TGChatViewTaps.m`` | A card number in a message opens a sheet titled with the bank (`getBankCardInfo`) that copies it; a TON address is copied at once. |
 | Suggested-post price | `dev-only` | ``Core/Client/TGClient+Payments.m`` | `addOffer` is in the payment dev page. |
 | Order validation | `dev-only` | ``Core/Client/TGClient+Payments.m`` | `validateOrderInfo` is a sequence of debug alerts. |
 | Pay an invoice | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Stars invoices pay in-app via `getPaymentForm` / `sendPaymentForm`; card/external providers are intentionally refused on iOS 6 for security. |
@@ -1086,7 +1086,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ## Uncalled TDLib 1.8.72 Methods & Dropped Updates
 
-Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**158** acted on / 77%, **47** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
+Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**160** acted on / 78%, **45** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|

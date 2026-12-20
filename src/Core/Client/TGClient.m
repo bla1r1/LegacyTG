@@ -45,6 +45,7 @@ NSString *const TGDownloadsChangedNotification = @"TGDownloadsChangedNotificatio
 NSString *const TGFullInfoChangedNotification = @"TGFullInfoChangedNotification";
 NSString *const TGStickerListsChangedNotification = @"TGStickerListsChangedNotification";
 NSString *const TGChatMembersChangedNotification = @"TGChatMembersChangedNotification";
+NSString *const TGWebAppMessageSentNotification = @"TGWebAppMessageSentNotification";
 NSString *const TGNotificationSettingsChangedNotification = @"TGNotificationSettingsChangedNotification";
 NSString *const TGForumTopicsChangedNotification = @"TGForumTopicsChangedNotification";
 NSString *const TGTextCompositionStylesChangedNotification = @"TGTextCompositionStylesChangedNotification";

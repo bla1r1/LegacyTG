@@ -397,22 +397,20 @@ open  -         messageEffect.static_icon
 skip  -         messageGift.received_gift_id  an identifier; nothing on the screen names it
 read  TGGiftFlatten.m messageGift.unique_gift_number
 skip  -         messageGiftedGrams.transaction_id  an identifier; nothing on the screen names it
-todo  Chat      messageGiftedPremium.cryptocurrency  a gift paid in crypto names the amount
-todo  Chat      messageGiftedPremium.cryptocurrency_amount  a gift paid in crypto names the amount
-todo  Chat      messageGiftedStars.cryptocurrency  a gift paid in crypto names the amount
-todo  Chat      messageGiftedStars.cryptocurrency_amount  a gift paid in crypto names the amount
+skip  -         messageGiftedPremium.cryptocurrency  official's line names only the currency price (ServiceMessageStrings giftPremium, giftStars, giftCode)
+skip  -         messageGiftedPremium.cryptocurrency_amount  official's line names only the currency price (ServiceMessageStrings giftPremium, giftStars, giftCode)
+skip  -         messageGiftedStars.cryptocurrency  official's line names only the currency price (ServiceMessageStrings giftPremium, giftStars, giftCode)
+skip  -         messageGiftedStars.cryptocurrency_amount  official's line names only the currency price (ServiceMessageStrings giftPremium, giftStars, giftCode)
 skip  -         messageGiftedStars.transaction_id  an identifier; nothing on the screen names it
 skip  -         messageGiveawayCompleted.giveaway_message_id  an identifier; nothing on the screen names it
-todo  Giveaway  messageGiveawayPrizeStars.boosted_chat_id  refunded, unclaimed and the code of a giveaway
 skip  -         messageGiveawayPrizeStars.giveaway_message_id  an identifier; nothing on the screen names it
 skip  -         messageGiveawayPrizeStars.transaction_id  an identifier; nothing on the screen names it
 skip  -         messageLink.is_public  tells our own link from a channel's; Copy Link does not need it
 skip  -         messagePaymentRefunded.owner_id  an identifier; nothing on the screen names it
 skip  -         messagePaymentRefunded.telegram_payment_charge_id  an identifier; nothing on the screen names it
-todo  Chat      messagePaymentSuccessful.subscription_until_date  when a paid subscription or an offer runs out
-todo  Chat      messagePremiumGiftCode.cryptocurrency  a gift paid in crypto names the amount
-todo  Chat      messagePremiumGiftCode.cryptocurrency_amount  a gift paid in crypto names the amount
-todo  Giveaway  messagePremiumGiftCode.is_from_giveaway  refunded, unclaimed and the code of a giveaway
+skip  -         messagePaymentSuccessful.subscription_until_date  official's line names no date (ServiceMessageStrings paymentSent)
+skip  -         messagePremiumGiftCode.cryptocurrency  official's line names only the currency price (ServiceMessageStrings giftPremium, giftStars, giftCode)
+skip  -         messagePremiumGiftCode.cryptocurrency_amount  official's line names only the currency price (ServiceMessageStrings giftPremium, giftStars, giftCode)
 skip  -         messageProperties.can_add_tasks  the checklist in the message says the same
 skip  -         messageProperties.can_be_approved  the action is offered by the kind of message and the server answers a refusal
 skip  -         messageProperties.can_be_declined  the action is offered by the kind of message and the server answers a refusal
@@ -484,7 +482,6 @@ open  -         stickerSet.is_official
 todo  Stickers  stickerSet.is_viewed  new packs are marked
 open  -         stickerSetInfo.is_official
 todo  Stickers  stickerSetInfo.is_viewed  new packs are marked
-read  TGClient+StoriesSupport.m storyAlbum.id
 read  TGClient+StoriesSupport.m storyAlbum.photo_icon
 read  TGClient+StoriesSupport.m storyAlbum.video_icon
 open  -         storyArea.position
@@ -510,7 +507,6 @@ skip  -         updateChatAccentColors.profile_background_custom_emoji_id  the u
 skip  -         updateChatAccentColors.upgraded_gift_colors  the update makes the screen re-read the object it names
 todo  JoinSheet updateChatJoinResult.query_id  a group whose bot must let people in
 todo  Reactions updateDefaultPaidReactionType.type  a big reaction, tags in Saved Messages and who a paid one is from
-skip  -         updateDiceEmojis.emojis  the app goes by its own dice and emoji pictures
 skip  -         updateGramRevenueStatus.status  TON wallet and on-chain sales are not offered
 todo  Calls     updateGroupCallVerificationState.emojis  the four emoji of an encrypted group call
 skip  -         updateLanguagePackStrings.strings  the whole pack is asked for again when any string changes
@@ -524,7 +520,6 @@ todo  Stories   updateStoryPostFailed.error_type  why a story was not posted
 todo  Stories   updateStoryPostFailed.story  why a story was not posted
 skip  -         updateUserPrivacySettingRules.rules  the update makes the screen re-read the object it names
 skip  -         updateUserPrivacySettingRules.setting  the update makes the screen re-read the object it names
-skip  -         updateWebAppMessageSent.web_app_launch_id  an identifier; nothing on the screen names it
 read  TGGiftFlatten.m upgradeGiftResult.gift
 skip  -         upgradedGift.regular_gift_id  an identifier; nothing on the screen names it
 todo  Profile   upgradedGiftColors.model_custom_emoji_id  the pattern behind a name
@@ -751,8 +746,7 @@ todo  AddMembers failedToAddMember.*  people only Premium can invite get their o
 todo  Chat      messageLinkInfo.*  a quoted poll option or a link to one
 todo  Chat      messageReplyToMessage.poll_option_id  a quoted poll option or a link to one
 todo  Crafting  attributeCraftPersistenceProbability.persistence_chance_per_mille  the chance of keeping an attribute
-todo  EditGroup supergroupFullInfo.custom_emoji_sticker_set_id  the chosen group sticker and emoji set
-todo  EditGroup supergroupFullInfo.sticker_set_id  the chosen group sticker and emoji set
+read  TGGroupEditPages.m supergroupFullInfo.sticker_set_id
 todo  GiftAuction auctionBid.*  bids, rounds and what comes next
 todo  GiftAuction auctionRound.*  bids, rounds and what comes next
 todo  GiftAuction auctionStateActive.*  bids, rounds and what comes next
@@ -788,10 +782,7 @@ todo  LiveStory groupCallMessageLevel.*  paid comment levels set the colour, len
 todo  LiveStory updateLiveStoryTopDonors.group_call_id  paid comment levels set the colour, length and pin time
 todo  LiveStory updateNewGroupCallPaidReaction.*  paid comment levels set the colour, length and pin time
 todo  Login     authorizationStateWaitPremiumPurchase.*  paid sign-in shows what Telegram asks for
-todo  Permissions supergroupFullInfo.unrestrict_boost_count  "Do not restrict boosters" under slow mode
 skip  -         pollVoteRestrictionReasonCountryRestricted.country_code  official names the countries that may vote (poll.country_codes)
-todo  Reactions chatAvailableReactionsAll.max_reaction_count  a channel has a slider for how many different reactions a post may carry
-todo  Reactions chatAvailableReactionsSome.max_reaction_count  a channel has a slider for how many different reactions a post may carry
 todo  ReceivedGifts receivedGifts.are_notifications_enabled  the notifications row starts from the held value
 skip  -         updateMessageEdited.reply_markup  the edit makes the chat re-read the message, which carries its markup
 skip  -         quickReplyMessage.reply_markup  a shortcut's messages are your own and carry no bot keyboard

@@ -48,6 +48,7 @@
 #import "TGPaymentReceiptViewController.h"
 #import "TGMessageStreamStore.h"
 #import "TGLocalization.h"
+#import "TGSettingsStore.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGDMTopicsViewController.h"
@@ -148,6 +149,34 @@
 						   seconds:2 onCommit:^{}];
 		}
 	}];
+}
+
+- (void)openBankCard:(NSString *)number {
+	__weak typeof(self) weakSelf = self;
+	[[TGSettingsStore shared] bankCardInfoForNumber:number
+										 completion:^(NSDictionary *info, NSString *error){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		// An error is not shown: the sheet still opens, titled with the
+		// number when there is no info.
+		NSString *title = [info[@"title"] isKindOfClass:NSString.class] ? info[@"title"] : number;
+		[TGAlertSheet showChoices:@[TGLocalized(@"Copy Card Number")]
+							title:title
+				  destructiveIndex:-1
+						   inView:me.view
+						onChoice:^(NSInteger index){
+			TGCopySensitiveStringToPasteboard(number ?: @"", 60.0);
+			[TGSnackbar showInView:me.view text:TGLocalized(@"Card number copied to clipboard")
+						   seconds:2 onCommit:nil];
+		}];
+	}];
+}
+
+- (void)copyTonAddress:(NSString *)address {
+	TGCopySensitiveStringToPasteboard(address ?: @"", 60.0);
+	[TGSnackbar showInView:self.view text:TGLocalized(@"TON address copied to clipboard")
+				   seconds:2 onCommit:nil];
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {

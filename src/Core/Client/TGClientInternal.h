@@ -87,6 +87,9 @@ FOUNDATION_EXPORT NSString *TGDraftMessageText(NSDictionary *draftMessage);
 /// The reaction Telegram names as the default, when updateDefaultReactionType
 /// has said; the picker leads with it.
 @property (nonatomic, copy) NSString *reactionDefaultEmoji;
+/// The emoji keyboard's dice, when updateDiceEmojis has said; a lone one of
+/// these sends as a dice instead of text.
+@property (nonatomic, copy) NSArray *diceEmojis;
 /// The whole reactionNotificationSettings record Telegram last sent. The
 /// public surface reads it; the setter rebuilds it so one switch does not
 /// clear the sources this screen does not show.

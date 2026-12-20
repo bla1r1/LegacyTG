@@ -193,6 +193,25 @@ static NSString *TGServiceStripBold(NSString *text) {
 	return [text stringByReplacingOccurrencesOfString:@"**" withString:@""];
 }
 
+/// The creator a gift-code prize names, as official's giftCode card does: the
+/// sender's name, or "Someone" when the name is not known.
+static NSString *TGServiceGiftCodeCreator(NSDictionary *content,
+		TGServiceUserName userName, TGServiceChatTitle chatTitle) {
+	NSString *creator = TGServiceSenderName(content[@"creator_id"], userName, chatTitle);
+	return creator.length ? creator : TGLocalized(@"Someone");
+}
+
+/// The Premium period a gift-code prize names, in official's bold (**%@**
+/// month(s)); a code with no month count still names at least three months.
+static NSString *TGServiceGiftCodePeriod(NSDictionary *content) {
+	int64_t days = [content[@"day_count"] longLongValue];
+	int64_t months = [content[@"month_count"] longLongValue];
+	if (months <= 0)
+		months = MAX(3, (days + 15) / 30);
+	return TGLocalizedPluralValue(@"**%@** month", @"**%@** months",
+			[NSString stringWithFormat:@"%lld", (long long)months], (NSInteger)months);
+}
+
 /// ServiceMessageStrings.swift, .paymentSent: the payer's line, with the bot's
 /// name and the invoice title; a subscription's first payment and its renewals
 /// say so (Notification.PaymentSentRecurringInit / RecurringUsed).
@@ -475,17 +494,22 @@ NSString *TGServiceMessageText(NSDictionary *message,
 		// A prize nobody claimed (ChatMessageGiftBubbleContentNode.swift,
 		// .giftCode unclaimed): official's card text, as one line.
 		if ([content[@"is_unclaimed"] boolValue]) {
-			NSString *creator = TGServiceSenderName(content[@"creator_id"], userName, chatTitle);
-			int64_t days = [content[@"day_count"] longLongValue];
-			int64_t months = [content[@"month_count"] longLongValue];
-			if (months <= 0)
-				months = MAX(3, (days + 15) / 30);
-			NSString *count = [NSString stringWithFormat:@"%lld", (long long)months];
-			NSString *period = TGLocalizedPluralValue(@"**%@** month", @"**%@** months",
-					count, (NSInteger)months);
 			return TGServiceStripBold(TGLocalizedFormat(
 					@"You have an unclaimed prize from a giveaway by **%1$@**.\n\nThis prize is a **Telegram Premium** subscription for %2$@.",
-					creator.length ? creator : TGLocalized(@"Someone"), period));
+					TGServiceGiftCodeCreator(content, userName, chatTitle),
+					TGServiceGiftCodePeriod(content)));
+		}
+		// A prize the winner already holds, from a chat's giveaway
+		// (official's giftCode won card): the chat's name and the period.
+		NSDictionary *creator = content[@"creator_id"];
+		if ([creator isKindOfClass:[NSDictionary class]] &&
+				[TGServiceString(creator, @"@type") isEqualToString:@"messageSenderChat"]) {
+			return TGServiceStripBold(TGLocalizedFormat(
+					[content[@"is_from_giveaway"] boolValue]
+							? @"You won a prize in a giveaway organized by **%1$@**.\n\nYour prize is a **Telegram Premium** subscription for %2$@."
+							: @"You've received a gift from **%1$@**.\n\nYour gift is a **Telegram Premium** subscription for %2$@.",
+					TGServiceGiftCodeCreator(content, userName, chatTitle),
+					TGServiceGiftCodePeriod(content)));
 		}
 		NSString *period = TGServicePremiumPeriod(
 				[content[@"month_count"] longLongValue],
@@ -509,6 +533,12 @@ NSString *TGServiceMessageText(NSDictionary *message,
 	}
 	if ([type isEqualToString:@"messageGiveawayPrizeStars"]) {
 		int64_t stars = [content[@"star_count"] longLongValue];
+		int64_t boostedChatId = [content[@"boosted_chat_id"] longLongValue];
+		NSString *chatName = boostedChatId && chatTitle ? chatTitle(boostedChatId) : nil;
+		if (stars > 0 && chatName.length)
+			return TGServiceStripBold(TGLocalizedFormat(
+					@"You won a prize in a giveaway organized by **%1$@**.\n\nYour prize is **%2$@**.",
+					chatName, TGServiceStars(stars)));
 		return stars > 0
 				? [NSString stringWithFormat:@"%@ received %@ from a giveaway",
 						actor, TGServiceStars(stars)]

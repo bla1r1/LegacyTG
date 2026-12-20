@@ -533,22 +533,21 @@
 	}];
 }
 
-/// Telegram's FAQ is an Instant View page; opening Safari left the app for a
-/// page it already has on the device.
+/// The FAQ opens as an Instant View when Telegram has one for it, and as the
+/// site when it answers 404 (seen 19 December 2026).
 - (void)openFAQ {
 	__weak typeof(self) weakSelf = self;
 	[[TGMessageStore shared] instantViewForURL:@"https://telegram.org/faq"
-							   onlyLocal:YES
+							   onlyLocal:NO
 							  completion:^(NSDictionary *view){
-		if (!view){
-			[TGAlertSheet showMessage:@"An error occurred."
-								title:@"Telegram FAQ" inView:weakSelf.view];
+		if (![view[@"blocks"] count]){
+			TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/faq"]);
 			return;
 		}
 		TGInstantViewController *page = [[TGInstantViewController alloc] init];
 		page.pageTitle = @"Telegram FAQ";
 		page.sourceURL = @"https://telegram.org/faq";
-		page.blocks = view[@"blocks"] ?: @[];
+		page.blocks = view[@"blocks"];
 		page.hidesBottomBarWhenPushed = YES;
 		[weakSelf.navigationController pushViewController:page animated:YES];
 	}];

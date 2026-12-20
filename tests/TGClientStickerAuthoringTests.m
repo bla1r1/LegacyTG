@@ -664,6 +664,21 @@ static NSDictionary *cpCustomEmojiSetRaw(id setId, NSString *title, NSArray *sti
 	XCTAssertEqualObjects(received[0][@"emojis"][0][@"customEmojiId"], @(999));
 }
 
+- (void)testTitleOfSet_AnswersTheTitleAndNilForNoSet {
+	TGClient *c = S();
+	__block NSString *title = @"unset";
+	[[TGStickerStore shared] titleOfSet:@(91) completion:^(NSString *name){ title = name; }];
+	NSDictionary *req = lastS(c, @"getStickerSet");
+	XCTAssertEqualObjects(req[@"set_id"], @(91));
+	answerS(c, @{@"@type" : @"stickerSet", @"id" : @(91), @"title" : @"Legacy Pack"});
+	XCTAssertEqualObjects(title, @"Legacy Pack");
+	__block NSString *missing = @"unset";
+	[[TGStickerStore shared] titleOfSet:@(0) completion:^(NSString *name){ missing = name; }];
+	XCTAssertNil(missing);
+	// No pack, no request: the one above is the only one sent.
+	XCTAssertEqual(countS(c, @"getStickerSet"), (NSUInteger)1);
+}
+
 /// A shelf of the Stickers screen answers at once with what it last got,
 /// and only once more when Telegram's answer differs.
 static void clearShelvesS(void) {

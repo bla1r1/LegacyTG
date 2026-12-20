@@ -154,6 +154,11 @@
 							userInfo:@{@"chatId" : chatId}];
 		return YES;
 	}
+	case TGUpdateWebAppMessageSent:
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGWebAppMessageSentNotification object:self
+							userInfo:@{@"launchId" : @([obj[@"web_app_launch_id"] longLongValue])}];
+		return YES;
 
 	default:
 		break;
@@ -379,6 +384,13 @@
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGChatMembersChangedNotification object:self
 							userInfo:@{@"chatId" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateWebAppMessageSent: {
+		const TGNative_updateWebAppMessageSent *u = (const TGNative_updateWebAppMessageSent *)data;
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGWebAppMessageSentNotification object:self
+							userInfo:@{@"launchId" : @(u->web_app_launch_id)}];
 		return YES;
 	}
 	default:

@@ -87,6 +87,12 @@ history at `cf71bc9`.
 | B83 | Recording video notes killed the app after a few notes, sooner with a pause | all, worst at 256 MB | iOS 6 never frees the `finishWriting` block, and ours held the writer and the reader: 15 MB of wired memory per piece. The block now lets go of the writer | none: needs the hardware encoder. `scripts/leaks.sh video-note`; iPod, 19 December 2026: wired 59 to 47 MB over six notes, 57 to 119 over four before |
 | B84 | A video note recorded while the last one was being written overwrote its file, and one of the two never went out | all | Each note has its own file names and blocks; exports queue | none: AVFoundation capture. `itglegacy://videonote` then `/stop` twice: two `videonote stopped` lines |
 | B85 | Leaving the app while recording a video note: Send hung, and no note could be recorded until a restart | all | The recorder pauses on resign and cancels if the camera was still starting | none: app lifecycle. `itglegacy://videonote`, Home, back, `/resume`, `/stop` |
+| B86 | A lone 🎲 (🎯, 🏀, ⚽, 🎰, 🎳) was sent as text and never rolled | all | `TGTextOrDiceContent` sends `inputMessageDice`, as official does; a secret chat keeps the text, since Telegram refuses a dice there | `testSendFormattedText_LoneDiceEmojiSendsAsDice` |
+| B87 | Changing a channel's reactions reset its limit of different reactions per post to 11, or to the length of the list | all | The held `max_reaction_count` goes back with the change, and channels have the official limit section | `testSetAvailableReactionsCarriesTheMaxCount`; iPod touch 4 screenshot |
+| B88 | t.me/settings links to Stars, Business, the browser, FAQ, Privacy Policy and the QR code opened the Settings root | all | Each has its route | `testSettings_NewSectionsToTheirPages` |
+| B89 | A Mini App stayed open after it had sent its message | iOS 9+ | `updateWebAppMessageSent` closes the window of the same launch id | `testWebAppMessageSent_ClosesTheApp` (the update); closing needs a real bot, not checked on a device |
+| B90 | A key a bot had disabled looked live | all | Kind "disabled": greyed and not tappable | `testBots_DisabledKeyFlattensToTheDisabledKind` |
+| B91 | Telegram FAQ in Settings ended in "An error occurred." | all | Telegram answers 404 to the Instant View of telegram.org/faq; the site opens then | none: needs the server; found on the iPod touch 4 by its 404 |
 
 Suggested order when something regresses: `TGClient+Files.m` (B1+B2), status
 formatter (B4), tab kinds (B1 UI), gifts flatten (B5), contacts `getChat` on open

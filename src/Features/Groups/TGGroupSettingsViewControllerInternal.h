@@ -58,6 +58,8 @@
 @property (nonatomic, assign) BOOL editingNames;
 /// The sub-page on screen rebuilds with the settings (TGGroupEditPages).
 @property (nonatomic, copy) void (^pageRefresh)(void);
+/// The chosen packs' names for the Appearance page, by the row's action.
+@property (nonatomic, strong) NSMutableDictionary *packTitles;
 /// Restricted members (official's exceptions) for the Permissions page.
 @property (nonatomic, strong) NSArray *exceptions;
 /// Feeds the Removed Users page its list.

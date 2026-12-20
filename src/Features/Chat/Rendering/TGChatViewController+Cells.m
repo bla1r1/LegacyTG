@@ -469,8 +469,16 @@ static char kTGReactionChipsShownKey;
 		int32_t seconds = TGMediaTimestampFromLink(url);
 		if (seconds >= 0)
 			[weakSelf openMediaOfMessage:m atSeconds:seconds];
-		else
-			[weakSelf handleOpenLink:url];
+		else {
+			NSString *card = TGCopyLinkValue(url, @"card");
+			NSString *ton = TGCopyLinkValue(url, @"ton");
+			if (card)
+				[weakSelf openBankCard:card];
+			else if (ton)
+				[weakSelf copyTonAddress:ton];
+			else
+				[weakSelf handleOpenLink:url];
+		}
 	};
 
 	// 8. Reactions: pills under the bubble, one per group. A group with a
@@ -560,7 +568,10 @@ static char kTGReactionChipsShownKey;
 				key.frame = CGRectMake(c * (w + TGMetricBotButtonGap),
 						r * (TGMetricBotButtonHeight + TGMetricBotButtonGap), w, TGMetricBotButtonHeight);
 				key.tag = (NSInteger)(r * 16 + c);
-				BOOL works = ![b[@"kind"] isEqualToString:@"unsupported"];
+				// Both are greyed; an unsupported key still explains itself on a tap.
+				NSString *kind = [b[@"kind"] isKindOfClass:NSString.class] ? b[@"kind"] : @"";
+				BOOL works = !([kind isEqualToString:@"unsupported"] || [kind isEqualToString:@"disabled"]);
+				key.enabled = !([kind isEqualToString:@"disabled"]);
 				NSString *btnStyle = [b[@"style"] isKindOfClass:NSString.class] ? b[@"style"] : @"";
 				UIColor *bgColour = [theme isDark]
 						? [theme inputFieldColour]

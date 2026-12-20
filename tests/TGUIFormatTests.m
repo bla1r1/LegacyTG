@@ -213,6 +213,15 @@
 	XCTAssertEqual(TGMediaTimestampFromLink(@"https://t.me/x"), -1);
 }
 
+- (void)testCopyLink_RoundTrips {
+	XCTAssertEqualObjects(TGCopyLink(@"card", @"4111111111111111"), @"tg-copy-card:4111111111111111");
+	XCTAssertEqualObjects(TGCopyLinkValue(TGCopyLink(@"card", @"4111111111111111"), @"card"),
+						  @"4111111111111111");
+	XCTAssertEqualObjects(TGCopyLinkValue(TGCopyLink(@"ton", @"UQAb"), @"ton"), @"UQAb");
+	XCTAssertNil(TGCopyLinkValue(TGCopyLink(@"card", @"4111"), @"ton"));
+	XCTAssertNil(TGCopyLinkValue(@"https://t.me/x", @"card"));
+}
+
 - (void)testCropSquare_StaysInsideThePicture {
 	// A 400x200 picture at zoom 2 under a 300 pt circle: 150 points of it.
 	CGRect cut = TGCropSquare(CGSizeMake(400, 200), CGPointMake(100, 40), 2, 300);

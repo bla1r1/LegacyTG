@@ -111,6 +111,7 @@
 	X(TGUpdateAnimatedEmojiMessageClicked, "updateAnimatedEmojiMessageClicked") \
 	X(TGUpdateActiveLiveLocationMessages, "updateActiveLiveLocationMessages") \
 	X(TGUpdateChatJoinResult,         "updateChatJoinResult") \
+	X(TGUpdateWebAppMessageSent,      "updateWebAppMessageSent") \
 	X(TGUpdateReactionNotificationSettings, "updateReactionNotificationSettings") \
 	X(TGUpdateSavedNotificationSounds, "updateSavedNotificationSounds") \
 	X(TGUpdateSpeedLimitNotification, "updateSpeedLimitNotification") \
@@ -123,6 +124,7 @@
 	X(TGUpdateProfileAccentColors,    "updateProfileAccentColors") \
 	X(TGUpdateContactCloseBirthdays,  "updateContactCloseBirthdays") \
 	X(TGUpdateDefaultReactionType,    "updateDefaultReactionType") \
+	X(TGUpdateDiceEmojis,             "updateDiceEmojis") \
 	X(TGUpdateAnimationSearchParameters, "updateAnimationSearchParameters") \
 	X(TGUpdateSavedMessagesTopic,     "updateSavedMessagesTopic") \
 	X(TGUpdateSavedMessagesTopicCount, "updateSavedMessagesTopicCount") \

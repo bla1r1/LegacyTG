@@ -218,6 +218,20 @@ static NSArray *TGSFlattenStickerSets(NSArray *sets) {
 	}];
 }
 
+/// The name a row shows for the pack a group has chosen; 0 or nothing is no
+/// pack, and an answer without a title is no name.
+- (void)titleOfSet:(id)setId completion:(void (^)(NSString *title))completion {
+	if (!setId || ([setId isKindOfClass:NSNumber.class] && ![(NSNumber *)setId longLongValue])){
+		if (completion) completion(nil);
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"getStickerSet", @"set_id" : setId}
+	   completion:^(NSDictionary *result){
+		if (completion)
+			completion([result[@"title"] isKindOfClass:NSString.class] ? result[@"title"] : nil);
+	}];
+}
+
 /// A pack by the name a t.me/addstickers link carries. The record Telegram
 /// answers with carries everything the sheet needs - the id to install by,
 /// the count, and whether the account already has it.

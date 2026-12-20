@@ -850,6 +850,14 @@ NSAttributedString *TGAttributedMessageTextRevealing(NSString *text, NSArray *en
 			[str addAttribute:NSForegroundColorAttributeName value:linkColour range:range];
 			[str addAttribute:@"TGLinkURL"
 						value:TGMediaTimestampLink([typeObj[@"media_timestamp"] intValue]) range:range];
+		} else if ([type isEqualToString:@"textEntityTypeBankCardNumber"] ||
+				   [type isEqualToString:@"textEntityTypeTonAddress"]) {
+			// Tapping the number or the address copies it: the entity's own
+			// text is the link's value.
+			NSString *kind = [type isEqualToString:@"textEntityTypeBankCardNumber"] ? @"card" : @"ton";
+			[str addAttribute:NSForegroundColorAttributeName value:linkColour range:range];
+			[str addAttribute:@"TGLinkURL"
+						value:TGCopyLink(kind, [text substringWithRange:range]) range:range];
 		} else if ([type isEqualToString:@"textEntityTypeDateTime"]) {
 			[str addAttribute:NSForegroundColorAttributeName value:linkColour range:range];
 		} else if ([type isEqualToString:@"textEntityTypeMention"] || [type isEqualToString:@"textEntityTypeHashtag"] ||

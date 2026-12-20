@@ -30,8 +30,15 @@ static inline NSArray *TGScheduledRowModels(NSArray *messages,
 	NSMutableArray *rows = [NSMutableArray arrayWithCapacity:messages.count];
 	for (NSDictionary *message in messages){
 		NSString *text = message[@"text"];
-		NSString *detail = [message[@"whenOnline"] boolValue] ? TGLocalized(@"Scheduled until online")
-				: TGScheduledRowDetail([message[@"date"] doubleValue], now);
+		// A video Telegram is still converting waits on the conversion, not
+		// on a clock or on the member coming online.
+		NSString *detail;
+		if ([message[@"whenVideoProcessed"] boolValue])
+			detail = TGLocalized(@"The video will be published once converted and optimized.");
+		else if ([message[@"whenOnline"] boolValue])
+			detail = TGLocalized(@"Scheduled until online");
+		else
+			detail = TGScheduledRowDetail([message[@"date"] doubleValue], now);
 		NSString *repeat = TGScheduledRepeatText([message[@"repeatPeriod"] integerValue]);
 		[rows addObject:@{
 			@"title" : text.length ? text : TGLocalized(@"Message"),

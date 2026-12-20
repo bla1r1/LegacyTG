@@ -183,6 +183,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 		TGGroupSettingsViewController *me = weakSelf;
 		NSMutableArray *titles = [NSMutableArray arrayWithObject:@"None"];
 		NSMutableArray *ids = [NSMutableArray arrayWithObject:@(0)];
+		NSMutableArray *names = [NSMutableArray arrayWithObject:@""];
 		for (NSDictionary *set in sets){
 			NSString *type = set[@"stickerType"] ?: @"";
 			BOOL isCustom = [type isEqualToString:@"stickerTypeCustomEmoji"];
@@ -195,6 +196,7 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 					set[@"title"] ?: @"Stickers",
 					(unsigned long)[set[@"count"] unsignedIntegerValue]]];
 			[ids addObject:@(setId)];
+			[names addObject:set[@"title"] ?: @""];
 		}
 		NSString *title = customEmoji ? @"Custom Emoji" : @"Group Stickers";
 		if (titles.count == 1){
@@ -210,6 +212,8 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						 onChoice:^(NSInteger index){
 			int64_t setId = [ids[(NSUInteger)index] longLongValue];
 			void (^done)(BOOL) = ^(BOOL ok){
+				if (ok)
+					[me keepPack:setId title:setId ? names[(NSUInteger)index] : nil customEmoji:customEmoji];
 				[TGAlertSheet showMessage:(ok ? (customEmoji
 												? @"Group emoji pack updated." : @"Done")
 											  : @"An error occurred.")
@@ -223,6 +227,20 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 						inChat:me.chatId completion:done];
 		}];
 	}];
+}
+
+/// The Appearance page under the chooser names the pack just chosen.
+- (void)keepPack:(int64_t)setId title:(NSString *)title customEmoji:(BOOL)customEmoji {
+	NSMutableDictionary *info = [self.groupInfo mutableCopy] ?: [NSMutableDictionary dictionary];
+	info[customEmoji ? @"custom_emoji_sticker_set_id" : @"sticker_set_id"] = @(setId);
+	self.groupInfo = info;
+	NSString *action = customEmoji ? @"customEmojiStickers" : @"groupStickers";
+	if (title.length)
+		self.packTitles[action] = title;
+	else
+		[self.packTitles removeObjectForKey:action];
+	if (self.pageRefresh)
+		self.pageRefresh();
 }
 
 /// Reads an export file's opening lines so Telegram can name it, asks the

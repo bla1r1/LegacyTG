@@ -798,6 +798,28 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(waiting[0][@"repeatPeriod"], @(86400));
 }
 
+- (void)testScheduled_AVideoStillBeingConvertedCarriesTheFlag {
+	TGClient *c = G();
+	__block NSArray *waiting = nil;
+	[c scheduledMessagesInChat:-70 completion:^(NSArray *messages){
+		waiting = messages;
+	}];
+	// The state has a send_date and no repeat_period at all.
+	answerG(c, @{@"@type" : @"messages", @"messages" : @[@{
+			@"id" : @(141),
+			@"date" : @(0),
+			@"scheduling_state" : @{@"@type" : @"messageSchedulingStateSendWhenVideoProcessed",
+					@"send_date" : @(4321)},
+			@"content" : @{@"@type" : @"messageText",
+						   @"text" : @{@"@type" : @"formattedText", @"text" : @"clip"}}}]});
+
+	XCTAssertEqual(waiting.count, (NSUInteger)1);
+	XCTAssertTrue([waiting[0][@"whenVideoProcessed"] boolValue]);
+	XCTAssertFalse([waiting[0][@"whenOnline"] boolValue]);
+	XCTAssertEqual([waiting[0][@"date"] longLongValue], 4321LL);
+	XCTAssertEqualObjects(waiting[0][@"repeatPeriod"], @(0));
+}
+
 /// An absent state means TDLib sends the message at once, which is what
 /// "Send Now" is; a state means it moves to after.
 - (void)testScheduled_MovingACarrierPhrase {

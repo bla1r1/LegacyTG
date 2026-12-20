@@ -43,6 +43,8 @@ extern NSString *const TGStickerListsChangedNotification;
 - (int64_t)myUserId;
 /// Stickers of one set; `setId` is the set's NSNumber id.
 - (void)stickersInSet:(id)setId completion:(void (^)(NSArray *stickers))completion;
+/// The name a pack shows by, nil when there is no such set.
+- (void)titleOfSet:(id)setId completion:(void (^)(NSString *title))completion;
 - (void)favoriteStickersWithCompletion:(void (^)(NSArray *stickers))completion;
 /// A shelf of the Stickers screen, answered at once with what was last
 /// fetched (memory, then disk) and again when Telegram's answer differs.

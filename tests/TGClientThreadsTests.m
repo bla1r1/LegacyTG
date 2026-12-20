@@ -184,6 +184,14 @@ static NSDictionary *inlineMarkup(void) {
 	XCTAssertEqualObjects(rows[1][1][@"kind"], @"webApp");
 }
 
+/// A key Telegram has switched off keeps its text and loses its kind's work.
+- (void)testBots_DisabledKeyFlattensToTheDisabledKind {
+	NSDictionary *button = TGFlattenInlineButton(@{@"text" : @"Buy",
+			@"type" : @{@"@type" : @"inlineKeyboardButtonTypeDisabled"}});
+	XCTAssertEqualObjects(button[@"kind"], @"disabled");
+	XCTAssertEqualObjects(button[@"text"], @"Buy");
+}
+
 - (void)testBots_ReplyKeyboardAndItsRemoval {
 	NSDictionary *show = TGFlattenReplyMarkup(@{@"@type" : @"replyMarkupShowKeyboard",
 			@"rows" : @[@[@{@"text" : @"Menu", @"type" : @{@"@type" : @"keyboardButtonTypeText"}},

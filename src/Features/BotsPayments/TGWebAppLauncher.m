@@ -168,8 +168,17 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 		}
 		return [device handleEvent:event data:data inView:view reply:reply];
 	};
-	if (launchId)
-		app.onClosed = ^{ [[TGDevStore shared] closeWebApp:launchId completion:nil]; };
+	if (launchId){
+		id sent = [[NSNotificationCenter defaultCenter] addObserverForName:TGWebAppMessageSentNotification
+				object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n){
+			if ([n.userInfo[@"launchId"] longLongValue] == launchId)
+				[weakApp closeThen:nil];
+		}];
+		app.onClosed = ^{
+			[[NSNotificationCenter defaultCenter] removeObserver:sent];
+			[[TGDevStore shared] closeWebApp:launchId completion:nil];
+		};
+	}
 	[TGPresent presentModal:app kind:TGModalInfo from:host];
 }
 

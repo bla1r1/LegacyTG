@@ -86,6 +86,11 @@ NSString *TGApplyDateEntities(NSString *text, NSArray *entities, NSTimeInterval 
 NSString *TGMediaTimestampLink(int32_t seconds);
 int32_t TGMediaTimestampFromLink(NSString *link);
 
+/// The link a bank card number or a TON address carries inside a message,
+/// and its value back out of it; nil for any other link.
+NSString *TGCopyLink(NSString *kind, NSString *value);
+NSString *TGCopyLinkValue(NSString *link, NSString *kind);
+
 /// `text` broken into the lines that fit `width`, at a space where there is
 /// one and inside a word where there is not. Always at least one line. The
 /// caller measures, so a label can put a mark after the last line.

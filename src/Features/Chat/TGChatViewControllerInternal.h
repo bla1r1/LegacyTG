@@ -317,6 +317,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)refreshUnreadJumps;
 - (void)retryFailedMessage:(NSDictionary *)m;
 - (void)openMediaOfMessage:(NSDictionary *)m atSeconds:(int32_t)seconds;
+- (void)openBankCard:(NSString *)number;
+- (void)copyTonAddress:(NSString *)address;
 - (void)noteUnreadMarksOfMessage:(NSDictionary *)m;
 @property (nonatomic, strong) UIPanGestureRecognizer *replyPanRecognizer;
 @property (nonatomic, weak) UITableViewCell *replySwipeCell;

@@ -73,6 +73,10 @@ extern NSString *const TGStickerListsChangedNotification;
 /// a join request arrived. userInfo carries "chatId".
 extern NSString *const TGChatMembersChangedNotification;
 
+/// A Mini App sent its message, so its window closes. userInfo carries
+/// "launchId".
+extern NSString *const TGWebAppMessageSentNotification;
+
 /// The local notification list changed: a group arrived, went away, or a row
 /// inside it changed. TDLib sends this while the app is running; the Active
 /// Notifications screen re-reads the groups it draws. userInfo carries

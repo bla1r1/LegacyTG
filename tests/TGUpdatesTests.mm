@@ -22,6 +22,7 @@ static TGClient *U(void) {
 	c.onChatsChanged = nil;
 	c.onMessage = nil;
 	c.reactionDefaultEmoji = nil;
+	c.diceEmojis = nil;
 	c.reactionNotificationSettingsValue = nil;
 	c.freezeStateValue = nil;
 	c.ageVerificationParametersValue = nil;
@@ -646,6 +647,21 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	XCTAssertEqualObjects(chats, (@[@(60)]));
 }
 
+- (void)testWebAppMessageSent_ClosesTheApp {
+	TGClient *c = U();
+	__block NSNumber *launchId = nil;
+	id token = [[NSNotificationCenter defaultCenter]
+			addObserverForName:TGWebAppMessageSentNotification object:nil
+			queue:nil usingBlock:^(NSNotification *n){
+		launchId = n.userInfo[@"launchId"];
+	}];
+
+	[c handleUpdate:@{@"@type" : @"updateWebAppMessageSent", @"web_app_launch_id" : @(42)}];
+
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	XCTAssertEqualObjects(launchId, @42);
+}
+
 // ─── server defaults the screens now read ───────────────────────────────────
 
 - (void)testDefaultReactionType_LeadsThePicker {
@@ -657,6 +673,16 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 										   @"emoji" : @"🔥"}}];
 
 	XCTAssertEqualObjects(c.defaultReactionEmoji, @"🔥");
+}
+
+- (void)testDiceEmojis_TheDiceKeyboardSendsThem {
+	TGClient *c = U();
+	XCTAssertNil(c.diceEmojis);
+
+	[c handleUpdate:@{@"@type" : @"updateDiceEmojis",
+					  @"emojis" : @[@"🎲", @"🎯", @"⚽"]}];
+
+	XCTAssertEqualObjects(c.diceEmojis, (@[@"🎲", @"🎯", @"⚽"]));
 }
 
 - (void)testAnimationSearch_NamesTheProviderAndItsEmoji {

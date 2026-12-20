@@ -365,6 +365,21 @@ int32_t TGMediaTimestampFromLink(NSString *link) {
 	return (int32_t)[[link substringFromIndex:kMediaTimestampScheme.length] intValue];
 }
 
+static NSString *TGCopyLinkPrefix(NSString *kind) {
+	return [[@"tg-copy-" stringByAppendingString:kind] stringByAppendingString:@":"];
+}
+
+NSString *TGCopyLink(NSString *kind, NSString *value) {
+	return [[TGCopyLinkPrefix(kind) stringByAppendingString:value ?: @""] copy];
+}
+
+NSString *TGCopyLinkValue(NSString *link, NSString *kind) {
+	NSString *prefix = TGCopyLinkPrefix(kind);
+	if (![link isKindOfClass:NSString.class] || ![link hasPrefix:prefix])
+		return nil;
+	return [link substringFromIndex:prefix.length];
+}
+
 NSArray *TGWrappedLines(NSString *text, CGFloat width, CGFloat (^measure)(NSString *)) {
 	NSMutableArray *lines = [NSMutableArray array];
 	NSString *rest = [text stringByTrimmingCharactersInSet:

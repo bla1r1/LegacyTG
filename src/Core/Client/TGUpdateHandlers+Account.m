@@ -61,6 +61,13 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 			self.client.reactionDefaultEmoji = emoji;
 		return YES;
 	}
+	case TGUpdateDiceEmojis: {
+		// The emoji keyboard's dice: a lone one of these sends as a dice.
+		NSArray *emojis = obj[@"emojis"];
+		if ([emojis isKindOfClass:NSArray.class])
+			self.client.diceEmojis = emojis;
+		return YES;
+	}
 	case TGUpdateAnimationSearchParameters: {
 		// Which bot answers GIF search, and the emoji it suggests for it.
 		NSString *provider = obj[@"provider"];
@@ -395,6 +402,16 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 		    u->reaction_type.as.reactionTypeEmoji.emoji[0]) {
 			self.client.reactionDefaultEmoji = @(u->reaction_type.as.reactionTypeEmoji.emoji);
 		}
+		return YES;
+	}
+	case TG_TYPE_updateDiceEmojis: {
+		const TGNative_updateDiceEmojis *u = (const TGNative_updateDiceEmojis *)data;
+		NSMutableArray *emojis = [NSMutableArray arrayWithCapacity:u->emojis_count];
+		for (size_t i = 0; i < u->emojis_count; ++i) {
+			if (u->emojis[i])
+				[emojis addObject:@(u->emojis[i])];
+		}
+		self.client.diceEmojis = emojis;
 		return YES;
 	}
 	case TG_TYPE_updateAnimationSearchParameters: {

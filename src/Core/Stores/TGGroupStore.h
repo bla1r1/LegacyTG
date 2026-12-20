@@ -172,12 +172,18 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 				 until:(int32_t)until
 			completion:(void (^)(BOOL ok, NSString *error))completion;
 /// nil allows every reaction, an empty list none, else exactly these emoji.
+/// maxCount is how many different reactions a post may carry, kept to 1...11.
 - (void)setAvailableReactions:(NSArray *)emojis
+					 maxCount:(NSInteger)maxCount
 					   inChat:(int64_t)chatId
 				   completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)setSlowModeDelay:(NSInteger)seconds
 				  inChat:(int64_t)chatId
 			  completion:(void (^)(BOOL ok, NSString *error))completion;
+/// The boost count a user needs to bypass the group's restrictions, 0 for off.
+- (void)setUnrestrictBoostCount:(NSInteger)count
+						 inChat:(int64_t)chatId
+					 completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)deleteChatMessagesBySender:(NSDictionary *)sender
 							inChat:(int64_t)chatId
 							revoke:(BOOL)revoke;

@@ -96,6 +96,16 @@ static NSArray *BotsChatMediaTitles(NSArray *rows) {
 	XCTAssertTrue([models[1][@"detail"] hasSuffix:@"weekly"]);
 }
 
+/// A video Telegram is still converting waits on the conversion, not on a
+/// clock, so its row says so instead of naming a time.
+- (void)testScheduled_AVideoStillBeingConvertedSaysSo {
+	NSTimeInterval now = 1700000000;
+	NSArray *models = TGScheduledRowModels(@[@{
+			@"text" : @"Clip", @"date" : @(now + 7200), @"whenVideoProcessed" : @YES}], now);
+	XCTAssertEqualObjects(models[0][@"detail"],
+			@"The video will be published once converted and optimized.");
+}
+
 #pragma mark - ephemeral
 
 - (void)testEphemeral_ActionOrderAndStateFallbacks {

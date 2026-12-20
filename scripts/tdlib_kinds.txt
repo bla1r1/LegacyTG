@@ -48,7 +48,6 @@ skip  -  fileTypeSecretThumbnail  thumbnails of secret media are read with the f
 todo  Gifts  giftForResaleOrderNumber  official sorts the resale list by price, date or number
 todo  Gifts  giftForResaleOrderPriceChangeDate  official sorts the resale list by price, date or number
 skip  -  giveawayParticipantStatusEligible  an eligible user sees the default text
-todo  Chat  inlineKeyboardButtonTypeDisabled  a disabled key is drawn greyed out
 todo  Chat  inlineQueryResultArticle  inline results of this kind drawn by title and thumbnail only
 todo  Chat  inlineQueryResultAudio  inline results of this kind drawn by title and thumbnail only
 todo  Chat  inlineQueryResultContact  inline results of this kind drawn by title and thumbnail only
@@ -72,7 +71,6 @@ skip  -  inputInlineQueryResultVenue  built by bots; this app never sends one
 skip  -  inputInlineQueryResultVideo  built by bots; this app never sends one
 skip  -  inputInlineQueryResultVoiceNote  built by bots; this app never sends one
 skip  -  inputInvoiceTelegram  Telegram purchases go through StoreKit, n/a here
-todo  Chat  inputMessageDice  sending a dice from the emoji keyboard
 skip  -  inputMessageForwarded  forwards use forwardMessages
 skip  -  inputMessageGame  games are shared by bots in inline mode
 skip  -  inputMessageInvoice  bots only
@@ -108,7 +106,6 @@ skip  -  inviteLinkChatTypeBasicGroup  the join card reads group for every non-c
 skip  -  inviteLinkChatTypeSupergroup  the join card reads group for every non-channel type
 skip  -  keyboardButtonSourceWebApp  prepared keyboard buttons come from Mini Apps, which keep their own
 skip  -  messageFileTypeUnknown  an import from an unknown chat is refused with official text
-todo  Chat  messageSchedulingStateSendWhenVideoProcessed  official says the video is published once converted
 skip  -  messageSourceChatEventLog  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceChatHistory  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceChatList  viewMessages goes without a source and TDLib works it out from the open chat
@@ -157,15 +154,9 @@ skip  -  searchMessagesFilterFailedToSend  failed messages show in place in the 
 todo  Chat  searchMessagesFilterMention  the @ button jumps to mentions
 todo  Profile  searchMessagesFilterVideoNote  round videos in shared media
 todo  Links  settingsSectionAskQuestion  t.me/settings link opens Ask a Question
-todo  Links  settingsSectionBusiness  t.me/settings link opens Telegram Business
-todo  Links  settingsSectionFaq  t.me/settings link opens FAQ
 skip  -  settingsSectionFeatures  Telegram Features is a Premium page, n/a
-todo  Links  settingsSectionInAppBrowser  t.me/settings link opens browser settings
 skip  -  settingsSectionMyGrams  TON is n/a
-todo  Links  settingsSectionMyStars  t.me/settings link opens My Stars
 skip  -  settingsSectionPremium  Premium is not sold in this app
-todo  Links  settingsSectionPrivacyPolicy  t.me/settings link opens Privacy Policy
-todo  Links  settingsSectionQrCode  t.me/settings link opens QR code
 todo  Links  settingsSectionSearch  t.me/settings link opens settings search
 todo  Links  settingsSectionSendGift  t.me/settings link opens Send a Gift
 skip  -  speechRecognitionResultError  the error text comes from the error object
@@ -196,7 +187,6 @@ skip  -  supergroupMembersFilterRestricted  admins, banned and restricted are as
 skip  -  supergroupMembersFilterSearch  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  targetChatCurrent  inline buttons that switch keep the current chat by default
 todo  Chat  targetChatInternalLink  a switch-inline button opens the chat by its link
-todo  Chat  textEntityTypeTonAddress  a TON address is tappable to copy
 skip  -  thumbnailFormatGif  the animation's minithumbnail stands in until the file itself plays; a second video decode per cell is too much for the A4
 skip  -  thumbnailFormatMpeg4  as thumbnailFormatGif
 skip  -  thumbnailFormatTgs  the sticker's own file is drawn in its place (thumbId 0 falls back to the sticker)
@@ -214,7 +204,6 @@ skip  -  updateBusinessConnection  bots only; a user account never gets or sends
 skip  -  updateBusinessMessageEdited  bots only; a user account never gets or sends it
 skip  -  updateBusinessMessagesDeleted  bots only; a user account never gets or sends it
 skip  -  updateDefaultPaidReactionType  paid reactions are todo (reactionTypePaid)
-todo  Chat  updateDiceEmojis  which emoji roll as dice
 todo  GiftAuction  updateGiftAuctionState  the auction screen updates live
 skip  -  updateGramRevenueStatus  TON wallet is n/a in this app
 todo  LiveStory  updateLiveStoryTopDonors  top donors of a live story
@@ -246,7 +235,6 @@ skip  -  updateTonWalletGaslessTransfersInfo  TON wallet is n/a in this app
 skip  -  updateTonWalletState  TON wallet is n/a in this app
 skip  -  updateTonWalletTonConnectSession  TON wallet is n/a in this app
 skip  -  updateTonWalletTonConnectSessionDisconnectRequired  TON wallet is n/a in this app
-todo  BotsPayments  updateWebAppMessageSent  a Mini App closes after it sends a message
 skip  -  updateWebProxyCarrierClosed  web proxy carriers are for clients without sockets; this app connects directly
 skip  -  updateWebProxyCarrierData  web proxy carriers are for clients without sockets; this app connects directly
 skip  -  updateWebProxyCarrierOpened  web proxy carriers are for clients without sockets; this app connects directly

@@ -33,6 +33,21 @@ static NSDictionary *TGGRequest(TGClient *c, NSString *type) {
 	return found;
 }
 
+/// Answers the request still waiting, the way the receive loop delivers it.
+static void TGGAnswer(TGClient *c, NSDictionary *answer) {
+	NSDictionary *sent = nil;
+	for (NSData *data in c.outbox){
+		NSDictionary *request = TGGDecode(data);
+		if (request[@"@extra"])
+			sent = request;
+	}
+	if (!sent)
+		return;
+	NSMutableDictionary *reply = [answer mutableCopy];
+	reply[@"@extra"] = sent[@"@extra"];
+	[c handleUpdate:reply];
+}
+
 @implementation TGGroupStoreTests
 
 - (void)testCreateInviteLinkCarriesTheLimitAndName {
@@ -44,6 +59,39 @@ static NSDictionary *TGGRequest(TGClient *c, NSString *type) {
 	XCTAssertEqual([request[@"chat_id"] longLongValue], 77LL);
 	XCTAssertEqualObjects(request[@"name"], @"door");
 	XCTAssertEqual([request[@"member_limit"] integerValue], 100LL);
+}
+
+- (void)testSetAvailableReactionsCarriesTheMaxCount {
+	TGClient *c = TGGClient();
+	[[TGGroupStore shared] setAvailableReactions:@[@"a"] maxCount:5 inChat:77
+									  completion:nil];
+	NSDictionary *reactions = TGGRequest(c, @"setChatAvailableReactions")[@"available_reactions"];
+	XCTAssertEqualObjects(reactions[@"@type"], @"chatAvailableReactionsSome");
+	XCTAssertEqual([reactions[@"max_reaction_count"] integerValue], 5);
+	[[TGGroupStore shared] setAvailableReactions:nil maxCount:0 inChat:77
+									  completion:nil];
+	reactions = TGGRequest(c, @"setChatAvailableReactions")[@"available_reactions"];
+	XCTAssertEqualObjects(reactions[@"@type"], @"chatAvailableReactionsAll");
+	XCTAssertEqual([reactions[@"max_reaction_count"] integerValue], 1);
+	[[TGGroupStore shared] setAvailableReactions:@[@"a"] maxCount:20 inChat:77
+									  completion:nil];
+	reactions = TGGRequest(c, @"setChatAvailableReactions")[@"available_reactions"];
+	XCTAssertEqual([reactions[@"max_reaction_count"] integerValue], 11);
+}
+
+- (void)testSetUnrestrictBoostCountNamesTheSupergroupAndTheCount {
+	TGClient *c = TGGClient();
+	__block BOOL ok = NO;
+	[[TGGroupStore shared] setUnrestrictBoostCount:3 inChat:77
+										completion:^(BOOL yes, NSString *error){ ok = yes; }];
+	TGGAnswer(c, @{@"@type" : @"chat",
+				   @"type" : @{@"@type" : @"chatTypeSupergroup", @"supergroup_id" : @(9001)}});
+	NSDictionary *request = TGGRequest(c, @"setSupergroupUnrestrictBoostCount");
+	XCTAssertNotNil(request);
+	XCTAssertEqual([request[@"supergroup_id"] longLongValue], 9001LL);
+	XCTAssertEqual([request[@"unrestrict_boost_count"] integerValue], 3);
+	TGGAnswer(c, @{@"@type" : @"ok"});
+	XCTAssertTrue(ok);
 }
 
 - (void)testSetMemberBuildsAStatusObject {

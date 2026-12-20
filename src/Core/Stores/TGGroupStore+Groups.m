@@ -4,6 +4,7 @@
 #import "TGLocalization.h"
 #import "TGGroupStore.h"
 #import "TGClient.h"
+#import "TGStarsStore.h"
 #import "TGProfilePhotos.h"
 #import "TGClientInternal.h"
 #import "TGErrorText.h"
@@ -631,17 +632,19 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 }
 
 - (void)setAvailableReactions:(NSArray *)emojis
+					 maxCount:(NSInteger)maxCount
 					   inChat:(int64_t)chatId
 				   completion:(void (^)(BOOL ok, NSString *error))completion {
+	NSInteger count = MAX(1, MIN(maxCount, 11));
 	NSDictionary *reactions;
 	if (!emojis) {
-		reactions = @{@"@type" : @"chatAvailableReactionsAll", @"max_reaction_count" : @(11)};
+		reactions = @{@"@type" : @"chatAvailableReactionsAll", @"max_reaction_count" : @(count)};
 	} else {
 		NSMutableArray *list = [NSMutableArray array];
 		for (NSString *emoji in emojis)
 			[list addObject:@{@"@type" : @"reactionTypeEmoji", @"emoji" : emoji}];
 		reactions = @{@"@type" : @"chatAvailableReactionsSome", @"reactions" : list,
-					  @"max_reaction_count" : @(MAX((NSUInteger)1, MIN(list.count, (NSUInteger)11)))};
+					  @"max_reaction_count" : @(count)};
 	}
 	[[TGClient shared] request:@{@"@type" : @"setChatAvailableReactions", @"chat_id" : @(chatId),
 			@"available_reactions" : reactions} completion:^(NSDictionary *result){ TGGReply(result, completion); }];
@@ -988,6 +991,23 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 		@"chat_id" : @(chatId),
 		@"user_id" : @(userId),
 		@"approve" : @(approve),
+	}];
+}
+
+/// The boost count a user needs to bypass the group's restrictions. The
+/// request names a supergroup and the page only has the chat, so the id is
+/// asked for first; a basic group has none and answers NO.
+- (void)setUnrestrictBoostCount:(NSInteger)count
+						 inChat:(int64_t)chatId
+					 completion:(void (^)(BOOL ok, NSString *error))completion {
+	[[TGClient shared] supergroupIdForChat:chatId completion:^(int64_t supergroupId){
+		if (!supergroupId){
+			if (completion) completion(NO, nil);
+			return;
+		}
+		[[TGStarsStore shared] setSupergroupUnrestrictBoostCount:(int32_t)count
+												   supergroupId:supergroupId
+													completion:completion];
 	}];
 }
 

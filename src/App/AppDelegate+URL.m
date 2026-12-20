@@ -1,3 +1,5 @@
+#import "TGTextRender.h"
+#import "TGMessageBubbleCell.h"
 #import "TGArticleComposeViewController.h"
 #import "TGPollComposeViewController.h"
 #import "AppDelegate+URL.h"
@@ -731,6 +733,22 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 				}
 			}
 			NSLog(@"touch at %.0f,%.0f hit %@", point.x, point.y, [hit class]);
+
+			// A link inside a message's text has no view of its own.
+			if ([hit isKindOfClass:UILabel.class]){
+				UILabel *label = (UILabel *)hit;
+				UIView *cell = label;
+				while (cell && ![cell isKindOfClass:TGBubbleCell.class])
+					cell = cell.superview;
+				NSUInteger at = TGTextRenderIndexAtPoint(label.attributedText, label.bounds.size,
+						[label convertPoint:point fromView:window]);
+				NSString *link = at < label.attributedText.length
+						? [label.attributedText attribute:@"TGLinkURL" atIndex:at effectiveRange:NULL] : nil;
+				if (link.length && ((TGBubbleCell *)cell).onLinkTapped){
+					((TGBubbleCell *)cell).onLinkTapped(link);
+					return;
+				}
+			}
 
 			// A control is driven through its actions; a plain view gets its
 			// gesture recognisers fired instead.

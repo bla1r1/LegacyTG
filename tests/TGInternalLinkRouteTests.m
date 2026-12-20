@@ -61,6 +61,19 @@
 	XCTAssertEqualObjects(premium[@"page"], @"root");
 }
 
+- (void)testSettings_NewSectionsToTheirPages {
+	NSDictionary *(^route)(NSString *) = ^(NSString *section){
+		return TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeSettings",
+				@"section" : @{@"@type" : section, @"subsection" : @""}});
+	};
+	XCTAssertEqualObjects(route(@"settingsSectionMyStars")[@"page"], @"stars");
+	XCTAssertEqualObjects(route(@"settingsSectionBusiness")[@"page"], @"business");
+	XCTAssertEqualObjects(route(@"settingsSectionInAppBrowser")[@"page"], @"data");
+	XCTAssertEqualObjects(route(@"settingsSectionPrivacyPolicy")[@"page"], @"privacyPolicy");
+	XCTAssertEqualObjects(route(@"settingsSectionFaq")[@"page"], @"faq");
+	XCTAssertEqualObjects(route(@"settingsSectionQrCode")[@"page"], @"qrCode");
+}
+
 - (void)testPages_ContactsCallsProfile {
 	NSDictionary *contacts = TGInternalLinkRoute(@{ @"@type" : @"internalLinkTypeContactsPage",
 			@"section" : @"new" });

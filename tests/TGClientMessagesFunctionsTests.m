@@ -1411,6 +1411,43 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	XCTAssertEqual([content[@"text"][@"entities"] count], 0U);
 }
 
+- (void)testSendFormattedText_LoneDiceEmojiSendsAsDice {
+	TGClient *c = M();
+	c.diceEmojis = @[@"🎲"];
+
+	[c sendFormattedText:@{@"@type" : @"formattedText", @"text" : @"🎲", @"entities" : @[]}
+				  toChat:123 thread:0 replyTo:0];
+	XCTAssertEqualObjects(lastM(c, @"sendMessage")[@"input_message_content"],
+						  (@{@"@type" : @"inputMessageDice", @"emoji" : @"🎲",
+							 @"clear_draft" : @YES}));
+
+	// The keyboard's ball carries a variation selector the list does not.
+	c.diceEmojis = @[@"🎲", @"\u26BD"];
+	[c sendFormattedText:@{@"@type" : @"formattedText", @"text" : @"\u26BD\uFE0F", @"entities" : @[]}
+				  toChat:123 thread:0 replyTo:0];
+	XCTAssertEqualObjects(lastM(c, @"sendMessage")[@"input_message_content"][@"emoji"], @"\u26BD");
+
+	// Telegram refuses a dice in a secret chat.
+	c.chatsById[@(124)] = [@{@"isSecret" : @YES} mutableCopy];
+	[c sendFormattedText:@{@"@type" : @"formattedText", @"text" : @"🎲", @"entities" : @[]}
+				  toChat:124 thread:0 replyTo:0];
+	XCTAssertEqualObjects(lastM(c, @"sendMessage")[@"input_message_content"][@"@type"],
+						  @"inputMessageText");
+
+	// Text around the emoji is text, not a dice.
+	[c sendFormattedText:@{@"@type" : @"formattedText", @"text" : @"🎲 hi", @"entities" : @[]}
+				  toChat:123 thread:0 replyTo:0];
+	XCTAssertEqualObjects(lastM(c, @"sendMessage")[@"input_message_content"][@"@type"],
+						  @"inputMessageText");
+
+	// Without the update, the emoji is just text.
+	c.diceEmojis = @[];
+	[c sendFormattedText:@{@"@type" : @"formattedText", @"text" : @"🎲", @"entities" : @[]}
+				  toChat:123 thread:0 replyTo:0];
+	XCTAssertEqualObjects(lastM(c, @"sendMessage")[@"input_message_content"][@"@type"],
+						  @"inputMessageText");
+}
+
 - (void)testEditMessage_CarriesEntities {
 	TGClient *c = M();
 	NSDictionary *formatted = @{

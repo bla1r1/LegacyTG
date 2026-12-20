@@ -15,7 +15,9 @@
 ///   settings       page              - "appearance", "folders", "data",
 ///                                      "language", "notifications",
 ///                                      "powerSaving", "privacy", "sessions",
-///                                      "editProfile" or "root"; a
+///                                      "editProfile", "stars", "business",
+///                                      "privacyPolicy", "faq", "qrCode",
+///                                      or "root"; a
 ///                                      subsection with its own page gives
 ///                                      "blocked", "passcode", "proxy",
 ///                                      "autosave", "storage",
