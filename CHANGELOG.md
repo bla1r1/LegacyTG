@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Calls
+- Jailbreak: the LegacyTG Calls package shows an incoming call full screen over the lock screen and other apps, wakes the screen and keeps the app connected. Turn it on in Settings > Notifications and Sounds > Full-Screen Calls. It replaces the background daemon.
+- The same package brings back banners and lock-screen notifications on iOS 6 when LegacyTG is installed from Cydia.
+
 ## 3.1 (10) - 2026-12-20
 
 ### Crashes and memory

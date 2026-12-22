@@ -6,8 +6,6 @@
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGTransport.h"
-#import "TGIpcProtocol.h"
-#include <pthread.h>
 #import "TGUpdateHandlers.h"
 #import "TGOptions.h"
 #import "TGJson.h"
@@ -63,47 +61,6 @@ static int slowRecv(double timeout, TGNativeEvent *out_event) {
 	XCTAssertFalse([transport stopReceivingWithin:0.001]);
 	XCTAssertTrue([transport stopReceivingWithin:1.0]);
 	XCTAssertEqual(insideRecv, 0);
-}
-
-/// A tg-bgd that answers the handshake and has no TDLib behind it.
-static void *daemonWithoutTDLib(void *arg) {
-	int client = tg_ipc_accept_unix(*(int *)arg);
-	TGIpcHeader header;
-	uint8_t *payload = NULL;
-	while (client >= 0 && tg_ipc_recv_frame(client, &header, &payload) == 1) {
-		if (header.msg_type == TGIpcMsgHello) {
-			TGIpcDaemonStatePayload state = {.running = 1};
-			tg_ipc_send_hello_ack(client, 0, 1, 1);
-			tg_ipc_send_daemon_state(client, &state);
-		} else if (header.msg_type == TGIpcMsgExecuteJson) {
-			const char *json = "{\"@type\":\"error\",\"code\":501}";
-			uint8_t reply[64] = {0};
-			memcpy(reply + 8, json, strlen(json));
-			tg_ipc_send_frame(client, TGIpcMsgExecuteReply, 0, reply, (uint32_t)(8 + strlen(json)));
-		}
-		free(payload);
-		payload = NULL;
-	}
-	free(payload);
-	if (client >= 0)
-		close(client);
-	return NULL;
-}
-
-/// The app took any daemon that shook hands and then waited for updates that
-/// never came: no chats, no login, until the switch was found again.
-- (void)testDaemonWithoutTDLibIsNotUsed {
-	NSString *path = [NSString stringWithFormat:@"/tmp/tg-bgd-%d.sock", getpid()];
-	int listener = tg_ipc_listen_unix(path.UTF8String, 1);
-	XCTAssertTrue(listener >= 0);
-	pthread_t thread;
-	pthread_create(&thread, NULL, daemonWithoutTDLib, &listener);
-	TGTransport *transport = [[TGTransport alloc] init];
-	[transport startWithDaemonAtPath:path];
-	XCTAssertFalse(transport.usingDaemon);
-	pthread_detach(thread);   // ends when the transport closes its socket
-	close(listener);
-	unlink(path.UTF8String);
 }
 
 /// A libtdjson.dylib left over from an older bridge was loaded anyway and

@@ -1,0 +1,11 @@
+Package: org.legacy.itg.tweak
+Name: LegacyTG Calls
+Version: 1.0
+Architecture: iphoneos-arm
+Section: Tweaks
+Depends: firmware (>= 6.0), mobilesubstrate
+Replaces: org.legacy.itg.bgd
+Conflicts: org.legacy.itg.bgd
+Maintainer: bla1r1
+Author: bla1r1
+Description: Telegram calls over the lock screen and other apps, for LegacyTG on iOS 6.0-12.5.7. Turn it on in LegacyTG: Settings > Notifications and Sounds > Full-Screen Calls.

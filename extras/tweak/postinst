@@ -1,0 +1,7 @@
+#!/bin/sh
+# SpringBoard loads the tweak when it starts: Cydia offers the restart.
+if [ -n "$CYDIA" ]; then
+	CYFD="${CYDIA%% *}"
+	[ -n "$CYFD" ] && eval "echo 'finish:restart' >&$CYFD" 2>/dev/null
+fi
+exit 0

@@ -5,11 +5,11 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 ### Overall Summary
 - **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `160 / 205` updates acted on (78%)
 - **Done:** 954
-- **Partial:** 0
+- **Partial:** 1
 - **Missing:** 14
 - **Dev-only:** 13
 - **n/a:** 130
-- **Total tracked features:** 1111
+- **Total tracked features:** 1112
 
 ---
 
@@ -731,6 +731,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Start a 1:1 call | `done` | ``CallEngine/TGCall.mm`` | `createCall` with the supported protocol. |
 | Call and video tiles respect the peer's permissions | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Call is gated by `can_be_called`; Video also needs `canEncodeVideoCall` (A5 or later, any iOS). |
 | Incoming call ring | `done` | ``App/AppDelegate.m`` | `onIncomingCall` presents the call screen. |
+| Incoming call over the lock screen and other apps | `partial` | ``extras/tweak/TGCallTweak.m``, ``App/TGTweakCalls.m`` | Jailbreak only, the LegacyTG Calls package: SpringBoard keeps the app running and draws the call with Accept and Decline. Checked on iOS 6.1.6; not yet run on iOS 7-12. |
 | Accept a call | `done` | ``CallEngine/TGCall.mm`` | `acceptCall` then key exchange and media. |
 | Hang up | `done` | ``CallEngine/TGCall.mm`` | `discardCall` with duration and connection id. |
 | Call audio | `done` | ``CallEngine/Media/TGCallAudioEngine.mm`` | Incoming calls ring (`TGCallRinger`: a bundled 8 kHz mu-law ring, vibration every 2 s, the mute switch honoured) and outgoing ones play a ringback once the peer's phone rings; behind another app an incoming call is a local notification with the same ring. `TGCallAudioRoute` restarts the unit after a GSM call or an alarm and hands the speaker to headphones or Bluetooth; the proximity sensor darkens the screen in an audio call at the ear. `VoiceProcessingIO` AudioUnit, Opus encode/decode. The unit's thread only copies: Opus, SRTP and sending run on an encode thread, decoding on a decode thread kept ~80 ms ahead (on the iPod touch 4 doing it all in the callback skipped 60% of the unit's cycles both ways - the crackle; now 48000 samples/s, 0 skipped). Opus complexity 3 on the A4 (29% of it), 5 elsewhere. The playout target ignores the first second of a stream (the packets queued while connecting). Incoming packets go through a playout buffer (`TGCallJitter`: target from the 95th percentile of transit spread, 40-400 ms) and are decoded on the audio thread, so a lost packet is rebuilt from the next one's in-band FEC; what FEC cannot cover is filled by `TGCallExpand` (last pitch period repeated, full level for 20 ms then -3 dB per 20 ms, 20 ms blend back). Outgoing packets are 60 ms like the official client's, FEC share follows the peer's loss reports (2-25%). Dropouts per 20 s on the stand at 8% loss, 120+100 ms, 300 kbit/s: 40 ms, against 175 ms with Opus concealment alone, 1170 ms for decode-on-arrival and 5 ms for official NetEq. |

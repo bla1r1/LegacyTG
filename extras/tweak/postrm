@@ -1,0 +1,9 @@
+#!/bin/sh
+# SpringBoard keeps the tweak until it restarts: Cydia offers the restart.
+if [ -n "$CYDIA" ]; then
+	CYFD="${CYDIA%% *}"
+	[ -n "$CYFD" ] && eval "echo 'finish:restart' >&$CYFD" 2>/dev/null
+fi
+# An update runs this too, and must not turn the tweak off.
+[ "$1" = upgrade ] || rm -f /var/mobile/Library/Preferences/org.legacy.itg.tweak.plist /var/mobile/Library/Preferences/org.legacy.itg.tweak.asking
+exit 0

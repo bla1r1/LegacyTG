@@ -63,11 +63,14 @@ fi
 scripts/build_deb.sh
 DEB=build/out/org.legacy.itg_${VER}-${BUILD}_iphoneos-arm.deb
 [ -f "$DEB" ] || die "no $DEB"
+make -s -C extras/tweak
+TWEAK=build/out/org.legacy.itg.tweak_$(sed -n 's/^Version: //p' extras/tweak/control)_iphoneos-arm.deb
+[ -f "$TWEAK" ] || die "no $TWEAK"
 
 echo
 echo "    tag $TAG on $(git rev-parse --short HEAD), push main and the tag"
 echo "    GitHub Release \"LegacyTG v$VER\": LegacyTG.ipa, SHA256SUMS, notes $NOTES"
-echo "    Cydia: $(basename "$DEB") into gh-pages"
+echo "    Cydia: $(basename "$DEB") and $(basename "$TWEAK") into gh-pages"
 if [ "$DRY" = 1 ]; then
 	echo "[=] dry run: nothing published"
 	exit 0
@@ -87,7 +90,7 @@ URL=$(gh release view "$TAG" --json url --jq .url)
 WT=build/gh-pages
 git worktree remove --force "$WT" 2>/dev/null || true
 git worktree add -q --detach "$WT" origin/gh-pages
-python3 scripts/update_repo.py "$WT" "$DEB"
+python3 scripts/update_repo.py "$WT" "$DEB" "$TWEAK"
 git -C "$WT" add -A
 git -C "$WT" commit -q -m "cydia: $VER ($BUILD)"
 git -C "$WT" push -q origin HEAD:gh-pages

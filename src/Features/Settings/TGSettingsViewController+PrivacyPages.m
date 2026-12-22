@@ -20,6 +20,7 @@
 #import "TGMessageStore.h"
 #import "TGProfileStore.h"
 #import "TGSessionsStore.h"
+#import "TGTweakLink.h"
 #import "TGSettingsStore.h"
 #import "TGUIFormat.h"
 #import "TGSettingsPageModels.h"
@@ -162,12 +163,6 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 			}
 			[weakSelf rebuild];
 		}),
-#if TG_DEV   // until extras/bg-daemon receives messages by itself
-		TGSwitchRow(@"Background Daemon", [TGSettingsStore shared].useBackgroundDaemon, ^(BOOL on){
-			[TGSettingsStore shared].useBackgroundDaemon = on;
-			[weakSelf rebuild];
-		}),
-#endif
 	];
 
 	NSUInteger activeGroups = [TGSettingsStore shared].activeNotificationGroups.count;
@@ -224,6 +219,15 @@ static NSString *TGNotificationWhen(NSNumber *stamp) {
 	[sections addObject:TGSection(@"BACKGROUND NOTIFICATIONS",
 			@"Keeps a minimal connection in background for notifications without APNs certificate.",
 			keepAliveRows)];
+
+	// Without the tweak in SpringBoard the switch would do nothing.
+	if ([TGTweakLink shared].installed)
+		[sections addObject:TGSection(@"INCOMING CALLS",
+				@"The LegacyTG Calls tweak keeps the app connected and shows calls over the lock screen and other apps.",
+				@[TGSwitchRow(@"Full-Screen Calls", [TGSettingsStore shared].tweakCallsEnabled, ^(BOOL on){
+			[TGSettingsStore shared].tweakCallsEnabled = on;
+			[[TGTweakLink shared] announce:on];
+		})])];
 
 	[sections addObject:TGSection(nil,
 			@"Undo all custom notification settings for all your contacts and groups.",

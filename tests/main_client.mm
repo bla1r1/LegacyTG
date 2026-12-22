@@ -64,6 +64,7 @@
 #import "TGClientMiscTests.m"
 #import "TGPerformLaterTests.m"
 #import "TGBackgroundKeeperTests.m"
+#import "TGTweakLinkTests.m"
 #import "TGClientStoriesTests.m"
 #import "TGClientTier2Tests.m"
 #import "TGClientTier3AuditTests.m"

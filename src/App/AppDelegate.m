@@ -49,6 +49,8 @@
 #import "TGAccountSession.h"
 #import "TGSettingsStore.h"
 #import "TGBackgroundKeeper.h"
+#import "TGTweakCalls.h"
+#import "TGTweakLink.h"
 #import "TGAppActivity.h"
 #import "TGPeerStore.h"
 #import "TGChatListStore.h"
@@ -172,8 +174,11 @@ static BOOL TGCallHoldsTheApp(void) {
 }
 
 /// Background Connection keeps TDLib open only while something really keeps
-/// the app running: the silent loop, or a call with its own audio.
+/// the app running: the SpringBoard tweak, the silent loop, or a call with its
+/// own audio.
 static void TGKeepAliveOrPause(void) {
+	if (TGTweakHoldsApp())
+		return;
 	TGBackgroundKeeper *keeper = [TGBackgroundKeeper shared];
 	keeper.onLost = ^{ TGPauseForSuspension(); };
 	keeper.onRestored = ^{ [[TGClient shared] resumeFromBackground]; };
@@ -207,14 +212,20 @@ static void TGWatchForIncomingCalls(void) {
 		if (notifiedCallId == callId)
 			return;
 		notifiedCallId = callId;
-		UILocalNotification *local = [[UILocalNotification alloc] init];
-		NSString *what = [TGCall shared].isVideoCall ? TGLocalized(@"Incoming Video Call") : TGLocalized(@"Incoming Call");
-		local.alertBody = [NSString stringWithFormat:@"%@: %@", [[TGClient shared] nameForUserId:userId], what];
-		local.alertAction = TGLocalized(@"Answer");
-		local.soundName = @"call_ring.wav";
-		local.userInfo = @{ @"call" : @(callId) };
-		[[UIApplication sharedApplication] presentLocalNotificationNow:local];
-		ringing = local;
+		void (^notify)(void) = ^{
+			if ([TGCall shared].callId != callId || [TGCall shared].state != TGCallStatePending)
+				return;
+			UILocalNotification *local = [[UILocalNotification alloc] init];
+			NSString *what = [TGCall shared].isVideoCall ? TGLocalized(@"Incoming Video Call") : TGLocalized(@"Incoming Call");
+			local.alertBody = [NSString stringWithFormat:@"%@: %@", [[TGClient shared] nameForUserId:userId], what];
+			local.alertAction = TGLocalized(@"Answer");
+			local.soundName = @"call_ring.wav";
+			local.userInfo = @{ @"call" : @(callId) };
+			[[UIApplication sharedApplication] presentLocalNotificationNow:local];
+			ringing = local;
+		};
+		if (!TGTweakShowRingingCall(notify))
+			notify();
 	};
 	[[NSNotificationCenter defaultCenter] addObserverForName:TGGroupCallEngineStateChangedNotification
 			object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){
@@ -235,6 +246,21 @@ static void TGWatchForIncomingCalls(void) {
 		[[UIApplication sharedApplication] cancelLocalNotification:ringing];
 		ringing = nil;
 	}];
+}
+
+/// The tweak took this process over behind another app, or let go of it.
+static void TGWatchTweakHold(void) {
+	[TGTweakLink shared].onHoldChanged = ^{
+		if (!TGAppInBackground())
+			return;
+		if (TGTweakHoldsApp()){
+			[[TGBackgroundKeeper shared] stop];
+			[[TGClient shared] resumeFromBackground];
+		} else {
+			TGKeepAliveOrPause();
+		}
+	};
+	TGTweakCallsStart();
 }
 
 /// The per-slot "this account has signed in" flag. Slot 0 keeps the original
@@ -546,6 +572,10 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 		[TGPasscodeViewController presentUnlockIfLocked];
 	}
 
+	// The tweak starts the app behind the Home screen after a restart.
+	if (application.applicationState == UIApplicationStateBackground)
+		TGAppSetInBackground(YES);
+	TGWatchTweakHold();
 	stepStart = TGPerfNow();
 	[self startTDLib];
 	TGPerfReport("launch", "startTDLib", stepStart, 50.0);

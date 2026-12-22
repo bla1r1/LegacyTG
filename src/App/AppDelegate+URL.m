@@ -1162,6 +1162,24 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 		return YES;
 	}
 
+	// itglegacy://fakecall/<user id>[/<callState...>] - the update of an incoming
+	// call with nobody calling, for the SpringBoard tweak's screen.
+	if ([host isEqualToString:@"fakecall"]){
+		NSArray *parts = url.pathComponents;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			// A call is shown once per id, so every new one needs its own.
+			static int32_t callId;
+			if (parts.count <= 2)
+				callId++;
+			[[TGCall shared] handleUpdate:@{
+				@"@type" : @"call", @"id" : @(callId), @"is_outgoing" : @NO,
+				@"user_id" : @(parts.count > 1 ? [parts[1] longLongValue] : 0),
+				@"state" : @{@"@type" : parts.count > 2 ? parts[2] : @"callStatePending"},
+			}];
+		});
+		return YES;
+	}
+
 	// itglegacy://callbar/Name - the minimised call bar's look; callbar alone
 	// takes it away.
 	if ([host isEqualToString:@"callbar"]){

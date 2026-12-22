@@ -910,8 +910,6 @@ def run_tests(ninja_path, jobs=0):
     subprocess.run([os.path.join(OBJ_DIR, "tests/tests")], check=True)
     print("\n════════ Running TGClient regression tests ════════")
     subprocess.run([os.path.join(OBJ_DIR, "tests/client_tests")], check=True)
-    print("\n════════ Running background daemon tests ════════")
-    subprocess.run(["make", "-s", "-C", "extras/bg-daemon", "check"], check=True, timeout=120)
 
 
 def main():

@@ -1,9 +1,0 @@
-#!/bin/sh
-set -e
-mkdir -p /var/mobile/Library/Caches/org.legacy.itg
-chown mobile:mobile /var/mobile/Library/Caches/org.legacy.itg
-if [ -f /Library/LaunchDaemons/org.legacy.itg.bgd.plist ]; then
-	chmod 644 /Library/LaunchDaemons/org.legacy.itg.bgd.plist
-	launchctl load /Library/LaunchDaemons/org.legacy.itg.bgd.plist 2>/dev/null || true
-fi
-exit 0

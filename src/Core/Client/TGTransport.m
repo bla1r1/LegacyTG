@@ -9,8 +9,6 @@
 #import "TGGhostMode.h"
 #import "TGNativeDict.h"
 #import "TGNativeFuncPack.h"
-#import "TGIpcClient.h"
-#import "TGIpcProtocol.h"
 #if TG_DEV
 #import "TGJson.h"
 #endif
@@ -35,20 +33,6 @@ static BOOL TGTransportVerboseLog(void) {
 /// How long the receive thread rests when TDLib has nothing: 20 ms (60 ms on Vintage).
 static int64_t TGIdlePollNanoseconds(void) {
 	return ([TGDevice tier] <= TGDeviceTierVintage ? 60LL : 20LL) * NSEC_PER_MSEC;
-}
-
-/// Opt-in daemon mode: NSUserDefaults TGUseBackgroundDaemon, or TG_BGD_ENABLED=1.
-static BOOL TGBgdRequested(void) {
-	const char *env = getenv("TG_BGD_ENABLED");
-	return [[NSUserDefaults standardUserDefaults] boolForKey:@"TGUseBackgroundDaemon"]
-			|| (env && env[0] == '1');
-}
-
-/// Socket path for daemon mode: TG_BGD_SOCKET, else the protocol default.
-static NSString *TGBgdSocketPath(void) {
-	const char *env = getenv("TG_BGD_SOCKET");
-	return (env && env[0]) ? [NSString stringWithUTF8String:env]
-			: [NSString stringWithUTF8String:tg_ipc_default_socket_path()];
 }
 
 @interface TGTransport ()
@@ -76,8 +60,6 @@ static NSString *TGBgdSocketPath(void) {
 @property (nonatomic, assign) tg_td_event_free_fn tg_event_free;
 @property (nonatomic, assign) BOOL available;
 @property (nonatomic, assign) BOOL running;
-@property (nonatomic, assign) BOOL usingDaemon;
-@property (nonatomic, strong) TGIpcClient *ipcClient;
 @end
 
 @interface TGNativeOutboxEntry : NSObject
@@ -127,80 +109,6 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 }
 
 - (BOOL)start {
-	if (TGBgdRequested())
-		return [self startWithDaemonAtPath:TGBgdSocketPath()];
-	return [self startInProcess];
-}
-
-/// The handshake alone proves nothing: a daemon without TDLib answers it, then
-/// 501 to every request, and one that dies on its first request answers nil.
-static BOOL TGBgdHasTDLib(TGIpcClient *ipc) {
-	NSDictionary *reply = [ipc executeJson:@{@"@type" : @"getTextEntities", @"text" : @""}
-			requestId:0 error:NULL];
-	return [reply[@"@type"] isEqual:@"textEntities"];
-}
-
-/// Uses tg-bgd when it answers with a working TDLib, else the in-process path.
-- (BOOL)startWithDaemonAtPath:(NSString *)socketPath {
-	if (self.running)
-		return self.available;
-
-	TGIpcClient *ipc = [[TGIpcClient alloc] init];
-	NSError *error = nil;
-	if (![ipc connectToPath:socketPath error:&error]) {
-		NSLog(@"TGClient: tg-bgd unavailable (%@) - using in-process TDLib",
-				error.localizedDescription);
-		return [self startInProcess];
-	}
-	if (!TGBgdHasTDLib(ipc)) {
-		NSLog(@"TGClient: tg-bgd has no TDLib - using in-process TDLib");
-		[ipc close];
-		return [self startInProcess];
-	}
-
-	self.ipcClient = ipc;
-	self.usingDaemon = YES;
-	self.available = YES;
-	self.running = YES;
-
-	__weak TGTransport *weakSelf = self;
-	ipc.onEvent = ^(NSDictionary *json) {
-		dispatch_async(dispatch_get_main_queue(), ^{
-			if (weakSelf.onUpdateBatch)
-				weakSelf.onUpdateBatch(@[json]);
-		});
-	};
-	// The poll thread owns the socket: it closes it, then reports the drop.
-	ipc.onDisconnect = ^(NSError *disconnectError) {
-		[ipc close];
-		dispatch_async(dispatch_get_main_queue(), ^{
-			TGTransport *strong = weakSelf;
-			if (!strong.usingDaemon)
-				return;
-			strong.running = NO;
-			strong.available = NO;
-			if (strong.onClosed)
-				strong.onClosed();
-		});
-	};
-
-	[NSThread detachNewThreadSelector:@selector(ipcPollLoop) toTarget:self withObject:nil];
-	NSLog(@"TGClient: started against tg-bgd at %@", socketPath);
-	return YES;
-}
-
-/// Drains daemon frames while the transport runs.
-- (void)ipcPollLoop {
-	[[NSThread currentThread] setName:@"tg.ipc"];
-	while (self.running && self.usingDaemon) {
-		@autoreleasepool {
-			[self.ipcClient poll];
-			usleep(20000);
-		}
-	}
-}
-
-- (BOOL)startInProcess {
 	if (self.running)
 		return self.available;
 
@@ -402,10 +310,6 @@ typedef struct {
 - (void)send:(NSDictionary *)request {
 	if (TGGhostModeOn() && TGGhostModeBlocks(request))
 		return;
-	if (self.usingDaemon) {
-		[self.ipcClient sendJson:request requestId:0 error:NULL];
-		return;
-	}
 	if (!self.tg_send) {
 #if TG_DEV
 		NSMutableData *z = TGJsonSerializeForSend(request);
@@ -470,16 +374,6 @@ typedef struct {
 	NSString *extra = [NSString stringWithFormat:@"r%lu:%@", (unsigned long)(++self.requestSeq),
 			request[@"@type"] ?: @""];
 	self.pendingRequests[extra] = [completion copy];
-
-	if (self.usingDaemon) {
-		NSMutableDictionary *withExtra = [request mutableCopy];
-		withExtra[@"@extra"] = extra;
-		// shortcut: tg-bgd ignores request ids, so the answer comes back as an
-		// update carrying @extra; drop it if the socket dies first.
-		if (![self.ipcClient sendJson:withExtra requestId:0 error:NULL])
-			[self.pendingRequests removeObjectForKey:extra];
-		return;
-	}
 
 	if (!self.tg_send) {
 #if TG_DEV
@@ -572,10 +466,6 @@ typedef struct {
 
 - (BOOL)stopReceivingWithin:(NSTimeInterval)seconds {
 	self.running = NO;
-	if (self.usingDaemon) {
-		[self.ipcClient close];
-		self.usingDaemon = NO;
-	}
 	dispatch_semaphore_signal(self.outboxSignal);
 	for (NSTimeInterval waited = 0; OSAtomicAdd32Barrier(0, &TGReceiveLoops) > 0; waited += 0.005){
 		if (waited >= seconds)
@@ -598,8 +488,6 @@ typedef struct {
 - (NSDictionary *)executeSynchronously:(NSDictionary *)request {
 	if (!request)
 		return nil;
-	if (self.usingDaemon)
-		return [self.ipcClient executeJson:request requestId:0 error:NULL];
 	if (self.useNativeBridge && self.tg_execute && self.tg_event_free) {
 		TGNativePackArena *arena = [[TGNativePackArena alloc] init];
 		int32_t fnId = 0;

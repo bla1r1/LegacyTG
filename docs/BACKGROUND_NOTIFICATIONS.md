@@ -33,16 +33,16 @@ Standard Telegram push notifications rely on Apple Push Notification service (AP
      - `userInfo = @{ @"chatId" : ... }`.
 
 ### 3. iOS 5/6 SpringBoard & BulletinBoard Integration
-On iOS 5 and 6, apps installed in `/Applications/` (system/internal partitions) do not automatically generate BulletinBoard notification banners because SpringBoard treats them as internal system tools.
-To enable notification banners and sounds:
-1. `resources/Info.plist`:
-   - `SBAppTags` contains `"SBInternalAppTag"`.
-2. SpringBoard preferences (`/var/mobile/Library/Preferences/com.apple.springboard.plist`):
-   - `SBShowInternalApps = true`.
-3. BulletinBoard records (`/var/mobile/Library/BulletinBoard/SectionInfo.plist` and `SectionOrder.plist`):
+On iOS 6 SpringBoard stores the notifications of an app in `/Applications` (the Cydia package) and never shows them. `-[SBPushStore allLocalNotificationEnabledBundleIDs]` gives BulletinBoard only apps that are not system ones or carry `SBInternalAppTag`. The tag is not used: without `SBShowInternalApps = true` in the SpringBoard preferences it also hides the icon. The tweak (section 4) adds the app to that list instead, so the package needs it for banners; an IPA install is not a system app and does not.
+
+To show, the app also needs its BulletinBoard records, which SpringBoard writes itself:
+- BulletinBoard records (`/var/mobile/Library/BulletinBoard/SectionInfo.plist` and `SectionOrder.plist`):
    - Section ID `org.legacy.itg` registered with `alertType = 1` (banner), `showsInLockScreen = 1`, `showsInNotificationCenter = 1`.
 
-### 4. Memory Footprint & Jetsam Defense
+### 4. SpringBoard tweak (`extras/tweak`)
+On a jailbroken phone the tweak replaces the silent loop. It holds a process assertion on the app, starts it again when it is gone, and draws incoming calls over the lock screen and other apps. While `TGTweakHoldsApp()` is true `TGKeepAliveOrPause` starts no audio and TDLib stays open. If the tweak does not show a call within 1.5 s, the app posts the notification as before. The protocol is `src/Core/Platform/TGTweakProtocol.h`; build, use and limits are in `extras/tweak/README.md`.
+
+### 5. Memory Footprint & Jetsam Defense
 256 MB devices (iPod touch 4th gen, iPhone 3GS/4 — Vintage tier) have strict kernel Jetsam limits: ~40–45 MB dirty limit in background.
 To ensure the app survives in background indefinitely:
 - **Vintage tier cache ceilings**:
@@ -57,7 +57,7 @@ To ensure the app survives in background indefinitely:
 - **Memory warning handler**:
   - `AppDelegate.applicationDidReceiveMemoryWarning:` triggers `purgeMemoryCaches` to drop caches before Jetsam SIGKILL.
 
-### 5. Verified Hardware Metrics (iPod touch 4, iOS 6.1.6)
+### 6. Verified Hardware Metrics (iPod touch 4, iOS 6.1.6)
 - Launch (3 s): 36.4 MB Task / 30.0 MB Dirty (reduced from 59.9 MB Task / 45.7 MB Dirty).
 - Foreground settled (9 s): 40.5 MB Task / 33.8 MB Dirty.
 - Background idle (audio keep-alive active): 40.1 MB Task / 33.3 MB Dirty.

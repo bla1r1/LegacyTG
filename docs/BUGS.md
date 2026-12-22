@@ -93,7 +93,8 @@ history at `cf71bc9`.
 | B89 | A Mini App stayed open after it had sent its message | iOS 9+ | `updateWebAppMessageSent` closes the window of the same launch id | `testWebAppMessageSent_ClosesTheApp` (the update); closing needs a real bot, not checked on a device |
 | B90 | A key a bot had disabled looked live | all | Kind "disabled": greyed and not tappable | `testBots_DisabledKeyFlattensToTheDisabledKind` |
 | B91 | Telegram FAQ in Settings ended in "An error occurred." | all | Telegram answers 404 to the Instant View of telegram.org/faq; the site opens then | none: needs the server; found on the iPod touch 4 by its 404 |
-| B92 | With Background Daemon on and a tg-bgd that has no TDLib, the app loaded nothing | jailbroken, tweak installed | The handshake was taken for a working TDLib. The app asks for one answer first and starts its own TDLib without it; a silent daemon is given 2 s | `testDaemonWithoutTDLibIsNotUsed` |
+| B92 | With Background Daemon on, the app loaded nothing, and no call or message ever arrived through it | jailbroken, tweak installed | tg-bgd owned TDLib but was started without one, and only listened while the app was connected. The daemon is gone: the app keeps its TDLib and `extras/tweak` keeps the app running and shows the call | `TGTweakLinkTests` |
+| B93 | No banner, sound or lock-screen line for messages and calls | iOS 6, installed from Cydia into /Applications | SpringBoard keeps system apps that are not tagged internal out of `allLocalNotificationEnabledBundleIDs`. The LegacyTG Calls tweak adds the app | SpringBoard only, no host test: with Full-Screen Calls off, `itglegacy://fakecall/<user id>` behind the Home screen shows a banner (iPod touch 4, iOS 6.1.6) |
 
 Suggested order when something regresses: `TGClient+Files.m` (B1+B2), status
 formatter (B4), tab kinds (B1 UI), gifts flatten (B5), contacts `getChat` on open
