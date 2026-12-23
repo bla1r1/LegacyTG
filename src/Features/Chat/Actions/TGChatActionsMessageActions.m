@@ -29,6 +29,8 @@
 		return;
 
 	NSIndexPath *path = [self.table indexPathForRowAtPoint:[hold locationInView:self.table]];
+	if (path && [self showPollOptionMenuAtPoint:[hold locationInView:self.table] inRow:path])
+		return;
 	if (path)
 		[self showActionsForRow:path.row
 						atPoint:[hold locationInView:self.view]];

@@ -240,7 +240,7 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 
 	if (!TGIsDevChat(self.chatId)) {
 		// Captured before opening marks everything read.
-		self.readInboxAtOpen = [[TGMessageStore shared] lastReadInboxForChat:self.chatId];
+		self.readInboxAtOpen = [[TGMessageStore shared] lastReadInChat:self.chatId thread:self.threadId outbox:NO];
 		[[TGMessageStore shared] openChat:self.chatId];
 		// Opening clears unread; the @ and the reaction badges are counted apart
 		// from it and stay until they are read in their own right.
@@ -252,8 +252,13 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 		// Whatever was typed here last and not sent - here or on another device.
 		// A topic has its own, asked for when it opens.
 		__weak typeof(self) weakSelf = self;
-		[[TGMessageStore shared] loadDraftForChat:self.chatId thread:self.threadId
-									   completion:^(NSString *draft) {
+		if (self.initialText.length) {
+			self.input.text = self.initialText;
+			self.initialText = nil;
+			[self inputChanged];
+		} else
+			[[TGMessageStore shared] loadDraftForChat:self.chatId thread:self.threadId
+										   completion:^(NSString *draft) {
 			typeof(self) me = weakSelf;
 			if (me && draft.length && !me.input.text.length){
 				me.input.text = draft;
@@ -468,7 +473,7 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 
 - (void)applyChatWallpaper {
 	TGTheme *theme = [TGTheme shared];
-	NSDictionary *chatBg = [[TGChatListStore shared] chatBackgroundForChat:self.chatId];
+	NSDictionary *chatBg = [[TGChatListStore shared] chatBackgroundForChat:self.chatId dark:[theme isDark]];
 	if (!chatBg && [theme wallpaperType] == TGWallpaperTypeNone) {
 		NSDictionary *def = [[TGSettingsStore shared] defaultBackground];
 		if ([def[@"background"] isKindOfClass:NSDictionary.class] &&
@@ -690,11 +695,12 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 		// drafts nobody had typed.
 		NSString *typed = self.input.text ?: @"";
 		NSString *stored = [[TGMessageStore shared] draftForChat:self.chatId thread:self.threadId] ?: @"";
-		if (self.editingId == 0 && ![typed isEqualToString:stored])
+		if (self.editingId == 0 && !self.inputBar.hidden && ![typed isEqualToString:stored])
 			[[TGMessageStore shared] setDraft:typed
 								 inChat:self.chatId
 								 thread:self.threadId
-								replyTo:self.replyToId];
+								replyTo:[self sameChatReplyToId]
+								  offer:self.suggestedOffer];
 		if (!TGIsDevChat(self.chatId)) {
 			[[TGMessageStore shared] cancelTypingInChat:self.chatId thread:self.threadId];
 			[[TGMessageStore shared] closeChat:self.chatId];

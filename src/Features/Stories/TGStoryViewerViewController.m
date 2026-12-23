@@ -1,4 +1,5 @@
 #import "TGObservers.h"
+#import "TGStoryWidgetsView.h"
 #import "TGStoryViewerViewController.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
@@ -20,6 +21,8 @@
 #import "TGSendStore.h"
 #import "TGURLSafety.h"
 #import "TGPresent.h"
+#import "TGSnackbar.h"
+#import "TGForwardPicker.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import "TGMediaStore.h"
@@ -76,6 +79,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 /// its picture downloads; no blur or animation on the A4.
 @property (nonatomic, strong) UIView *loadingEffect;
 @property (nonatomic, strong) UIView *reactionRail;
+@property (nonatomic, strong) TGStoryWidgetsView *widgets;
 @property (nonatomic, strong) NSTimer *timer;
 @property (nonatomic, assign) NSTimeInterval elapsed;
 @property (nonatomic, assign) NSTimeInterval duration;
@@ -117,6 +121,8 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	_picture.contentMode = UIViewContentModeScaleAspectFit;
 	_picture.backgroundColor = [UIColor clearColor];
 	[self.view addSubview:_picture];
+	_widgets = [[TGStoryWidgetsView alloc] initWithFrame:CGRectZero];
+	[self.view addSubview:_widgets];
 
 	_topShade = [self shadeViewFromTop:YES];
 	_bottomShade = [self shadeViewFromTop:NO];
@@ -380,7 +386,13 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	self.reactionRail.frame = CGRectMake(TGMetricPadLarge,
 			height - TGMetricStoryReactionRow - TGMetricPadSmall,
 			width - TGDoubled(TGMetricPadLarge), TGMetricStoryReactionRow);
+	[self layoutWidgets];
 	[self rebuildProgressBars];
+}
+
+- (void)layoutWidgets {
+	self.widgets.frame = TGStoryPictureRect(self.picture.image.size, self.picture.frame);
+	[self.widgets showAreas:self.currentStory[@"areas"]];
 }
 
 - (void)rebuildProgressBars {
@@ -490,6 +502,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 
 - (void)showStory:(NSDictionary *)story {
 	_picture.image = nil;
+	[self layoutWidgets];
 	self.loadingEffect.hidden = NO;
 	[self.loadingView startAnimating];
 	self.senderLabel.text = story[@"title"] ?: self.storyTitle;
@@ -811,6 +824,11 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		}];
 		return;
 	}
+	[self toggleReaction:emoji];
+}
+
+- (void)toggleReaction:(NSString *)emoji {
+	NSDictionary *story = self.currentStory;
 	NSString *chosen = story[@"chosenReaction"];
 	BOOL remove = [chosen isEqualToString:emoji];
 	__weak typeof(self) weakSelf = self;
@@ -907,7 +925,13 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	// A link or a channel message placed on the story answers the tap with
 	// official's one-row menu before the story moves on
 	// (StoryItemSetContainerViewSendMessage activateMediaArea).
-	NSDictionary *area = TGStoryAreaAt(self.currentStory[@"areas"], point, self.picture.frame);
+	NSDictionary *area = TGStoryAreaAt(self.currentStory[@"areas"], point,
+			TGStoryPictureRect(self.picture.image.size, self.picture.frame));
+	// The reaction widget is a button: a tap leaves its reaction or takes it back.
+	if ([area[@"kind"] isEqual:@"reaction"]) {
+		[self toggleReaction:area[@"emoji"]];
+		return;
+	}
 	if (area) {
 		[self offerStoryArea:area atPoint:point];
 		return;
@@ -1119,7 +1143,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		add(@"Share", NO);
 	if (!own)
 		add(@"Report Story", NO);
-	if (!own && publicStory)
+	if (publicStory)
 		add(@"Copy Link", NO);
 	add(@"Save to Gallery", NO);
 
@@ -1189,7 +1213,9 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 }
 
 - (void)replyToStory {
-	if (!self.chatId)
+	int32_t storyId = [self.currentStory[@"storyId"] intValue];
+	int64_t posterId = self.chatId;
+	if (!posterId || !storyId)
 		return;
 	[self stopTimer];
 	__weak typeof(self) weakSelf = self;
@@ -1208,9 +1234,8 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 			[me startTimer];
 			return;
 		}
-		[[TGSendStore shared] sendText:trimmed toChat:me.chatId thread:0];
-		[TGAlertSheet showMessage:TGLocalized(@"Done")
-							title:TGLocalized(@"Reply") inView:me.view];
+		[[TGSendStore shared] sendText:trimmed asReplyToStory:storyId ofChat:posterId];
+		[TGSnackbar showInView:me.view text:TGLocalized(@"Message Sent") seconds:2 onCommit:nil];
 		[me startTimer];
 	}];
 }
@@ -1222,6 +1247,15 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		return;
 	[self stopTimer];
 	__weak typeof(self) weakSelf = self;
+	if ([story[@"canBeForwarded"] boolValue]) {
+		int64_t posterId = self.chatId;
+		TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+		picker.onPicked = ^(int64_t chatId) {
+			[[TGSendStore shared] forwardStory:storyId ofChat:posterId toChat:chatId];
+		};
+		[TGPresent presentModal:picker kind:TGModalForm from:self];
+		return;
+	}
 	[[TGStoryStore shared] storyLinkForStory:storyId inChat:self.chatId completion:^(NSString *link) {
 		TGStoryViewerViewController *me = weakSelf;
 		if (!me) return;

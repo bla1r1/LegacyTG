@@ -53,6 +53,7 @@ static NSDictionary *TGStoryInteractionPage(NSDictionary *result) {
 			@"date" : interaction[@"interaction_date"] ?: @(0),
 			@"reaction" : reaction,
 			@"detail" : detail,
+			@"storiesHidden" : @([interaction[@"block_list"][@"@type"] isEqual:@"blockListStories"]),
 		} mutableCopy];
 		[rows addObject:row];
 	}
@@ -63,6 +64,17 @@ static NSDictionary *TGStoryInteractionPage(NSDictionary *result) {
 		@"nextOffset" : result[@"next_offset"] ?: @"",
 		@"interactions" : rows,
 	};
+}
+
+- (void)hideMyStories:(BOOL)hidden fromUser:(int64_t)userId completion:(void (^)(BOOL ok))completion {
+	[[TGClient shared] request:@{
+		@"@type"      : @"setMessageSenderBlockList",
+		@"sender_id"  : @{@"@type" : @"messageSenderUser", @"user_id" : @(userId)},
+		@"block_list" : hidden ? @{@"@type" : @"blockListStories"} : [NSNull null],
+	} completion:^(NSDictionary *result){
+		if (completion)
+			completion([result[@"@type"] isEqualToString:@"ok"]);
+	}];
 }
 
 - (void)storyInteractionsForStory:(int32_t)storyId

@@ -7,6 +7,7 @@
 // back in. tdjson is never loaded on the host, so requests sit in the outbox
 // where they can be read.
 #import "TGTestRunner.h"
+#import "TGSuggestedOffer.h"
 #import "TGSendStore.h"
 #import "TGMessageStore.h"
 #import "TGClient.h"
@@ -92,6 +93,33 @@ static NSUInteger countRequestsOfType(TGClient *c, NSString *type) {
 	NSDictionary *draft = lastRequestOfType(c, @"setChatDraftMessage")[@"draft_message"];
 	XCTAssertEqualObjects(draft[@"reply_to"][@"@type"], @"inputMessageReplyToMessage");
 	XCTAssertEqual([draft[@"reply_to"][@"message_id"] longLongValue], 99LL);
+}
+
+/// A post offered to a channel keeps its price and date with the draft, both ways.
+- (void)testDraft_KeepsTheOfferOfASuggestedPost {
+	TGClient *c = D();
+	NSDictionary *offer = TGSuggestedOffer(50, 1900000000);
+	[c setDraft:@"my post" inChat:7 thread:0 replyTo:0 offer:offer];
+	NSDictionary *draft = lastRequestOfType(c, @"setChatDraftMessage")[@"draft_message"];
+	XCTAssertEqualObjects(draft[@"suggested_post_info"], offer);
+	XCTAssertEqualObjects(TGDraftMessageOffer(draft), offer);
+	XCTAssertNil(TGDraftMessageOffer(@{@"suggested_post_info" : [NSNull null]}));
+}
+
+- (void)testSuggestedOffer_Line {
+	XCTAssertEqualObjects(TGSuggestedOfferLine(TGSuggestedOffer(0, 0)), @"Tap to offer a price for publishing");
+	XCTAssertEqualObjects(TGSuggestedOfferLine(TGSuggestedOffer(50, 0)), @"50 Stars for publishing anytime");
+	XCTAssertTrue([TGSuggestedOfferLine(TGSuggestedOffer(1, 1900000000)) hasPrefix:@"1 Star, "]);
+	XCTAssertEqualObjects(TGSuggestedOfferLine((@{@"price" : @{@"@type" : @"suggestedPostPriceGram", @"gram_cent_count" : @250}})),
+			@"2.5 GRAM for publishing anytime");
+}
+
+/// A rich draft of another device reached the chat list as no draft at all.
+- (void)testDraft_ARichOneIsReadByItsWords {
+	NSDictionary *draft = @{@"content" : @{@"@type" : @"draftMessageContentRichMessage", @"message" : @{@"blocks" : @[
+			@{@"@type" : @"pageBlockParagraph", @"text" : @{@"@type" : @"richTextPlain", @"text" : @"one"}},
+			@{@"@type" : @"pageBlockParagraph", @"text" : @{@"@type" : @"richTextPlain", @"text" : @"two"}}]}}};
+	XCTAssertEqualObjects(TGDraftMessageText(draft), @"one\ntwo");
 }
 
 /// The chat list shows a draft in place of the last message, so it must be

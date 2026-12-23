@@ -32,6 +32,9 @@ extern NSString *const TGStickerListsChangedNotification;
 
 #pragma mark - reads
 
+/// The file a reaction plays when it lands: the burst around a small one, the
+/// full one for `big`. 0 when it has none.
+- (void)effectOfReaction:(NSString *)emoji big:(BOOL)big completion:(void (^)(NSInteger fileId))completion;
 /// Installed sets, shaped as "id", "title", "cover", "count".
 - (void)installedStickerSetsWithCompletion:(void (^)(NSArray *sets))completion;
 /// Custom emoji packs installed on this account, each shaped as

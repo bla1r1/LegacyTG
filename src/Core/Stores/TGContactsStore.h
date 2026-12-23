@@ -24,6 +24,13 @@ FOUNDATION_EXPORT NSString *TGStripPhoneFormatting(NSString *formatted);
 /// message (BOT_INVITE_ALREADY_STARTED, USER_PRIVACY_RESTRICTED, ...).
 FOUNDATION_EXPORT NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger count);
 
+/// Why failedToAddMember entries could not be added, in official's words; nil
+/// when nobody was refused.
+FOUNDATION_EXPORT NSString *TGRefusedMembersText(NSArray *entries);
+/// Whether someone of the refusal last put in words can be sent the link: some
+/// take messages from Premium users only.
+FOUNDATION_EXPORT BOOL TGRefusedMemberTakesLink(NSNumber *userId);
+
 @interface TGContactsStore : NSObject
 
 + (instancetype)shared;
@@ -74,16 +81,16 @@ FOUNDATION_EXPORT NSString *TGBotInviteErrorText(NSInteger code, NSString *messa
 		 completion:(void (^)(NSString *error))completion;
 - (void)addUser:(int64_t)userId
 		 toChat:(int64_t)chatId
-	 completion:(void (^)(BOOL ok, NSArray *refused))completion;
+	 completion:(void (^)(BOOL ok, NSArray *refused, NSString *why))completion;
 
 /// The picker's batch form: addChatMembers, one request for the whole pick.
 - (void)addUsers:(NSArray *)userIds
 		  toChat:(int64_t)chatId
-	  completion:(void (^)(BOOL ok, NSArray *refused))completion;
+	  completion:(void (^)(BOOL ok, NSArray *refused, NSString *why))completion;
 
 /// A basic group made from the picker's ticked contacts.
 - (void)createGroupNamed:(NSString *)title
 			   withUsers:(NSArray *)userIds
-			  completion:(void (^)(int64_t chatId, NSArray *failedUserIds))completion;
+			  completion:(void (^)(int64_t chatId, NSArray *failedUserIds, NSString *why))completion;
 
 @end

@@ -22,6 +22,7 @@
 #import "TGProfileLogic.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGGiftViewController+Actions.h"
 
 
 
@@ -69,6 +70,8 @@
 			name:TGChatMembersChangedNotification object:nil];
 	[nc addObserver:self selector:@selector(profilePhotosChanged)
 			name:TGProfilePhotosChangedNotification object:nil];
+	[nc addObserver:self selector:@selector(giftsChanged)
+			name:TGGiftsChangedNotification object:nil];
 	[nc addObserver:self selector:@selector(musicPlayerChanged)
 			name:TGMusicPlayerChangedNotification object:nil];
 
@@ -114,6 +117,13 @@
 
 - (void)dealloc {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+/// A gift was given away, hidden, upgraded or burnt on its page.
+- (void)giftsChanged {
+	[self.loadedMediaKinds removeObject:@"gifts"];
+	self.collectionGifts = nil;
+	[self fetchMediaForKind:@"gifts"];
 }
 
 - (void)viewWillAppear:(BOOL)animated {

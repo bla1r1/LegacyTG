@@ -23,6 +23,7 @@
 #import "TGStreamingVoicePlayer.h"
 #import "TGImageLruCache.h"
 #import "TGCustomEmojiStore.h"
+@class TGAttachSheet;
 @class TGLottieView;
 #import "TGSendStore.h"
 #import <MediaPlayer/MediaPlayer.h>
@@ -130,11 +131,22 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// the same dismissal, not a new one.
 @property (nonatomic, assign) BOOL holdReturning;
 @property (nonatomic, assign) int64_t replyToId;
+/// The chat the answered message is in when it is not this one, else 0.
+/// Setting replyToId clears it.
+@property (nonatomic, assign) int64_t replyToChatId;
 /// The bot message whose forced reply was already taken, so cancelling it sticks.
 @property (nonatomic, assign) int64_t forcedReplyId;             // composing a reply
+@property (nonatomic, copy) NSString *replyOptionId;         // the poll answer a reply is about
 @property (nonatomic, copy) NSString *replyQuoteText;        // quoted excerpt for reply
 @property (nonatomic, assign) NSInteger replyQuotePosition;  // UTF-16 offset in source text
 @property (nonatomic, copy) NSArray *replyQuoteEntities;     // sliced entities for quote
+/// inputSuggestedPostInfo while a post is being offered to the channel these
+/// direct messages belong to; canSuggestPost puts the key for it in the field.
+@property (nonatomic, copy) NSDictionary *suggestedOffer;
+@property (nonatomic, assign) BOOL canSuggestPost;
+- (void)refreshSuggestPostKey;
+- (void)offerPost:(NSDictionary *)offer;
+- (void)openSuggestedTerms;
 @property (nonatomic, assign) int64_t editingId;             // editing instead
 @property (nonatomic, strong) UIView *composeBanner;         // "Reply to ..."
 @property (nonatomic, strong) UIButton *micButton;
@@ -181,11 +193,15 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)refreshSlowModeWait;
 /// Following a reply: the quote header is the button; this is where it lands.
 - (void)jumpToReplyById:(int64_t)replyId;
+- (void)jumpToReplyById:(int64_t)replyId shown:(void (^)(void))shown;
+/// The same for reply `m`: when it quotes a part of a long message, the line quoted.
+- (void)jumpToReplyOf:(NSDictionary *)m;
 /// The story a message answers, in the story viewer.
 - (void)openRepliedStoryOf:(NSDictionary *)m;
 - (void)openStory:(int32_t)storyId ofChat:(int64_t)chatId;
 - (void)refreshActionBar;
 - (void)blockActionBarUser;
+- (void)playLinkedMessage:(int64_t)messageId;
 - (void)openProfile;
 - (BOOL)isForumTopic;
 - (void)headerHeld:(UILongPressGestureRecognizer *)hold;
@@ -486,6 +502,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)reportTyping;
 - (void)refreshLinkPreview;
 - (void)sendImageAlbum:(NSArray *)images;
+- (void)offerPaidPhotosIn:(TGAttachSheet *)sheet;
 - (void)sendPickedImages:(NSArray *)images caption:(NSString *)caption
 				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds
 				  asFile:(BOOL)asFile hasSpoiler:(BOOL)hasSpoiler;
@@ -638,6 +655,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// A message's effect (messageSendOptions.effect_id) plays once over its
 /// bubble per chat visit, on the Full tier like a premium sticker's.
 - (void)playMessageEffectIn:(TGBubbleCell *)cell message:(NSDictionary *)m;
+- (void)playUnreadReactionOf:(NSDictionary *)m;
 @end
 
 @interface TGChatViewController (Payments)
@@ -695,6 +713,12 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)buildInputBar:(CGRect)b;
 - (void)clearComposeState;
 - (void)showComposeBanner:(NSString *)text;
+- (void)showReplyOptions;
+- (void)composeBannerTapped;
+/// The strip's two lines as they stand.
+- (NSArray *)composeBannerTexts;
+/// replyToId for the requests that can only name a message of this chat.
+- (int64_t)sameChatReplyToId;
 - (void)showComposeBanner:(NSString *)text subtitle:(NSString *)subtitle;
 - (void)toggleStickerPanel;
 - (void)openStickerPanelTab:(NSString *)name;
@@ -846,3 +870,15 @@ UIImage *TGImageFromMinithumbnail(id mini);
 // Cell placers and the sender colour palette live in TGChatGeometry.h.
 
 #endif // TGCHATVIEWCONTROLLERINTERNAL_H
+
+@interface TGChatViewController (TGChatPollOptionMenu)
+/// The menu of the poll answer under `point` (table coordinates); NO when the
+/// finger is beside them all.
+- (BOOL)showPollOptionMenuAtPoint:(CGPoint)point inRow:(NSIndexPath *)path;
+- (BOOL)showMenuOfPollOption:(NSInteger)index inMessage:(NSDictionary *)m;
+@end
+
+@interface TGChatViewController (TGChatStarReaction)
+/// One Star on a message, with a few seconds to undo.
+- (void)sendStarToMessage:(int64_t)messageId;
+@end

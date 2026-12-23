@@ -16,4 +16,10 @@ typedef void (^TGStarsCheckoutDone)(NSString *status);
 + (void)payInvoice:(NSDictionary *)invoice media:(NSString *)media place:(NSString *)place
 			  from:(UIViewController *)host done:(TGStarsCheckoutDone)done;
 
+/// A channel link paid for in Stars every month: asks, pays, then hands over
+/// the channel to open. `card` is TGGroupStore -checkInviteLink:'s answer.
++ (void)subscribeByLink:(NSString *)link card:(NSDictionary *)card from:(UIViewController *)host
+				 joined:(void (^)(int64_t chatId, NSString *title))joined;
+/// YES when the balance does not cover `stars`: says so and offers to buy them.
++ (BOOL)askToBuyStarsFor:(int64_t)stars from:(UIViewController *)host because:(NSString *)reason;
 @end

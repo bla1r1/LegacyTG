@@ -418,6 +418,20 @@ NSDictionary *TGFlattenInteractiveContent(NSDictionary *content) {
 		return target.longLongValue ? @{@"serviceTargetId" : target} : nil;
 	}
 
+	// An offer still standing is answered from its line.
+	if ([type isEqualToString:@"messageUpgradedGiftPurchaseOffer"]) {
+		NSDictionary *gift = [content[@"gift"] isKindOfClass:NSDictionary.class] ? content[@"gift"] : @{};
+		NSDictionary *price = [content[@"price"] isKindOfClass:NSDictionary.class] ? content[@"price"] : @{};
+		if (![content[@"state"][@"@type"] isEqual:@"giftPurchaseOfferStatePending"])
+			return nil;
+		return @{@"giftOffer" : @{
+			@"gift" : [NSString stringWithFormat:@"%@ #%@", gift[@"title"] ?: @"", gift[@"number"] ?: @""],
+			@"stars" : TGInteractiveInt64(price[@"star_count"]),
+			@"gramCents" : TGInteractiveInt64(price[@"gram_cent_count"]),
+			@"until" : TGInteractiveInt64(content[@"expiration_date"]),
+		}};
+	}
+
 	if ([type isEqualToString:@"messageUsersShared"]) {
 		NSMutableArray *users = [NSMutableArray array];
 		id rawUsers = content[@"users"];

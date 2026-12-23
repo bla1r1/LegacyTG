@@ -14,7 +14,6 @@ skip  -         user.is_mutual_contact  official draws no mutual-contact mark (P
 skip  -         usernames.secondary_username  TDLib-only field for bots; official iOS has no secondary username
 skip  -         storageStatisticsFast.database_size  official Storage Usage shows no database row (StorageUsageScreen)
 skip  -         storageStatisticsFast.log_size  official Storage Usage shows no log row (StorageUsageScreen)
-skip  -         affiliateInfo.affiliate_chat_id  affiliate payouts are a bot owner's web page; no client screen reads the chat id
 skip  -         alternativeVideo.hls_file  the player downloads a whole MP4; HLS is not playable by the software decoder
 skip  -         areaPosition.corner_radius_percentage  only official's story editor writes MediaArea.Coordinates.cornerRadius; the viewer's tappable areas never read it (StoryItemSetContainerComponent)
 skip  -         attachmentMenuBot.ios_animated_icon  attachment bots are drawn with the static icon
@@ -93,13 +92,9 @@ skip  -         messageTonWalletTransfer.is_comment_encrypted  TON wallet is not
 skip  -         messageTonWalletTransfer.peer_address  TON wallet is not offered
 skip  -         messageVideo.storyboards  scrubbing storyboards are not drawn
 skip  -         oauthLinkInfo.dapp_client_id  TON Connect and app OAuth are not offered
-skip  -         oauthLinkInfo.from_app  TON Connect and app OAuth are not offered
-skip  -         oauthLinkInfo.match_code_first  TON Connect and app OAuth are not offered
-skip  -         oauthLinkInfo.request_phone_number_access  TON Connect and app OAuth are not offered
 skip  -         oauthLinkInfo.request_ton_wallet_access  TON Connect and app OAuth are not offered
 skip  -         oauthLinkInfo.ton_connect_manifest_url  TON Connect and app OAuth are not offered
 skip  -         oauthLinkInfo.ton_proof_payload  TON Connect and app OAuth are not offered
-skip  -         oauthLinkInfo.verified_app_name  TON Connect and app OAuth are not offered
 skip  -         photoSize.progressive_sizes  progressive JPEG sizes; the whole file is decoded
 skip  -         pollMediaVideo.storyboards  scrubbing storyboards are not drawn
 skip  -         premiumState.business_animations  Premium is bought outside this client
@@ -296,8 +291,6 @@ skip  -         botProfileWidget.is_bot_started  bot HTML widgets are not render
 skip  -         botProfileWidget.public_data  bot HTML widgets are not rendered
 skip  -         updateNewBotProfileWidgetQuery.query_type  bot-only update
 skip  -         updateNewBotProfileWidgetQuery.wallet_card  bot-only update
-todo  Community communityBannedMember.ban_date  who banned a member, when, and who asked to add a chat
-todo  Community communityBannedMember.banned_by_user_id  who banned a member, when, and who asked to add a chat
 skip  -         giftOnChainSaleTransactionFixedPrice.gasless_messages  TON wallet and on-chain sales are not offered
 skip  -         giftOnChainSaleTransactionFixedPrice.sale_address  TON wallet and on-chain sales are not offered
 skip  -         giftOnChainSaleTransactionFragment.is_gasless_transfer_available  TON wallet and on-chain sales are not offered
@@ -310,65 +303,40 @@ skip  -         tonWalletMessage.send_mode  TON wallet and on-chain sales are no
 skip  -         upgradedGiftDepositInfo.nft_address  TON wallet and on-chain sales are not offered
 skip  -         activeStoryStateLive.story_id  an identifier; nothing on the screen names it
 skip  -         addedProxy.comment  official shows no sign of it
-todo  Payments  affiliateInfo.star_amount  the share an affiliate got in a transaction
 skip  -         ageVerificationParameters.country  the server picks by country; nothing to show
 skip  -         autoDownloadSettings.preload_stories  part of the server's presets; there is no such row here
 skip  -         autoDownloadSettings.video_upload_bitrate  part of the server's presets; there is no such row here
-todo  Reactions availableReactions.are_tags  a big reaction, tags in Saved Messages and who a paid one is from
 skip  -         basicGroupFullInfo.creator_user_id  the owner comes from the member list
 skip  -         botInfo.default_channel_administrator_rights  the bot's new rights are asked for by its own link
 skip  -         botInfo.default_group_administrator_rights  the bot's new rights are asked for by its own link
-open  -         botProfileWidget.html
-open  -         botVerification.icon_custom_emoji_id
-open  -         botVerificationParameters.icon_custom_emoji_id
-open  -         businessBotManageBar.bot_user_id
-todo  Business  businessChatLink.view_count  who is never answered, and what a chat link is worth
-open  -         businessChatLinkInfo.chat_id
-todo  Business  businessChatLinkInfo.text  who is never answered, and what a chat link is worth
-todo  Business  businessRecipients.excluded_chat_ids  who is never answered, and what a chat link is worth
-todo  Profile   chat.background_custom_emoji_id  the pattern behind a name
-todo  Profile   chat.profile_accent_color_id  the pattern behind a name
-todo  Profile   chat.profile_background_custom_emoji_id  the pattern behind a name
-open  -         chatActionBarBotInvite.inviter_user_id
+skip  -         botProfileWidget.html  a bot developer page, shown by the web view of the bot; no client screen of ours has widgets on a profile
+skip  -         botVerification.icon_custom_emoji_id  the same icon comes in verificationStatus.bot_verification_icon_custom_emoji_id, read there
+read  TGSettingsStore+BotTools.m botVerificationParameters.icon_custom_emoji_id
+read  TGMessageFlatten.m businessBotManageBar.bot_user_id
+read  TGChatViewController+LinkRoutes.m businessChatLinkInfo.chat_id  the chat a business link opens
+skip  -         businessRecipients.excluded_chat_ids  only for a connected bot, whose settings are kept whole when one is changed
+skip  -         chat.background_custom_emoji_id  official prints it on the filled block behind a reply or link preview; ours is a bar with no block
+read  TGBusinessChatLinksViewController.m businessChatLinkInfo.text  the preset message of a chat link
+read  TGProfileStore+Profile.m chat.profile_accent_color_id  the profile header of a group or channel
+read  TGProfileStore+Profile.m chat.profile_background_custom_emoji_id  the profile header of a group or channel
+skip  -         chatActionBarBotInvite.inviter_user_id  the bar names the owner only
 skip  -         chatActionUploadingDocument.progress  official says "sending a photo" without a percentage
 skip  -         chatActionUploadingPhoto.progress  official says "sending a photo" without a percentage
 skip  -         chatActionUploadingVideo.progress  official says "sending a photo" without a percentage
 skip  -         chatActionUploadingVideoNote.progress  official says "sending a photo" without a percentage
 skip  -         chatActionUploadingVoiceNote.progress  official says "sending a photo" without a percentage
-todo  Giveaway  chatBoostSourceGiftCode.gift_code  refunded, unclaimed and the code of a giveaway
-todo  Giveaway  chatBoostSourceGiveaway.gift_code  refunded, unclaimed and the code of a giveaway
-todo  Giveaway  chatBoostSourceGiveaway.giveaway_message_id  refunded, unclaimed and the code of a giveaway
-todo  Giveaway  chatBoostSourceGiveaway.is_unclaimed  refunded, unclaimed and the code of a giveaway
-todo  InviteLinks chatInviteLink.creator_user_id  who made a link and how people came by it
 skip  -         chatInviteLink.edit_date  official shows no sign of it
 skip  -         chatInviteLinkInfo.is_public  tells our own link from a channel's; Copy Link does not need it
-todo  InviteLinks chatInviteLinkMember.via_chat_folder_invite_link  who made a link and how people came by it
-todo  InviteLinks chatJoinRequestsInfo.user_ids  the faces on the join requests bar
 skip  -         chatMemberStatusBanned.banned_until_date  official shows no end date for a removed member, in the list or the admin log
-open  -         chatMemberStatusMember.member_until_date
+skip  -         chatMemberStatusMember.member_until_date  official passes subscriptionUntilDate through and shows it nowhere in the member lists
 read  TGVideoAvatar.m chatPhotoInfo.has_animation
 skip  -         chatPhotoInfo.is_personal  the kind of photo is drawn from the full record
 read  TGClient+ChatsSupport.mm chatPosition.is_pinned
-skip  -         chatStatisticsChannel.period  the period of a graph is on its axis
-open  -         chatStatisticsInteractionInfo.reaction_count
 skip  -         chatStatisticsObjectTypeStory.story_id  an identifier; nothing on the screen names it
-skip  -         chatStatisticsSupergroup.period  the period of a graph is on its axis
-open  -         chatThemeGift.gift_theme
-todo  Community communityAddChatRequest.sender_user_id  who banned a member, when, and who asked to add a chat
-todo  Community communityFullInfo.notification_settings  who banned a member, when, and who asked to add a chat
-todo  Crafting  craftGiftResultSuccess.gift  the result of crafting a gift
-skip  -         craftGiftResultSuccess.received_gift_id  an identifier; nothing on the screen names it
-todo  Crafting  craftGiftResultTooEarly.retry_after  the result of crafting a gift
-open  -         dateRange.end_date
-open  -         dateRange.start_date
-open  -         diffText.entities
-todo  Chat      draftMessage.effect_id  the effect and the offer kept with a draft
-todo  Chat      draftMessage.suggested_post_info  the effect and the offer kept with a draft
+skip  -         diffText.entities  the corrected text is shown whole; the marks of what changed are not drawn
+skip  -         draftMessage.effect_id  an effect is picked at the moment of sending here, so a draft never has one
 skip  -         emojiStatusTypeUpgradedGift.upgraded_gift_id  an identifier; nothing on the screen names it
 skip  -         factCheck.country_code  the server picks by country; nothing to show
-open  -         forumTopic.last_read_inbox_message_id
-open  -         forumTopic.last_read_outbox_message_id
-todo  GiftAuction giftAuctionAcquiredGift.is_private  the auction card in a link preview
 read  TGGiftFlatten.m giftBackground.center_color
 read  TGGiftFlatten.m giftBackground.edge_color
 read  TGGiftFlatten.m giftBackground.text_color
@@ -377,23 +345,13 @@ skip  -         giftOnChainSaleTransactionFragment.gram_amount  TON wallet and o
 skip  -         giftOnChainSaleTransactionFragment.payload  TON wallet and on-chain sales are not offered
 skip  -         giftResaleParameters.can_be_managed  TON wallet and on-chain sales are not offered
 skip  -         giftResaleParameters.gram_amount  TON wallet and on-chain sales are not offered
-todo  Gifts     giftResaleParameters.gram_cent_count  what a gift cost and how its price changed
-todo  Gifts     giftResaleResultPriceIncreased.price  what a gift cost and how its price changed
-todo  Crafting  giftsForCrafting.attribute_persistence_probabilities  the result of crafting a gift
-todo  Giveaway  giveawayInfoCompleted.actual_winners_selection_date  refunded, unclaimed and the code of a giveaway
-todo  Giveaway  giveawayInfoCompleted.was_refunded  refunded, unclaimed and the code of a giveaway
-todo  Chat      inlineQueryResultContact.contact  inline results of these kinds are drawn by title and thumbnail only
-todo  Chat      inlineQueryResultDocument.document  inline results of these kinds are drawn by title and thumbnail only
-todo  Chat      inlineQueryResultGame.game  inline results of these kinds are drawn by title and thumbnail only
-todo  Chat      inlineQueryResultVenue.venue  inline results of these kinds are drawn by title and thumbnail only
-todo  Chat      inlineQueryResultVoiceNote.voice_note  inline results of these kinds are drawn by title and thumbnail only
-todo  Chat      invoice.subscription_period  when a paid subscription or an offer runs out
-open  -         linkPreview.author
+skip  -         giftResaleParameters.gram_cent_count  the shop asks for gifts sold for Stars (for_stars), so the GRAM price is never paid
+read  TGChatViewController+Bots.m inlineQueryResultDocument.document  the thumbnail, through TGInlineResultThumbnailInfo
+skip  -         invoice.subscription_period  official draws it for Stars invoices only, which TDLib gives as paymentFormTypeStarSubscription
+skip  -         linkPreview.author  official draws site name, title and text (ChatMessageWebpageBubbleContentNode)
 skip  -         linkPreview.skip_confirmation  official shows no sign of it
-todo  GiftAuction linkPreviewTypeGiftAuction.auction_end_date  the auction card in a link preview
-todo  Chat      location.horizontal_accuracy  a circle on the map for a rough location
-open  -         mainWebApp.mode
-open  -         messageEffect.static_icon
+read  TGInternalLinkRoute.m mainWebApp.mode
+read  TGClient+Stickers.m messageEffect.static_icon
 skip  -         messageGift.received_gift_id  an identifier; nothing on the screen names it
 read  TGGiftFlatten.m messageGift.unique_gift_number
 skip  -         messageGiftedGrams.transaction_id  an identifier; nothing on the screen names it
@@ -425,46 +383,23 @@ skip  -         messageProperties.custom_emoji_ids  the action is offered by the
 skip  -         messageRefundedUpgradedGift.receiver_id  an identifier; nothing on the screen names it
 skip  -         messageReplyInfo.last_read_inbox_message_id  read and unread come from the chat and the topic list
 skip  -         messageReplyInfo.last_read_outbox_message_id  read and unread come from the chat and the topic list
-open  -         messageSticker.is_premium
-open  -         messageThreadInfo.reply_info
+skip  -         messageSticker.is_premium  the full-screen effect plays on a tap, from full_type; nothing plays by itself
+read  TGMessageFlatten.m messageThreadInfo.reply_info
 skip  -         messageTopicDirectMessages.direct_messages_chat_topic_id  an identifier; nothing on the screen names it
 skip  -         messageTopicSavedMessages.saved_messages_topic_id  an identifier; nothing on the screen names it
 skip  -         messageUpgradedGift.received_gift_id  an identifier; nothing on the screen names it
-skip  -         messageUpgradedGiftOnChainPurchaseOffer.expiration_date  TON wallet and on-chain sales are not offered
-todo  Chat      messageUpgradedGiftPurchaseOffer.expiration_date  when a paid subscription or an offer runs out
 skip  -         networkStatisticsEntryCall.duration  Data Usage counts bytes, not minutes
 skip  -         newsfeedRecommendations.items  the app has no news feed
-todo  Login     oauthLinkInfo.browser  signing in to a site with Telegram: site, browser, place
-todo  Login     oauthLinkInfo.domain  signing in to a site with Telegram: site, browser, place
-todo  Login     oauthLinkInfo.ip_address  signing in to a site with Telegram: site, browser, place
-todo  Login     oauthLinkInfo.location  signing in to a site with Telegram: site, browser, place
-todo  Login     oauthLinkInfo.platform  signing in to a site with Telegram: site, browser, place
-todo  Login     oauthLinkInfo.request_write_access  signing in to a site with Telegram: site, browser, place
-todo  Login     oauthLinkInfo.user_id  signing in to a site with Telegram: site, browser, place
-open  -         pageBlockChatLink.accent_color_id
+skip  -         pageBlockChatLink.accent_color_id  the channel link in an article takes the theme colour
 skip  -         pageBlockMap.zoom  the map is a picture of a fixed scale
 skip  -         pageBlockPreformatted.language  code faces are drawn without highlighting
-todo  InstantView pageBlockRelatedArticle.description  related articles show a line about each
-todo  Poll      pollOption.addition_date  who added an option, and when
-todo  Poll      pollOption.author  who added an option, and when
-todo  Giveaway  premiumGiftCodeInfo.creation_date  refunded, unclaimed and the code of a giveaway
-todo  Giveaway  premiumGiftCodeInfo.creator_id  refunded, unclaimed and the code of a giveaway
 skip  -         premiumGiftCodeInfo.giveaway_message_id  an identifier; nothing on the screen names it
-todo  Giveaway  prepaidGiveaway.prize  refunded, unclaimed and the code of a giveaway
-todo  Giveaway  prepaidGiveaway.winner_count  refunded, unclaimed and the code of a giveaway
 skip  -         preparedInlineMessage.inline_query_id  an identifier; nothing on the screen names it
 skip  -         profilePhoto.big  avatars and round videos are drawn from the small file
 read  TGVideoAvatar.m profilePhoto.has_animation
 skip  -         profilePhoto.is_personal  the kind of photo is drawn from the full record
 skip  -         profilePhoto.minithumbnail  avatars and round videos are drawn from the small file
-todo  Profile   profileShareThemeEmoji.background_backdrop_id  the theme of a profile's QR card
-todo  Profile   profileShareThemeEmoji.emojis  the theme of a profile's QR card
-todo  Profile   profileShareThemeEmoji.use_default_background  the theme of a profile's QR card
-todo  Profile   profileShareThemeUpgradedGift.gift  the theme of a profile's QR card
 skip  -         proxyTypeHttp.http_only  proxies are added by host, port and login; this one is always off
-todo  Business  quickReplyMessage.can_be_edited  an album and a reply inside a quick reply
-todo  Business  quickReplyMessage.media_album_id  an album and a reply inside a quick reply
-todo  Business  quickReplyMessage.reply_to_message_id  an album and a reply inside a quick reply
 skip  -         quickReplyMessage.via_bot_user_id  set on the sender's side; we get the finished message
 skip  -         replyMarkupForceReply.is_personal  the field opens for whoever gets it, as the keyboard is shown
 skip  -         replyMarkupRemoveKeyboard.is_personal  the keyboard is shown to whoever gets it
@@ -472,68 +407,46 @@ skip  -         replyMarkupShowKeyboard.is_personal  the keyboard is shown to wh
 read  TGReportStep.m reportChatResultOptionRequired.options
 read  TGReportStep.m reportChatResultOptionRequired.title
 read  TGReportStep.m reportStoryResultOptionRequired.options
-todo  Chat      richTextBankCardNumber.bank_card_number  a tap on a card number names the bank
-todo  Payments  savedCredentials.id  a saved card is offered before a new one
-todo  Payments  savedCredentials.title  a saved card is offered before a new one
+skip  -         richTextBankCardNumber.bank_card_number  the number is the entity text; a tap on it names the bank (openBankCard)
 read  TGSavedTopicsViewController.m savedMessagesTag.count
 read  TGSavedTopicsViewController.m savedMessagesTag.label
-skip  -         starTransactionTypeGiveawayDeposit.giveaway_message_id  an identifier; nothing on the screen names it
-open  -         stickerSet.is_official
-todo  Stickers  stickerSet.is_viewed  new packs are marked
-open  -         stickerSetInfo.is_official
-todo  Stickers  stickerSetInfo.is_viewed  new packs are marked
+skip  -         stickerSet.is_official  official iOS marks no set as official
+skip  -         stickerSetInfo.is_official  official iOS marks no set as official
 read  TGClient+StoriesSupport.m storyAlbum.photo_icon
 read  TGClient+StoriesSupport.m storyAlbum.video_icon
-open  -         storyArea.position
-todo  Stories   storyAreaTypeWeather.background_color  weather and other areas on a story
-todo  Stories   storyInteraction.block_list  a viewer who is blocked from stories
+read  TGStoryAreas.m storyArea.position
 skip  -         storyVideo.cover_frame_timestamp  the file itself says it
 skip  -         storyVideo.is_animation  the file itself says it
-open  -         suggestedActionCustom.description
-open  -         suggestedActionSetLoginEmailAddress.can_be_hidden
-open  -         supergroupFullInfo.can_get_statistics
+read  TGGroupSections.m supergroupFullInfo.can_get_statistics
 skip  -         supergroupFullInfo.can_have_sponsored_messages  no Telegram ads in this app (owner, 2026-12-18)
 skip  -         supergroupFullInfo.gift_count  the tab opens on its own answer, which carries the count
-todo  Chat      textQuote.position  a quote is found by its place when the words repeat
 skip  -         trendingStickerSets.is_premium  the file itself says it
 skip  -         unconfirmedSession.date  the sessions list answers with the same session and is_unconfirmed
 skip  -         unconfirmedSession.device_model  the sessions list answers with the same session and is_unconfirmed
 skip  -         unconfirmedSession.location  the sessions list answers with the same session and is_unconfirmed
-todo  Reactions unreadReaction.is_big  a big reaction, tags in Saved Messages and who a paid one is from
 skip  -         updateActiveEmojiReactions.emojis  the app goes by its own dice and emoji pictures
 skip  -         updateChatAccentColors.background_custom_emoji_id  the update makes the screen re-read the object it names
 skip  -         updateChatAccentColors.profile_accent_color_id  the update makes the screen re-read the object it names
 skip  -         updateChatAccentColors.profile_background_custom_emoji_id  the update makes the screen re-read the object it names
 skip  -         updateChatAccentColors.upgraded_gift_colors  the update makes the screen re-read the object it names
-todo  JoinSheet updateChatJoinResult.query_id  a group whose bot must let people in
-todo  Reactions updateDefaultPaidReactionType.type  a big reaction, tags in Saved Messages and who a paid one is from
 skip  -         updateGramRevenueStatus.status  TON wallet and on-chain sales are not offered
-todo  Calls     updateGroupCallVerificationState.emojis  the four emoji of an encrypted group call
 skip  -         updateLanguagePackStrings.strings  the whole pack is asked for again when any string changes
-todo  Login     updateNewOauthRequest.domain  signing in to a site with Telegram: site, browser, place
-todo  Login     updateNewOauthRequest.location  signing in to a site with Telegram: site, browser, place
-todo  Login     updateNewOauthRequest.url  signing in to a site with Telegram: site, browser, place
 skip  -         updateOwnedGramCount.gram_amount  TON wallet and on-chain sales are not offered
-open  -         updateSpeechRecognitionInFile.partial_text
-todo  Stories   updateStory.story  a story edited or reacted to while it is open
-todo  Stories   updateStoryPostFailed.error_type  why a story was not posted
-todo  Stories   updateStoryPostFailed.story  why a story was not posted
+read  TGMessageFlatten.m updateSpeechRecognitionInFile.partial_text
+read  TGStoryStore+Feed.m updateStory.story  an open viewer replaces the story
+read  TGStoryStore+Feed.m updateStoryPostFailed.story  the composer matches the post by its chat
 skip  -         updateUserPrivacySettingRules.rules  the update makes the screen re-read the object it names
 skip  -         updateUserPrivacySettingRules.setting  the update makes the screen re-read the object it names
 read  TGGiftFlatten.m upgradeGiftResult.gift
-skip  -         upgradedGift.regular_gift_id  an identifier; nothing on the screen names it
-todo  Profile   upgradedGiftColors.model_custom_emoji_id  the pattern behind a name
+skip  -         upgradedGiftColors.model_custom_emoji_id  official prints it on the filled block behind a reply or link preview; ours is a bar with no block
 skip  -         upgradedGiftDepositInfo.gram_amount  TON wallet and on-chain sales are not offered
 skip  -         upgradedGiftDepositInfo.payload  TON wallet and on-chain sales are not offered
-todo  Gifts     upgradedGiftOriginOffer.price  what a gift cost and how its price changed
 skip  -         upgradedGiftOriginOnChainOffer.gram_amount  TON wallet and on-chain sales are not offered
 skip  -         upgradedGiftOriginOnChainResale.gram_amount  TON wallet and on-chain sales are not offered
-todo  Gifts     upgradedGiftOriginResale.price  what a gift cost and how its price changed
-open  -         userFullInfo.community_id
+read  TGGroupStore+Topics.m userFullInfo.community_id
 skip  -         userFullInfo.gift_count  the tab opens on its own answer, which carries the count
 skip  -         userFullInfo.incoming_paid_message_star_count  asked of canSendMessageToUser for the person being written to
 skip  -         userLink.expires_in  our own link is asked for as a permanent one
-open  -         videoChat.default_participant_id
 skip  -         videoNote.minithumbnail  avatars and round videos are drawn from the small file
 skip  -         videoStoryboard.height  the preview player has no scrub pictures
 skip  -         videoStoryboard.width  the preview player has no scrub pictures
@@ -544,11 +457,14 @@ skip  -         webDomainException.title  the in-app browser has its own setting
 skip  -         webDomainException.url  the in-app browser has its own settings; Telegram's list of exceptions is not used
 read  TGChatThemeStore.m emojiChatTheme.dark_settings
 read  TGChatThemeStore.m emojiChatTheme.light_settings
-read  TGChatThemeStore.m giftChatTheme.dark_settings
-read  TGChatThemeStore.m giftChatTheme.light_settings
 read  TGClient+ChatTools.m messageStatistics.message_interaction_graph
 read  TGClient+ChatTools.m messageStatistics.message_reaction_graph
+read  TGGiftFlatten.m receivedGift.can_be_deleted
+read  TGGiftFlatten.m receivedGift.can_be_transferred
+read  TGGiftFlatten.m receivedGift.can_be_upgraded
 read  TGGiftFlatten.m receivedGift.craft_date
+read  TGGiftFlatten.m receivedGift.is_pinned
+read  TGGiftFlatten.m receivedGift.is_saved
 read  TGGiftFlatten.m receivedGift.drop_original_details_star_count
 read  TGGiftFlatten.m receivedGift.is_private
 read  TGGiftFlatten.m receivedGift.is_upgrade_separate
@@ -598,9 +514,6 @@ skip  -         firebaseDeviceVerificationParametersPlayIntegrity.nonce  verific
 skip  -         firebaseDeviceVerificationParametersSafetyNet.nonce  verification services of Google Play, not on iOS
 skip  -         forumTopics.total_count  a list is taken by its items; the count is not shown
 skip  -         foundPositions.total_count  a list is taken by its items; the count is not shown
-skip  -         giftPurchaseLimits.total_count  a list is taken by its items; the count is not shown
-skip  -         giftsForCrafting.total_count  a list is taken by its items; the count is not shown
-skip  -         giftsForResale.total_count  a list is taken by its items; the count is not shown
 skip  -         inputAnimation.added_sticker_file_ids  we fill it in when sending; TDLib never hands it to us
 skip  -         inputDocument.disable_content_type_detection  we fill it in when sending; TDLib never hands it to us
 skip  -         inputFileGenerated.conversion  we fill it in when sending; TDLib never hands it to us
@@ -610,8 +523,6 @@ skip  -         inputMessageGame.game_short_name  we fill it in when sending; TD
 skip  -         inputMessageInvoice.*  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessagePaidMedia.payload  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessagePoll.*  we fill it in when sending; TDLib never hands it to us
-skip  -         inputMessageReplyToExternalMessage.poll_option_id  we fill it in when sending; TDLib never hands it to us
-skip  -         inputMessageReplyToMessage.poll_option_id  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageRichMessage.clear_draft  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageStakeDice.*  we fill it in when sending; TDLib never hands it to us
 skip  -         inputMessageText.clear_draft  we fill it in when sending; TDLib never hands it to us
@@ -623,7 +534,6 @@ skip  -         inputPaidMediaTypeVideo.supports_streaming  we fill it in when s
 skip  -         inputPhoto.added_sticker_file_ids  we fill it in when sending; TDLib never hands it to us
 skip  -         inputPollTypeRegular.allow_adding_options  we fill it in when sending; TDLib never hands it to us
 skip  -         inputRichMessage.detect_automatic_blocks  we fill it in when sending; TDLib never hands it to us
-skip  -         inputTextQuote.position  we fill it in when sending; TDLib never hands it to us
 skip  -         inputVideo.*  we fill it in when sending; TDLib never hands it to us
 skip  -         internalLinkTypePassportDataRequest.*  Telegram Passport has no screen here
 skip  -         internalLinkTypeTonWalletTransfer.gram_amount  the TON wallet and TON Connect have no screen here
@@ -670,7 +580,6 @@ skip  -         storageStatisticsByChat.count  official has no row for it
 skip  -         storageStatisticsByFileType.count  official has no row for it
 skip  -         supergroup.is_hidden_from_chat_lists  official has no row for it
 skip  -         targetChatChosen.types  we fill it in when sending; TDLib never hands it to us
-skip  -         targetChatInternalLink.link  we fill it in when sending; TDLib never hands it to us
 skip  -         textCompositionParameters.*  we fill it in when sending; TDLib never hands it to us
 skip  -         tonConnectConnectItemProof.payload  the TON wallet and TON Connect have no screen here
 skip  -         tonConnectConnectRequest.items  the TON wallet and TON Connect have no screen here
@@ -731,9 +640,6 @@ skip  -         updateTrendingStickerSets.sticker_type  the update makes the scr
 skip  -         updateUnconfirmedSession.session  the update makes the screen re-read the object it names
 skip  -         updateWebProxyCarrierClosed.carrier_id  the web proxy carrier is opened by the official apps only
 skip  -         updateWebProxyCarrierData.carrier_id  the web proxy carrier is opened by the official apps only
-skip  -         upgradedGiftBackdropCount.total_count  a list is taken by its items; the count is not shown
-skip  -         upgradedGiftModelCount.total_count  a list is taken by its items; the count is not shown
-skip  -         upgradedGiftSymbolCount.total_count  a list is taken by its items; the count is not shown
 skip  -         user.*  official has no row for it
 skip  -         userFullInfo.has_sponsored_messages_enabled  official has no row for it
 skip  -         users.total_count  a list is taken by its items; the count is not shown
@@ -742,59 +648,48 @@ skip  -         voiceNote.mime_type  decoding goes by the file itself, not its d
 skip  -         webProxyCarrier.*  the web proxy carrier is opened by the official apps only
 skip  -         widgetPublicData.poll_period  the TON wallet and TON Connect have no screen here
 skip  -         widgetQueryWallet.*  the TON wallet and TON Connect have no screen here
-todo  AddMembers failedToAddMember.*  people only Premium can invite get their own words
-todo  Chat      messageLinkInfo.*  a quoted poll option or a link to one
-todo  Chat      messageReplyToMessage.poll_option_id  a quoted poll option or a link to one
-todo  Crafting  attributeCraftPersistenceProbability.persistence_chance_per_mille  the chance of keeping an attribute
 read  TGGroupEditPages.m supergroupFullInfo.sticker_set_id
-todo  GiftAuction auctionBid.*  bids, rounds and what comes next
-todo  GiftAuction auctionRound.*  bids, rounds and what comes next
-todo  GiftAuction auctionStateActive.*  bids, rounds and what comes next
-todo  GiftAuction updateGiftAuctionState.state  bids, rounds and what comes next
-todo  GiftAuction userAuctionBid.*  bids, rounds and what comes next
-todo  InstantView pageBlockAnimation.need_autoplay  media opens by tap, nothing plays by itself
-todo  InstantView pageBlockEmbedded.*  embedded posts show their caption and link only
-todo  InstantView pageBlockEmbeddedPost.author_photo  embedded posts show their caption and link only
-todo  InstantView pageBlockTable.*  tables are drawn as lines of text, without spans, borders or stripes
-todo  InstantView pageBlockTableCell.*  tables are drawn as lines of text, without spans, borders or stripes
-todo  InstantView pageBlockVideo.*  media opens by tap, nothing plays by itself
-todo  JoinSheet chatInviteLinkInfo.subscription_info  a paid link names its price and opens the Stars form
-todo  JoinSheet chatInviteLinkSubscriptionInfo.*  a paid link names its price and opens the Stars form
-todo  Links     internalLinkTypeAttachmentMenuBot.target_chat  the link opens nothing of its own yet
-todo  Links     internalLinkTypeBusinessChat.link_name  the link opens nothing of its own yet
-todo  Links     internalLinkTypeChatAffiliateProgram.referrer  the link opens nothing of its own yet
-todo  Links     internalLinkTypeGame.game_short_name  the link opens nothing of its own yet
-todo  Links     internalLinkTypeGiftAuction.auction_id  the link opens nothing of its own yet
-todo  Links     internalLinkTypeInvoice.invoice_name  the link opens nothing of its own yet
-todo  Links     internalLinkTypeMainWebApp.mode  the link opens nothing of its own yet
-todo  Links     internalLinkTypePhoneNumberConfirmation.hash  the link opens nothing of its own yet
-todo  Links     internalLinkTypePremiumFeaturesPage.referrer  the link opens nothing of its own yet
-todo  Links     internalLinkTypePremiumGiftPurchase.referrer  the link opens nothing of its own yet
-todo  Links     internalLinkTypePublicChat.*  the link opens nothing of its own yet
-todo  Links     internalLinkTypeStickerSet.expect_custom_emoji  the link opens nothing of its own yet
-todo  Links     internalLinkTypeTextCompositionStyle.style_name  the link opens nothing of its own yet
-todo  Links     internalLinkTypeTheme.theme_name  the link opens nothing of its own yet
-todo  Links     internalLinkTypeUserPhoneNumber.*  the link opens nothing of its own yet
-todo  Links     internalLinkTypeUserToken.unpaid_messages_token  the link opens nothing of its own yet
-todo  Links     internalLinkTypeVideoChat.*  the link opens nothing of its own yet
-todo  Links     internalLinkTypeWebApp.mode  the link opens nothing of its own yet
-todo  LiveStory groupCallMessageLevel.*  paid comment levels set the colour, length and pin time
-todo  LiveStory updateLiveStoryTopDonors.group_call_id  paid comment levels set the colour, length and pin time
-todo  LiveStory updateNewGroupCallPaidReaction.*  paid comment levels set the colour, length and pin time
-todo  Login     authorizationStateWaitPremiumPurchase.*  paid sign-in shows what Telegram asks for
+read  TGInstantEmbeds.m pageBlockTable.is_bordered  the table view draws it
+read  TGInstantEmbeds.m pageBlockTable.is_compact  the table view draws it
+read  TGInstantEmbeds.m pageBlockTable.is_striped  the table view draws it
+skip  -         pageBlockAnimation.need_autoplay  a GIF in an article opens by tap; nothing plays inside the text on the A4
+skip  -         pageBlockEmbedded.is_full_width  the size of the live web view; ours shows the poster and opens the page by tap
+skip  -         pageBlockEmbedded.allow_scrolling  the size of the live web view; ours shows the poster and opens the page by tap
+skip  -         pageBlockVideo.need_autoplay  a video in an article opens by tap; nothing plays inside the text on the A4
+skip  -         internalLinkTypeStickerSet.expect_custom_emoji  the loaded set says its own type
+skip  -         internalLinkTypeUserToken.unpaid_messages_token  no TDLib request takes the token
 skip  -         pollVoteRestrictionReasonCountryRestricted.country_code  official names the countries that may vote (poll.country_codes)
-todo  ReceivedGifts receivedGifts.are_notifications_enabled  the notifications row starts from the held value
 skip  -         updateMessageEdited.reply_markup  the edit makes the chat re-read the message, which carries its markup
 skip  -         quickReplyMessage.reply_markup  a shortcut's messages are your own and carry no bot keyboard
 read  TGClient.m communityAddChatRequests.next_offset
 read  TGClient.m foundFileDownloads.next_offset
 read  TGClient.m foundUsers.next_offset
-read  TGClient.m giftChatThemes.next_offset
-read  TGClient.m giftsForCrafting.next_offset
-read  TGClient.m giftsForResale.next_offset
 skip  -         chatBoostFeatures.min_sponsored_message_disable_boost_level  no Telegram ads in this app (owner, 2026-12-18)
 skip  -         chatBoostLevelFeatures.can_disable_sponsored_messages  no Telegram ads in this app (owner, 2026-12-18)
-open  -         chat.can_be_reported
-open  -         messageCall.unique_id
-open  -         messageWebAppDataReceived.button_text
-open  -         messageWebAppDataSent.button_text
+skip  -         chat.can_be_reported  official offers Report by rights: not to the owner or an admin (PeerInfoScreenPerformButtonAction)
+read  TGMessageContentInteractive.m messageCall.unique_id
+read  TGBusinessChatLinksViewController.m businessChatLink.view_count  the row says how many clicks a link had
+read  TGStoryStore+Feed.m updateStoryPostFailed.error_type  the composer says why in words
+skip  -         internalLinkTypePublicChat.unpaid_messages_token  no TDLib request takes the token
+skip  -         internalLinkTypeUserPhoneNumber.unpaid_messages_token  no TDLib request takes the token
+skip  -  updateNewOauthRequest.location  getOauthLinkInfo names the place again for the page
+skip  -  location.horizontal_accuracy  a place opens in Maps; no map of ours has a circle to draw
+read  TGCommunityViewController.m communityAddChatRequest.sender_user_id  the rows come through TGGroupStore untyped
+skip  -         giftAuctionAcquiredGift.is_private  the page shows recipient, date and bid, as GiftAuctionAcquiredScreen
+skip  -         availableReactions.are_tags  true in Saved Messages only, which the chat knows by itself
+skip  -         communityFullInfo.notification_settings  official has no screen for it yet
+read  TGStatChart.m prepaidGiveaway.prize
+read  TGStatChart.m prepaidGiveaway.winner_count
+skip  -         messageLinkInfo.checklist_task_id  the message is shown and flashed whole, not one line of it
+skip  -         messageLinkInfo.poll_option_id  the message is shown and flashed whole, not one line of it
+skip  -         messageLinkInfo.for_album  the album is one row here either way
+skip  -         messageLinkInfo.is_public  nothing on the screen depends on it
+skip  -         internalLinkTypeVideoChat.is_live_stream  the chat's own call bar names it
+skip  -         authorizationStateWaitPremiumPurchase.store_product_id  an App Store product; this build has no store
+skip  -         oauthLinkInfo.user_id  the request is made as the account that opened the link
+skip  -         internalLinkTypeTheme.theme_name  TDLib has no request for a cloud theme by name; the page opens
+skip  -         savedCredentials.id  a card is paid on the provider's page
+skip  -         savedCredentials.title  a card is paid on the provider's page
+skip  -         groupCallMessageLevel.first_color  a comment pill has one flat colour here
+skip  -         groupCallMessageLevel.second_color  a comment pill has one flat colour here
+skip  -         groupCallMessageLevel.max_custom_emoji_count  comments are typed as plain text here

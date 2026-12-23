@@ -56,6 +56,15 @@ NSArray *TGPollVoteIndexes(NSIndexSet *pending);
 /// A poll whose own vote can be taken back.
 BOOL TGPollCanRetract(NSDictionary *poll);
 
+/// The votes to send for a tap on answer `index` in its menu: the vote taken
+/// back when it was there, added (or put in place of the other) when not.
+/// Nil when this account cannot vote, or not again.
+NSArray *TGPollVotesAfterToggle(NSDictionary *poll, NSInteger index);
+
+/// "Added by Alice today at 12:30" for an answer somebody added to a running
+/// poll; nil for the poll's own. `option` is TDLib's pollOption.
+NSString *TGPollOptionAddedText(NSDictionary *option, int64_t myId, NSString *(^nameOf)(NSDictionary *sender));
+
 /// An open poll that takes new options from this account: the "Add an Option"
 /// row under the options (official ChatMessagePollAddOptionNode).
 BOOL TGPollCanAddOption(NSDictionary *poll);

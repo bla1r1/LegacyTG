@@ -20,6 +20,21 @@
 
 @implementation TGUpdateHandlers (Notifications)
 
+/// The bot behind a chat's door has said yes (the chat) or no (0).
+- (void)topic:(int64_t)threadId inChat:(int64_t)chatId readIn:(int64_t)inbox out:(int64_t)outbox {
+	[self.client rememberReadsOfTopic:threadId inChat:chatId inbox:inbox outbox:outbox];
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGChatReadOutboxChangedNotification
+			object:self.client userInfo:@{@"chatId" : @(chatId)}];
+}
+
+- (void)joinAnswered:(int64_t)queryId chat:(int64_t)chatId queued:(BOOL)queued {
+	if (!queryId || queryId != self.client.guardQueryId)
+		return;
+	self.client.guardQueryId = 0;
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGJoinRequestAnsweredNotification object:self
+			userInfo:@{@"chatId" : @(chatId), @"queued" : @(queued)}];
+}
+
 - (BOOL)handleNotificationsUpdates:(NSString *)type kind:(TGUpdateType)kind obj:(NSDictionary *)obj {
 	switch (kind){
 	case TGUpdateAutosaveSettings: {
@@ -73,6 +88,9 @@
 	case TGUpdateTopicMessageCount: {
 		// updateForumTopicInfo nests the chat one level down, in the info.
 		NSNumber *chatId = obj[@"chat_id"] ?: obj[@"info"][@"chat_id"];
+		if (obj[@"last_read_outbox_message_id"])
+			[self topic:[obj[@"forum_topic_id"] longLongValue] inChat:chatId.longLongValue
+				readIn:[obj[@"last_read_inbox_message_id"] longLongValue] out:[obj[@"last_read_outbox_message_id"] longLongValue]];
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGForumTopicsChangedNotification object:self
 							userInfo:chatId ? @{@"chatId" : chatId} : nil];
@@ -133,8 +151,10 @@
 		NSNumber *chatId = obj[@"chat_id"];
 		NSMutableDictionary *chat = chatId ? self.client.chatsById[chatId] : nil;
 		id pending = obj[@"pending_join_requests"];
-		if (chat)
+		if (chat) {
 			chat[@"joinRequestCount"] = [pending isKindOfClass:NSDictionary.class] ? (pending[@"total_count"] ?: @0) : @0;
+			chat[@"joinRequestUserIds"] = [pending isKindOfClass:NSDictionary.class] ? (pending[@"user_ids"] ?: @[]) : @[];
+		}
 		if (chatId)
 			[[NSNotificationCenter defaultCenter]
 					postNotificationName:TGChatMembersChangedNotification object:self
@@ -147,6 +167,9 @@
 		// updateChatJoinResult is the answer to our own join request, sent
 		// the way the other three are: the chat's members sheet re-reads.
 		NSNumber *chatId = obj[@"chat_id"];
+		if (kind == TGUpdateChatJoinResult)
+			[self joinAnswered:[obj[@"query_id"] longLongValue] chat:[chatId longLongValue]
+					queued:[obj[@"result"][@"@type"] isEqual:@"chatJoinRequestResultQueued"]];
 		if (!chatId)
 			return YES;
 		[[NSNotificationCenter defaultCenter]
@@ -154,6 +177,13 @@
 							userInfo:@{@"chatId" : chatId}];
 		return YES;
 	}
+	case TGUpdateNewOauthRequest:
+		// The domain and the place come again, with more, in getOauthLinkInfo.
+		if ([obj[@"url"] isKindOfClass:NSString.class])
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGSiteLoginRequestedNotification object:self
+								userInfo:@{@"url" : obj[@"url"]}];
+		return YES;
 	case TGUpdateWebAppMessageSent:
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGWebAppMessageSentNotification object:self
@@ -283,6 +313,7 @@
 	}
 	case TG_TYPE_updateForumTopic: {
 		const TGNative_updateForumTopic *u = (const TGNative_updateForumTopic *)data;
+		[self topic:u->forum_topic_id inChat:u->chat_id readIn:u->last_read_inbox_message_id out:u->last_read_outbox_message_id];
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGForumTopicsChangedNotification object:self
 							userInfo:@{@"chatId" : @(u->chat_id)}];
@@ -358,8 +389,13 @@
 		const TGNative_updateChatPendingJoinRequests *u = (const TGNative_updateChatPendingJoinRequests *)data;
 		NSNumber *chatId = @(u->chat_id);
 		NSMutableDictionary *chat = self.client.chatsById[chatId];
-		if (chat)
+		if (chat) {
+			NSMutableArray *faces = [NSMutableArray array];
+			for (size_t i = 0; i < u->pending_join_requests.user_ids_count; ++i)
+				[faces addObject:@(u->pending_join_requests.user_ids[i])];
 			chat[@"joinRequestCount"] = @(u->pending_join_requests.total_count);
+			chat[@"joinRequestUserIds"] = faces;
+		}
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGChatMembersChangedNotification object:self
 							userInfo:@{@"chatId" : chatId}];
@@ -381,9 +417,19 @@
 	}
 	case TG_TYPE_updateChatJoinResult: {
 		const TGNative_updateChatJoinResult *u = (const TGNative_updateChatJoinResult *)data;
+		[self joinAnswered:u->query_id chat:u->chat_id
+				queued:u->result.type_id == TG_TYPE_chatJoinRequestResultQueued];
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGChatMembersChangedNotification object:self
 							userInfo:@{@"chatId" : @(u->chat_id)}];
+		return YES;
+	}
+	case TG_TYPE_updateNewOauthRequest: {
+		const TGNative_updateNewOauthRequest *u = (const TGNative_updateNewOauthRequest *)data;
+		if (u->url)
+			[[NSNotificationCenter defaultCenter]
+					postNotificationName:TGSiteLoginRequestedNotification object:self
+								userInfo:@{@"url" : @(u->url)}];
 		return YES;
 	}
 	case TG_TYPE_updateWebAppMessageSent: {

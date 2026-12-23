@@ -161,7 +161,7 @@
 }
 
 - (void)messageLinkInfo:(NSString *)link
-			 completion:(void (^)(int64_t, int64_t))completion {
+			 completion:(void (^)(int64_t chatId, int64_t messageId, int32_t seconds))completion {
 	[[TGMessageStore shared] messageLinkInfo:link completion:completion];
 }
 

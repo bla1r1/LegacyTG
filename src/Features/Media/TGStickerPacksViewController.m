@@ -195,6 +195,9 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 					^{ [weakSelf offerPack:set]; }) mutableCopy];
 			UIImage *art = [self thumbForStickerSet:set];
 			if (art) row[TGRowTrailingImage] = art;
+			// Official puts a dot by a pack this account has not seen yet.
+			if (![set[@"viewed"] boolValue])
+				row[TGRowTitle] = [@"• " stringByAppendingString:title];
 			[trendingRows addObject:row];
 		}
 	}

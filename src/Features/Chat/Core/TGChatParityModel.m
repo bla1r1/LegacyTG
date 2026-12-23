@@ -310,7 +310,9 @@ NSString *TGGiveawayInfoText(NSDictionary *info, NSString *chatTitle) {
 	NSString *chat = chatTitle ?: @"";
 	NSString *text;
 	if ([info[@"isEnded"] boolValue] || [info[@"isWinner"] boolValue]){
-		if ([info[@"isWinner"] boolValue])
+		if ([info[@"refunded"] boolValue])
+			text = TGLocalized(@"The channel cancelled the prizes by reversing the payment for them.");
+		else if ([info[@"isWinner"] boolValue])
 			text = [TGLocalizedFormat(@"You won a prize in this giveaway. %@", info[@"giftCode"] ?: @"")
 					stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
 		else
@@ -395,3 +397,35 @@ NSDictionary *TGChatCallPanelTexts(NSDictionary *call, BOOL channel) {
 	return @{@"title" : title, @"subtitle" : subtitle};
 }
 
+NSDictionary *TGInlineResultTexts(NSDictionary *item) {
+	NSString *(^text)(id, NSString *) = ^NSString *(id record, NSString *key) {
+		id value = [record isKindOfClass:NSDictionary.class] ? record[key] : nil;
+		return [value isKindOfClass:NSString.class] ? value : @"";
+	};
+	NSString *type = text(item, @"@type");
+	NSString *title = text(item, @"title"), *subtitle = text(item, @"description");
+	if ([type isEqualToString:@"inlineQueryResultContact"]) {
+		title = [[NSString stringWithFormat:@"%@ %@", text(item[@"contact"], @"first_name"),
+				text(item[@"contact"], @"last_name")]
+				stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+		subtitle = text(item[@"contact"], @"phone_number");
+	} else if ([type isEqualToString:@"inlineQueryResultVenue"]) {
+		title = text(item[@"venue"], @"title");
+		subtitle = text(item[@"venue"], @"address");
+	} else if ([type isEqualToString:@"inlineQueryResultGame"]) {
+		title = text(item[@"game"], @"title");
+		subtitle = text(item[@"game"], @"description");
+	} else if ([type isEqualToString:@"inlineQueryResultAudio"]) {
+		title = text(item[@"audio"], @"title");
+		if (!title.length)
+			title = text(item[@"audio"], @"file_name");
+		subtitle = text(item[@"audio"], @"performer");
+	} else if ([type isEqualToString:@"inlineQueryResultVoiceNote"]) {
+		NSDictionary *voice = [item[@"voice_note"] isKindOfClass:NSDictionary.class] ? item[@"voice_note"] : nil;
+		if ([voice[@"duration"] isKindOfClass:NSNumber.class])
+			subtitle = TGUIFormatCallDuration([voice[@"duration"] doubleValue]);
+	} else if ([type isEqualToString:@"inlineQueryResultLocation"] && !title.length) {
+		title = TGLocalized(@"Location");
+	}
+	return @{@"title" : title, @"subtitle" : subtitle};
+}

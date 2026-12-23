@@ -679,12 +679,22 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] labelSavedTag:tag label:label];
 }
 
-- (int64_t)lastReadInboxForChat:(int64_t)chatId {
-	return [[TGClient shared] lastReadInboxForChat:chatId];
+- (int64_t)lastReadInChat:(int64_t)chatId thread:(int64_t)threadId outbox:(BOOL)outbox {
+	return [[TGClient shared] lastReadInChat:chatId thread:threadId outbox:outbox];
 }
 
 - (void)linkPreviewForText:(NSString *)text completion:(void (^)(NSDictionary *preview))completion {
 	[[TGClient shared] linkPreviewForText:text completion:completion];
+}
+
+- (void)linkToMessage:(int64_t)messageId inChat:(int64_t)chatId pollOption:(NSString *)optionId
+		   completion:(void (^)(NSString *link))completion {
+	[[TGClient shared] request:@{@"@type" : @"getMessageLink", @"chat_id" : @(chatId), @"message_id" : @(messageId),
+								 @"poll_option_id" : optionId ?: @"", @"for_album" : @NO}
+				   completion:^(NSDictionary *result){
+		if (completion)
+			completion([result[@"link"] isKindOfClass:NSString.class] ? result[@"link"] : nil);
+	}];
 }
 
 - (void)linkToMessage:(int64_t)messageId inChat:(int64_t)chatId completion:(void (^)(NSString *link))completion {
@@ -913,10 +923,10 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 }
 }
 
-- (void)messageLinkInfo:(NSString *)link completion:(void (^)(int64_t chatId, int64_t messageId))completion {
+- (void)messageLinkInfo:(NSString *)link completion:(void (^)(int64_t chatId, int64_t messageId, int32_t seconds))completion {
 {
 	if (!link.length){
-		if (completion) completion(0, 0);
+		if (completion) completion(0, 0, 0);
 		return;
 	}
 	[[TGClient shared] request:@{@"@type" : @"getMessageLinkInfo", @"url" : link}
@@ -924,11 +934,11 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 		if (!completion)
 			return;
 		if (![result[@"@type"] isEqualToString:@"messageLinkInfo"]){
-			completion(0, 0);
+			completion(0, 0, 0);
 			return;
 		}
-		completion([result[@"chat_id"] longLongValue],
-				   [result[@"message"][@"id"] longLongValue]);
+		completion([result[@"chat_id"] longLongValue], [result[@"message"][@"id"] longLongValue],
+				   [result[@"media_timestamp"] intValue]);
 	}];
 }
 }
@@ -1392,6 +1402,14 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (void)setDraft:(NSString *)text inChat:(int64_t)chatId thread:(int64_t)threadId replyTo:(int64_t)replyToId {
 	[[TGClient shared] setDraft:text inChat:chatId thread:threadId replyTo:replyToId];
+}
+
+- (void)setDraft:(NSString *)text inChat:(int64_t)chatId thread:(int64_t)threadId replyTo:(int64_t)replyToId offer:(NSDictionary *)offer {
+	[[TGClient shared] setDraft:text inChat:chatId thread:threadId replyTo:replyToId offer:offer];
+}
+
+- (NSDictionary *)draftOfferForChat:(int64_t)chatId {
+	return [TGClient shared].chatsById[@(chatId)][@"draftOffer"];
 }
 
 - (void)setEmojiPhotoForChat:(int64_t)chatId customEmojiId:(int64_t)customEmojiId colour:(NSInteger)colour completion:(void (^)(BOOL ok))completion {

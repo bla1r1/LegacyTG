@@ -41,6 +41,10 @@ typedef NS_ENUM(NSInteger, TGAttachChoice) {
 /// (uncompressed) and "hide with spoiler" options. When set, takes precedence over onPhoto/onPhotos.
 @property (nonatomic, copy) void (^onSendSelection)(NSArray *images, NSString *caption,
 		BOOL viewOnce, NSInteger seconds, BOOL asFile, BOOL hasSpoiler);
+/// A channel that may sell its media: the options offer a price, and photos
+/// with one go here.
+@property (nonatomic, assign) BOOL allowsPaid;
+@property (nonatomic, copy) void (^onSendPaid)(NSArray *images, NSString *caption, NSInteger stars);
 @property (nonatomic, copy) void (^onChoice)(TGAttachChoice choice);
 /// A secret chat cannot carry a poll; official leaves the row out there.
 @property (nonatomic, assign) BOOL hidesPoll;

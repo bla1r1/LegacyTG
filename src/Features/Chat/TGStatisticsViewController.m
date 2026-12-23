@@ -4,6 +4,8 @@
 // scrolls. Every kind (line, bar, area, step) is drawn as lines.
 //
 #import "TGStatisticsViewController.h"
+#import "TGSnackbar.h"
+#import "TGChatViewController.h"
 #import "TGRows.h"
 #import "TGTheme.h"
 #import "TGThemeFile.h"
@@ -11,6 +13,7 @@
 #import "TGLocalization.h"
 #import "TGMessageStore.h"
 #import "TGStatChart.h"
+#import "TGPrepaidGiveawayViewController.h"
 #import "TGUIFormat.h"
 #import "TGStarsStore.h"
 #import "TGPresent.h"
@@ -158,6 +161,41 @@ static const CGFloat kChartHeight = 150.0f;
 	[TGPresent openController:boosts from:self];
 }
 
+- (void)openChat:(int64_t)chatId message:(int64_t)messageId {
+	TGChatViewController *chat = [[TGChatViewController alloc] init];
+	chat.chatId = chatId;
+	chat.chatTitle = [[TGMessageStore shared] titleForChat:chatId];
+	chat.initialMessageId = messageId;
+	chat.hidesBottomBarWhenPushed = YES;
+	[TGPresent openController:chat from:self];
+}
+
+- (void)openChatOfUser:(int64_t)userId {
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] privateChatWithUser:userId completion:^(int64_t chatId){
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (chatId)
+				[weakSelf openChat:chatId message:0];
+		});
+	}];
+}
+
+/// A booster opens their chat, a gift or a giveaway its code, and a boost
+/// still waiting for a winner says so (ChannelStatsController openBoost).
+- (void)openBoost:(NSDictionary *)boost {
+	int64_t userId = [boost[@"userId"] longLongValue];
+	NSString *code = boost[@"giftCode"];
+	if (code.length)
+		[TGChatViewController openLink:[@"https://t.me/giftcode/" stringByAppendingString:code] from:self];
+	else if (userId)
+		[self openChatOfUser:userId];
+	else if (![boost[@"unclaimed"] boolValue] && [boost[@"starCount"] longLongValue] <= 0)
+		[TGSnackbar showInView:self.view text:TGLocalized(@"The recipient will be selected when the giveaway ends.")
+					   seconds:3 onCommit:nil];
+	else if ([boost[@"giveawayMessageId"] longLongValue])
+		[self openChat:self.chatId message:[boost[@"giveawayMessageId"] longLongValue]];
+}
+
 /// Official ChannelStatsController's Boosts tab: OVERVIEW, the boosters,
 /// LINK FOR BOOSTING. ponytail: no Get Boosts via Gifts; giveaways are
 /// paid Premium and stay on official.
@@ -173,18 +211,37 @@ static const CGFloat kChartHeight = 150.0f;
 		[overview addObject:row];
 	}
 	NSMutableArray *people = [NSMutableArray array];
+	__weak typeof(self) weakSelf = self;
 	for (NSDictionary *boost in self.boosters) {
 		int64_t userId = [boost[@"userId"] longLongValue];
-		if (!userId)
-			continue;
 		double until = [boost[@"expirationDate"] doubleValue];
-		NSMutableDictionary *row = TGPeerRow(@(userId), [[TGMessageStore shared] nameForUserId:userId],
-				until > 0 ? TGLocalizedFormat(@"expires on %@",
-						TGAppDate(until, NSDateFormatterMediumStyle, NSDateFormatterNoStyle)) : nil, nil);
-		row[TGRowAvatarUser] = @YES;
+		NSDictionary *line = TGBoostRow(boost, userId ? [[TGMessageStore shared] nameForUserId:userId] : nil,
+				until > 0 ? TGAppDate(until, NSDateFormatterMediumStyle, NSDateFormatterNoStyle) : nil);
+		if (!line)
+			continue;
+		void (^open)(void) = ^{ [weakSelf openBoost:boost]; };
+		NSMutableDictionary *row = userId ? TGPeerRow(@(userId), line[@"title"], line[@"detail"], open)
+				: TGSubtitleRow(line[@"title"], line[@"detail"], open);
+		if (userId)
+			row[TGRowAvatarUser] = @YES;
 		[people addObject:row];
 	}
 	NSMutableArray *sections = [NSMutableArray arrayWithObject:TGSection(TGLocalized(@"OVERVIEW"), nil, overview)];
+	NSMutableArray *prepaid = [NSMutableArray array];
+	for (NSDictionary *giveaway in self.boostStatus[@"prepaidGiveaways"]) {
+		NSDictionary *line = TGPrepaidGiveawayRow(giveaway);
+		[prepaid addObject:TGSubtitleRow(line[@"title"], line[@"detail"], ^{
+			TGPrepaidGiveawayViewController *setup = [[TGPrepaidGiveawayViewController alloc] init];
+			setup.chatId = weakSelf.chatId;
+			setup.channel = weakSelf.channel;
+			setup.giveaway = giveaway;
+			setup.onStarted = ^{ [weakSelf showBoostsTab]; };
+			[TGPresent openController:setup from:weakSelf];
+		})];
+	}
+	if (prepaid.count)
+		[sections addObject:TGSection(TGLocalized(@"PREPAID GIVEAWAYS"),
+				TGLocalized(@"Select a giveaway you already paid for to set it up."), prepaid)];
 	NSString *boostersInfo = self.channel ? TGLocalized(@"Your channel is currently boosted by these users.")
 			: TGLocalized(@"Your group is currently boosted by these members.");
 	if (people.count)
@@ -216,6 +273,7 @@ static const CGFloat kChartHeight = 150.0f;
 		return;
 	}
 	NSMutableArray *overview = [NSMutableArray array];
+	NSString *overviewTitle = TGLocalized(@"OVERVIEW");
 	NSMutableArray *sections = [NSMutableArray array];
 	CGFloat width = self.view.bounds.size.width - TGDoubled(TGMetricPadLarge + TGMetricPad);
 	// TOP MEMBERS, TOP ADMINS, TOP INVITERS and RECENT POSTS come after the
@@ -238,6 +296,10 @@ static const CGFloat kChartHeight = 150.0f;
 		if (!row[@"graph"]){
 			NSMutableDictionary *plain = TGRow(TGKindPlain, row[@"title"]);
 			plain[TGRowDetail] = row[@"detail"] ?: @"";
+			if ([row[@"to"] longLongValue] > 0)
+				overviewTitle = [NSString stringWithFormat:@"%@  %@ \u2013 %@", overviewTitle,
+						TGAppDate([row[@"from"] doubleValue], NSDateFormatterShortStyle, NSDateFormatterNoStyle),
+						TGAppDate([row[@"to"] doubleValue], NSDateFormatterShortStyle, NSDateFormatterNoStyle)];
 			[overview addObject:plain];
 			continue;
 		}
@@ -258,7 +320,7 @@ static const CGFloat kChartHeight = 150.0f;
 	}
 	for (NSString *heading in listTitles)
 		[sections addObject:TGSection(TGLocalized(heading), nil, lists[heading])];
-	[sections insertObject:TGSection(TGLocalized(@"OVERVIEW"), nil, overview) atIndex:0];
+	[sections insertObject:TGSection(overviewTitle, nil, overview) atIndex:0];
 	__weak typeof(self) weakSelf = self;
 	[sections insertObject:TGSection(nil, nil, @[TGOpenRow(TGLocalized(@"Boosts"), nil, ^{
 		[weakSelf openBoosts];

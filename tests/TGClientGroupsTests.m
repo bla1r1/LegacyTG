@@ -85,11 +85,11 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 - (void)testCreateGroup_RefusesAnEmptyNameOrAnEmptyMemberList {
 	TGClient *c = G();
 	__block NSInteger calls = 0;
-    [[TGContactsStore shared] createGroupNamed:@"" withUsers:@[@(5)] completion:^(int64_t chatId, NSArray *failed){
+    [[TGContactsStore shared] createGroupNamed:@"" withUsers:@[@(5)] completion:^(int64_t chatId, NSArray *failed, NSString *why){
 		calls++;
 		XCTAssertEqual(chatId, 0LL);
 	}];
-	[[TGContactsStore shared] createGroupNamed:@"Walkers" withUsers:@[] completion:^(int64_t chatId, NSArray *failed){
+	[[TGContactsStore shared] createGroupNamed:@"Walkers" withUsers:@[] completion:^(int64_t chatId, NSArray *failed, NSString *why){
 		calls++;
 		XCTAssertEqual(chatId, 0LL);
 	}];
@@ -104,7 +104,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	__block NSArray *failed = nil;
 	__block int64_t chatId = 0;
 	[[TGContactsStore shared] createGroupNamed:@"Walkers" withUsers:@[@(5), @(6)]
-			 completion:^(int64_t newChatId, NSArray *refused){
+			 completion:^(int64_t newChatId, NSArray *refused, NSString *why){
 		chatId = newChatId; failed = refused;
 	}];
 	answerG(c, @{@"@type" : @"createdBasicGroupChat", @"chat_id" : @(-70),
@@ -144,7 +144,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	TGClient *c = G();
 	__block BOOL ok = YES;
 	__block NSArray *failed = nil;
-	[[TGContactsStore shared] addUser:6 toChat:-70 completion:^(BOOL good, NSArray *refused){
+	[[TGContactsStore shared] addUser:6 toChat:-70 completion:^(BOOL good, NSArray *refused, NSString *why){
 		ok = good; failed = refused;
 	}];
 	XCTAssertEqual([lastG(c, @"addChatMember")[@"user_id"] longLongValue], 6LL);
@@ -155,10 +155,27 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(failed, @[@(6)]);
 }
 
+- (void)testRefusedMembers_SayWhy {
+	G();
+	NSString *premium = TGRefusedMembersText(@[@{@"user_id" : @(6), @"premium_would_allow_invite" : @YES}]);
+	XCTAssertTrue([premium rangeOfString:@"accepts invitations to groups from contacts"].length > 0);
+	NSString *privacy = TGRefusedMembersText(@[@{@"user_id" : @(6)}]);
+	XCTAssertTrue([privacy rangeOfString:@"restricts adding them to groups"].length > 0);
+	NSString *two = TGRefusedMembersText(@[@{@"user_id" : @(6)}, @{@"user_id" : @(5)}]);
+	XCTAssertTrue([two hasPrefix:@"2 users restrict adding them"]);
+	XCTAssertTrue(TGRefusedMemberTakesLink(@6));
+	// Someone who takes messages from Premium users only gets no link either.
+	NSString *closed = TGRefusedMembersText(@[@{@"user_id" : @(6), @"premium_would_allow_invite" : @YES,
+			@"premium_required_to_send_messages" : @YES}]);
+	XCTAssertTrue([closed rangeOfString:@"invite link"].length == 0);
+	XCTAssertFalse(TGRefusedMemberTakesLink(@6));
+	XCTAssertNil(TGRefusedMembersText(@[]));
+}
+
 - (void)testAddUser_AnEmptyFailureListMeansItWorked {
 	TGClient *c = G();
 	__block BOOL ok = NO;
-	[[TGContactsStore shared] addUser:6 toChat:-70 completion:^(BOOL good, NSArray *refused){ ok = good; }];
+	[[TGContactsStore shared] addUser:6 toChat:-70 completion:^(BOOL good, NSArray *refused, NSString *why){ ok = good; }];
 	answerG(c, @{@"@type" : @"failedToAddMembers", @"failed_to_add_members" : @[]});
 	XCTAssertTrue(ok);
 }
@@ -300,7 +317,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 
 	answerG(c, @{@"@type" : @"chatInviteLinks", @"invite_links" : @[
 			@{@"invite_link" : @"https://t.me/+abc", @"is_primary" : @YES,
-			  @"member_count" : @(3), @"member_limit" : @(0),
+			  @"member_count" : @(3), @"member_limit" : @(0), @"expiration_date" : @(1800000000),
 			  @"pending_join_request_count" : @(1)},
 			@{@"invite_link" : @"", @"is_primary" : @NO}]});
 
@@ -308,6 +325,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(links[0][@"link"], @"https://t.me/+abc");
 	XCTAssertTrue([links[0][@"primary"] boolValue]);
 	XCTAssertEqual([links[0][@"requests"] integerValue], (NSInteger)1);
+	XCTAssertEqualObjects(links[0][@"expireDate"], @(1800000000));
 }
 
 - (void)testCreateInviteLink_ANegativeLimitBecomesNoLimit {
@@ -364,6 +382,38 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(texts[@"count"], @"9 members:");
 	XCTAssertEqualObjects(texts[@"button"], @"Request to Join Channel");
 	XCTAssertTrue([texts[@"note"] hasPrefix:@"This channel accepts"]);
+}
+
+/// A bot link used to post "/start @bot" as text; the bot never joined.
+- (void)testAddBot_JoinsAsAMemberOrAnAdmin {
+	TGClient *c = G();
+	__block NSInteger done = 0;
+	void (^count)(NSString *) = ^(NSString *error){ if (!error) done++; };
+	[[TGGroupStore shared] addBot:42 toChat:-70 parameter:@"x" rights:nil completion:count];
+	XCTAssertNil(lastG(c, @"setChatMemberStatus"));
+	XCTAssertEqualObjects(lastG(c, @"sendBotStartMessage")[@"parameter"], @"x");
+	answerG(c, @{@"@type" : @"message"});
+	[[TGGroupStore shared] addBot:42 toChat:-70 parameter:@"" rights:@{@"can_post_messages" : @YES} completion:count];
+	NSDictionary *status = lastG(c, @"setChatMemberStatus")[@"status"];
+	XCTAssertEqualObjects(status[@"rights"][@"can_post_messages"], @YES);
+	answerG(c, @{@"@type" : @"ok"});
+	XCTAssertEqual(done, (NSInteger)2);
+}
+
+/// A paid link carries its price and form; once paid for it is a plain join.
+- (void)testCheckInviteLink_APaidLinkCarriesItsForm {
+	for (NSNumber *reuse in @[@NO, @YES]){
+		TGClient *c = G();
+		__block NSDictionary *card = nil;
+		[[TGGroupStore shared] checkInviteLink:@"https://t.me/+abc"
+				completion:^(NSDictionary *answer, NSString *error){ card = answer; }];
+		answerG(c, @{@"@type" : @"chatInviteLinkInfo", @"title" : @"Club",
+					 @"subscription_info" : @{@"@type" : @"chatInviteLinkSubscriptionInfo",
+											  @"can_reuse" : reuse, @"form_id" : @"991",
+											  @"pricing" : @{@"period" : @2592000, @"star_count" : @50}}});
+		XCTAssertEqual([card[@"formId"] longLongValue], reuse.boolValue ? 0LL : 991LL);
+		XCTAssertEqual([card[@"starCount"] integerValue], (NSInteger)(reuse.boolValue ? 0 : 50));
+	}
 }
 
 - (void)testCheckInviteLink_ABadLinkSaysItExpired {
@@ -844,7 +894,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 - (void)testAddMembers_TheBatchIsOneRequestAndAnEmptyPickSendsNone {
 	TGClient *c = G();
 	__block NSInteger calls = 0;
-	[[TGContactsStore shared] addUsers:@[] toChat:-70 completion:^(BOOL ok, NSArray *refused){
+	[[TGContactsStore shared] addUsers:@[] toChat:-70 completion:^(BOOL ok, NSArray *refused, NSString *why){
 		calls++; XCTAssertFalse(ok); XCTAssertEqual(refused.count, (NSUInteger)0);
 	}];
 	XCTAssertEqual(countG(c, @"addChatMembers"), (NSUInteger)0);
@@ -861,7 +911,7 @@ static void answerG(TGClient *c, NSDictionary *answer) {
 	// call does, and an error is refused rather than called success.
 	__block BOOL ok = NO;
 	__block NSArray *refusedIds = nil;
-	[[TGContactsStore shared] addUsers:@[@(5), @(6)] toChat:-70 completion:^(BOOL good, NSArray *failed){
+	[[TGContactsStore shared] addUsers:@[@(5), @(6)] toChat:-70 completion:^(BOOL good, NSArray *failed, NSString *why){
 		ok = good; refusedIds = failed;
 	}];
 	answerG(c, @{@"@type" : @"failedToAddMembers",

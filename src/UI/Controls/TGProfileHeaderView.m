@@ -124,9 +124,9 @@ static TGHeaderPlaces TGHeaderPlacesFor(CGFloat width, NSDictionary *model) {
 	return places;
 }
 
-/// The symbol's shape in one colour. Symbols arrive white or black depending on
-/// the pack, so only their alpha is kept.
-static UIImage *TGSolidTintImage(UIImage *image, UIColor *tint) {
+UIImage *TGSolidTintImage(UIImage *image, UIColor *tint) {
+	if (!image)
+		return nil;
 	UIGraphicsBeginImageContextWithOptions(image.size, NO, image.scale);
 	CGRect bounds = CGRectMake(0, 0, image.size.width, image.size.height);
 	[image drawInRect:bounds];

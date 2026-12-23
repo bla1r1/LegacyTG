@@ -41,6 +41,13 @@ static inline NSArray *TGGiftDetailRowTitles(NSDictionary *gift) {
 @interface TGGiftViewController : TGRowsViewController
 
 - (instancetype)initWithGift:(NSDictionary *)gift;
+/// A TGFlattenReceivedGift record.
+@property (nonatomic, copy, readonly) NSDictionary *gift;
+/// Fields that changed under the open page; it draws itself again.
+- (void)changeGift:(NSDictionary *)changes;
+/// A gift seen in the store: the button under its table and what it does.
+@property (nonatomic, copy) NSString *buyTitle;
+@property (nonatomic, copy) void (^onBuy)(TGGiftViewController *page);
 
 @end
 #endif

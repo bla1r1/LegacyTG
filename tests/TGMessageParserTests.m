@@ -1370,6 +1370,32 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 
 #pragma mark - statistics graphs
 
+- (void)testPrepaidGiveawayRow {
+	NSDictionary *premium = TGPrepaidGiveawayRow(@{@"winner_count" : @10,
+		@"prize" : @{@"@type" : @"giveawayPrizePremium", @"month_count" : @3}});
+	XCTAssertEqualObjects(premium[@"title"], @"10 Telegram Premiums");
+	XCTAssertEqualObjects(premium[@"detail"], @"3-month subscriptions");
+	NSDictionary *stars = TGPrepaidGiveawayRow(@{@"winner_count" : @1,
+		@"prize" : @{@"@type" : @"giveawayPrizeStars", @"star_count" : @500}});
+	XCTAssertEqualObjects(stars[@"title"], @"500 Stars");
+	XCTAssertEqualObjects(stars[@"detail"], @"for 1 winner");
+}
+
+- (void)testBoostRow_GiveawaysAndGifts {
+	NSDictionary *(^boost)(NSDictionary *) = ^(NSDictionary *more){
+		NSMutableDictionary *b = [@{@"source" : @"giveaway", @"count" : @1, @"startDate" : @0, @"expirationDate" : @(86400 * 90)} mutableCopy];
+		[b addEntriesFromDictionary:more];
+		return b;
+	};
+	XCTAssertEqualObjects(TGBoostRow(boost(@{}), nil, @"May 1"), (@{@"title" : @"To Be Distributed", @"detail" : @"Giveaway • 3m • May 1"}));
+	XCTAssertEqualObjects(TGBoostRow(boost(@{@"unclaimed" : @YES}), @"Ann", @"May 1")[@"title"], @"Unclaimed");
+	XCTAssertEqualObjects(TGBoostRow(boost(@{@"starCount" : @500, @"count" : @4}), nil, @"May 1"),
+			(@{@"title" : @"500 Stars ×4", @"detail" : @"Giveaway • May 1"}));
+	XCTAssertEqualObjects(TGBoostRow(boost(@{@"source" : @"premium"}), @"Ann", @"May 1"),
+			(@{@"title" : @"Ann", @"detail" : @"Boost expires on May 1"}));
+	XCTAssertNil(TGBoostRow(boost(@{@"source" : @"premium"}), nil, @"May 1"));
+}
+
 - (void)testBoostOverview_OfficialOrderAndLevelUp {
 	NSArray *rows = TGBoostOverview(@{@"level" : @2, @"boostCount" : @7, @"nextLevelBoostCount" : @10,
 			@"premiumMemberCount" : @3}, NO);

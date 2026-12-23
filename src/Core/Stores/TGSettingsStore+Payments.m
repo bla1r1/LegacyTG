@@ -24,6 +24,11 @@ NSDictionary *TGMessageInvoice(int64_t messageId, int64_t chatId) {
 	return @{@"@type" : @"inputInvoiceMessage", @"chat_id" : @(chatId), @"message_id" : @(messageId)};
 }
 
+NSDictionary *TGJoinInvoice(NSString *link) {
+	return @{@"@type" : @"inputInvoiceTelegram",
+			 @"purpose" : @{@"@type" : @"telegramPaymentPurposeJoinChat", @"invite_link" : link ?: @""}};
+}
+
 NSDictionary *TGNamedInvoice(NSString *slug) {
 	return @{@"@type" : @"inputInvoiceName", @"name" : slug ?: @""};
 }
@@ -177,6 +182,8 @@ NSDictionary *TGNamedInvoice(NSString *slug) {
 		}
 		NSDictionary *type = [result[@"type"] isKindOfClass:NSDictionary.class] ? result[@"type"] : @{};
 		BOOL stars = [type[@"@type"] isEqualToString:@"paymentFormTypeStars"];
+		BOOL subscription = [type[@"@type"] isEqualToString:@"paymentFormTypeStarSubscription"];
+		NSDictionary *pricing = [type[@"pricing"] isKindOfClass:NSDictionary.class] ? type[@"pricing"] : nil;
 		NSString *providerUrl = @"";
 		if ([type[@"@type"] isEqualToString:@"paymentFormTypeRegular"]){
 			NSDictionary *provider = [type[@"payment_provider"] isKindOfClass:NSDictionary.class]
@@ -198,7 +205,8 @@ NSDictionary *TGNamedInvoice(NSString *slug) {
 		NSDictionary *product = [result[@"product_info"] isKindOfClass:NSDictionary.class] ? result[@"product_info"] : @{};
 		if (completion) completion(@{
 			@"formId"          : result[@"id"] ?: @0,
-			@"starCount"       : stars ? (type[@"star_count"] ?: @0) : @0,
+			@"starCount"       : stars ? (type[@"star_count"] ?: @0) : (pricing[@"star_count"] ?: @0),
+			@"subscription"    : @(subscription),
 			@"sellerBotUserId" : result[@"seller_bot_user_id"] ?: @0,
 			@"title"           : TGPaymentString(product, @"title"),
 			@"providerUrl"     : providerUrl,

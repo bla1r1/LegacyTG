@@ -3,13 +3,13 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `160 / 205` updates acted on (78%)
-- **Done:** 954
-- **Partial:** 1
+- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `161 / 205` updates acted on (79%)
+- **Done:** 955
+- **Partial:** 2
 - **Missing:** 14
 - **Dev-only:** 13
 - **n/a:** 130
-- **Total tracked features:** 1112
+- **Total tracked features:** 1114
 
 ---
 
@@ -150,6 +150,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Repeated scheduled message | `done` | ``Core/Stores/TGMessageStore.m`` | `scheduledAtDate:repeatPeriod:` and the composer's Repeat row carry the period. |
 | Silent send | `done` | ``Core/Stores/TGSendStore.mm`` | `sendText:...silent:` and the hold sheet's Send Without Sound build `messageSendOptions`. |
 | Drafts | `done` | ``src/Features/Chat/Core/TGChatViewLayout.m`` | Typed text is written with `setDraft:` and restored on reopen. |
+| Suggest a post | `partial` | ``src/Features/Chat/TGSuggestPostViewController.m`` | In a channel's direct messages: price in Stars and time, kept in the draft. An admin cannot suggest in a topic. Not checked on a device. |
 | Remote "draft stopped" | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Shows a snackbar and clears the field when TDLib names the same text. |
 | Send typing action | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | One `sendChatAction` per 4 s. |
 | Show typing in header | `done` | ``src/Features/Chat/Core/TGChatViewLayout.m`` | `onChatAction` drives the subtitle and an animated dot cycle. |
@@ -185,7 +186,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Secret chat screenshot notice | `done` | ``Core/Client/TGClient+Secret.m`` | iOS 7+ marks the messages on screen viewed with `messageSourceScreenshot` on `UIApplicationUserDidTakeScreenshotNotification`, which is how TDLib sends the notice. Until 7 December 2026 it sent `sendChatScreenshotTakenNotification`, which the scheme no longer has, so nothing reached the other side. iOS 6 has no screenshot event, so nothing is sent there. |
 | Auto-delete timer | `done` | ``Features/Profile/TGProfileViewController+Actions.m`` | Per-chat TTL from the profile menu. |
 | Read on open and scroll | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Batched `viewMessages` marks what is visible. |
-| Message links open in-app | `done` | ``Features/Chat/Actions/TGChatViewController+Attachments.m`` | `tg://` and `t.me` links route to chat/message/profile. |
+| Message links open in-app | `done` | ``Features/Chat/Actions/TGChatViewController+Attachments.m`` | `tg://` and `t.me` links route to a chat, message, profile, gift, setting or business chat, also when another app opens them. |
 | Delete/forward from the list | `done` | ``Features/Chat/Selection/TGChatViewController+Selection.m`` | Local removal plus `deleteMessages:revoke:`. |
 | Formatting menu | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | Format sheet: Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote, Code. Markup is what `parseMarkdown` reads (`**`, `__`, `` ` ``, `~~`, `\|\|`, ```` ``` ````; italic and strikethrough used to insert single `*` and `~`, which stayed literal); Underline and Quote have no markup and ride as entities in `TGComposerText`, so the field does not show them before sending. |
 
@@ -510,7 +511,8 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Bio privacy line | `done` | ``src/Features/Profile/TGEditProfileViewController.m`` | Edit Profile says who sees the bio and the birthday; "Change >" opens the rule. |
 | Edit a bot you own | `done` | ``src/Features/Profile/TGEditPeerViewController.m`` | As official: photo, name and description, then Username and the three @BotFather rows under one footer. The affiliate program stays on the profile; Verify Accounts shows only for a verifier bot. Checked on the device with a bot that is not ours, so nothing was saved. The description is cut at 255 like official (was bio_length_max, 70); the @BotFather rows open the chat at once. An owned bot's profile has "Bot Settings" (opens Edit) as official; "…" shows Settings and Help only when the bot has /settings and /help, and Privacy Policy. A bot's username screen shows the name locked with "This username cannot be edited.", as official. |
 | Chat Automation | `done` | ``src/Features/Business/Pages/TGChatAutomationViewController.m`` | The bot that answers for the account: live search by username, accessible chats, fourteen permissions. Also behind Chatbots in Telegram Business. |
-| QR code of the username | `done` | ``src/Features/Profile/TGAccountQRViewController.m`` | QR screen reachable from Profile More menu and Settings. |
+| QR code of the username | `done` | ``src/Features/Profile/TGAccountQRViewController.m`` | QR screen reachable from Profile More menu and Settings, drawn over the card theme. On your own the brush button sets it: Default, Colors, Collectibles. |
+| Gift shop, resale store, auctions, crafting | `done` | ``src/Features/BotsPayments/TGGiftShopViewController.m``, ``src/Features/BotsPayments/TGGiftCraftViewController.m`` | Prices in Stars only: the store asks for gifts sold for Stars. Buying, bidding and crafting were not run against the server. |
 | Public / fallback photo | `done` | ``src/Features/Settings/TGPrivacyRuleViewController.m`` | Set, Update and Remove Public Photo under Privacy > Profile Photos. |
 | Gift collections | `done` | ``src/Features/Profile/Core/TGProfileGiftCollections.m`` | The strip under Gifts; the owner creates, renames, reorders, shares and deletes collections and adds or removes gifts. |
 | Stars and gifts rows | `done` | ``src/Features/BotsPayments/TGStarsViewController.m`` | Settings > Telegram Stars with the balance on the row opens the balance and every transaction, paged. Buying Stars needs the App Store and is not offered; the old console stays `TG_DEV`. |
@@ -1087,7 +1089,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ## Uncalled TDLib 1.8.72 Methods & Dropped Updates
 
-Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**160** acted on / 78%, **45** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
+Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**161** acted on / 79%, **44** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|

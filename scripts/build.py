@@ -518,12 +518,12 @@ def copy_bundle_resources(app_dir, dev=False):
     if dev:
         with open(info_dst, "rb") as f:
             pl = plistlib.load(f)
-        pl["CFBundleURLTypes"] = [
+        pl["CFBundleURLTypes"].append(
             {
                 "CFBundleURLName": "org.legacy.itg.devrun",
                 "CFBundleURLSchemes": ["legacytg", "itglegacy"],
             }
-        ]
+        )
         with open(info_dst, "wb") as f:
             plistlib.dump(pl, f)
 

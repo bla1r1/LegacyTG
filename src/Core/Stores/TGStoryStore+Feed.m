@@ -156,7 +156,11 @@
 	if (!ok){
 		NSDictionary *error = [update[@"error"] isKindOfClass:NSDictionary.class]
 				? update[@"error"] : @{};
-		NSString *message = [error[@"message"] isKindOfClass:NSString.class]
+		NSDictionary *why = [update[@"error_type"] isKindOfClass:NSDictionary.class]
+				? update[@"error_type"] : nil;
+		NSString *refusal = TGStoryPostRefusal(why[@"@type"]);
+		NSString *message = refusal.length ? refusal
+				: [error[@"message"] isKindOfClass:NSString.class]
 				? error[@"message"] : @"Telegram could not post the story.";
 		info[@"error"] = message;
 	}

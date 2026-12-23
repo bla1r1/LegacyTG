@@ -3,6 +3,8 @@
 //
 #import "TGTestRunner.h"
 #import "TGGiftFlatten.h"
+#import "TGGiftActions.h"
+#import "TGMessageContentCommerce.h"
 
 @interface TGGiftFlattenTests : XCTestCase @end
 
@@ -621,6 +623,73 @@ static NSDictionary *gfSampleCollectible(void) {
 	XCTAssertEqualObjects(TGGiftRarityText(@{@"@type" : @"upgradedGiftAttributeRarityPerMille", @"per_mille" : @0}), @"<0.1%");
 	XCTAssertEqualObjects(TGGiftRarityText(@{@"@type" : @"upgradedGiftAttributeRarityLegendary"}), @"legendary");
 	XCTAssertEqualObjects(TGGiftRarityText(nil), @"");
+}
+
+static NSDictionary *TGTestCollectible(NSString *backdrop, NSString *symbol, NSInteger perMille) {
+	return TGFlattenReceivedGift(@{@"received_gift_id" : @"77", @"craft_date" : @5, @"can_be_transferred" : @YES,
+		@"gift" : @{@"@type" : @"sentGiftUpgraded", @"gift" : @{@"@type" : @"upgradedGift", @"id" : @"9001",
+			@"regular_gift_id" : @"42", @"title" : @"Bow", @"number" : @7, @"name" : @"Bow-7",
+			@"owner_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @1}, @"is_theme_available" : @YES,
+			@"can_send_purchase_offer" : @YES, @"craft_probability_per_mille" : @(perMille),
+			@"backdrop" : @{@"name" : backdrop}, @"symbol" : @{@"name" : symbol},
+			@"model" : @{@"name" : @"M", @"sticker" : @{@"full_type" : @{@"custom_emoji_id" : @"31"}}}}}});
+}
+
+- (void)testMenu_FollowsWhoOwnsTheGift {
+	NSDictionary *gift = TGTestCollectible(@"Onyx", @"Fox", 100);
+	XCTAssertEqualObjects(TGGiftMenuKeys(gift, 1), (@[@"copyLink", @"share", @"craft", @"theme", @"transfer"]));
+	NSMutableDictionary *theirs = [gift mutableCopy];
+	theirs[@"receivedGiftId"] = @"";
+	XCTAssertEqualObjects(TGGiftMenuKeys(theirs, 2), (@[@"copyLink", @"share", @"offer"]));
+	XCTAssertEqualObjects(gift[@"modelEmojiId"], @31);
+	XCTAssertEqualObjects(gift[@"giftId"], @42);
+	XCTAssertEqualObjects(TGGiftMenuKeys(@{@"receivedGiftId" : @"3", @"canBeDeleted" : @YES}, 1), @[@"delete"]);
+	XCTAssertTrue(TGGiftIsChannels(@{@"receivedGiftId" : @"-1005_3"}));
+	XCTAssertFalse(TGGiftIsChannels(gift));
+}
+
+- (void)testUpgradeCost_FreeWhenPrepaidElseTheLastPriceBegun {
+	NSArray *prices = @[@{@"date" : @10, @"star_count" : @90}, @{@"date" : @20, @"star_count" : @80}, @{@"date" : @30, @"star_count" : @70}];
+	XCTAssertEqual(TGGiftUpgradeCost(@{@"upgradeStarCount" : @100}, prices, 25), 80LL);
+	XCTAssertEqual(TGGiftUpgradeCost(@{@"upgradeStarCount" : @100}, nil, 25), 100LL);
+	XCTAssertEqual(TGGiftUpgradeCost(@{@"upgradeStarCount" : @100, @"prepaidUpgradeStarCount" : @5}, prices, 25), 0LL);
+}
+
+- (void)testCraft_ChanceAndKeptAttributes {
+	NSArray *gifts = @[TGTestCollectible(@"Onyx", @"Fox", 105), TGTestCollectible(@"Onyx", @"Owl", 100)];
+	XCTAssertEqual(TGGiftCraftChance(gifts), (NSInteger)20);
+	NSArray *chances = @[@{@"persistence_chance_per_mille" : @[@90]}, @{@"persistence_chance_per_mille" : @[@80, @200]}];
+	XCTAssertEqualObjects(TGGiftCraftAttributeLines(gifts, chances), (@[
+		@"20% chance the crafted gift will have Onyx backdrop.",
+		@"8% chance the crafted gift will have Fox symbol.",
+		@"8% chance the crafted gift will have Owl symbol."]));
+	XCTAssertEqualObjects(TGGiftCraftAttributeLines(gifts, @[]), @[]);
+}
+
+- (void)testCraft_Outcomes {
+	NSDictionary *won = TGGiftCraftOutcome(@{@"@type" : @"craftGiftResultSuccess", @"received_gift_id" : @"5",
+			@"gift" : @{@"@type" : @"upgradedGift", @"title" : @"Bow", @"number" : @8}}, 2, 100);
+	XCTAssertEqualObjects(won[@"gift"][@"receivedGiftId"], @"5");
+	XCTAssertEqualObjects(won[@"gift"][@"number"], @8);
+	XCTAssertEqualObjects(TGGiftCraftOutcome(@{@"@type" : @"craftGiftResultTooEarly", @"retry_after" : @50}, 2, 100)[@"until"], @150);
+	NSDictionary *lost = TGGiftCraftOutcome(@{@"@type" : @"craftGiftResultFail"}, 3, 100);
+	XCTAssertEqualObjects(lost[@"text"], @"This crafting attempt was unsuccessful.\n3 gifts were lost.");
+	XCTAssertEqualObjects(lost[@"lost"], @YES);
+}
+
+/// A collectible opened from a chat used to come up as an empty page.
+- (void)testGiftMessage_CarriesItsPage {
+	NSDictionary *page = TGFlattenCommerceContent(@{@"@type" : @"messageUpgradedGift", @"received_gift_id" : @"12",
+		@"gift" : @{@"@type" : @"upgradedGift", @"title" : @"Bow", @"number" : @7, @"name" : @"Bow-7"}})[@"giftPage"];
+	XCTAssertEqualObjects(page[@"title"], @"Bow");
+	XCTAssertEqualObjects(page[@"giftName"], @"Bow-7");
+	XCTAssertEqualObjects(page[@"receivedGiftId"], @"12");
+	page = TGFlattenCommerceContent(@{@"@type" : @"messageGift", @"was_converted" : @YES, @"sell_star_count" : @13,
+		@"gift" : @{@"@type" : @"gift", @"id" : @"42", @"star_count" : @15, @"upgrade_star_count" : @25}})[@"giftPage"];
+	XCTAssertEqualObjects(page[@"giftId"], @42);
+	XCTAssertEqualObjects(page[@"upgradeStarCount"], @25);
+	XCTAssertEqualObjects(page[@"wasConverted"], @YES);
+	XCTAssertFalse([page[@"isCollectible"] boolValue]);
 }
 
 @end

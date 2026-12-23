@@ -406,6 +406,46 @@ NSUInteger TGTextRenderIndexAtPoint(NSAttributedString *text, CGSize size, CGPoi
 	return found;
 }
 
+CGFloat TGTextRenderLineMiddle(NSAttributedString *text, CGSize size, NSUInteger index) {
+	if (!text.length || size.width <= 0 || size.height <= 0)
+		return -1;
+	CTFrameRef frame = TGTextFrameCreate(TGTextPrepared(text), size.width, size.height);
+	if (!frame)
+		return -1;
+	CGFloat middle = -1;
+	CFArrayRef lines = CTFrameGetLines(frame);
+	CFIndex count = lines ? CFArrayGetCount(lines) : 0;
+	for (CFIndex i = 0; i < count && middle < 0; i++) {
+		CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(lines, i);
+		CFRange range = CTLineGetStringRange(line);
+		if ((CFIndex)index < range.location || (CFIndex)index >= range.location + range.length)
+			continue;
+		CGPoint origin = CGPointZero;
+		CTFrameGetLineOrigins(frame, CFRangeMake(i, 1), &origin);
+		CGFloat ascent = 0, descent = 0;
+		CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+		middle = size.height + kTGTextOverflow - origin.y - (ascent - descent) * 0.5f;
+	}
+	CFRelease(frame);
+	return middle;
+}
+
+NSUInteger TGQuotePlace(NSString *text, NSString *quote, NSUInteger position) {
+	if (!quote.length)
+		return NSNotFound;
+	NSUInteger best = NSNotFound, from = 0;
+	while (from < text.length) {
+		NSRange found = [text rangeOfString:quote options:0 range:NSMakeRange(from, text.length - from)];
+		if (found.location == NSNotFound)
+			break;
+		if (best == NSNotFound || llabs((long long)found.location - (long long)position) <
+				llabs((long long)best - (long long)position))
+			best = found.location;
+		from = found.location + 1;
+	}
+	return best;
+}
+
 #pragma mark - cache
 
 namespace {

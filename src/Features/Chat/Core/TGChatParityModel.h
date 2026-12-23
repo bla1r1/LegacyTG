@@ -143,6 +143,11 @@ void TGChatNavigationButtonOffsets(BOOL down, NSInteger mentions, NSInteger reac
 /// "Tap to join" while nobody is in.
 NSDictionary *TGChatCallPanelTexts(NSDictionary *call, BOOL channel);
 
+/// The two lines of an inline bot's result, @{title, subtitle}, each @"" when
+/// the result has none. Contacts, venues, games and tracks keep theirs inside
+/// the object, not on the result.
+NSDictionary *TGInlineResultTexts(NSDictionary *item);
+
 #ifdef __cplusplus
 }
 #endif

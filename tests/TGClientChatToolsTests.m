@@ -234,7 +234,12 @@ static NSDictionary *ctPlain(NSDictionary *d) {
 	ctAnswer(c, ctPlain(@{@"@type" : @"chatInviteLink",
 						  @"invite_link" : @"https://t.me/+abc", @"name" : @"Crew",
 						  @"member_count" : @(4), @"member_limit" : @(10),
+						  @"date" : @(1700000000), @"expiration_date" : @(1800000000),
 						  @"creates_join_request" : @YES, @"is_revoked" : @NO}));
+	// The details sheet and the editor read these keys: under other names a
+	// rename used to clear the date and nobody saw it.
+	XCTAssertEqualObjects(got[@"expireDate"], @(1800000000));
+	XCTAssertEqualObjects(got[@"date"], @(1700000000));
 	XCTAssertEqualObjects(got[@"name"], @"Crew");
 	XCTAssertEqualObjects(got[@"members"], @(4));
 	XCTAssertEqualObjects(got[@"joinRequest"], @YES);
@@ -259,8 +264,10 @@ static NSDictionary *ctPlain(NSDictionary *d) {
 	ctAnswer(c, @{@"@type" : @"chatInviteLinkMembers", @"total_count" : @(1),
 				  @"members" : @[@{@"user_id" : @(42),
 								  @"joined_chat_date" : @(1700000000),
+								  @"via_chat_folder_invite_link" : @YES,
 								  @"approver_user_id" : @(1001)}]});
 	XCTAssertEqualObjects(members[0][@"id"], @(42));
+	XCTAssertEqualObjects(members[0][@"viaFolder"], @YES);
 }
 
 - (void)testSubscriptionLink_CreateAndRename {

@@ -128,11 +128,40 @@
 		},
 	};
 	[c mergeChat:@{@"id" : @(42), @"title" : @"Bg", @"background" : bg}];
-	NSDictionary *stored = [[TGChatListStore shared] chatBackgroundForChat:42];
+	NSDictionary *stored = [[TGChatListStore shared] chatBackgroundForChat:42 dark:NO];
 	XCTAssertEqualObjects(stored[@"background"][@"id"], @1001);
 
 	[c handleUpdate:@{@"@type" : @"updateChatBackground", @"chat_id" : @(42)}];
-	XCTAssertTrue([[TGChatListStore shared] chatBackgroundForChat:42] == nil);
+	XCTAssertTrue([[TGChatListStore shared] chatBackgroundForChat:42 dark:NO] == nil);
+}
+
+/// A theme set on a chat never reached its wallpaper: it was stored and read
+/// by nothing.
+- (void)testChatTheme_IsTheWallpaperWhenThereIsNoOther {
+	[TGClient shared].chatsById[@77] = [@{@"chatTheme" : @{@"@type" : @"chatThemeEmoji", @"name" : @"duck"}} mutableCopy];
+	NSDictionary *bg = [[TGChatListStore shared] chatBackgroundForChat:77 dark:NO];
+	XCTAssertEqualObjects(bg[@"background"][@"type"][@"theme_name"], @"duck");
+	NSDictionary *own = @{@"background" : @{@"id" : @5}};
+	NSDictionary *settings = @{@"background" : @{@"id" : @6}};
+	[TGClient shared].chatsById[@77] = [@{@"chatTheme" : @{@"@type" : @"chatThemeGift",
+			@"gift_theme" : @{@"light_settings" : settings, @"dark_settings" : settings}}} mutableCopy];
+	XCTAssertEqualObjects([[TGChatListStore shared] chatBackgroundForChat:77 dark:NO][@"background"][@"id"], @6);
+	[TGClient shared].chatsById[@77] = [@{@"chatBackground" : own, @"chatTheme" : @{@"@type" : @"chatThemeEmoji", @"name" : @"x"}} mutableCopy];
+	XCTAssertEqualObjects([[TGChatListStore shared] chatBackgroundForChat:77 dark:NO], own);
+	[[TGClient shared].chatsById removeObjectForKey:@77];
+}
+
+/// Ticks and the unread divider in a forum topic took the whole group's marks.
+- (void)testTopicReads_AreTheTopicsOwn {
+	TGClient *c = [TGClient shared];
+	c.chatsById[@78] = [@{@"readInbox" : @100, @"readOutbox" : @200} mutableCopy];
+	XCTAssertEqual([c lastReadInChat:78 thread:3 outbox:YES], 200LL);
+	[c handleUpdate:@{@"@type" : @"updateForumTopic", @"chat_id" : @78, @"forum_topic_id" : @3,
+			@"last_read_inbox_message_id" : @10, @"last_read_outbox_message_id" : @20}];
+	XCTAssertEqual([c lastReadInChat:78 thread:3 outbox:YES], 20LL);
+	XCTAssertEqual([c lastReadInChat:78 thread:3 outbox:NO], 10LL);
+	XCTAssertEqual([c lastReadInChat:78 thread:0 outbox:YES], 200LL);
+	[c.chatsById removeObjectForKey:@78];
 }
 
 @end

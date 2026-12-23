@@ -36,7 +36,14 @@ NSArray *TGStoryAreasFromTD(NSArray *areas) {
 			row[@"chatId"] = type[@"chat_id"] ?: @0;
 			row[@"messageId"] = type[@"message_id"] ?: @0;
 		} else if ([kind isEqualToString:@"storyAreaTypeSuggestedReaction"]) {
+			NSDictionary *reaction = [type[@"reaction_type"] isKindOfClass:NSDictionary.class] ? type[@"reaction_type"] : nil;
+			// ponytail: a custom emoji widget has no still here, so it is left out.
+			if (![reaction[@"emoji"] isKindOfClass:NSString.class])
+				continue;
 			row[@"kind"] = @"reaction";
+			row[@"emoji"] = reaction[@"emoji"];
+			row[@"count"] = type[@"total_count"] ?: @0;
+			row[@"isDark"] = @([type[@"is_dark"] boolValue]);
 			row[@"isFlipped"] = @([type[@"is_flipped"] boolValue]);
 		} else if ([kind isEqualToString:@"storyAreaTypeLocation"]) {
 			// The country-state-city-street order the stories search reads.
@@ -52,13 +59,32 @@ NSArray *TGStoryAreasFromTD(NSArray *areas) {
 				[type[@"gift_name"] isKindOfClass:NSString.class]) {
 			row[@"kind"] = @"gift";
 			row[@"url"] = [@"https://t.me/nft/" stringByAppendingString:type[@"gift_name"]];
+		} else if ([kind isEqualToString:@"storyAreaTypeWeather"]) {
+			row[@"kind"] = @"weather";
+			row[@"emoji"] = type[@"emoji"] ?: @"";
+			row[@"temperature"] = type[@"temperature"] ?: @0;
+			row[@"colour"] = type[@"background_color"] ?: @0;
 		} else {
-			// Weather and anything newer: official does nothing on a tap.
 			continue;
 		}
 		[out addObject:row];
 	}
 	return out;
+}
+
+static const CGSize kStoryShape = {9, 16};
+
+CGRect TGStoryPictureRect(CGSize image, CGRect frame) {
+	if (image.width <= 0 || image.height <= 0)
+		image = kStoryShape;
+	CGFloat scale = MIN(frame.size.width / image.width, frame.size.height / image.height);
+	CGFloat w = image.width * scale, h = image.height * scale;
+	CGFloat dx = (frame.size.width - w) * 0.5f, dy = (frame.size.height - h) * 0.5f;
+	return CGRectInset(frame, dx, dy);
+}
+
+NSString *TGStoryTemperature(double celsius, BOOL metric) {
+	return [NSString stringWithFormat:metric ? @"%.0f°C" : @"%.0f°F", metric ? celsius : celsius * 1.8 + 32];
 }
 
 NSDictionary *TGStoryAreaAt(NSArray *areas, CGPoint point, CGRect picture) {
@@ -68,6 +94,9 @@ NSDictionary *TGStoryAreaAt(NSArray *areas, CGPoint point, CGRect picture) {
 	// point turned back by the area's rotation about its centre, inside the
 	// area grown by a tenth.
 	for (NSDictionary *area in [areas reverseObjectEnumerator]) {
+		// Weather is only looked at.
+		if ([area[@"kind"] isEqual:@"weather"])
+			continue;
 		double cx = picture.origin.x + [area[@"x"] doubleValue] * picture.size.width;
 		double cy = picture.origin.y + [area[@"y"] doubleValue] * picture.size.height;
 		double tx = point.x - cx, ty = point.y - cy;

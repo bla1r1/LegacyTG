@@ -85,18 +85,13 @@ static const CGFloat kIconDumpSide = 52.0f;
 
 #if !TG_DEV
 
-// tg:// and telegram:// links are not followed yet, and nothing else is accepted.
-- (BOOL)application:(UIApplication *)application
-            openURL:(NSURL *)url
-  sourceApplication:(NSString *)sourceApplication
-         annotation:(id)annotation
-{
-	return NO;
+- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url
+		sourceApplication:(NSString *)sourceApplication annotation:(id)annotation {
+	return [self openTelegramLink:url.absoluteString];
 }
 
-- (BOOL)application:(UIApplication *)application handleOpenURL:(NSURL *)url
-{
-	return NO;
+- (BOOL)application:(UIApplication *)application handleOpenURL:(NSURL *)url {
+	return [self openTelegramLink:url.absoluteString];
 }
 
 #else
@@ -136,6 +131,8 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 
 - (BOOL)application:(UIApplication *)application handleOpenURL:(NSURL *)url
 {
+	if ([self openTelegramLink:url.absoluteString])
+		return YES;
 	NSString *host = url.host;
 	NSString *arg = [url.path stringByReplacingOccurrencesOfString:@"/" withString:@""];
 	NSLog(@"handleOpenURL: %@", host ?: @"(launch)");
@@ -185,13 +182,13 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 	}
 
 	// itglegacy://devmode[/close] - what three taps on Chats opens.
-	// itglegacy://suggest/password|premium - feeds the chat list a suggested
+	// itglegacy://suggest/password|premium|<suggestedAction kind, as CheckPassword> - feeds the chat list a suggested
 	// action the bench account does not have, to see its notice.
 	if ([host isEqualToString:@"suggest"]){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			NSDictionary *action = [arg isEqualToString:@"premium"]
 					? @{ @"@type" : @"suggestedActionExtendPremium", @"manage_premium_subscription_url" : @"https://t.me/premium" }
-					: @{ @"@type" : @"suggestedActionSetPassword" };
+					: @{ @"@type" : [@"suggestedAction" stringByAppendingString:[arg isEqualToString:@"password"] ? @"SetPassword" : arg] };
 			[[TGClient shared] applySuggestedActionsUpdate:@{ @"added_actions" : @[action], @"removed_actions" : @[] }];
 		});
 		return YES;
@@ -370,6 +367,8 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 				screen = [[TGGiftViewController alloc] initWithGift:@{
 					@"starCount" : @50, @"date" : @((long long)time(NULL)),
 					@"canBeSaved" : @NO}];
+			} else if ([@[@"giftshop", @"instant", @"qr"] containsObject:name]){
+				screen = [self tg_walkScreen:name value:value];
 			} else if ([name isEqualToString:@"fileinfo"]){
 				TGFileInfoViewController *info = [[TGFileInfoViewController alloc] init];
 				info.fileId = value.integerValue;
@@ -1099,7 +1098,7 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 			for (UIView *sub in view.subviews)
 				if (!scroll && [sub isKindOfClass:UIScrollView.class])
 					scroll = (UIScrollView *)sub;
-			[scroll setContentOffset:CGPointMake(0, [arg floatValue]) animated:NO];
+			[scroll setContentOffset:CGPointMake(scroll.contentOffset.x, [arg floatValue]) animated:NO];
 		});
 		return YES;
 	}

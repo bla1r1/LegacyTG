@@ -24,11 +24,14 @@
 		if (completion)
 			completion(@{@"kind" : TGAuditShortType(result[@"@type"]),
 						 @"activationCount" : TGAuditNumber(result, @"activation_count"),
-						 @"status" : status[@"@type"] ?: @"",
+						 // An ongoing one that is over still waits for its winners.
+						 @"status" : [result[@"is_ended"] boolValue] ? @"" : (status[@"@type"] ?: @""),
+						 @"selectionDate" : TGAuditNumber(result, @"actual_winners_selection_date"),
+						 @"refunded" : @([result[@"was_refunded"] boolValue]),
 						 @"statusDate" : status[@"joined_chat_date"] ?: @0,
 						 @"statusCountry" : status[@"user_country_code"] ?: @"",
 						 @"creationDate" : TGAuditNumber(result, @"creation_date"),
-						 @"isEnded" : @([result[@"is_ended"] boolValue]),
+						 @"isEnded" : @(![result[@"@type"] isEqualToString:@"giveawayInfoOngoing"]),
 						 @"isWinner" : @([result[@"is_winner"] boolValue]),
 						 @"winnerCount" : TGAuditNumber(result, @"winner_count"),
 						 @"wonStarCount" : TGAuditNumber(result, @"won_star_count"),

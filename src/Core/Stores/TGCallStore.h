@@ -29,6 +29,9 @@ extern NSString *const TGGroupCallErrorKey;
 + (instancetype)shared;
 
 - (void)resetGroupCallState;
+/// The four emoji of an end-to-end encrypted group call, "" while the key is
+/// being agreed; nil for a video chat, which has none.
+- (NSString *)encryptionEmojiOfCall:(int32_t)groupCallId;
 - (void)groupCall:(int32_t)groupCallId
 	   completion:(void (^)(NSDictionary *, NSString *))completion;
 - (void)createVideoChatInChat:(int64_t)chatId
@@ -168,6 +171,10 @@ extern NSString *const TGGroupCallErrorKey;
 - (NSDictionary *)groupCallSnapshot:(int32_t)groupCallId;
 - (NSArray *)groupCallParticipantSnapshot:(int32_t)groupCallId;
 - (NSArray *)groupCallMessageSnapshot:(int32_t)groupCallId;
+/// How long a live story comment paid with `stars` may be; 0 when unknown.
+- (NSInteger)maxCommentLengthForStars:(int64_t)stars owner:(BOOL)owner;
+/// Stars this live story has been given so far, as the server last said.
+- (int64_t)starsGivenInCall:(int32_t)groupCallId;
 - (NSDictionary *)currentGroupCallParticipant:(int32_t)groupCallId;
 - (void)applyGroupCallUpdate:(NSDictionary *)update;
 - (void)applyGroupCallParticipantUpdate:(NSDictionary *)update;

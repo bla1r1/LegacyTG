@@ -267,6 +267,11 @@ static NSData *TGTestEncodeSineOpus(OpusEncoder *enc, float freqHz, float amplit
 	XCTAssertEqual((int)regular.count, 2);
 	XCTAssertEqualObjects(regular[0][@"senderName"], @"Alice");
 	XCTAssertEqualObjects(regular[1][@"senderName"], @"Dan");
+
+	// A pin whose time ran out goes back among the rest.
+	NSArray *over = @[@{@"paidStarCount" : @10, @"date" : @1, @"pinnedUntil" : @61}];
+	XCTAssertEqual((int)[TGStreamSegmentPlayer pinnedPaidMessagesFrom:over].count, 0);
+	XCTAssertEqual((int)[TGStreamSegmentPlayer regularCommentsFrom:over].count, 1);
 }
 
 - (void)testStreamSegmentPlayerFetchesAndAdvancesOffset {

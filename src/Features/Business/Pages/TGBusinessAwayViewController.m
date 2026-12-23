@@ -1,3 +1,6 @@
+#import "TGLocalization.h"
+#import "TGPresent.h"
+#import "TGUserPickerViewController.h"
 #import "TGBusinessViewController.h"
 #import "TGBusinessMessagesViewController.h"
 #import "TGTheme.h"
@@ -28,6 +31,8 @@
 @property (nonatomic, assign) BOOL contacts;
 @property (nonatomic, assign) BOOL nonContacts;
 @property (nonatomic, assign) BOOL excludeSelected;
+/// The people chosen one by one: left out, or the only ones answered.
+@property (nonatomic, strong) NSArray *chosenIds;
 @end
 
 //
@@ -50,8 +55,9 @@
 /// it. The defaults are Telegram's "all 1-to-1 chats".
 static NSDictionary *TGBusinessRecipients(BOOL existing, BOOL newChats,
 										  BOOL contacts, BOOL nonContacts,
-										  BOOL excludeSelected) {
+										  BOOL excludeSelected, NSArray *chosenIds) {
 	return @{
+		@"chatIds" : chosenIds ?: @[],
 		@"existing" : @(existing),
 		@"new" : @(newChats),
 		@"contacts" : @(contacts),
@@ -104,6 +110,8 @@ static NSDictionary *TGBusinessRecipients(BOOL existing, BOOL newChats,
 			page.contacts = [settings[@"recipients"][@"select_contacts"] boolValue];
 			page.nonContacts = [settings[@"recipients"][@"select_non_contacts"] boolValue];
 			page.excludeSelected = [settings[@"recipients"][@"exclude_selected"] boolValue];
+			page.chosenIds = [settings[@"recipients"][@"chat_ids"] isKindOfClass:NSArray.class]
+					? settings[@"recipients"][@"chat_ids"] : nil;
 		}
 		[page rebuildSections];
 	}];
@@ -140,7 +148,10 @@ static NSDictionary *TGBusinessRecipients(BOOL existing, BOOL newChats,
 			TGBSwitch(@"New Chats", nil, @"new", self.newChats, self.enabled),
 			TGBSwitch(@"Contacts", nil, @"contacts", self.contacts, self.enabled),
 			TGBSwitch(@"Non-Contacts", nil, @"nonContacts", self.nonContacts, self.enabled),
-			TGBSwitch(@"Excluded Chats", nil, @"exclude", self.excludeSelected, self.enabled),
+			TGBSwitch(@"All 1-to-1 Chats Except...", nil, @"exclude", self.excludeSelected, self.enabled),
+			TGBOpenAction(self.excludeSelected ? @"Excluded Chats" : @"Included Chats",
+					self.chosenIds.count ? [NSString stringWithFormat:@"%lu", (unsigned long)self.chosenIds.count] : TGLocalized(@"Add"),
+					@"people"),
 		]),
 	];
 	[self rebuild];
@@ -148,7 +159,7 @@ static NSDictionary *TGBusinessRecipients(BOOL existing, BOOL newChats,
 
 - (NSDictionary *)recipients {
 	return TGBusinessRecipients(self.existing, self.newChats, self.contacts,
-								self.nonContacts, self.excludeSelected);
+								self.nonContacts, self.excludeSelected, self.chosenIds);
 }
 
 - (void)save {
@@ -175,7 +186,17 @@ static NSDictionary *TGBusinessRecipients(BOOL existing, BOOL newChats,
 
 - (void)didChooseAction:(NSString *)action row:(NSDictionary *)row {
 	__weak typeof(self) weakSelf = self;
-	if ([action isEqualToString:@"shortcut"]){
+	if ([action isEqualToString:@"people"]){
+		TGUserPickerViewController *picker = [[TGUserPickerViewController alloc]
+				initWithSelectedUserIds:[NSSet setWithArray:self.chosenIds ?: @[]]
+								  title:self.excludeSelected ? @"Excluded Chats" : @"Included Chats"];
+		// A private chat's id is the person's.
+		picker.onDone = ^(NSSet *chosen){
+			weakSelf.chosenIds = chosen.allObjects;
+			[weakSelf save];
+		};
+		[TGPresent openController:picker from:self];
+	} else if ([action isEqualToString:@"shortcut"]){
 		[self askText:@"Shortcut"
 			  message:nil
 		  placeholder:@"1" text:[NSString stringWithFormat:@"%ld", (long)self.shortcutId]

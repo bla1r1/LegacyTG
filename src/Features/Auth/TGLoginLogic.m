@@ -132,3 +132,12 @@ NSArray *TGCountrySections(NSArray *countries, NSString *query) {
 	}
 	return sections;
 }
+
+NSString *TGPaidSignInText(NSInteger days) {
+	NSString *help = days > 0
+			? TGLocalizedFormat(@"Sign up for a %@ Telegram Premium subscription to help cover the SMS costs.",
+					TGLocalizedPluralValue(@"%@ day", @"%@ days", [NSString stringWithFormat:@"%ld", (long)days], days))
+			: TGLocalized(@"Sign up for Telegram Premium subscription to help cover the SMS costs.");
+	return [NSString stringWithFormat:@"%@\n\n%@", help,
+			TGLocalized(@"Payments are not supported on this device. Please complete this purchase on your primary device.")];
+}

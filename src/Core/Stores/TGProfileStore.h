@@ -37,6 +37,8 @@ extern NSString *const TGProfilePhotosChangedNotification;
 /// name is the one a gift worn as the emoji status carries. Nil when unknown.
 - (void)giftNamed:(NSString *)name completion:(void (^)(NSDictionary *gift))completion;
 
+/// Whether the channel whose gifts were read last tells its owner of new ones.
+@property (nonatomic, assign) BOOL giftNotifications;
 /// The gifts in one of the owner's collections; giftsForOwner:offset: is all.
 - (void)giftsForOwner:(NSDictionary *)ownerId
 		 inCollection:(NSInteger)collectionId
@@ -91,6 +93,11 @@ extern NSString *const TGProfilePhotosChangedNotification;
 
 - (void)clearHistoryInChat:(int64_t)chatId;
 
+/// How this person's QR card is dressed; nil for the plain one. "top",
+/// "bottom", "symbol", "text" are UIColors, "emojis" the pattern - NSString for
+/// a plain emoji, NSNumber for a custom one - and "tinted" says it is drawn in
+/// the symbol colour, as a collectible's own pattern is.
+- (void)qrThemeOfUser:(int64_t)userId completion:(void (^)(NSDictionary *theme))completion;
 - (void)clearProfileShareThemeForChat:(int64_t)chatId
 						   completion:(void (^)(BOOL ok, NSString *error))completion;
 
@@ -317,8 +324,12 @@ extern NSString *const TGProfilePhotosChangedNotification;
 
 - (void)setProfileShareThemeForChat:(int64_t)chatId
 						 backdropId:(NSInteger)backdropId
-						 useDefault:(BOOL)useDefault
 						 completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setProfileShareThemeForChat:(int64_t)chatId
+							   gift:(NSString *)receivedGiftId
+						 completion:(void (^)(BOOL ok, NSString *error))completion;
+/// The upgraded gifts `userId` holds, flattened.
+- (void)collectiblesOfUser:(int64_t)userId completion:(void (^)(NSArray *gifts, NSString *error))completion;
 
 - (void)setSupergroupMainProfileTab:(NSString *)tab
 							 inChat:(int64_t)chatId

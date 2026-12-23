@@ -27,12 +27,13 @@ static const NSInteger kAboutLines = 4;
 
 + (void)openLink:(NSString *)link inView:(UIView *)host
 		  opened:(void (^)(int64_t, NSString *))opened {
-	[self openLink:link inView:host opened:opened guarded:nil];
+	[self openLink:link inView:host opened:opened guarded:nil paid:nil];
 }
 
 + (void)openLink:(NSString *)link inView:(UIView *)host
 		  opened:(void (^)(int64_t, NSString *))opened
-		 guarded:(void (^)(int64_t, NSString *))guarded {
+		 guarded:(void (^)(int64_t, NSString *))guarded
+			paid:(void (^)(NSDictionary *))paid {
 	__weak UIView *weakHost = host;
 	[[TGGroupStore shared] checkInviteLink:link completion:^(NSDictionary *card, NSString *error){
 		UIView *view = weakHost;
@@ -45,6 +46,10 @@ static const NSInteger kAboutLines = 4;
 		int64_t chatId = [card[@"chatId"] longLongValue];
 		if (chatId != 0){
 			if (opened) opened(chatId, card[@"title"]);
+			return;
+		}
+		if (paid && [card[@"formId"] longLongValue] != 0){
+			paid(card);
 			return;
 		}
 		[self showCard:card link:link inView:view opened:opened guarded:guarded];

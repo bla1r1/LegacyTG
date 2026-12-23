@@ -45,6 +45,13 @@
 	XCTAssertNil(TGMessageQuotedTask(@{ @"replyId" : @5, @"replyTaskId" : @9 }, replied));
 }
 
+- (void)testQuote_PollOption {
+	NSDictionary *replied = @{ @"pollOptions" : @[
+		@{ @"id" : @"a", @"text" : @{ @"text" : @"Tea" } }, @{ @"id" : @"b", @"text" : @{ @"text" : @"Coffee" } } ] };
+	NSDictionary *m = @{ @"replyId" : @5, @"replyOptionId" : @"b" };
+	XCTAssertEqualObjects(TGMessageQuoteText(m, replied), @"Coffee");
+}
+
 - (void)testStamp_WidthCarriesTheEyeAndTheTicks {
 	NSDictionary *in = @{ @"date": @1700000000 };
 	NSDictionary *out = @{ @"date": @1700000000, @"outgoing": @YES };

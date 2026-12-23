@@ -266,6 +266,28 @@ static NSDictionary *TGGCFlattenParticipant(TGClient *client, NSDictionary *part
 	return row;
 }
 
+/// The level `stars` buys. Levels come with the dearest first, and the owner of
+/// the story always has that one. nil before the server has sent any.
+static NSDictionary *TGLiveCommentLevel(NSArray *levels, int64_t stars, BOOL owner) {
+	for (NSDictionary *level in levels)
+		if (owner || stars >= [level[@"min_star_count"] longLongValue])
+			return level;
+	return nil;
+}
+
+/// `message` (a row of groupCallMessageSnapshot) with its level's
+/// "pinnedUntil" and "colour"; as it came when there is none.
+static NSDictionary *TGLiveCommentWithLevel(NSDictionary *message, NSArray *levels) {
+	NSDictionary *level = TGLiveCommentLevel(levels, [message[@"paidStarCount"] longLongValue],
+			[message[@"isFromOwner"] boolValue]);
+	if (!level)
+		return message;
+	NSMutableDictionary *row = [message mutableCopy];
+	row[@"pinnedUntil"] = @([message[@"date"] doubleValue] + [level[@"pin_duration"] doubleValue]);
+	row[@"colour"] = level[@"background_color"] ?: @0;
+	return row;
+}
+
 static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message) {
 	NSDictionary *raw = [message isKindOfClass:NSDictionary.class] ? message : @{};
 	NSDictionary *sender = TGGCSenderFlatten(client, TGGCDict(raw[@"sender_id"]));
@@ -282,6 +304,12 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 		@"canBeDeleted" : @([raw[@"can_be_deleted"] boolValue]),
 	};
 }
+
+@interface TGCallStore ()
+@property (nonatomic, strong) NSMutableDictionary *callKeys;
+@property (nonatomic, copy) NSArray *commentLevels;
+@property (nonatomic, strong) NSMutableDictionary *starTotals; // call id -> Stars given to the story
+@end
 
 @implementation TGCallStore (GroupCalls)
 
@@ -404,6 +432,12 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 		if (completion) completion(nil, @"Name the video chat.");
 		return;
 	}
+	// The channel or group picked last time as "Join as", kept by the server.
+	if (!participant)
+		for (NSDictionary *chat in [TGClient shared].chatsById.allValues)
+			if ([chat[@"videoChat"][@"group_call_id"] intValue] == groupCallId &&
+					[chat[@"videoChat"][@"default_participant_id"] count])
+				participant = chat[@"videoChat"][@"default_participant_id"];
 	[[TGClient shared] request:@{
 		@"@type" : @"joinVideoChat",
 		@"group_call_id" : @(groupCallId),
@@ -1179,8 +1213,35 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 }
 
 - (NSArray *)groupCallMessageSnapshot:(int32_t)groupCallId {
-	NSMutableArray *rows = TGGCState([TGClient shared])[@"messages"][@(groupCallId)];
-	return [rows isKindOfClass:NSArray.class] ? [rows copy] : @[];
+	NSMutableArray *rows = [NSMutableArray array];
+	for (NSDictionary *message in TGGCState([TGClient shared])[@"messages"][@(groupCallId)])
+		[rows addObject:TGLiveCommentWithLevel(message, self.commentLevels)];
+	return rows;
+}
+
+- (NSInteger)maxCommentLengthForStars:(int64_t)stars owner:(BOOL)owner {
+	return [TGLiveCommentLevel(self.commentLevels, stars, owner)[@"max_text_length"] integerValue];
+}
+
+- (int64_t)starsGivenInCall:(int32_t)groupCallId {
+	return [self.starTotals[@(groupCallId)] longLongValue];
+}
+
+- (void)applyTopDonors:(NSDictionary *)update {
+	if (!self.starTotals)
+		self.starTotals = [NSMutableDictionary dictionary];
+	self.starTotals[@([update[@"group_call_id"] intValue])] = @([TGGCDict(update[@"donors"])[@"total_star_count"] longLongValue]);
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGGroupCallChangedNotification object:self
+			userInfo:@{TGGroupCallIdKey : @([update[@"group_call_id"] intValue])}];
+}
+
+/// A reaction is a comment of Stars alone, as official's live chat lists it.
+/// TDLib gives it no id; a negative one never meets a message's.
+- (void)applyPaidReaction:(NSDictionary *)update {
+	static int32_t next = -1;
+	[self applyNewGroupCallMessage:@{@"group_call_id" : update[@"group_call_id"] ?: @0, @"message" : @{
+			@"message_id" : @(next--), @"sender_id" : update[@"sender_id"] ?: @{},
+			@"date" : @((int32_t)[[NSDate date] timeIntervalSince1970]), @"paid_message_star_count" : update[@"star_count"] ?: @0}}];
 }
 
 - (NSDictionary *)currentGroupCallParticipant:(int32_t)groupCallId {
@@ -1237,6 +1298,22 @@ static NSDictionary *TGGCFlattenMessage(TGClient *client, NSDictionary *message)
 	[[NSNotificationCenter defaultCenter] postNotificationName:
 			TGGroupCallMessagesChangedNotification object:self
 			userInfo:@{TGGroupCallIdKey : @(callId), TGGroupCallValueKey : ids}];
+}
+
+- (NSString *)encryptionEmojiOfCall:(int32_t)groupCallId {
+	return groupCallId ? self.callKeys[@(groupCallId)] : nil;
+}
+
+- (void)applyGroupCallVerification:(NSDictionary *)update {
+	int32_t callId = [update[@"group_call_id"] intValue];
+	if (!callId)
+		return;
+	if (!self.callKeys)
+		self.callKeys = [NSMutableDictionary dictionary];
+	// Empty while the participants agree on the next key.
+	self.callKeys[@(callId)] = [TGGCArray(update[@"emojis"]) componentsJoinedByString:@" "];
+	[[NSNotificationCenter defaultCenter] postNotificationName:TGGroupCallChangedNotification object:self
+			userInfo:@{TGGroupCallIdKey : @(callId)}];
 }
 
 - (void)applyGroupCallMessageSendFailed:(NSDictionary *)update {
@@ -1356,6 +1433,14 @@ NSString *const TGGroupCallErrorKey = @"error";
 		[self applyGroupCallMessagesDeleted:update];
 	else if ([type isEqualToString:@"updateGroupCallMessageSendFailed"])
 		[self applyGroupCallMessageSendFailed:update];
+	else if ([type isEqualToString:@"updateGroupCallMessageLevels"])
+		self.commentLevels = [update[@"levels"] isKindOfClass:NSArray.class] ? update[@"levels"] : nil;
+	else if ([type isEqualToString:@"updateLiveStoryTopDonors"])
+		[self applyTopDonors:update];
+	else if ([type isEqualToString:@"updateNewGroupCallPaidReaction"])
+		[self applyPaidReaction:update];
+	else if ([type isEqualToString:@"updateGroupCallVerificationState"])
+		[self applyGroupCallVerification:update];
 }
 
 @end

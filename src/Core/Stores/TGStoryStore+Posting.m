@@ -33,22 +33,8 @@
 			@"retryAfter" : result[@"retry_after"] ?: @(0),
 			@"storyId" : result[@"story_id"] ?: @(0),
 		} mutableCopy];
-		if ([type isEqualToString:@"canPostStoryResultOk"])
-			out[@"reason"] = @"";
-		else if ([type isEqualToString:@"canPostStoryResultPremiumNeeded"])
-			out[@"reason"] = @"Telegram Premium is needed to post more stories.";
-		else if ([type isEqualToString:@"canPostStoryResultBoostNeeded"])
-			out[@"reason"] = @"This chat has to be boosted before it can post another story.";
-		else if ([type isEqualToString:@"canPostStoryResultActiveStoryLimitExceeded"])
-			out[@"reason"] = @"Too many active stories. Delete one or wait for the oldest to expire.";
-		else if ([type isEqualToString:@"canPostStoryResultWeeklyLimitExceeded"])
-			out[@"reason"] = @"The weekly story limit is reached.";
-		else if ([type isEqualToString:@"canPostStoryResultMonthlyLimitExceeded"])
-			out[@"reason"] = @"The monthly story limit is reached.";
-		else if ([type isEqualToString:@"canPostStoryResultLiveStoryIsActive"])
-			out[@"reason"] = @"A live story is already running. Delete it first.";
-		else
-			out[@"reason"] = @"Telegram did not say why this story cannot be posted.";
+		out[@"reason"] = TGStoryPostRefusal(type)
+				?: @"Telegram did not say why this story cannot be posted.";
 		if (completion) completion(out);
 	}];
 }

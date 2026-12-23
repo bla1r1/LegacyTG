@@ -636,6 +636,35 @@ static NSDictionary *GCCallAnswer(long long callId) {
 	XCTAssertEqualObjects([[TGCallStore shared] currentGroupCallParticipant:311][@"userId"], @(1001));
 }
 
+/// Every paid comment stayed pinned for ever in one colour, and reactions of
+/// Stars alone never showed.
+- (void)testLiveComments_TakeTheirLevelAndReactionsShow {
+	TGClient *c = GCClient();
+	double now = [[NSDate date] timeIntervalSince1970];
+	[c handleUpdate:@{@"@type" : @"updateGroupCallMessageLevels", @"levels" : @[
+			@{@"min_star_count" : @100, @"pin_duration" : @600, @"max_text_length" : @200, @"background_color" : @0xff0000},
+			@{@"min_star_count" : @10, @"pin_duration" : @60, @"max_text_length" : @80, @"background_color" : @0x00ff00},
+			@{@"min_star_count" : @0, @"pin_duration" : @0, @"max_text_length" : @30, @"background_color" : @0}]}];
+	NSDictionary *(^message)(int, int) = ^(int ident, int stars){
+		return @{@"@type" : @"updateNewGroupCallMessage", @"group_call_id" : @313, @"message" : @{@"message_id" : @(ident),
+				@"date" : @(now - 120), @"text" : @{@"text" : @"hi"}, @"paid_message_star_count" : @(stars)}}; };
+	[c handleUpdate:message(1, 100)];
+	[c handleUpdate:message(2, 10)];
+	[c handleUpdate:@{@"@type" : @"updateNewGroupCallPaidReaction", @"group_call_id" : @313, @"star_count" : @5,
+			@"sender_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @12}}];
+	NSArray *rows = [[TGCallStore shared] groupCallMessageSnapshot:313];
+	XCTAssertEqual(rows.count, (NSUInteger)3);
+	XCTAssertEqualObjects(rows[0][@"colour"], @0xff0000);
+	XCTAssertEqual([rows[2][@"paidStarCount"] longLongValue], 5LL);
+	XCTAssertTrue([rows[0][@"pinnedUntil"] doubleValue] > now);
+	XCTAssertTrue([rows[1][@"pinnedUntil"] doubleValue] < now, @"the 60 s pin ran out");
+	XCTAssertEqual([[TGCallStore shared] maxCommentLengthForStars:10 owner:NO], (NSInteger)80);
+	XCTAssertEqual([[TGCallStore shared] maxCommentLengthForStars:0 owner:YES], (NSInteger)200);
+	[c handleUpdate:@{@"@type" : @"updateLiveStoryTopDonors", @"group_call_id" : @313, @"donors" : @{@"total_star_count" : @115}}];
+	XCTAssertEqual([[TGCallStore shared] starsGivenInCall:313], 115LL);
+	[c handleUpdate:@{@"@type" : @"updateGroupCallMessageLevels", @"levels" : @[]}];
+}
+
 - (void)testNewAndDeletedCallMessages_MoveTheSnapshot {
 	TGClient *c = GCClient();
 	[c handleUpdate:@{@"@type" : @"updateNewGroupCallMessage", @"group_call_id" : @(312),
@@ -654,6 +683,19 @@ static NSDictionary *GCCallAnswer(long long callId) {
 	[c handleUpdate:@{@"@type" : @"updateGroupCallMessagesDeleted",
 					  @"group_call_id" : @(312), @"message_ids" : @[@5]}];
 	XCTAssertEqual([[TGCallStore shared] groupCallMessageSnapshot:312].count, (NSUInteger)0);
+}
+
+
+/// The four emoji of an encrypted group call were dropped.
+- (void)testVerificationState_KeepsTheKey {
+	TGClient *c = [TGClient shared];
+	XCTAssertNil([[TGCallStore shared] encryptionEmojiOfCall:991]);
+	[c handleUpdate:@{@"@type" : @"updateGroupCallVerificationState", @"group_call_id" : @991,
+			@"generation" : @1, @"emojis" : @[@"A", @"B", @"C", @"D"]}];
+	XCTAssertEqualObjects([[TGCallStore shared] encryptionEmojiOfCall:991], @"A B C D");
+	[c handleUpdate:@{@"@type" : @"updateGroupCallVerificationState", @"group_call_id" : @991,
+			@"generation" : @2, @"emojis" : @[]}];
+	XCTAssertEqualObjects([[TGCallStore shared] encryptionEmojiOfCall:991], @"");
 }
 
 @end

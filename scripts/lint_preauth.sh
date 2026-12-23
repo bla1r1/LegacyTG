@@ -23,6 +23,7 @@ import re, glob, sys
 # selector or file -> why it never runs signed out
 ALLOW = {
     'setProfilePhotoAtPath': 'after registerUser answers ok; AuthManager sets State::Ok before it answers',
+    'src/Features/Auth/TGSiteLogin.m': 'signing in to a site needs the account that is signed in here',
     'src/Features/Auth/TGQRViewController.m': 'the scanner opens only from Settings > Devices',
 }
 

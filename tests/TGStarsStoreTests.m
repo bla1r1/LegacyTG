@@ -4,10 +4,13 @@
 // TDJSON is never loaded in this binary: every call lands in the client's
 // outbox as JSON, so the test reads the same @type and fields the server
 // would. The store owns the bodies, not a forwarder.
+#import "TGGiftAuction.h"
+#import "TGGiftShopLogic.h"
 #import "TGTestRunner.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStarsStore.h"
+#import "TGStarTransaction.h"
 #import "TGChatListStore.h"
 #import "TGGroupStore.h"
 
@@ -192,6 +195,97 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 	XCTAssertFalse([request[@"for_crafting"] boolValue]);
 }
 
+/// Send a Gift: which gift opens the form, which the resale, by official's rules.
+- (void)testGiftTap_AndWhatTheReceiverAccepts {
+	NSDictionary *plain = @{@"starCount" : @50};
+	NSDictionary *limited = @{@"isLimited" : @YES, @"overallRemaining" : @4};
+	NSDictionary *resold = @{@"isLimited" : @YES, @"overallRemaining" : @0, @"resaleCount" : @9};
+	NSDictionary *gone = @{@"isLimited" : @YES, @"overallRemaining" : @0};
+	NSDictionary *spent = @{@"hasUserLimit" : @YES, @"userRemaining" : @0};
+	NSDictionary *auction = @{@"isAuction" : @YES};
+	XCTAssertEqual(TGGiftTapFor(plain, NO), TGGiftTapSend);
+	XCTAssertEqual(TGGiftTapFor(limited, NO), TGGiftTapSend);
+	XCTAssertEqual(TGGiftTapFor(limited, YES), TGGiftTapSoldOut);
+	XCTAssertEqual(TGGiftTapFor(resold, NO), TGGiftTapStore);
+	XCTAssertEqual(TGGiftTapFor(gone, NO), TGGiftTapSoldOut);
+	XCTAssertEqual(TGGiftTapFor(spent, NO), TGGiftTapLimit);
+	XCTAssertEqual(TGGiftTapFor(auction, NO), TGGiftTapAuction);
+	NSArray *all = @[plain, limited, resold];
+	XCTAssertEqualObjects(TGGiftShopRows(all, YES, nil), @[resold]);
+	XCTAssertEqualObjects(TGGiftShopRows(all, NO, @{@"unlimitedGifts" : @YES}), @[plain]);
+	XCTAssertEqualObjects(TGGiftShopRows(all, NO, (@{@"upgradedGifts" : @YES})), @[resold]);
+}
+
+/// The bid list TDLib sends is sparse: a place between two of its lines is a
+/// lower bound, and an equal bid ranks by who came first.
+- (void)testGiftAuction_PlaceStateAndTimer {
+	NSArray *levels = @[@{@"stars" : @900, @"date" : @10, @"place" : @1}, @{@"stars" : @800, @"date" : @20, @"place" : @2},
+						@{@"stars" : @500, @"date" : @30, @"place" : @10}];
+	BOOL about = NO;
+	XCTAssertEqual(TGGiftAuctionPlace(levels, 1000, 50, &about), (NSInteger)1);
+	XCTAssertFalse(about);
+	XCTAssertEqual(TGGiftAuctionPlace(levels, 850, 50, &about), (NSInteger)2);
+	XCTAssertFalse(about);
+	XCTAssertEqual(TGGiftAuctionPlace(levels, 600, 50, &about), (NSInteger)2);
+	XCTAssertTrue(about);
+	XCTAssertEqual(TGGiftAuctionPlace(levels, 800, 15, NULL), (NSInteger)2, @"earlier than the equal bid");
+
+	NSDictionary *a = TGFlattenGiftAuction(@{
+		@"gift" : @{@"@type" : @"gift", @"id" : @"7", @"auction_info" : @{@"id" : @"cap", @"gifts_per_round" : @2},
+				@"overall_limits" : @{@"total_count" : @100}},
+		@"state" : @{@"@type" : @"auctionStateActive", @"start_date" : @1000, @"end_date" : @9000, @"left_item_count" : @40,
+				@"current_round_number" : @3, @"total_round_count" : @50,
+				@"bid_levels" : @[@{@"star_count" : @900, @"bid_date" : @10, @"position" : @1},
+								  @{@"star_count" : @800, @"bid_date" : @20, @"position" : @2}],
+				@"rounds" : @[@{@"number" : @1, @"duration" : @3600, @"extend_time" : @60, @"top_winner_count" : @5},
+							  @{@"number" : @2, @"duration" : @120}],
+				@"user_bid" : @{@"star_count" : @850, @"bid_date" : @30, @"next_bid_star_count" : @900,
+						@"owner_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @5}}}});
+	XCTAssertEqualObjects(a[@"giftId"], @7);
+	XCTAssertEqual(TGGiftAuctionBidState(a, 500), TGGiftBidEarly);
+	XCTAssertEqual(TGGiftAuctionBidState(a, 2000), TGGiftBidWinning);
+	NSMutableDictionary *worse = [a mutableCopy];
+	worse[@"giftsPerRound"] = @1;
+	XCTAssertEqual(TGGiftAuctionBidState(worse, 2000), TGGiftBidOutbid);
+	XCTAssertEqualObjects(TGGiftAuctionTimer(a, 1800), @"02h 00m left");
+	XCTAssertEqualObjects(TGGiftAuctionTimer(a, 939), @"auction starts in 01:01");
+	XCTAssertNil(TGGiftAuctionTimer(a, 9001));
+	NSArray *table = TGGiftAuctionTable(a, 2000);
+	XCTAssertEqualObjects(table[2], (@[@"Current Round", @"3 of 50"]));
+	table = TGGiftAuctionTable(a, 500);
+	XCTAssertEqualObjects(table[4], (@[@"Round 1", @"1 hour + 1 minute for late bids in top 5"]));
+	XCTAssertEqualObjects(table[5], (@[@"Rounds 2-50", @"2 minutes each"]));
+}
+
+- (void)testGiftAuctionUpdate_ReachesTheOpenScreen {
+	TGClient *c = TGStarsTestClient();
+	__block NSDictionary *got = nil;
+	id token = [[NSNotificationCenter defaultCenter] addObserverForName:TGGiftAuctionChangedNotification object:nil queue:nil
+			usingBlock:^(NSNotification *note){ got = note.object; }];
+	[c handleUpdate:@{@"@type" : @"updateGiftAuctionState", @"state" : @{@"gift" : @{@"id" : @"9"},
+			@"state" : @{@"@type" : @"auctionStateFinished", @"average_price" : @77}}}];
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	XCTAssertEqualObjects(got[@"giftId"], @9);
+	XCTAssertTrue([got[@"finished"] boolValue]);
+}
+
+- (void)testResaleOfGift_PagesWithItsOrder {
+	TGClient *c = TGStarsTestClient();
+	__block NSArray *got = nil;
+	__block NSString *next = nil;
+	[[TGStarsStore shared] resaleOfGift:5 order:@"giftForResaleOrderNumber" offset:@"p2"
+			completion:^(NSArray *gifts, NSString *offset, NSInteger total, NSString *error){ got = gifts; next = offset; }];
+	NSDictionary *request = TGStarsTestRequest(c, @"searchGiftsForResale");
+	XCTAssertEqualObjects(request[@"order"][@"@type"], @"giftForResaleOrderNumber");
+	XCTAssertEqualObjects(request[@"offset"], @"p2");
+	[c handleUpdate:@{@"@type" : @"giftsForResale", @"@extra" : request[@"@extra"], @"total_count" : @40, @"next_offset" : @"p3",
+			@"gifts" : @[@{@"@type" : @"giftForResale", @"gift" : @{@"@type" : @"upgradedGift", @"name" : @"Cap-7",
+					@"title" : @"Cap", @"number" : @7, @"resale_parameters" : @{@"star_count" : @125}}}]}];
+	XCTAssertEqualObjects(got.firstObject[@"name"], @"Cap-7");
+	XCTAssertEqualObjects(got.firstObject[@"resaleStarCount"], @125);
+	XCTAssertEqualObjects(next, @"p3");
+}
+
 - (void)testGiftAuctionStateRequestShape {
 	TGClient *c = TGStarsTestClient();
 	[[TGStarsStore shared] giftAuctionStateForAuction:@"auction-1"
@@ -275,13 +369,25 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 
 - (void)testSendPaidReactionRequestShape {
 	TGClient *c = TGStarsTestClient();
-	[[TGStarsStore shared] sendPaidReactionInChat:-1001 messageId:55 starCount:10 anonymous:YES completion:nil];
+	[[TGStarsStore shared] sendPaidReactionInChat:-1001 messageId:55 starCount:10 type:@{@"@type" : @"paidReactionTypeAnonymous"} completion:nil];
 	NSDictionary *request = TGStarsTestRequest(c, @"addPendingPaidMessageReaction");
 	XCTAssertNotNil(request);
 	XCTAssertEqual([request[@"chat_id"] longLongValue], -1001LL);
 	XCTAssertEqual([request[@"message_id"] longLongValue], 55LL);
 	XCTAssertEqual([request[@"star_count"] longLongValue], 10LL);
 	XCTAssertEqualObjects(request[@"type"][@"@type"], @"paidReactionTypeAnonymous");
+}
+
+/// A tap sent the reaction under the account's own name whatever was picked
+/// before.
+- (void)testPaidReactionKeepsTheNameTelegramRemembers {
+	TGClient *c = TGStarsTestClient();
+	[c handleUpdate:@{@"@type" : @"updateDefaultPaidReactionType",
+			@"type" : @{@"@type" : @"paidReactionTypeChat", @"chat_id" : @-1005}}];
+	[[TGStarsStore shared] sendPaidReactionInChat:-1001 messageId:55 starCount:1 type:nil completion:nil];
+	NSDictionary *request = TGStarsTestRequest(c, @"addPendingPaidMessageReaction");
+	XCTAssertEqual([request[@"type"][@"chat_id"] longLongValue], -1005LL);
+	c.defaultPaidReactionTypeValue = nil;
 }
 
 - (void)testSendGiftRequestShape {
@@ -376,6 +482,35 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 
 	[groups communityMemberChats:123 userId:9 completion:nil];
 	XCTAssertEqual([TGStarsTestRequest(c, @"getCommunityMemberChats")[@"community_id"] longLongValue], 123LL);
+}
+
+/// A tap on any transaction with a person in it offered to refund it, which
+/// only a bot can do; the page official opens was missing.
+- (void)testStarTransactionPage {
+	NSDictionary *sale = @{@"id" : @"t1", @"date" : @1, @"star_amount" : @{@"star_count" : @90}, @"type" : @{
+			@"@type" : @"starTransactionTypeBotInvoiceSale", @"user_id" : @7, @"product_info" : @{@"title" : @"Hat"},
+			@"affiliate" : @{@"commission_per_mille" : @105, @"affiliate_chat_id" : @9, @"star_amount" : @{@"star_count" : @10}}}};
+	NSDictionary *page = TGStarTransactionPage(sale);
+	XCTAssertEqualObjects(page[@"title"], @"Hat");
+	NSArray *table = page[@"table"];
+	XCTAssertEqualObjects(table[0][@"title"], @"Referred User");
+	XCTAssertEqualObjects(table[1][@"title"], @"Affiliate");
+	XCTAssertEqualObjects(table[2][@"value"], @"10.5% (10 Stars)");
+
+	page = TGStarTransactionPage(@{@"star_amount" : @{@"star_count" : @80}, @"type" : @{
+			@"@type" : @"starTransactionTypePaidMessageReceive", @"sender_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @7},
+			@"message_count" : @2, @"commission_per_mille" : @200, @"commission_star_amount" : @{@"star_count" : @20}}});
+	XCTAssertEqualObjects(page[@"title"], @"Fee for 2 Messages");
+	XCTAssertEqualObjects(page[@"text"], @"You receive **80%** of the price that you charge for each incoming message.");
+	XCTAssertEqualObjects(page[@"table"][1][@"value"], @"100 Stars");
+	XCTAssertEqualObjects(page[@"table"][2][@"value"], @"20%");
+
+	page = TGStarTransactionPage(@{@"star_amount" : @{@"star_count" : @-5}, @"type" : @{
+			@"@type" : @"starTransactionTypeChannelPaidReactionSend", @"chat_id" : @-100, @"message_id" : @44}});
+	XCTAssertEqualObjects(page[@"title"], @"Star reaction");
+	XCTAssertEqualObjects(page[@"table"][0][@"title"], @"To");
+	XCTAssertEqualObjects(page[@"table"][1][@"messageId"], @44);
+	XCTAssertEqualObjects(TGStarTransactionPage(@{@"type" : @{@"@type" : @"starTransactionTypeAppStoreDeposit"}})[@"table"][0][@"value"], @"App Store");
 }
 
 @end

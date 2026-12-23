@@ -661,7 +661,7 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 	XCTAssertEqualObjects(svcSentence(@{
 		@"@type" : @"messageWebAppDataSent",
 		@"button_text" : @"Open",
-	}), @"Alice sent data to the bot");
+	}), @"You have successfully transferred data from the \"Open\" button to the bot.");
 }
 
 - (void)testWebAppDataReceived {
@@ -1027,7 +1027,18 @@ static NSDictionary *svcGiveawayDone(int64_t winners, int64_t unclaimed, BOOL st
 		@"state" : @{@"@type" : @"giftPurchaseOfferStatePending"},
 		@"price" : @{@"@type" : @"giftResalePriceStar", @"star_count" : @(50)},
 		@"expiration_date" : @(1700000000),
-	}), @"Alice offered 50 Stars for a gift");
+	}), @"Alice made an offer to buy a gift\nThis offer has expired.");
+	NSMutableDictionary *offer = [@{
+		@"@type" : @"messageUpgradedGiftPurchaseOffer",
+		@"gift" : @{@"@type" : @"upgradedGift", @"id" : @(1), @"title" : @"Plush Pepe", @"number" : @7},
+		@"state" : @{@"@type" : @"giftPurchaseOfferStatePending"},
+		@"price" : @{@"@type" : @"giftResalePriceStar", @"star_count" : @(50)},
+		@"expiration_date" : @([[NSDate date] timeIntervalSince1970] + 7230),
+	} mutableCopy];
+	XCTAssertEqualObjects(svcSentence(offer),
+			@"Alice offered you 50 Stars for your gift Plush Pepe #7.\nThis offer expires in 2 h");
+	offer[@"state"] = @{@"@type" : @"giftPurchaseOfferStateAccepted"};
+	XCTAssertTrue([svcSentence(offer) hasSuffix:@"This offer was accepted."]);
 }
 
 - (void)testUpgradedGiftPurchaseOfferRejected {

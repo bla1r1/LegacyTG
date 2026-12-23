@@ -10,4 +10,5 @@
 /// without TG_DEV.
 - (BOOL)tg_handleWalkURL:(NSURL *)url;
 
+- (UIViewController *)tg_walkScreen:(NSString *)name value:(NSString *)value;
 @end

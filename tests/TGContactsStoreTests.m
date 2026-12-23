@@ -140,7 +140,7 @@ static NSDictionary *TCSRequest(NSString *type) {
 }
 
 - (void)testAddUserIsTheSingleMemberForm {
-	[[TGContactsStore shared] addUser:7 toChat:9 completion:^(BOOL ok, NSArray *refused){}];
+	[[TGContactsStore shared] addUser:7 toChat:9 completion:^(BOOL ok, NSArray *refused, NSString *why){}];
 	NSDictionary *request = TCSRequest(@"addChatMember");
 	XCTAssertNotNil(request);
 	XCTAssertEqual([request[@"chat_id"] longLongValue], 9LL);
@@ -150,7 +150,7 @@ static NSDictionary *TCSRequest(NSString *type) {
 
 - (void)testAddUsersIsOneBatchRequest {
 	[[TGContactsStore shared] addUsers:@[@7, @8] toChat:9
-							completion:^(BOOL ok, NSArray *refused){}];
+							completion:^(BOOL ok, NSArray *refused, NSString *why){}];
 	NSDictionary *request = TCSRequest(@"addChatMembers");
 	XCTAssertNotNil(request);
 	XCTAssertEqual([request[@"chat_id"] longLongValue], 9LL);
@@ -160,7 +160,7 @@ static NSDictionary *TCSRequest(NSString *type) {
 
 - (void)testCreateGroupNamesTheChat {
 	[[TGContactsStore shared] createGroupNamed:@"Team" withUsers:@[@7]
-									completion:^(int64_t chatId, NSArray *failed){}];
+									completion:^(int64_t chatId, NSArray *failed, NSString *why){}];
 	NSDictionary *request = TCSRequest(@"createNewBasicGroupChat");
 	XCTAssertNotNil(request);
 	XCTAssertEqualObjects(request[@"title"], @"Team");

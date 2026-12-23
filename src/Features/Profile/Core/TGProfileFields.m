@@ -95,7 +95,7 @@
 /// account's signed identity, so the terms are asked first.
 - (void)openMainWebApp {
 	[TGWebAppLauncher openMainAppOfBot:self.userId name:self.name chat:self.chatId
-						startParameter:nil from:self];
+						startParameter:nil mode:@"fullSize" from:self];
 }
 
 #pragma mark - bot

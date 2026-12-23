@@ -230,6 +230,8 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				if ([fresh[@"name"] length])
 					[lines addObject:[NSString stringWithFormat:@"Name: %@", fresh[@"name"]]];
 				[lines addObject:[NSString stringWithFormat:@"Link: %@", url]];
+				if ([fresh[@"creator"] length])
+					[lines addObject:[NSString stringWithFormat:@"%@: %@", TGLocalized(@"Link Created By"), fresh[@"creator"]]];
 				if ([fresh[@"date"] doubleValue] > 0)
 					[lines addObject:[NSString stringWithFormat:@"Created: %@",
 							TGAppDate([fresh[@"date"] doubleValue], NSDateFormatterMediumStyle, NSDateFormatterShortStyle)]];
@@ -240,9 +242,9 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 				[lines addObject:[NSString stringWithFormat:@"Joined: %ld%@",
 						(long)[fresh[@"members"] integerValue],
 						limit > 0 ? [NSString stringWithFormat:@" / %ld", (long)limit] : @""]];
-				if ([fresh[@"pendingJoinRequests"] integerValue] > 0)
+				if ([fresh[@"requests"] integerValue] > 0)
 					[lines addObject:[NSString stringWithFormat:@"Pending Requests: %ld",
-							(long)[fresh[@"pendingJoinRequests"] integerValue]]];
+							(long)[fresh[@"requests"] integerValue]]];
 				[TGAlertSheet showMessage:[lines componentsJoinedByString:@"\n"]
 									title:TGLocalized(@"Invite Link") inView:[me alertHost]];
 				return;
@@ -282,9 +284,9 @@ typedef NS_ENUM(NSInteger, TGGroupRowKind) {
 										 action:@"Save" inView:[me alertHost]
 									 onSubmit:^(NSString *limitText){
 							[[TGGroupStore shared] editInviteLink:url inChat:chatId
-									name:name expiration:0
+									name:name expiration:[fresh[@"expireDate"] integerValue]
 									memberLimit:limitText.integerValue
-									joinRequest:NO completion:^(BOOL ok){
+									joinRequest:[fresh[@"joinRequest"] boolValue] completion:^(BOOL ok){
 								[TGAlertSheet showMessage:(ok ? @"Link updated"
 															   : @"An error occurred while updating the link")
 														title:@"Invite Link" inView:[me alertHost]];
@@ -356,7 +358,8 @@ static NSString *TGInviteLinkDateText(NSDate *date) {
 			NSString *when = TGInviteLinkDateText(date);
 			[rows addObject:[NSString stringWithFormat:@"%@ · %@",
 					member[@"name"] ?: @"Member",
-					TGLocalizedFormat(@"joined %@", when)]];
+					[member[@"viaFolder"] boolValue] ? TGLocalized(@"joined via a folder invite link")
+							: TGLocalizedFormat(@"joined %@", when)]];
 		}
 		[TGPresent showList:rows title:@"Members" destructiveIndex:-1
 			from:me onPick:^(NSInteger index){

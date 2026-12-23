@@ -109,6 +109,31 @@ static NSString *TGServicePrice(NSDictionary *price) {
 	return nil;
 }
 
+static NSString *TGServiceGiftName(NSDictionary *gift) {
+	NSString *title = [gift[@"title"] isKindOfClass:NSString.class] ? gift[@"title"] : @"";
+	return title.length ? [NSString stringWithFormat:@"%@ #%@", title, gift[@"number"] ?: @""] : nil;
+}
+
+/// Under an offer: how long it stands, or what became of it (official
+/// Notification.StarGiftOffer.Status).
+static NSString *TGServiceOfferStatus(NSDictionary *content, NSTimeInterval now) {
+	NSString *state = [content[@"state"] isKindOfClass:NSDictionary.class] ? content[@"state"][@"@type"] : nil;
+	if ([state isEqualToString:@"giftPurchaseOfferStateAccepted"])
+		return TGLocalized(@"This offer was accepted.");
+	if ([state isEqualToString:@"giftPurchaseOfferStateRejected"])
+		return TGLocalized(@"This offer was rejected.");
+	NSInteger left = [content[@"expiration_date"] integerValue] - (NSInteger)now;
+	if (left <= 0)
+		return TGLocalized(@"This offer has expired.");
+	NSInteger hours = left / 3600, minutes = left % 3600 / 60;
+	NSMutableArray *parts = [NSMutableArray array];
+	if (hours > 0)
+		[parts addObject:TGLocalizedFormat(@"%@ h", [NSString stringWithFormat:@"%ld", (long)hours])];
+	if (minutes > 0 || !hours)
+		[parts addObject:TGLocalizedFormat(@"%@ m", [NSString stringWithFormat:@"%ld", (long)MAX(minutes, 1)])];
+	return TGLocalizedFormat(@"This offer expires in %@", [parts componentsJoinedByString:@" "]);
+}
+
 static NSString *TGServiceStarAmount(NSDictionary *amount) {
 	if (![amount isKindOfClass:[NSDictionary class]])
 		return nil;
@@ -577,7 +602,8 @@ NSString *TGServiceMessageText(NSDictionary *message,
 		return [NSString stringWithFormat:@"%@ allowed the bot to send messages", actor];
 	}
 	if ([type isEqualToString:@"messageWebAppDataSent"])
-		return [NSString stringWithFormat:@"%@ sent data to the bot", actor];
+		return TGLocalizedFormat(@"You have successfully transferred data from the \"%@\" button to the bot.",
+				content[@"button_text"] ?: @"");
 	if ([type isEqualToString:@"messageWebAppDataReceived"])
 		return [NSString stringWithFormat:@"%@ received data from the bot", actor];
 	if ([type isEqualToString:@"messagePassportDataSent"])
@@ -771,8 +797,23 @@ NSString *TGServiceMessageText(NSDictionary *message,
 				TGServicePossessive(actor)];
 	if ([type isEqualToString:@"messageUpgradedGiftPurchaseOffer"]) {
 		NSString *price = TGServicePrice(content[@"price"]);
-		return price.length
-				? [NSString stringWithFormat:@"%@ offered %@ for a gift", actor, price]
+		NSDictionary *gift = [content[@"gift"] isKindOfClass:NSDictionary.class] ? content[@"gift"] : @{};
+		NSString *name = TGServiceGiftName(gift);
+		NSString *line;
+		if (!price.length || !name.length)
+			line = [NSString stringWithFormat:@"%@ made an offer to buy a gift", actor];
+		else if ([message[@"is_outgoing"] boolValue])
+			line = [NSString stringWithFormat:@"%@ offered %@ for %@", actor, price, name];
+		else
+			line = [TGLocalizedFormat(@"**%1$@** offered you **%2$@** for your gift **%3$@**.", actor, price, name)
+					stringByReplacingOccurrencesOfString:@"**" withString:@""];
+		NSString *status = TGServiceOfferStatus(content, [[NSDate date] timeIntervalSince1970]);
+		return [NSString stringWithFormat:@"%@\n%@", line, status];
+	}
+	if ([type isEqualToString:@"messageUpgradedGiftOnChainPurchaseOffer"]) {
+		NSString *name = TGServiceGiftName([content[@"gift"] isKindOfClass:NSDictionary.class] ? content[@"gift"] : @{});
+		return name.length ? [NSString stringWithFormat:@"%@ offered %@ for %@", actor,
+				TGServiceTon([content[@"gram_amount"] longLongValue]), name]
 				: [NSString stringWithFormat:@"%@ made an offer to buy a gift", actor];
 	}
 	if ([type isEqualToString:@"messageUpgradedGiftPurchaseOfferRejected"]) {

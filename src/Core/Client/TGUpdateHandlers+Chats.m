@@ -516,7 +516,9 @@
 		NSMutableDictionary *info = [self ensureChatRowForId:u->chat_id];
 		if (info) {
 			if (u->video_chat.group_call_id > 0) {
+				NSDictionary *as = TGNativeDictFrom_MessageSender(&u->video_chat.default_participant_id);
 				info[@"videoChat"] = @{
+					@"default_participant_id" : as ?: @{},
 					@"group_call_id" : @(u->video_chat.group_call_id),
 					@"has_participants" : @(u->video_chat.has_participants != 0),
 				};
@@ -586,7 +588,7 @@
 				info[@"chatTheme"] = @{@"@type" : @"chatThemeEmoji",
 				                       @"name" : @(u->theme.as.chatThemeEmoji.name)};
 			} else if (u->theme.type_id == TG_TYPE_chatThemeGift) {
-				info[@"chatTheme"] = @{@"@type" : @"chatThemeGift"};
+				info[@"chatTheme"] = TGNativeDictFrom_chatThemeGift(&u->theme.as.chatThemeGift) ?: @{};
 			} else {
 				[info removeObjectForKey:@"chatTheme"];
 			}

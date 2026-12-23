@@ -16,7 +16,10 @@ typedef NS_ENUM(NSInteger, TGAuthState) {
     /// Telegram wants an email address on the account before it sends a code.
     TGAuthStateWaitEmailAddress,
     /// A code went to that address (`emailCodeInfo` says where).
-    TGAuthStateWaitEmailCode
+    TGAuthStateWaitEmailCode,
+    /// Texting this country is too dear: Telegram wants Premium bought first
+    /// (`paidSignIn` has the days and the support address).
+    TGAuthStateWaitPremiumPurchase
 };
 
 /// Connection state to Telegram as reported by TDLib.

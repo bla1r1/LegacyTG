@@ -556,13 +556,24 @@ static NSDictionary *TGAuthenticationCodeInfo(NSDictionary *result) {
 - (void)sendPhoneNumberChangeCode:(NSString *)phoneNumber
 					   completion:(void (^)(NSDictionary *info,
 											NSString *error))completion {
+	[self sendCodeToPhone:phoneNumber type:@{@"@type" : @"phoneNumberCodeTypeChange"} completion:completion];
+}
+
+- (void)sendOwnershipCodeToPhone:(NSString *)phone hash:(NSString *)hash
+					  completion:(void (^)(NSDictionary *info, NSString *error))completion {
+	[self sendCodeToPhone:phone type:@{@"@type" : @"phoneNumberCodeTypeConfirmOwnership", @"hash" : hash ?: @""}
+			   completion:completion];
+}
+
+- (void)sendCodeToPhone:(NSString *)phoneNumber type:(NSDictionary *)type
+			 completion:(void (^)(NSDictionary *info, NSString *error))completion {
 	[[TGClient shared] request:@{
 		@"@type" : @"sendPhoneNumberCode",
 		@"phone_number" : phoneNumber ?: @"",
 		// Null is the protocol's "default settings": no flash call, no SMS
 		// retriever, which is all this OS can act on anyway.
 		@"settings" : [NSNull null],
-		@"type" : @{@"@type" : @"phoneNumberCodeTypeChange"},
+		@"type" : type,
 	} completion:^(NSDictionary *result){
 		if (!completion)
 			return;

@@ -136,6 +136,26 @@ static NSDictionary *TGGiftSender(NSString *kind, int64_t ident) {
 	}];
 }
 
+- (void)wearGift:(NSDictionary *)gift completion:(void (^)(BOOL, NSString *))completion {
+	id status = !gift ? [NSNull null] : @{@"@type" : @"emojiStatus", @"expiration_date" : @0,
+			@"type" : @{@"@type" : @"emojiStatusTypeUpgradedGift", @"upgraded_gift_id" : gift[@"uniqueGiftId"] ?: @0}};
+	[[TGClient shared] request:@{@"@type" : @"setEmojiStatus", @"emoji_status" : status}
+	   completion:^(NSDictionary *r){
+		BOOL ok = TGGiftActOK(r);
+		if (completion) completion(ok, ok ? nil : TGGiftActErr(r));
+	}];
+}
+
+- (void)setGiftTheme:(NSString *)giftName forChat:(int64_t)chatId
+		  completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"setChatTheme", @"chat_id" : @(chatId),
+								 @"theme" : @{@"@type" : @"inputChatThemeGift", @"name" : giftName ?: @""}}
+	   completion:^(NSDictionary *r){
+		BOOL ok = TGGiftActOK(r);
+		if (completion) completion(ok, ok ? nil : TGGiftActErr(r));
+	}];
+}
+
 - (void)dropGiftOriginalDetails:(NSString *)receivedGiftId starCount:(int64_t)starCount
 					 completion:(void (^)(BOOL, NSString *))completion {
 	[[TGClient shared] request:@{@"@type" : @"dropGiftOriginalDetails",

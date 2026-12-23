@@ -1,4 +1,5 @@
 #import "TGWebAppLauncher.h"
+#import "TGSnackbar.h"
 #import "TGWebAppViewController.h"
 #import "TGWebAppDevice.h"
 #import "TGChatViewController.h"
@@ -29,18 +30,18 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 @implementation TGWebAppLauncher
 
 + (void)openMainAppOfBot:(int64_t)botId name:(NSString *)name chat:(int64_t)chatId
-		  startParameter:(NSString *)parameter from:(UIViewController *)host {
+		  startParameter:(NSString *)parameter mode:(NSString *)mode from:(UIViewController *)host {
 	[self launchBot:botId name:name chat:chatId button:nil from:host request:^(TGWebAppAnswer answer){
 		[[TGDevStore shared] mainWebAppForBot:botId chatId:chatId startParameter:parameter
-				mode:@"fullSize" completion:^(NSString *url, NSString *error){ answer(url, 0, error); }];
+				mode:mode completion:^(NSString *url, NSString *error){ answer(url, 0, error); }];
 	}];
 }
 
 + (void)openApp:(NSString *)shortName ofBot:(int64_t)botId name:(NSString *)name chat:(int64_t)chatId
- startParameter:(NSString *)parameter from:(UIViewController *)host {
+ startParameter:(NSString *)parameter mode:(NSString *)mode from:(UIViewController *)host {
 	[self launchBot:botId name:name chat:chatId button:nil from:host request:^(TGWebAppAnswer answer){
 		[[TGDevStore shared] webAppLinkURLForBot:botId chatId:chatId shortName:shortName
-				startParameter:parameter allowWrite:NO mode:@"fullSize"
+				startParameter:parameter allowWrite:NO mode:mode
 				completion:^(NSString *url, NSString *error){ answer(url, 0, error); }];
 	}];
 }
@@ -67,6 +68,27 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 			   from:(UIViewController *)host {
 	[self rememberTheme];
 	[self showURL:url launch:0 bot:botId name:title chat:0 button:nil from:host];
+}
+
+/// The Mini App of a bot that decides on joins: it closes by itself when the
+/// bot has answered.
++ (void)openGuardURL:(NSString *)url title:(NSString *)title ofBot:(int64_t)botId
+				from:(UIViewController *)host {
+	[self rememberTheme];
+	__weak TGWebAppViewController *app = [self showURL:url launch:0 bot:botId name:title chat:0 button:nil from:host];
+	__weak UIViewController *weakHost = host;
+	__block id token = nil;
+	token = [[NSNotificationCenter defaultCenter] addObserverForName:TGJoinRequestAnsweredNotification object:nil
+			queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){
+		[[NSNotificationCenter defaultCenter] removeObserver:token];
+		token = nil;
+		BOOL queued = [note.userInfo[@"queued"] boolValue];
+		[app closeThen:queued ? ^{
+			UIViewController *from = weakHost;
+			if (from.view.window)
+				[TGSnackbar showInView:from.view text:TGLocalized(@"Request to join sent") seconds:3 onCommit:nil];
+		} : nil];
+	}];
 }
 
 /// The terms are asked once for each bot, as official does, then the app opens
@@ -113,7 +135,7 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 	}];
 }
 
-+ (void)showURL:(NSString *)url launch:(int64_t)launchId bot:(int64_t)botId name:(NSString *)name
++ (TGWebAppViewController *)showURL:(NSString *)url launch:(int64_t)launchId bot:(int64_t)botId name:(NSString *)name
 		   chat:(int64_t)chatId button:(NSString *)button from:(UIViewController *)host {
 	TGWebAppViewController *app = [[TGWebAppViewController alloc] initWithTitle:name URL:url];
 	__weak UIViewController *weakHost = host;
@@ -180,6 +202,7 @@ static NSNumber *TGWebAppRGB(UIColor *colour) {
 		};
 	}
 	[TGPresent presentModal:app kind:TGModalInfo from:host];
+	return app;
 }
 
 /// The page dresses itself in the client's colours, which travel with the

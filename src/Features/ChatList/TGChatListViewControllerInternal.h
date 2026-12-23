@@ -125,6 +125,9 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour);
 @end
 
 @interface TGChatListViewController (Actions)
+- (void)composeTapped;
+- (void)askSuggestedQuestion;
+- (void)openNewChannelFormFrom:(UIViewController *)origin;
 
 - (void)runFolderChoice:(NSInteger)choice;
 - (NSString *)titleForCurrentList;

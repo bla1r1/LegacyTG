@@ -47,7 +47,7 @@ static NSDictionary *csRow(NSArray *rows, NSString *section, NSUInteger index) {
 		@"mean_story_view_count" : csValue(30, 20),
 		@"recent_interactions" : @[
 			@{ @"object_type" : @{ @"@type" : @"chatStatisticsObjectTypeMessage", @"message_id" : @(77) },
-			   @"view_count" : @(1200), @"forward_count" : @(3), @"reaction_count" : @(0) },
+			   @"view_count" : @(1200), @"forward_count" : @(3), @"reaction_count" : @(7) },
 			@{ @"object_type" : @{ @"@type" : @"chatStatisticsObjectTypeStory", @"story_id" : @(5) },
 			   @"view_count" : @(0), @"forward_count" : @(0), @"reaction_count" : @(0) } ] };
 	NSArray *rows = TGChatStatisticsRows(result, nil, ^NSString *(int64_t messageId){
@@ -59,7 +59,7 @@ static NSDictionary *csRow(NSArray *rows, NSString *section, NSUInteger index) {
 			storyMean = [row[@"detail"] isEqualToString:@"30 +10 (50.00%)"];
 	XCTAssertTrue(storyMean);
 	XCTAssertEqualObjects(csRow(rows, @"RECENT POSTS", 0)[@"title"], @"Launch day");
-	XCTAssertEqualObjects(csRow(rows, @"RECENT POSTS", 0)[@"detail"], @"1200 views, 3 forwards");
+	XCTAssertEqualObjects(csRow(rows, @"RECENT POSTS", 0)[@"detail"], @"1200 views, 3 forwards, 7 reactions");
 	XCTAssertEqualObjects(csRow(rows, @"RECENT POSTS", 1)[@"title"], @"Story");
 	XCTAssertEqualObjects(csRow(rows, @"RECENT POSTS", 1)[@"detail"], @"No views");
 	XCTAssertEqualObjects(TGChatStatisticsPostIds(result), (@[@77]));

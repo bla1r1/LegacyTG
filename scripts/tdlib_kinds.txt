@@ -6,6 +6,7 @@
 all   InternalLinkType  kinds without a screen open as a page (TGInternalLinkRoute "external"); the rest are routed by kind
 all   LinkPreviewType  media comes from the shared photo/thumbnail/cover/document keys (TGFlattenLinkPreviewMedia)
 all   StarTransactionType  the row shows the short type name and amount for every kind (TGAuditShortType)
+all   AuctionState  one state with fields either kind may lack; finished is asked by name (TGFlattenGiftAuction)
 all   PollMedia  the option shows the thumbnail of whatever file the kind carries and its kind name (TGInteractivePollMedia)
 skip  -  chatActionChoosingLocation  official shows no phrase for it (ChatListTypingNode)
 skip  -  chatActionChoosingContact  official shows no phrase for it (ChatListTypingNode)
@@ -19,7 +20,6 @@ skip  -  botCommandScopeChatMember  command scopes are set by bots; the app read
 skip  -  botWriteAccessAllowReasonAcceptedRequest  the service line reads the same for every reason
 skip  -  botWriteAccessAllowReasonLaunchedWebApp  the service line reads the same for every reason
 skip  -  buttonStyleLink  the inline button is drawn as a button for every style; a link look needs a second button kind
-todo  JoinSheet  chatJoinRequestResultQueued  after a guard bot check, "your request is pending" is not said
 skip  -  chatJoinResultDeclined  official has no text for it; the join sheet shows the generic join error
 skip  -  chatMembersFilterAdministrators  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  chatMembersFilterBots  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
@@ -39,25 +39,16 @@ skip  -  deviceTokenUbuntuPush  iOS registers deviceTokenApplePush only
 skip  -  deviceTokenWebPush  iOS registers deviceTokenApplePush only
 skip  -  deviceTokenWindowsPush  iOS registers deviceTokenApplePush only
 skip  -  draftMessageContentInputRichMessage  rich messages are sent by bots only
-todo  Chat  draftMessageContentRichMessage  a rich message draft is dropped
 skip  -  emailAddressAuthenticationAppleId  Sign in with Apple needs iOS 13
 skip  -  emailAddressAuthenticationGoogleId  no Google sign-in SDK runs on iOS 6
 skip  -  emojiTypeCustomEmoji  emoji picked in the field are plain; custom emoji go as entities
 skip  -  fileTypeNone  not a file
 skip  -  fileTypeSecretThumbnail  thumbnails of secret media are read with the file
-todo  Gifts  giftForResaleOrderNumber  official sorts the resale list by price, date or number
-todo  Gifts  giftForResaleOrderPriceChangeDate  official sorts the resale list by price, date or number
 skip  -  giveawayParticipantStatusEligible  an eligible user sees the default text
-todo  Chat  inlineQueryResultArticle  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultAudio  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultContact  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultDocument  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultGame  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultLocation  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultVenue  inline results of this kind drawn by title and thumbnail only
-todo  Chat  inlineQueryResultVoiceNote  inline results of this kind drawn by title and thumbnail only
+skip  -         inlineQueryResultArticle  title, description and thumbnail are read through shared fields
+skip  -         inlineQueryResultDocument  title, description and thumbnail are read through shared fields
 skip  -  inputBackgroundPrevious  backgrounds are set from the gallery only
-todo  Chat  inputChatThemeGift  a gift theme is offered among chat themes
+skip  Chat  inputPaidMediaTypeVideo  the attach sheet sends photos; a video goes out from the picker, which has no price
 skip  -  inputFileRemote  files are sent by id or local path
 skip  -  inputInlineQueryResultAnimation  built by bots; this app never sends one
 skip  -  inputInlineQueryResultAudio  built by bots; this app never sends one
@@ -70,17 +61,10 @@ skip  -  inputInlineQueryResultSticker  built by bots; this app never sends one
 skip  -  inputInlineQueryResultVenue  built by bots; this app never sends one
 skip  -  inputInlineQueryResultVideo  built by bots; this app never sends one
 skip  -  inputInlineQueryResultVoiceNote  built by bots; this app never sends one
-skip  -  inputInvoiceTelegram  Telegram purchases go through StoreKit, n/a here
 skip  -  inputMessageForwarded  forwards use forwardMessages
-skip  -  inputMessageGame  games are shared by bots in inline mode
 skip  -  inputMessageInvoice  bots only
-todo  Chat  inputMessagePaidMedia  a channel posts paid media
-todo  Chat  inputMessageReplyToExternalMessage  reply in another chat
-todo  Stories  inputMessageReplyToStory  a reply typed under a story names it
 skip  -  inputMessageSharedWidget  bots only; a user account never gets or sends it
 skip  -  inputMessageStakeDice  stake dice is a TON feature, n/a
-todo  Stories  inputMessageStory  share a story to a chat as a message
-todo  Chat  inputMessageVenue  sending a venue from the location picker
 skip  -  inputMessageWidget  bots only; a user account never gets or sends it
 skip  -  inputPageBlockAnchor  built by bots; this app never sends one
 skip  -  inputPageBlockAnimation  built by bots; this app never sends one
@@ -100,7 +84,6 @@ skip  -  inputPollMediaAudio  the poll composer attaches a photo, video, file or
 skip  -  inputPollMediaLink  the poll composer attaches a photo, video, file or place, as official iOS
 skip  -  inputPollMediaSticker  the poll composer attaches a photo, video, file or place, as official iOS
 skip  -  inputPollMediaVenue  the poll composer attaches a photo, video, file or place, as official iOS
-skip  -  inputProfileShareThemeUpgradedGift  QR card themes are todo in tdlib_fields.txt
 skip  -  inviteGroupCallParticipantResultSuccess  success needs no words; failures are named
 skip  -  inviteLinkChatTypeBasicGroup  the join card reads group for every non-channel type
 skip  -  inviteLinkChatTypeSupergroup  the join card reads group for every non-channel type
@@ -118,7 +101,6 @@ skip  -  messageSourceNotification  viewMessages goes without a source and TDLib
 skip  -  messageSourceOther  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceSearch  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceStory  viewMessages goes without a source and TDLib works it out from the open chat
-todo  Gifts  messageUpgradedGiftOnChainPurchaseOffer  an on-chain offer shows as a service line
 skip  -  networkStatisticsEntryFile  every entry that is not a call is a file entry (TGNetworkUsageKind)
 skip  -  newsfeedActionCopyMessageLink  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
 skip  -  newsfeedActionHideChat  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
@@ -127,15 +109,9 @@ skip  -  newsfeedActionOpenLink  the newsfeed reports opens and hides through th
 skip  -  newsfeedActionOpenMedia  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
 skip  -  newsfeedActionShareMessage  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
 skip  -  optionValueEmpty  an empty option keeps the default
-skip  -  pageBlockHorizontalAlignmentCenter  Instant View text is left aligned on the A4
-skip  -  pageBlockVerticalAlignmentBottom  table cells are drawn as lines, alignment unused
-skip  -  pageBlockVerticalAlignmentMiddle  table cells are drawn as lines, alignment unused
 skip  -  paidMediaUnsupported  an unsupported item shows as the generic media placeholder
-todo  Reactions  paidReactionTypeChat  a paid reaction sent on behalf of a channel
-todo  Payments  paymentFormTypeStarSubscription  a Stars subscription form names its period
 skip  -  paymentProviderSmartGlocal  card payments open the provider page in the browser
 skip  -  paymentProviderStripe  card payments open the provider page in the browser
-skip  -  phoneNumberCodeTypeConfirmOwnership  the confirm-phone link opens as a page
 skip  -  phoneNumberCodeTypeVerify  Telegram Passport is n/a
 skip  -  pollVoteRestrictionReasonClosed  is_closed says the same
 skip  -  pollVoteRestrictionReasonOther  official has no words for it
@@ -144,39 +120,29 @@ skip  -  premiumSourceFeature  Premium is not sold in this app (StoreKit n/a); p
 skip  -  premiumSourceLimitExceeded  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 skip  -  premiumSourceSettings  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
 skip  -  premiumSourceStoryFeature  Premium is not sold in this app (StoreKit n/a); premiumSourceLink is the only source shown
-todo  Reactions  reactionTypePaid  the star reaction in channels
+skip  -  reactionTypePaid  read as the group with neither emoji nor custom emoji: its chip draws the star
 skip  -  resendCodeReasonVerificationFailed  Firebase device check is Android only
 skip  -  revenueWithdrawalStateSucceeded  withdrawals are a Fragment page
 skip  -  richMessageSourceHtml  bots only; a user account never gets or sends it
 skip  -  richMessageSourceMarkdown  bots only; a user account never gets or sends it
 skip  -  richTextDiff  not in incoming messages
 skip  -  searchMessagesFilterFailedToSend  failed messages show in place in the chat
-todo  Chat  searchMessagesFilterMention  the @ button jumps to mentions
-todo  Profile  searchMessagesFilterVideoNote  round videos in shared media
-todo  Links  settingsSectionAskQuestion  t.me/settings link opens Ask a Question
+skip  -         searchMessagesFilterMention  the @ button uses searchMessagesFilterUnreadMention
+skip  -         searchMessagesFilterVideoNote  the Voice tab of shared media asks for searchMessagesFilterVoiceAndVideoNote
 skip  -  settingsSectionFeatures  Telegram Features is a Premium page, n/a
 skip  -  settingsSectionMyGrams  TON is n/a
 skip  -  settingsSectionPremium  Premium is not sold in this app
-todo  Links  settingsSectionSearch  t.me/settings link opens settings search
-todo  Links  settingsSectionSendGift  t.me/settings link opens Send a Gift
 skip  -  speechRecognitionResultError  the error text comes from the error object
 skip  -  stickerFullTypeMask  masks are not offered (official iOS hides them too)
 skip  -  storyContentUnsupported  an unsupported story shows the generic placeholder
 skip  -  storyInteractionTypeView  a view row reads the same as before; reactions are named
 skip  -  storyOriginHiddenUser  the repost reads the poster name it carries
-todo  ChatList  suggestedActionAddLoginPasskey  add a passkey banner
-todo  ChatList  suggestedActionCheckPassword  Do you remember your password? banner
-todo  ChatList  suggestedActionCheckPhoneNumber  Is this still your number? banner
-todo  ChatList  suggestedActionEnableArchiveAndMuteNewChats  archive and mute new chats banner
-todo  ChatList  suggestedActionExtendStarSubscriptions  expiring Stars subscriptions banner
+skip  -  suggestedActionAddLoginPasskey  making a passkey needs iOS 16; this app stops at 12.5.7
 skip  -  suggestedActionGiftPremiumForChristmas  Premium is not sold in this app
 skip  -  suggestedActionRestorePremium  Premium is not sold in this app
-todo  ChatList  suggestedActionSetBirthdate  Add your birthday banner
-todo  ChatList  suggestedActionSetLoginEmailAddress  add a login email banner
-todo  ChatList  suggestedActionSetProfilePhoto  Set a profile photo banner
 skip  -  suggestedActionSubscribeToAnnualPremium  Premium is not sold in this app
 skip  -  suggestedActionUpgradePremium  Premium is not sold in this app
-todo  Chat  suggestedActionViewChecksHint  the hint on what one and two ticks mean
+skip  Chat  suggestedActionViewChecksHint  official iOS parses NEWCOMER_TICKS and shows nothing for it
 skip  -  suggestedActionViewFirstTonWalletTransferHint  TON wallet is n/a
 skip  -  supergroupMembersFilterAdministrators  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  supergroupMembersFilterBanned  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
@@ -186,7 +152,6 @@ skip  -  supergroupMembersFilterMention  admins, banned and restricted are asked
 skip  -  supergroupMembersFilterRestricted  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  supergroupMembersFilterSearch  admins, banned and restricted are asked through searchChatMembers; the member list asks Recent
 skip  -  targetChatCurrent  inline buttons that switch keep the current chat by default
-todo  Chat  targetChatInternalLink  a switch-inline button opens the chat by its link
 skip  -  thumbnailFormatGif  the animation's minithumbnail stands in until the file itself plays; a second video decode per cell is too much for the A4
 skip  -  thumbnailFormatMpeg4  as thumbnailFormatGif
 skip  -  thumbnailFormatTgs  the sticker's own file is drawn in its place (thumbId 0 falls back to the sticker)
@@ -197,16 +162,13 @@ skip  -  topChatCategoryChannels  search shows the people row only, from topChat
 skip  -  topChatCategoryForwardChats  search shows the people row only, from topChatCategoryUsers
 skip  -  topChatCategoryGroups  search shows the people row only, from topChatCategoryUsers
 skip  -  topChatCategoryGuestBots  search shows the people row only, from topChatCategoryUsers
-todo  Chat  topChatCategoryInlineBots  official offers recent inline bots after a lone @
+skip  -         topChatCategoryInlineBots  a lone @ offers getRecentInlineBots
 skip  -  topChatCategoryWebAppBots  search shows the people row only, from topChatCategoryUsers
 skip  -  updateActiveEmojiReactions  the picker asks getChatAvailableReactions each time
 skip  -  updateBusinessConnection  bots only; a user account never gets or sends it
 skip  -  updateBusinessMessageEdited  bots only; a user account never gets or sends it
 skip  -  updateBusinessMessagesDeleted  bots only; a user account never gets or sends it
-skip  -  updateDefaultPaidReactionType  paid reactions are todo (reactionTypePaid)
-todo  GiftAuction  updateGiftAuctionState  the auction screen updates live
 skip  -  updateGramRevenueStatus  TON wallet is n/a in this app
-todo  LiveStory  updateLiveStoryTopDonors  top donors of a live story
 skip  -  updateManagedBot  bots only; a user account never gets or sends it
 skip  -  updateMessageSendAcknowledged  the tick waits for updateMessageSendSucceeded, as official
 skip  -  updateNewBotProfileWidgetQuery  bots only; a user account never gets or sends it
@@ -216,12 +178,10 @@ skip  -  updateNewCallbackQuery  bots only; a user account never gets or sends i
 skip  -  updateNewChosenInlineResult  bots only; a user account never gets or sends it
 skip  -  updateNewCustomEvent  bots only; a user account never gets or sends it
 skip  -  updateNewCustomQuery  bots only; a user account never gets or sends it
-todo  LiveStory  updateNewGroupCallPaidReaction  paid reactions in a live story
 skip  -  updateNewGuestQuery  bots only; a user account never gets or sends it
 skip  -  updateNewInlineCallbackQuery  bots only; a user account never gets or sends it
 skip  -  updateNewInlineQuery  bots only; a user account never gets or sends it
 skip  -  updateNewInlineWidgetQuery  bots only; a user account never gets or sends it
-todo  Login  updateNewOauthRequest  a site asks to log in with Telegram
 skip  -  updateNewPreCheckoutQuery  bots only; a user account never gets or sends it
 skip  -  updateNewShippingQuery  bots only; a user account never gets or sends it
 skip  -  updateNewWidgetCopyQuery  bots only; a user account never gets or sends it
@@ -238,11 +198,14 @@ skip  -  updateTonWalletTonConnectSessionDisconnectRequired  TON wallet is n/a i
 skip  -  updateWebProxyCarrierClosed  web proxy carriers are for clients without sockets; this app connects directly
 skip  -  updateWebProxyCarrierData  web proxy carriers are for clients without sockets; this app connects directly
 skip  -  updateWebProxyCarrierOpened  web proxy carriers are for clients without sockets; this app connects directly
-todo  Privacy  userPrivacySettingRuleAllowBots  the exceptions page lists groups, Premium users and bots; they are kept when saving
-todo  Privacy  userPrivacySettingRuleAllowChatMembers  the exceptions page lists groups, Premium users and bots; they are kept when saving
-todo  Privacy  userPrivacySettingRuleAllowPremiumUsers  the exceptions page lists groups, Premium users and bots; they are kept when saving
-todo  Privacy  userPrivacySettingRuleRestrictBots  the exceptions page lists groups, Premium users and bots; they are kept when saving
-todo  Privacy  userPrivacySettingRuleRestrictChatMembers  the exceptions page lists groups, Premium users and bots; they are kept when saving
 skip  -  userTypeUnknown  an unknown user is drawn like a regular one until TDLib sends more
 skip  -  authenticationCodeTypeTelegramMessage  the default sentence of TGLoginCodeSentence is this one (Login.EnterCodeTelegramText)
-skip  -  storyAreaTypeWeather  official does nothing on a tap (activateMediaArea .weather); the sticker is in the picture
+skip  -  userPrivacySettingRuleRestrictBots  official offers no "never for bots" exception; the rule is kept when saving
+skip  -  telegramPaymentPurposeGiftedStars  bought through the App Store in official; this app cannot sell it
+skip  -  telegramPaymentPurposePremiumGift  bought through the App Store in official; this app cannot sell it
+skip  -  telegramPaymentPurposePremiumGiftCodes  bought through the App Store in official; this app cannot sell it
+skip  -  telegramPaymentPurposePremiumGiveaway  bought through the App Store in official; this app cannot sell it
+skip  -  telegramPaymentPurposeStarGiveaway  bought through the App Store in official; this app cannot sell it
+skip  -  telegramPaymentPurposeStars  bought through the App Store in official; this app cannot sell it
+skip  -  giveawayInfoCompleted  any answer that is not giveawayInfoOngoing is read as completed
+skip  -         giftResaleResultOk  the plain success: the gift id is read from it

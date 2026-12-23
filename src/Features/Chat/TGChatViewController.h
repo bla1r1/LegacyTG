@@ -27,6 +27,11 @@
 /// The message a link opened this chat to show: scrolled to on the first
 /// load, fetched around if the first page does not carry it.
 @property (nonatomic, assign) int64_t initialMessageId;
+/// A link with a time in it (?t=42): the video of that message plays from there.
+@property (nonatomic, assign) int32_t initialMediaSeconds;
+/// Text a link brings, put in the field when the chat opens; it wins over a
+/// saved draft.
+@property (nonatomic, copy) NSString *initialText;
 /// Set by a report that wants its messages named ("title" and "id" of the
 /// reason): the chat opens picking them, and the bar reports instead.
 @property (nonatomic, copy) NSDictionary *reportReason;
@@ -60,5 +65,7 @@
 
 /// Opens a link the way a tap on it in a message does.
 - (void)handleOpenLink:(NSString *)urlStr;
+/// A Telegram link opened from any screen, over `host`.
++ (void)openLink:(NSString *)link from:(UIViewController *)host;
 
 @end

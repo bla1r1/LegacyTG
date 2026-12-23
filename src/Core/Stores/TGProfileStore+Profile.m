@@ -441,39 +441,101 @@ static NSArray *TGAccentIdsOrDefault(NSArray *ids) {
 	}];
 }
 
-- (void)setProfileShareThemeForChat:(int64_t)chatId
-						 backdropId:(NSInteger)backdropId
-						 useDefault:(BOOL)useDefault
-						 completion:(void (^)(BOOL, NSString *))completion {
-	NSMutableDictionary *theme = [@{
-		@"@type"                 : @"inputProfileShareThemeEmoji",
-		@"use_default_background" : @(useDefault),
-		@"background_backdrop_id" : @(useDefault ? 0 : backdropId),
-	} mutableCopy];
-	// The schema caps this at six; one emoji is enough to tell a themed
-	// sharing card apart from the default, and empty is only legal together
-	// with a default background.
-	if (!useDefault)
-		theme[@"emojis"] = @[@{@"@type" : @"emojiTypeRegular", @"emoji" : @"✨"}];
+static NSDictionary *TGQRTheme(NSDictionary *colours, NSArray *emojis, BOOL tinted) {
+	if (![colours isKindOfClass:NSDictionary.class])
+		return nil;
+	return @{
+		@"top"    : TGColourFromRGB([colours[@"center_color"] intValue]),
+		@"bottom" : TGColourFromRGB([colours[@"edge_color"] intValue]),
+		@"symbol" : TGColourFromRGB([colours[@"symbol_color"] intValue]),
+		@"text"   : TGColourFromRGB([colours[@"text_color"] intValue]),
+		@"emojis" : emojis ?: @[],
+		@"tinted" : @(tinted),
+	};
+}
+
+- (void)qrThemeOfUser:(int64_t)userId completion:(void (^)(NSDictionary *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getUserFullInfo", @"user_id" : @(userId)}
+	   completion:^(NSDictionary *result){
+		NSDictionary *theme = [result[@"share_theme"] isKindOfClass:NSDictionary.class] ? result[@"share_theme"] : nil;
+		if ([theme[@"@type"] isEqualToString:@"profileShareThemeUpgradedGift"]) {
+			NSDictionary *gift = theme[@"gift"];
+			int64_t symbol = [gift[@"symbol"][@"sticker"][@"full_type"][@"custom_emoji_id"] longLongValue];
+			completion(TGQRTheme(gift[@"backdrop"][@"colors"], symbol ? @[@(symbol)] : nil, YES));
+			return;
+		}
+		// The default background is this page's own.
+		if (![theme[@"@type"] isEqualToString:@"profileShareThemeEmoji"] || [theme[@"use_default_background"] boolValue]) {
+			completion(nil);
+			return;
+		}
+		NSMutableArray *emojis = [NSMutableArray array];
+		for (NSDictionary *emoji in theme[@"emojis"])
+			[emojis addObject:[emoji[@"emoji"] length] ? emoji[@"emoji"] : @([emoji[@"custom_emoji_id"] longLongValue])];
+		[self profileShareThemeBackdropsWithCompletion:^(NSArray *backdrops, NSString *error){
+			for (NSDictionary *backdrop in backdrops)
+				if ([backdrop[@"id"] integerValue] == [theme[@"background_backdrop_id"] integerValue]) {
+					completion(TGQRTheme(backdrop[@"colors"], emojis, NO));
+					return;
+				}
+			completion(nil);
+		}];
+	}];
+}
+
+- (void)setProfileShareTheme:(id)theme forChat:(int64_t)chatId
+				  completion:(void (^)(BOOL, NSString *))completion {
 	[[TGClient shared] request:@{
 		@"@type"   : @"setProfileShareTheme",
 		@"chat_id" : @(chatId),
-		@"theme"   : theme,
+		@"theme"   : theme ?: [NSNull null],
 	} completion:^(NSDictionary *result){
 		if (completion)
 			completion(TGProfileError(result) == nil, TGProfileError(result));
 	}];
 }
 
+- (void)setProfileShareThemeForChat:(int64_t)chatId
+						 backdropId:(NSInteger)backdropId
+						 completion:(void (^)(BOOL, NSString *))completion {
+	// The schema caps the emoji at six; one is enough to tell a themed card
+	// from the default.
+	[self setProfileShareTheme:@{
+		@"@type"                  : @"inputProfileShareThemeEmoji",
+		@"use_default_background" : @NO,
+		@"background_backdrop_id" : @(backdropId),
+		@"emojis"                 : @[@{@"@type" : @"emojiTypeRegular", @"emoji" : @"✨"}],
+	} forChat:chatId completion:completion];
+}
+
+- (void)setProfileShareThemeForChat:(int64_t)chatId
+							   gift:(NSString *)receivedGiftId
+						 completion:(void (^)(BOOL, NSString *))completion {
+	[self setProfileShareTheme:@{
+		@"@type"            : @"inputProfileShareThemeUpgradedGift",
+		@"received_gift_id" : receivedGiftId ?: @"",
+	} forChat:chatId completion:completion];
+}
+
 - (void)clearProfileShareThemeForChat:(int64_t)chatId
 						   completion:(void (^)(BOOL, NSString *))completion {
+	[self setProfileShareTheme:nil forChat:chatId completion:completion];
+}
+
+- (void)collectiblesOfUser:(int64_t)userId completion:(void (^)(NSArray *, NSString *))completion {
 	[[TGClient shared] request:@{
-		@"@type"   : @"setProfileShareTheme",
-		@"chat_id" : @(chatId),
-		@"theme"   : [NSNull null],
+		@"@type"    : @"getReceivedGifts",
+		@"owner_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(userId)},
+		@"exclude_unlimited" : @YES, @"exclude_upgradable" : @YES, @"exclude_non_upgradable" : @YES,
+		@"offset" : @"", @"limit" : @100,
 	} completion:^(NSDictionary *result){
-		if (completion)
-			completion(TGProfileError(result) == nil, TGProfileError(result));
+		NSMutableArray *out = [NSMutableArray array];
+		for (NSDictionary *entry in result[@"gifts"]) {
+			NSDictionary *flat = [entry isKindOfClass:NSDictionary.class] ? TGFlattenReceivedGift(entry) : nil;
+			if (flat[@"uniqueGiftId"] && [flat[@"receivedGiftId"] length])
+				[out addObject:flat];
+		}
+		completion(out, TGProfileError(result));
 	}];
 }
 

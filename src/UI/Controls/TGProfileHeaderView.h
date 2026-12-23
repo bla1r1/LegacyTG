@@ -23,6 +23,10 @@ extern NSString *const TGProfileHeaderPremium;     // NSNumber BOOL
 extern NSString *const TGProfileHeaderTag;         // NSString, the red "Scam" or "Fake" plate after the name
 extern NSString *const TGProfileHeaderBotVerification; // UIImage, a verifier bot's mark before the name
 extern NSString *const TGProfileHeaderCoverTopColour;    // UIColor, the cover gradient's top
+/// A symbol's shape in one colour. Symbols arrive white or black depending on
+/// the pack, so only their alpha is kept.
+extern UIImage *TGSolidTintImage(UIImage *image, UIColor *tint);
+
 extern NSString *const TGProfileHeaderCoverBottomColour; // UIColor, its bottom; both or neither
 extern NSString *const TGProfileHeaderCoverSymbolColour; // UIColor pattern tint, absent = darkens the cover
 extern NSString *const TGProfileHeaderCoverEmoji;  // UIImage pattern on the profile cover

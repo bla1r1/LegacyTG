@@ -230,6 +230,23 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 	}];
 }
 
+/// Buys a resold gift; when the seller raised the price in between, asks
+/// again with the new one (official Gift.Buy.ErrorPriceChanged).
+- (void)buyResoldGift:(NSString *)name owner:(int64_t)ownerId price:(int64_t)price {
+	__weak typeof(self) weakSelf = self;
+	[[TGStarsStore shared] sendResoldGiftNamed:name toOwner:@"user" ownerId:ownerId starCount:price
+										  text:@"" isPrivate:NO
+									completion:^(NSString *receivedId, int64_t newPrice, NSString *error){
+		TGStarsGiftsViewController *me = weakSelf;
+		if (!me || newPrice <= 0){
+			[me finish:error == nil error:error title:@"Resale"];
+			return;
+		}
+		[TGAlertSheet showConfirm:error title:TGLocalized(@"Warning") action:TGLocalized(@"Buy") destructive:NO
+						   inView:me.view onConfirm:^{ [weakSelf buyResoldGift:name owner:ownerId price:newPrice]; }];
+	}];
+}
+
 - (void)didChooseAction:(NSString *)action row:(NSDictionary *)row {
 	__weak typeof(self) weakSelf = self;
 	if ([action isEqualToString:@"features"]){
@@ -939,7 +956,7 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 	} else if ([action isEqualToString:@"crafting"]){
 		[self askGift:@"Gifts For Crafting" action:^(int64_t giftId){
 			[[TGStarsStore shared] giftsForCraftingFromGift:giftId offset:@"" limit:20
-											 completion:^(NSArray *gifts, NSString *error){
+											 completion:^(NSArray *gifts, NSArray *chances, NSString *error){
 				[weakSelf finish:error == nil error:error title:@"Crafting"];
 				if (!error) [weakSelf showText:[NSString stringWithFormat:
 						@"%lu gift(s) can be crafted.", (unsigned long)gifts.count]
@@ -980,15 +997,7 @@ static NSString *TGStarsTransactionDate(NSNumber *unix) {
 					int64_t myId = [[TGProfileStore shared].me[@"id"] longLongValue];
 					if (!gname.length || price <= 0 || !myId)
 						return;
-					[[TGStarsStore shared] sendResoldGiftNamed:gname
-													   toOwner:@"user"
-													   ownerId:myId
-													 starCount:price
-														  text:@""
-													 isPrivate:NO
-													completion:^(NSString *rid, NSString *buyErr){
-						[weakSelf finish:buyErr == nil error:buyErr title:@"Resale"];
-					}];
+					[weakSelf buyResoldGift:gname owner:myId price:price];
 				}];
 			}];
 		}];

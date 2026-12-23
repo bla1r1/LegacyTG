@@ -142,7 +142,9 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 		}
 	}];
 	[TGObservers observe:TGSuggestedActionsChangedNotification owner:self usingBlock:^(NSNotification *note){
+		[[TGChatListStore shared] countMissingStars];
 		[weakSelf reload];
+		[weakSelf askSuggestedQuestion];
 	}];
 	// A send was refused or retried: the last-message mark on that chat's row
 	// changes, and TGChatRow rebuilds it from the store.
@@ -233,6 +235,7 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 
 - (void)viewDidAppear:(BOOL)animated {
 	[super viewDidAppear:animated];
+	[self askSuggestedQuestion];
 	if (self.storyRowsStale)
 		[self reloadStoriesIfNeeded];
 	// The header cannot be parked inside viewDidLoad: the table has no

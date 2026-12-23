@@ -7,6 +7,7 @@
 // client; state comes back through updateMessageSendSucceeded /
 // updateMessageSendFailed, which the client reposts as a notification.
 //
+#import "TGOptions.h"
 #import "TGSendStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
@@ -269,7 +270,7 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 
 - (void)sendOwnContactToChat:(int64_t)chatId {
 	NSDictionary *me = [TGClient shared].me;
-	NSString *phone = [me[@"phone_number"] isKindOfClass:NSString.class] ? me[@"phone_number"] : @"";
+	NSString *phone = [me[@"phone"] isKindOfClass:NSString.class] ? me[@"phone"] : @"";
 	if (!phone.length)
 		return;
 	[[TGClient shared] send:@{
@@ -286,6 +287,31 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 			},
 		},
 	}];
+}
+
+- (void)sendGame:(NSString *)shortName ofBot:(int64_t)botId toChat:(int64_t)chatId {
+	[self sendContent:@{@"@type" : @"inputMessageGame", @"bot_user_id" : @(botId),
+						@"game_short_name" : shortName ?: @""} toChat:chatId replyTo:nil];
+}
+
+- (void)forwardStory:(int32_t)storyId ofChat:(int64_t)posterId toChat:(int64_t)chatId {
+	[self sendContent:@{@"@type" : @"inputMessageStory", @"story_poster_chat_id" : @(posterId),
+						@"story_id" : @(storyId)} toChat:chatId replyTo:nil];
+}
+
+- (void)sendText:(NSString *)text asReplyToStory:(int32_t)storyId ofChat:(int64_t)posterId {
+	[self sendContent:@{@"@type" : @"inputMessageText", @"text" : TGFormattedText(text)}
+			   toChat:posterId
+			  replyTo:@{@"@type" : @"inputMessageReplyToStory", @"story_poster_chat_id" : @(posterId),
+						@"story_id" : @(storyId)}];
+}
+
+- (void)sendContent:(NSDictionary *)content toChat:(int64_t)chatId replyTo:(NSDictionary *)replyTo {
+	NSMutableDictionary *request = [@{@"@type" : @"sendMessage", @"chat_id" : @(chatId),
+									  @"input_message_content" : content} mutableCopy];
+	if (replyTo)
+		request[@"reply_to"] = replyTo;
+	[[TGClient shared] send:request];
 }
 
 - (void)sendEphemeralText:(NSString *)text toChat:(int64_t)chatId
@@ -319,6 +345,73 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 	} completion:^(NSDictionary *result){
 		if (completion)
 			completion([result[@"id"] longLongValue]);
+	}];
+}
+
+- (void)sendPaidPhotosAtPaths:(NSArray *)paths stars:(NSInteger)stars caption:(NSString *)caption
+					   toChat:(int64_t)chatId {
+	NSMutableArray *media = [NSMutableArray array];
+	for (NSString *path in paths)
+		[media addObject:@{
+			@"@type" : @"inputPaidMedia",
+			@"type"  : @{@"@type" : @"inputPaidMediaTypePhoto"},
+			@"media" : @{@"@type" : @"inputFileLocal", @"path" : path},
+		}];
+	if (!media.count || stars <= 0)
+		return;
+	[[TGClient shared] send:@{
+		@"@type"   : @"sendMessage",
+		@"chat_id" : @(chatId),
+		@"input_message_content" : @{
+			@"@type"      : @"inputMessagePaidMedia",
+			@"star_count" : @(stars),
+			@"paid_media" : media,
+			@"caption"    : TGFormattedText(caption),
+		},
+	}];
+}
+
+- (void)placesNearLatitude:(double)latitude longitude:(double)longitude query:(NSString *)query
+					inChat:(int64_t)chatId completion:(void (^)(NSArray *venues))completion {
+	char name[64] = "";
+	NSString *bot = TGOptionString("venue_search_bot_username", name, sizeof name)
+			? [NSString stringWithUTF8String:name] : @"foursquare";
+	[[TGClient shared] request:@{@"@type" : @"searchPublicChat", @"username" : bot ?: @"foursquare"}
+			completion:^(NSDictionary *chat){
+		NSNumber *botId = chat[@"type"][@"user_id"];
+		if (![botId isKindOfClass:NSNumber.class]){
+			if (completion) completion(nil);
+			return;
+		}
+		[[TGClient shared] request:@{
+			@"@type"       : @"getInlineQueryResults",
+			@"bot_user_id" : botId,
+			@"chat_id"     : @(chatId),
+			@"user_location" : @{@"@type" : @"location", @"latitude" : @(latitude), @"longitude" : @(longitude)},
+			@"query"       : query ?: @"",
+			@"offset"      : @"",
+		} completion:^(NSDictionary *result){
+			if (![result[@"results"] isKindOfClass:NSArray.class]){
+				if (completion) completion(nil);
+				return;
+			}
+			NSMutableArray *venues = [NSMutableArray array];
+			for (NSDictionary *item in result[@"results"])
+				if ([item isKindOfClass:NSDictionary.class] && [item[@"venue"] isKindOfClass:NSDictionary.class])
+					[venues addObject:item[@"venue"]];
+			if (completion) completion(venues);
+		}];
+	}];
+}
+
+- (void)sendVenue:(NSDictionary *)venue toChat:(int64_t)chatId thread:(int64_t)threadId {
+	if (!venue)
+		return;
+	[[TGClient shared] send:@{
+		@"@type"    : @"sendMessage",
+		@"chat_id"  : @(chatId),
+		@"topic_id" : TGMessageTopicForThread([TGClient shared], chatId, threadId),
+		@"input_message_content" : @{@"@type" : @"inputMessageVenue", @"venue" : venue},
 	}];
 }
 

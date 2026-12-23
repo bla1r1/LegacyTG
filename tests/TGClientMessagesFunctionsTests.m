@@ -94,7 +94,7 @@ static const char *ctFakeTdExecMarkdown(void *client, const char *request) {
 	TGClient *c = M();
 	__block int64_t chatId = 0, messageId = 0;
 	[[TGMessageStore shared] messageLinkInfo:@"https://t.me/duplex/42"
-							completion:^(int64_t aChat, int64_t aMessage){
+							completion:^(int64_t aChat, int64_t aMessage, int32_t aTime){
 		chatId = aChat; messageId = aMessage;
 	}];
 
@@ -114,7 +114,7 @@ static const char *ctFakeTdExecMarkdown(void *client, const char *request) {
 	TGClient *c = M();
 	__block int64_t chatId = -1, messageId = -1;
 	[[TGMessageStore shared] messageLinkInfo:@"https://t.me/gone/1"
-							completion:^(int64_t aChat, int64_t aMessage){
+							completion:^(int64_t aChat, int64_t aMessage, int32_t aTime){
 		chatId = aChat; messageId = aMessage;
 	}];
 	answerM(c, @{@"@type" : @"error", @"code" : @(400),
@@ -126,7 +126,7 @@ static const char *ctFakeTdExecMarkdown(void *client, const char *request) {
 - (void)testMessageLinkInfo_AnEmptyLinkSkipsTheRoundTrip {
 	TGClient *c = M();
 	__block int64_t chatId = -1;
-	[[TGMessageStore shared] messageLinkInfo:@"" completion:^(int64_t aChat, int64_t aMessage){ chatId = aChat; }];
+	[[TGMessageStore shared] messageLinkInfo:@"" completion:^(int64_t aChat, int64_t aMessage, int32_t aTime){ chatId = aChat; }];
 	XCTAssertEqual(chatId, 0LL);
 	XCTAssertNil(lastM(c, @"getMessageLinkInfo"));
 }
@@ -1381,6 +1381,21 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	XCTAssertEqualObjects(options[@"effect_id"], @(5104841245755180586LL));
 	XCTAssertEqualObjects(options[@"disable_notification"], @YES);
 	XCTAssertNotNil(options[@"scheduling_state"]);
+}
+
+- (void)testSendFormattedText_ReplyFromAnotherChatNamesThatChat {
+	TGClient *c = M();
+	NSDictionary *formatted = @{@"@type" : @"formattedText", @"text" : @"x", @"entities" : @[]};
+	[c sendFormattedText:formatted toChat:5 thread:0 replyTo:300 schedulingState:nil
+				 options:@{@"replyChatId" : @9, @"quote" : @"part", @"quotePosition" : @2} completion:nil];
+	NSDictionary *reply = lastM(c, @"sendMessage")[@"reply_to"];
+	XCTAssertEqualObjects(reply[@"@type"], @"inputMessageReplyToExternalMessage");
+	XCTAssertEqualObjects(reply[@"chat_id"], @9);
+	XCTAssertEqualObjects(reply[@"message_id"], @300);
+	XCTAssertEqualObjects(reply[@"quote"][@"text"][@"text"], @"part");
+	[c sendFormattedText:formatted toChat:5 thread:0 replyTo:300 schedulingState:nil
+				 options:@{@"replyChatId" : @5} completion:nil];
+	XCTAssertEqualObjects(lastM(c, @"sendMessage")[@"reply_to"][@"@type"], @"inputMessageReplyToMessage");
 }
 
 - (void)testSendFormattedText_ReplyToPresentWhenNonZero {

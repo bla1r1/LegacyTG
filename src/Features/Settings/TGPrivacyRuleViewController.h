@@ -16,9 +16,24 @@ static inline NSArray *TGPrivacyRuleOptionTitles(void) {
 			TGLocalized(@"Nobody")];
 }
 
+/// The user type official offers in this rule's Always Allow, as the TDLib
+/// rule for it, or nil: Premium users may invite, Mini Apps may send gifts.
+static inline NSString *TGPrivacyExceptionCategory(NSString *setting) {
+	if ([setting isEqualToString:@"AllowChatInvites"])
+		return @"userPrivacySettingRuleAllowPremiumUsers";
+	return [setting isEqualToString:@"AutosaveGifts"] ? @"userPrivacySettingRuleAllowBots" : nil;
+}
+
+static inline NSString *TGPrivacyExceptionCategoryTitle(NSString *setting) {
+	return [setting isEqualToString:@"AutosaveGifts"] ? TGLocalized(@"Mini Apps") : TGLocalized(@"Premium Users");
+}
+
 /// The count on Always Allow / Never Allow. "Never" is the official word for
 /// an empty exception list, not a zero.
-static inline NSString *TGPrivacyExceptionDetail(NSUInteger count) {
+/// `category` is the user type ticked with them, or nil.
+static inline NSString *TGPrivacyExceptionDetail(NSUInteger count, NSString *category) {
+	if (category)
+		return count ? [NSString stringWithFormat:@"%@ +%lu", category, (unsigned long)count] : category;
 	if (!count)
 		return TGLocalized(@"Never");
 	return TGLocalizedPlural(@"%d user", @"%d users", (NSInteger)count);

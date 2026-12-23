@@ -10,6 +10,11 @@
 #import "TGAccountStore.h"
 #import "TGPremiumViewController.h"
 #import "TGChatListStore.h"
+#import "TGChatListRowGeometry.h"
+#import "TGChangePhoneFlow.h"
+#import "TGContactsStore.h"
+#import "TGContactsViewController.h"
+#import "TGRows.h"
 #import "TGMessageStore.h"
 #import "TGProfileStore.h"
 #import "TGSessionsStore.h"
@@ -151,6 +156,7 @@
 					(long long)[me[@"id"] longLongValue]];
 	TGSettingsAccountQRViewController *qr = [[TGSettingsAccountQRViewController alloc] init];
 	qr.code = code;
+	qr.userId = [me[@"id"] longLongValue];
 	qr.hidesBottomBarWhenPushed = YES;
 	[self.navigationController pushViewController:qr animated:YES];
 }
@@ -492,6 +498,74 @@
 				[me askCurrentPasswordThen:finish];
 			else
 				finish(nil);
+		}];
+	}];
+}
+
+- (void)openSendGift {
+	TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
+	contacts.title = TGLocalized(@"Send a Gift");
+	contacts.hidesBottomBarWhenPushed = YES;
+	__weak typeof(contacts) weakContacts = contacts;
+	contacts.onSelectUser = ^(NSDictionary *user){
+		int64_t uid = [user[@"id"] longLongValue];
+		if (!uid)
+			return;
+		NSString *name = [user[@"name"] isKindOfClass:NSString.class] ? user[@"name"] : @"";
+		TGProfileViewController *profile = [[TGProfileViewController alloc] initWithChatId:uid userId:uid title:name];
+		profile.hidesBottomBarWhenPushed = YES;
+		[weakContacts.navigationController pushViewController:profile animated:YES];
+	};
+	[self.navigationController pushViewController:contacts animated:YES];
+}
+
+- (void)focusSettingsSearch {
+	[self.settingsSearchBar becomeFirstResponder];
+}
+
+/// "Is this still your number?", or the password one, over the accounts as in
+/// official PeerInfoSettingsItems. nil while Telegram asks neither.
+- (NSDictionary *)accountQuestionSection {
+	__weak typeof(self) weakSelf = self;
+	NSArray *suggested = [TGChatListStore shared].suggestedActions;
+	NSDictionary *number = TGSuggestedAction(suggested, @"suggestedActionCheckPhoneNumber");
+	NSString *phone = [TGProfileStore shared].me[@"phone"];
+	if (number && [phone isKindOfClass:NSString.class] && phone.length) {
+		phone = TGFormatPhoneNumber([phone hasPrefix:@"+"] ? phone : [@"+" stringByAppendingString:phone]);
+		return TGSectionWithFooterLink([NSString stringWithFormat:TGLocalized(@"Is %@ still your number?"), phone],
+				TGLocalized(@"Keep your number up to date to ensure you can always log in to Telegram. [Learn more]()"), @[
+			TGActionRow([NSString stringWithFormat:TGLocalized(@"Keep %@"), phone], ^{
+				[[TGChatListStore shared] hideSuggestedAction:number];
+			}),
+			TGActionRow(TGLocalized(@"Change Number"), ^{
+				[TGChangePhoneFlow startFrom:weakSelf changed:^{ [weakSelf rebuild]; }];
+			}),
+		], ^{ [weakSelf openFAQ]; });
+	}
+	NSDictionary *password = TGSuggestedAction(suggested, @"suggestedActionCheckPassword");
+	if (!password)
+		return nil;
+	return TGSection(TGLocalized(@"Your Password"),
+			TGLocalized(@"Your account is protected by 2-Step Verification. Do you still remember your password?"), @[
+		TGActionRow(TGLocalized(@"Yes, definitely"), ^{
+			[[TGChatListStore shared] hideSuggestedAction:password];
+		}),
+		TGActionRow(TGLocalized(@"Not sure, let me try"), ^{ [weakSelf tryPassword:password]; }),
+	]);
+}
+
+- (void)tryPassword:(NSDictionary *)suggestion {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showSecureInput:TGLocalized(@"Enter Your Password") message:nil
+					  placeholder:TGLocalized(@"Password") action:TGLocalized(@"Check Password")
+						   inView:self.view onSubmit:^(NSString *text){
+		[[TGAccountStore shared] recoveryEmailAddress:text completionWithError:^(NSString *email, NSString *error){
+			if (!weakSelf)
+				return;
+			if (!error.length)
+				[[TGChatListStore shared] hideSuggestedAction:suggestion];
+			[TGAlertSheet showMessage:error.length ? error : TGLocalized(@"You still remember your password.")
+								title:error.length ? nil : TGLocalized(@"Perfect!") inView:weakSelf.view];
 		}];
 	}];
 }

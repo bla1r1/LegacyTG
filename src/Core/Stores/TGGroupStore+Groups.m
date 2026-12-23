@@ -86,6 +86,7 @@ static NSDictionary *TGGFlattenInviteLink(NSDictionary *link) {
 		@"primary"     : link[@"is_primary"] ?: @NO,
 		@"revoked"     : link[@"is_revoked"] ?: @NO,
 		@"requests"    : link[@"pending_join_request_count"] ?: @(0),
+		@"expireDate"  : link[@"expiration_date"] ?: @(0),
 	};
 }
 
@@ -540,6 +541,35 @@ static NSCache *TGRankCache(void) {
 	}];
 }
 
+- (void)addBot:(int64_t)botId toChat:(int64_t)chatId parameter:(NSString *)parameter
+		rights:(NSDictionary *)rights completion:(void (^)(NSString *error))completion {
+	// The start message invites the bot by itself, but only to a group.
+	void (^start)(void) = ^{
+		[[TGClient shared] request:@{@"@type" : @"sendBotStartMessage", @"bot_user_id" : @(botId),
+									 @"chat_id" : @(chatId), @"parameter" : parameter ?: @""}
+		   completion:^(NSDictionary *result){
+			if (completion)
+				completion([result[@"@type"] isEqualToString:@"error"] ? TGErrorTextFromTDError(result) : nil);
+		}];
+	};
+	if (!rights.count){
+		start();
+		return;
+	}
+	[[TGClient shared] request:@{@"@type" : @"setChatMemberStatus", @"chat_id" : @(chatId),
+								 @"member_id" : TGGMemberSender(botId),
+								 @"status" : @{@"@type" : @"chatMemberStatusAdministrator",
+											   @"can_be_edited" : @YES, @"rights" : rights}}
+	   completion:^(NSDictionary *result){
+		if ([result[@"@type"] isEqualToString:@"error"]){
+			if (completion) completion(TGErrorTextFromTDError(result));
+		} else if (parameter.length)
+			start();
+		else if (completion)
+			completion(nil);
+	}];
+}
+
 - (void)bannedMembersOfChat:(int64_t)chatId
 				 completion:(void (^)(NSArray *members))completion {
 	[[TGClient shared] request:@{
@@ -949,6 +979,10 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 		}
 		NSDictionary *photo = [result[@"photo"] isKindOfClass:NSDictionary.class] ? result[@"photo"] : nil;
 		NSDictionary *small = [photo[@"small"] isKindOfClass:NSDictionary.class] ? photo[@"small"] : nil;
+		NSDictionary *paid = [result[@"subscription_info"] isKindOfClass:NSDictionary.class] ? result[@"subscription_info"] : nil;
+		// Paid for already, but left: the plain card joins again for free.
+		if ([paid[@"can_reuse"] boolValue])
+			paid = nil;
 		NSDictionary *marks = [result[@"verification_status"] isKindOfClass:NSDictionary.class]
 				? result[@"verification_status"] : nil;
 		completion(@{
@@ -964,6 +998,8 @@ static void TGGReply(NSDictionary *result, void (^completion)(BOOL, NSString *))
 			@"verified"     : @([marks[@"is_verified"] boolValue]),
 			@"scam"         : @([marks[@"is_scam"] boolValue]),
 			@"fake"         : @([marks[@"is_fake"] boolValue]),
+			@"formId"       : paid[@"form_id"] ?: @0,
+			@"starCount"    : paid[@"pricing"][@"star_count"] ?: @0,
 			// A link that only lets one look for a while still has to be
 			// joined, so it gets the card.
 			@"chatId"       : [result[@"accessible_for"] integerValue] > 0

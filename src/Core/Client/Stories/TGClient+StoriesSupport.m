@@ -10,6 +10,19 @@ NSArray *TGStoryArray(id value) {
 	return [value isKindOfClass:NSArray.class] ? value : @[];
 }
 
+NSString *TGStoryPostRefusal(NSString *type) {
+	NSDictionary *reasons = @{
+		@"canPostStoryResultOk" : @"",
+		@"canPostStoryResultPremiumNeeded" : @"Telegram Premium is needed to post more stories.",
+		@"canPostStoryResultBoostNeeded" : @"This chat has to be boosted before it can post another story.",
+		@"canPostStoryResultActiveStoryLimitExceeded" : @"Too many active stories. Delete one or wait for the oldest to expire.",
+		@"canPostStoryResultWeeklyLimitExceeded" : @"The weekly story limit is reached.",
+		@"canPostStoryResultMonthlyLimitExceeded" : @"The monthly story limit is reached.",
+		@"canPostStoryResultLiveStoryIsActive" : @"A live story is already running. Delete it first.",
+	};
+	return type ? reasons[type] : nil;
+}
+
 NSString *TGStoryErrorText(NSDictionary *result) {
 	NSString *message = result[@"message"];
 	return [message isKindOfClass:NSString.class]

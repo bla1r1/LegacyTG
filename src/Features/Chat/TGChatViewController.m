@@ -5,6 +5,11 @@
 @synthesize isEditingMessages = _isEditingMessages;
 @synthesize selectedMessageIds = _selectedMessageIds;
 
+- (void)setReplyToId:(int64_t)messageId {
+	_replyToId = messageId;
+	self.replyToChatId = 0;
+}
+
 - (void)clearMemoryCaches {
 	[self.images removeAllObjects];
 	[self.senderAvatars removeAllObjects];

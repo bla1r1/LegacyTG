@@ -4,6 +4,9 @@
 NSDictionary * TGStoryDict(id value);
 NSArray * TGStoryArray(id value);
 NSString * TGStoryErrorText(NSDictionary *result);
+/// Why a story cannot be posted, from a CanPostStoryResult @type; "" when it
+/// can, nil for a type this client does not know.
+NSString *TGStoryPostRefusal(NSString *type);
 BOOL TGStorySucceeded(NSDictionary *result);
 NSNumber * TGStoryPhotoFileId(NSDictionary *photo);
 NSNumber * TGStoryChatPhotoFileId(NSDictionary *chat);

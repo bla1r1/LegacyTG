@@ -1,4 +1,6 @@
 #import "TGWebAppLauncher.h"
+#import "TGAttachSheet.h"
+#import "TGPlacesViewController.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGBrowserViewController.h"
 #import "TGDevice.h"
@@ -18,6 +20,7 @@
 #import "TGPresent.h"
 #import "TGLabel.h"
 #import "TGJoinSheet.h"
+#import "TGStarsCheckout.h"
 #import "TGControls.h"
 #import "TGURLSafety.h"
 #import <CoreImage/CoreImage.h>
@@ -63,14 +66,19 @@
 		self.locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters;
 	}
 	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showChoices:@[@"Send Location", @"Share My Live Location for..."]
+	[TGAlertSheet showChoices:@[@"Send Location", @"Share My Live Location for...", @"Show places"]
 						title:nil
 			 destructiveIndex:-1
 					   inView:self.view
 					 onChoice:^(NSInteger index){
 		if (index == 0)
 			[weakSelf startLocationUpdates];
-		else {
+		else if (index == 2){
+			TGPlacesViewController *places = [[TGPlacesViewController alloc] init];
+			places.chatId = weakSelf.chatId;
+			places.threadId = weakSelf.threadId;
+			[TGPresent openController:places from:weakSelf];
+		} else {
 			[TGAlertSheet showChoices:@[@"for 15 minutes", @"for 1 hour", @"for 8 hours"]
 								title:@"Live Location"
 					 destructiveIndex:-1
@@ -328,6 +336,35 @@
 									  thread:self.threadId];
 }
 
+/// JPEGs of the pictures in the temporary folder, for TDLib to upload.
+static NSArray *TGOutgoingPhotoPaths(NSArray *images) {
+	NSMutableArray *paths = [NSMutableArray array];
+	for (UIImage *image in images) {
+		if (![image isKindOfClass:UIImage.class])
+			continue;
+		CFUUIDRef uuid = CFUUIDCreate(NULL);
+		NSString *name = (__bridge_transfer NSString *)CFUUIDCreateString(NULL, uuid);
+		CFRelease(uuid);
+		NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+				[NSString stringWithFormat:@"outgoing-%@.jpg", name]];
+		if ([UIImageJPEGRepresentation(image, TGCompressionQualityHigh) writeToFile:path atomically:YES])
+			[paths addObject:path];
+	}
+	return paths;
+}
+
+- (void)offerPaidPhotosIn:(TGAttachSheet *)sheet {
+	if (!self.isChannel)
+		return;
+	[[TGMessageStore shared] chatProfile:self.chatId completion:^(NSDictionary *info){
+		sheet.allowsPaid = [info[@"hasPaidMediaAllowed"] boolValue];
+	}];
+	int64_t chatId = self.chatId;
+	sheet.onSendPaid = ^(NSArray *images, NSString *caption, NSInteger stars){
+		[[TGSendStore shared] sendPaidPhotosAtPaths:TGOutgoingPhotoPaths(images) stars:stars caption:caption toChat:chatId];
+	};
+}
+
 - (void)sendPickedImages:(NSArray *)images caption:(NSString *)caption
 				viewOnce:(BOOL)viewOnce seconds:(NSInteger)seconds
 				  asFile:(BOOL)asFile hasSpoiler:(BOOL)hasSpoiler {
@@ -356,18 +393,7 @@
 		[self sendImage:images[0] viewOnce:viewOnce seconds:seconds];
 		return;
 	}
-	NSMutableArray *paths = [NSMutableArray array];
-	for (UIImage *image in images) {
-		if (![image isKindOfClass:UIImage.class])
-			continue;
-		CFUUIDRef uuid = CFUUIDCreate(NULL);
-		NSString *name = (__bridge_transfer NSString *)CFUUIDCreateString(NULL, uuid);
-		CFRelease(uuid);
-		NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
-				[NSString stringWithFormat:@"outgoing-%@.jpg", name]];
-		if ([UIImageJPEGRepresentation(image, TGCompressionQualityHigh) writeToFile:path atomically:YES])
-			[paths addObject:path];
-	}
+	NSArray *paths = TGOutgoingPhotoPaths(images);
 	if (!paths.count)
 		return;
 	[[TGSendStore shared] sendPhotoAlbumAtPaths:paths
@@ -539,7 +565,7 @@
 - (void)openMessageLink:(NSString *)link {
 	if (!link.length) return;
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] messageLinkInfo:link completion:^(int64_t chatId, int64_t messageId){
+	[[TGMessageStore shared] messageLinkInfo:link completion:^(int64_t chatId, int64_t messageId, int32_t seconds){
 		TGChatViewController *me = weakSelf;
 		if (!me) return;
 		if (!chatId){
@@ -554,6 +580,7 @@
 		chatVC.chatTitle = title.length ? title : @"Chat";
 		chatVC.hidesBottomBarWhenPushed = YES;
 		chatVC.initialMessageId = messageId;
+		chatVC.initialMediaSeconds = seconds;
 		[me.navigationController pushViewController:chatVC animated:YES];
 	}];
 }
@@ -748,8 +775,7 @@
 /// An invite link shows what is behind it first.
 - (void)joinChatByInviteLink:(NSString *)link {
 	__weak typeof(self) weakSelf = self;
-	[TGJoinSheet openLink:link inView:self.navigationController.view ?: self.view
-				   opened:^(int64_t chatId, NSString *title){
+	void (^opened)(int64_t, NSString *) = ^(int64_t chatId, NSString *title){
 		TGChatViewController *me = weakSelf;
 		if (!me) return;
 		TGChatViewController *chatVC = [[TGChatViewController alloc] init];
@@ -757,10 +783,13 @@
 		chatVC.chatTitle = title.length ? title : @"Chat";
 		chatVC.hidesBottomBarWhenPushed = YES;
 		[me.navigationController pushViewController:chatVC animated:YES];
-	}
+	};
+	[TGJoinSheet openLink:link inView:self.navigationController.view ?: self.view opened:opened
 				  guarded:^(int64_t botId, NSString *url){
 		[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
 								ofBot:botId from:weakSelf];
+	} paid:^(NSDictionary *card){
+		[TGStarsCheckout subscribeByLink:link card:card from:weakSelf joined:opened];
 	}];
 }
 

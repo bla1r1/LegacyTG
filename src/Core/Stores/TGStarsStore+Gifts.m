@@ -4,7 +4,10 @@
 // Bodies copied from src/Core/Client/Audit/TGClient+Gifts.m; the store owns them.
 //
 
+#import "TGGiftAuction.h"
+#import "TGGiftFlatten.h"
 #import "TGStarsStore.h"
+#import "TGLocalization.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGClient+AuditSupport.h"
@@ -27,7 +30,14 @@
 			NSDictionary *auctionInfo = [gift[@"auction_info"] isKindOfClass:NSDictionary.class] ? gift[@"auction_info"] : @{};
 			NSDictionary *overallLimits = [gift[@"overall_limits"] isKindOfClass:NSDictionary.class] ? gift[@"overall_limits"] : @{};
 			NSDictionary *userLimits = [gift[@"user_limits"] isKindOfClass:NSDictionary.class] ? gift[@"user_limits"] : @{};
+			NSDictionary *drawn = TGFlattenReceivedGift(@{@"gift" : @{@"@type" : @"sentGiftRegular", @"gift" : gift ?: @{}}});
 			[rows addObject:@{
+				@"fileId" : drawn[@"thumbFileId"] ?: drawn[@"stickerFileId"] ?: @0,
+				@"hasUserLimit" : @(userLimits.count > 0),
+				@"userLimit" : TGAuditNumber(userLimits, @"total_count"),
+				@"isLimited" : @(overallLimits.count > 0),
+				@"auctionId" : TGAuditString(auctionInfo, @"id"),
+				@"isAuction" : @(auctionInfo.count > 0),
 				@"id" : TGAuditNumber(gift, @"id"),
 				@"title" : TGAuditString(available, @"title"),
 				@"starCount" : TGAuditNumber(gift, @"star_count"),
@@ -110,18 +120,10 @@
 			if (completion) completion(nil, TGAuditError(result));
 			return;
 		}
-		NSDictionary *gift = result[@"gift"];
+		NSMutableDictionary *flat = [TGFlattenReceivedGift(result) mutableCopy];
+		flat[@"text"] = TGAuditString(result[@"text"], @"text");
 		if (completion)
-			completion(@{@"receivedGiftId" : TGAuditString(result, @"received_gift_id"),
-						 @"date" : TGAuditNumber(result, @"date"),
-						 @"isSaved" : @([result[@"is_saved"] boolValue]),
-						 @"isPinned" : @([result[@"is_pinned"] boolValue]),
-						 @"canBeUpgraded" : @([result[@"can_be_upgraded"] boolValue]),
-						 @"canBeTransferred" : @([result[@"can_be_transferred"] boolValue]),
-						 @"canBeDeleted" : @([result[@"can_be_deleted"] boolValue]),
-						 @"starCount" : TGAuditNumber(gift, @"star_count"),
-						 @"emoji" : TGAuditString(gift[@"sticker"], @"emoji"),
-						 @"text" : TGAuditString(result[@"text"], @"text")}, nil);
+			completion(flat, nil);
 	}];
 }
 
@@ -347,9 +349,9 @@
 - (void)giftsForCraftingFromGift:(int64_t)regularGiftId
 						  offset:(NSString *)offset
 						   limit:(int32_t)limit
-					  completion:(void (^)(NSArray *, NSString *))completion {
+					  completion:(void (^)(NSArray *, NSArray *, NSString *))completion {
 	if (!regularGiftId){
-		if (completion) completion(nil, @"A regular gift id is needed.");
+		if (completion) completion(nil, nil, @"A regular gift id is needed.");
 		return;
 	}
 	[[TGClient shared] requestPages:@{@"@type" : @"getGiftsForCrafting",
@@ -358,16 +360,47 @@
 					@"limit" : @(MAX((int32_t)1, MIN(limit, (int32_t)100)))}
 	   listKey:@"gifts" cap:TGPagedListCap completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
-			if (completion) completion(nil, TGAuditError(result));
+			if (completion) completion(nil, nil, TGAuditError(result));
 			return;
 		}
 		NSMutableArray *rows = [NSMutableArray array];
 		for (NSDictionary *gift in result[@"gifts"]){
-			if ([gift isKindOfClass:NSDictionary.class])
-				[rows addObject:@{@"receivedGiftId" : TGAuditString(gift, @"received_gift_id"),
-								  @"date" : TGAuditNumber(gift, @"date")}];
+			NSDictionary *flat = TGFlattenReceivedGift(gift);
+			if (flat)
+				[rows addObject:flat];
 		}
-		if (completion) completion(rows, nil);
+		NSArray *chances = result[@"attribute_persistence_probabilities"];
+		if (completion) completion(rows, [chances isKindOfClass:NSArray.class] ? chances : @[], nil);
+	}];
+}
+
+- (void)resaleOfGift:(int64_t)regularGiftId order:(NSString *)order offset:(NSString *)offset
+		  completion:(void (^)(NSArray *, NSString *, NSInteger, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"searchGiftsForResale",
+					@"gift_ids" : @[@(regularGiftId)],
+					@"query" : @"",
+					@"order" : @{@"@type" : order},
+					@"reverse_order" : @NO,
+					@"for_crafting" : @NO,
+					@"for_stars" : @YES,
+					@"attributes" : @[],
+					@"offset" : offset ?: @"",
+					@"limit" : @36}
+	   completion:^(NSDictionary *result){
+		if (TGAuditFailed(result)){
+			completion(nil, nil, 0, TGAuditError(result));
+			return;
+		}
+		NSMutableArray *rows = [NSMutableArray array];
+		for (NSDictionary *row in result[@"gifts"]){
+			NSDictionary *gift = row[@"gift"];
+			NSMutableDictionary *flat = [TGFlattenReceivedGift(@{@"gift" :
+					@{@"@type" : @"sentGiftUpgraded", @"gift" : gift ?: @{}}}) mutableCopy];
+			flat[@"name"] = TGAuditString(gift, @"name");
+			flat[@"resaleStarCount"] = TGAuditNumber(gift[@"resale_parameters"], @"star_count");
+			[rows addObject:flat];
+		}
+		completion(rows, TGAuditString(result, @"next_offset"), [result[@"total_count"] integerValue], nil);
 	}];
 }
 
@@ -407,6 +440,7 @@
 				@"name" : TGAuditString(gift, @"name"),
 				@"title" : TGAuditString(gift, @"title"),
 				@"number" : TGAuditNumber(gift, @"number"),
+				@"resaleStarCount" : TGAuditNumber(gift[@"resale_parameters"], @"star_count"),
 			}];
 		}
 		if (completion) completion(rows, nil);
@@ -491,6 +525,16 @@
 	}];
 }
 
+- (void)auctionById:(NSString *)auctionId completion:(void (^)(NSDictionary *, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"getGiftAuctionState", @"auction_id" : auctionId ?: @""}
+	   completion:^(NSDictionary *result){
+		if (TGAuditFailed(result))
+			completion(nil, TGAuditError(result));
+		else
+			completion(TGFlattenGiftAuction(result), nil);
+	}];
+}
+
 - (void)giftAuctionAcquiredGiftsForGift:(int64_t)giftId
 							 completion:(void (^)(NSArray *, NSString *))completion {
 	if (!giftId){
@@ -515,6 +559,8 @@
 				@"roundPosition" : TGAuditNumber(gift, @"auction_round_position"),
 				@"uniqueGiftNumber" : TGAuditNumber(gift, @"unique_gift_number"),
 				@"receiverKind" : TGAuditShortType(gift[@"receiver_id"][@"@type"]),
+				@"receiverId" : gift[@"receiver_id"][@"user_id"] ?: gift[@"receiver_id"][@"chat_id"] ?: @0,
+				@"text" : TGAuditString(gift[@"text"], @"text"),
 			}];
 		}
 		if (completion) completion(rows, nil);
@@ -604,9 +650,9 @@
 				  starCount:(int64_t)starCount
 					   text:(NSString *)text
 				  isPrivate:(BOOL)isPrivate
-				 completion:(void (^)(NSString *, NSString *))completion {
+				 completion:(void (^)(NSString *, int64_t, NSString *))completion {
 	if (!giftName.length || !ownerId || starCount <= 0){
-		if (completion) completion(nil, @"A gift name, recipient, and Star price are needed.");
+		if (completion) completion(nil, 0, @"A gift name, recipient, and Star price are needed.");
 		return;
 	}
 	[[TGClient shared] request:@{@"@type" : @"sendResoldGift",
@@ -620,11 +666,21 @@
 					@"is_private" : @(isPrivate)}
 	   completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
-			if (completion) completion(nil, TGAuditError(result));
+			if (completion) completion(nil, 0, TGAuditError(result));
+			return;
+		}
+		// The seller raised the price in between: nothing was bought.
+		if ([result[@"@type"] isEqualToString:@"giftResaleResultPriceIncreased"]){
+			NSString *(^stars)(int64_t) = ^NSString *(int64_t count){
+				return TGLocalizedPluralValue(@"%@ Star", @"%@ Stars", [NSString stringWithFormat:@"%lld", (long long)count], (NSInteger)count);
+			};
+			int64_t now = [result[@"price"][@"star_count"] longLongValue];
+			NSString *text = TGLocalizedFormat(@"The price has increased from **%1$@** to **%2$@**. Buy the gift anyway?", stars(starCount), stars(now));
+			if (completion) completion(nil, now, [text stringByReplacingOccurrencesOfString:@"**" withString:@""]);
 			return;
 		}
 		NSString *rid = TGAuditString(result, @"received_gift_id");
-		if (completion) completion(rid, nil);
+		if (completion) completion(rid, 0, nil);
 	}];
 }
 

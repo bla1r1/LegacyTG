@@ -23,6 +23,9 @@
 - (void)showRegisterStep;
 /// Telegram wants an email on the account before it sends a code.
 - (void)showEmailStep;
+/// The number is too dear to text: says that Premium has to be bought first,
+/// and offers a letter to support.
+- (void)showPaidSignIn:(NSDictionary *)state;
 /// The code Telegram mailed to that address.
 - (void)showEmailCodeStep;
 

@@ -95,6 +95,23 @@ history at `cf71bc9`.
 | B91 | Telegram FAQ in Settings ended in "An error occurred." | all | Telegram answers 404 to the Instant View of telegram.org/faq; the site opens then | none: needs the server; found on the iPod touch 4 by its 404 |
 | B92 | With Background Daemon on, the app loaded nothing, and no call or message ever arrived through it | jailbroken, tweak installed | tg-bgd owned TDLib but was started without one, and only listened while the app was connected. The daemon is gone: the app keeps its TDLib and `extras/tweak` keeps the app running and shows the call | `TGTweakLinkTests` |
 | B93 | No banner, sound or lock-screen line for messages and calls | iOS 6, installed from Cydia into /Applications | SpringBoard keeps system apps that are not tagged internal out of `allLocalNotificationEnabledBundleIDs`. The LegacyTG Calls tweak adds the app | SpringBoard only, no host test: with Full-Screen Calls off, `itglegacy://fakecall/<user id>` behind the Home screen shows a banner (iPod touch 4, iOS 6.1.6) |
+| B94 | Resale price of a gift came up empty, and a received gift always cost 0 | gifts | Both read a field name TDLib does not have | `testResaleOfGift_PagesWithItsOrder` |
+| B95 | Paying a Star reaction under another name was sent under one's own | reactions | The name Telegram remembers is asked for and passed on | `testPaidReactionKeepsTheNameTelegramRemembers` |
+| B96 | Paid sign-in stopped at an empty page | login | The page says what is paid and that the App Store is needed for it | `testPaidSignInText` |
+| B97 | Log in through a site was refused when the site asks for no match code | links | The code is sent only when the site gave one | `testAcceptOauth_WithoutAMatchCode` |
+| B98 | Saving Away or Greeting messages wiped the chosen chats | business | The chosen chats are read, shown and written back | none yet; not run on a device |
+| B99 | Story link and place areas answered a tap beside them | stories | Areas are measured on the picture, not on the screen | `testPictureRect_AndWeather` |
+| B100 | Reply to a story lost the story | stories | The sent message names the story | `testStoryReplyAndForwardNameTheStory` |
+| B101 | Ticks and unread marks in a forum topic were the whole chat's | forums | Read marks are kept per topic | `testTopicReads_AreTheTopicsOwn` |
+| B102 | A chat's theme never showed | chat | Without a wallpaper of its own the chat takes the theme's | `testChatTheme_IsTheWallpaperWhenThereIsNoOther` |
+| B103 | A draft written with formatting elsewhere showed as no draft | chat | The rich draft is read by its words | `testDraft_ARichOneIsReadByItsWords` |
+| B104 | A second reaction to a message already seen stayed unread | reactions | A visible message with an unread reaction is viewed again | none: needs a second account |
+| B105 | A tap on a quote of a long message landed on its middle | chat | The chat scrolls to the quoted line, the copy nearest to the quoted place | `testQuotePlace_TheCopyNearestToTheQuotedPlace`, `testLineMiddle_GrowsWithTheLine` |
+| B106 | Quick reply album was several rows, and Edit was offered on messages that cannot be edited | business | One row per album; the edit right comes from the server | `testQuickReplyMessages_KeepAlbumReplyAndEditRight` |
+| B107 | Paid comments of a live story stayed pinned for ever | stories | They leave when the time their Stars bought runs out | `testLiveComments_TakeTheirLevelAndReactionsShow` |
+| B108 | Share in another person's profile offered card themes and always failed | profile | A card's theme is chosen on one's own QR Code page, where official has it | `testShareTheme_ACollectibleIsSentByItsReceivedId` |
+| B109 | Links, footnotes and anchors in Instant View did nothing on iOS 6 | Instant View, iOS 6 | iOS 6's text view drops attributes it does not know; they are looked up in the page as built | none: UITextView, iOS 6 only; found by the picture places on the iPod touch 4 |
+| B110 | A post opened by link from a channel outside the chat list was titled "Chat" | links | The title is looked up among every chat TDLib named | `testTitleForChat_KnowsAChatOutsideTheLists` |
 
 Suggested order when something regresses: `TGClient+Files.m` (B1+B2), status
 formatter (B4), tab kinds (B1 UI), gifts flatten (B5), contacts `getChat` on open

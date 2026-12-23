@@ -7,6 +7,7 @@
 #import "TGTheme.h"
 #import "TGIcons.h"
 #import "TGCustomEmojiStore.h"
+#import "TGStickerStills.h"
 
 /// One tile. The square plate is a subview so a caption can sit under it
 /// without the rounded corners clipping the text.
@@ -20,6 +21,7 @@
 @property (nonatomic, strong) UILabel *captionLabel;
 @property (nonatomic, strong) NSNumber *emojiId;   // drawn when it arrives
 @property (nonatomic, assign) CGFloat emojiSide;
+@property (nonatomic, strong) NSNumber *stickerFile;
 @property (nonatomic, strong) UIColor *tint;
 - (void)configureWithItem:(NSDictionary *)item theme:(TGTheme *)theme;
 @end
@@ -121,6 +123,20 @@ UIImage *TGTemplateTinted(UIImage *image, UIColor *tint) {
 	self.tint = [item[TGGridItemTint] isKindOfClass:UIColor.class] ? item[TGGridItemTint] : nil;
 	if (!image && self.emojiId)
 		image = [[TGCustomEmojiStore shared] imageForId:self.emojiId.longLongValue side:self.emojiSide];
+	self.stickerFile = item[TGGridItemStickerFileId];
+	if (!image && self.stickerFile){
+		NSNumber *file = self.stickerFile;
+		__weak TGGridTileView *weakSelf = self;
+		image = [TGStickerStills stillOfFile:file.integerValue side:TGMetricGridStickerSide done:^(UIImage *still){
+			TGGridTileView *me = weakSelf;
+			// The tile may show another gift by now.
+			if (![me.stickerFile isEqual:file] || me.hidden)
+				return;
+			me.pictureView.image = still;
+			me.pictureView.hidden = NO;
+			me.placeholderLabel.hidden = YES;
+		}];
+	}
 	if ([image isKindOfClass:UIImage.class]){
 		self.pictureView.image = TGTemplateTinted(image, self.tint);
 		self.pictureView.hidden = NO;

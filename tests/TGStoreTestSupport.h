@@ -109,8 +109,8 @@
 - (BOOL)hasFileWaiterRecord:(NSInteger)fileId;
 - (NSUInteger)fileWaiterCount:(NSInteger)fileId;
 - (NSInteger)fileWaiterPriority:(NSInteger)fileId;
-- (void)setPrivacyRule:(NSString *)setting type:(NSString *)ruleType allowUserIds:(NSArray *)allowUserIds restrictUserIds:(NSArray *)restrictUserIds completion:(void (^)(BOOL ok, NSString *error))completion;
-- (void)privacyRuleDetails:(NSString *)setting completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds))completion;
+- (void)setPrivacyRule:(NSString *)setting type:(NSString *)ruleType allowUserIds:(NSArray *)allowUserIds restrictUserIds:(NSArray *)restrictUserIds category:(NSString *)category allowed:(BOOL)allowed completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)privacyRuleDetails:(NSString *)setting completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds, NSArray *categories))completion;
 - (void)setOption:(NSString *)name integerValue:(int64_t)value;
 - (void)languagePackInfo:(NSString *)packId completion:(void (^)(NSDictionary *info))completion;
 - (void)languagePackStrings:(NSString *)packId keys:(NSArray *)keys completion:(void (^)(NSArray *strings))completion;

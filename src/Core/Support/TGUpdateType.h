@@ -112,6 +112,7 @@
 	X(TGUpdateActiveLiveLocationMessages, "updateActiveLiveLocationMessages") \
 	X(TGUpdateChatJoinResult,         "updateChatJoinResult") \
 	X(TGUpdateWebAppMessageSent,      "updateWebAppMessageSent") \
+	X(TGUpdateNewOauthRequest,        "updateNewOauthRequest") \
 	X(TGUpdateReactionNotificationSettings, "updateReactionNotificationSettings") \
 	X(TGUpdateSavedNotificationSounds, "updateSavedNotificationSounds") \
 	X(TGUpdateSpeedLimitNotification, "updateSpeedLimitNotification") \

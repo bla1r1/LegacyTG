@@ -427,7 +427,12 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 						  userInfo:@{@"update" : obj}];
 		return YES;
 	}
-	if ([type isEqualToString:@"updateGroupCallMessageLevels"]) {
+	if ([type isEqualToString:@"updateGroupCallMessageLevels"] ||
+			[type isEqualToString:@"updateLiveStoryTopDonors"] ||
+			[type isEqualToString:@"updateNewGroupCallPaidReaction"]) {
+		[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGCallUpdateNotification object:self
+						  userInfo:@{@"update" : obj}];
 		return YES;
 	}
 	return NO;

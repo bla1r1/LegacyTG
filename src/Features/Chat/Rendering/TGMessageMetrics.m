@@ -148,6 +148,12 @@ static BOOL TGMessageAnswers(NSDictionary *m) {
 }
 
 NSString *TGMessageQuotedTask(NSDictionary *m, NSDictionary *replied) {
+	// The same for one answer of a poll (innerSubject .pollOption).
+	NSString *optionId = m[@"replyOptionId"];
+	NSArray *options = [replied[@"pollOptions"] isKindOfClass:NSArray.class] ? replied[@"pollOptions"] : @[];
+	for (NSDictionary *option in optionId.length ? options : @[])
+		if ([option[@"id"] isEqual:optionId])
+			return option[@"text"][@"text"];
 	int64_t taskId = [m[@"replyTaskId"] longLongValue];
 	NSDictionary *list = [replied[@"checklist"] isKindOfClass:NSDictionary.class] ? replied[@"checklist"] : nil;
 	if (!taskId || !list)

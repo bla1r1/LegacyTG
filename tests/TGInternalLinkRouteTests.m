@@ -11,9 +11,11 @@
 	NSDictionary *main = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeMainWebApp",
 			@"bot_username" : @"shop", @"start_parameter" : @"a"});
 	XCTAssertEqualObjects(main, (@{@"route" : @"webApp", @"botUsername" : @"shop",
-			@"shortName" : @"", @"startParameter" : @"a"}));
+			@"shortName" : @"", @"startParameter" : @"a", @"mode" : @"fullSize"}));
 	NSDictionary *app = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeWebApp",
-			@"bot_username" : @"shop", @"web_app_short_name" : @"cart"});
+			@"bot_username" : @"shop", @"web_app_short_name" : @"cart",
+			@"mode" : @{@"@type" : @"webAppOpenModeCompact"}});
+	XCTAssertEqualObjects(app[@"mode"], @"compact");
 	XCTAssertEqualObjects(app[@"shortName"], @"cart");
 	XCTAssertNil(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeWebApp"}));
 }
@@ -145,16 +147,80 @@
 	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeLanguagePack",
 		@"language_pack_id" : @"uk"})[@"packId"], @"uk");
 	NSDictionary *call = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeVideoChat",
-		@"chat_username" : @"durov", @"invite_hash" : @"", @"is_live_stream" : @NO});
+		@"chat_username" : @"durov", @"invite_hash" : @"h4sh", @"is_live_stream" : @NO});
+	XCTAssertEqualObjects(call[@"inviteHash"], @"h4sh");
 	XCTAssertEqualObjects(call[@"route"], @"videoChat");
 	XCTAssertEqualObjects(call[@"username"], @"durov");
+}
+
+- (void)testAttachmentBotLinks_KeepTheChat {
+	NSDictionary *named = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeAttachmentMenuBot",
+		@"bot_username" : @"wallet", @"url" : @"tg://x", @"target_chat" : @{@"@type" : @"targetChatInternalLink",
+			@"link" : @{@"@type" : @"internalLinkTypePublicChat", @"chat_username" : @"durov"}}});
+	XCTAssertEqualObjects(named[@"route"], @"attachmentBot");
+	XCTAssertEqualObjects(named[@"chat"], @"durov");
+	NSDictionary *chosen = TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeAttachmentMenuBot",
+		@"bot_username" : @"wallet", @"url" : @"", @"target_chat" : @{@"@type" : @"targetChatChosen"}});
+	XCTAssertEqualObjects(chosen[@"choose"], @YES);
+}
+
+- (void)testPeerLinks_KeepTheTextAndTheProfileFlag {
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypePublicChat",
+		@"chat_username" : @"durov", @"draft_text" : @"Hi", @"open_profile" : @NO}),
+		(@{@"route" : @"publicChat", @"username" : @"durov", @"text" : @"Hi", @"profile" : @NO}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeUserPhoneNumber",
+		@"phone_number" : @"100", @"draft_text" : @"", @"open_profile" : @YES}),
+		(@{@"route" : @"phoneNumber", @"phone" : @"100", @"text" : @"", @"profile" : @YES}));
+	XCTAssertNil(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypePublicChat",
+		@"chat_username" : @"durov", @"draft_text" : @"", @"open_profile" : @NO}));
+}
+
+- (void)testSettingsLinks_ToTheRootsOwnRows {
+	NSDictionary *pages = @{@"settingsSectionAskQuestion" : @"askQuestion",
+			@"settingsSectionSearch" : @"search", @"settingsSectionSendGift" : @"sendGift"};
+	for (NSString *section in pages)
+		XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeSettings",
+				@"section" : @{@"@type" : section}})[@"page"], pages[section]);
+}
+
+- (void)testBusinessInvoiceAndPremiumLinks {
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeBusinessChat", @"link_name" : @"abc"}),
+		(@{@"route" : @"businessChat", @"linkName" : @"abc"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeInvoice", @"invoice_name" : @"xyz"}),
+		(@{@"route" : @"invoice", @"name" : @"xyz"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypePremiumFeaturesPage", @"referrer" : @""}),
+		(@{@"route" : @"premium"}));
+	XCTAssertNil(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeBusinessChat"}));
+	XCTAssertNil(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeInvoice", @"invoice_name" : @""}));
+}
+
+- (void)testLinksToScreensThatUsedToOpenAPage {
+	NSDictionary *plain = @{@"internalLinkTypeSavedMessages" : @"savedMessages",
+			@"internalLinkTypeNewGroupChat" : @"newMessage", @"internalLinkTypeNewChannelChat" : @"newChannel",
+			@"internalLinkTypeNewStory" : @"newStory", @"internalLinkTypeSearch" : @"search"};
+	for (NSString *kind in plain)
+		XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : kind})[@"route"], plain[kind]);
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypePremiumGiftCode", @"code" : @"abc"}),
+		(@{@"route" : @"giftCode", @"code" : @"abc"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeUpgradedGift", @"name" : @"Cap-1"}),
+		(@{@"route" : @"gift", @"name" : @"Cap-1"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeChatAffiliateProgram",
+		@"username" : @"shop", @"referrer" : @"r1"}),
+		(@{@"route" : @"affiliate", @"username" : @"shop", @"referrer" : @"r1"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypePhoneNumberConfirmation",
+		@"hash" : @"h", @"phone_number" : @"1555"}),
+		(@{@"route" : @"confirmPhone", @"hash" : @"h", @"phone" : @"1555"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypeGame",
+		@"bot_username" : @"gamebot", @"game_short_name" : @"run"}),
+		(@{@"route" : @"game", @"botUsername" : @"gamebot", @"game" : @"run"}));
+	XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : @"internalLinkTypePremiumGiftPurchase"})[@"page"], @"sendGift");
 }
 
 /// A kind with no screen here must not reach the path guess, which read
 /// t.me/addtheme/x as a chat called "addtheme".
 - (void)testLinkWithoutAScreenOpensInTheBrowser {
 	for (NSString *kind in @[@"internalLinkTypeTheme", @"internalLinkTypePremiumGiftCode",
-							 @"internalLinkTypeInvoice", @"internalLinkTypeChatBoost"])
+							 @"internalLinkTypeChatBoost"])
 		XCTAssertEqualObjects(TGInternalLinkRoute(@{@"@type" : kind})[@"route"], @"external", @"%@", kind);
 	// The path guess still gets the kinds it reads correctly.
 	for (NSString *kind in @[@"internalLinkTypePublicChat", @"internalLinkTypeBotStart",

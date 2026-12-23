@@ -18,6 +18,7 @@
 @property (nonatomic, strong) NSDictionary *codeInfo;
 @property (nonatomic, strong) NSDictionary *loginPasswordInfo;
 @property (nonatomic, strong) NSDictionary *emailCodeInfo;
+@property (nonatomic, strong) NSDictionary *paidSignIn;
 @property (nonatomic, copy) NSString *qrCodeLink;
 @property (nonatomic, copy) NSString *pendingPhoneNumber;
 @property (nonatomic, strong) NSDictionary *recaptchaVerificationRequestValue;

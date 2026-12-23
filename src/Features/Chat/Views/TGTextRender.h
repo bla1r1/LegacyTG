@@ -46,6 +46,15 @@ NSUInteger TGTextRenderLineCount(NSAttributedString *text, CGFloat width);
 /// or NSNotFound off any glyph.
 NSUInteger TGTextRenderIndexAtPoint(NSAttributedString *text, CGSize size, CGPoint point);
 
+/// The middle of the line that holds character `index`, from the text's top,
+/// in the same layout; negative when no line does.
+CGFloat TGTextRenderLineMiddle(NSAttributedString *text, CGSize size, NSUInteger index);
+
+/// Where `quote` stands in `text`: the occurrence nearest to `position`, which
+/// is where the sender's app had it (textQuote.position is approximate, and
+/// the words can repeat). NSNotFound when the text no longer has it.
+NSUInteger TGQuotePlace(NSString *text, NSString *quote, NSUInteger position);
+
 /// Main-thread cache of finished pictures by key, bounded by bytes (LRU).
 CGImageRef TGTextRenderCached(NSString *key);
 void TGTextRenderStore(NSString *key, CGImageRef image);

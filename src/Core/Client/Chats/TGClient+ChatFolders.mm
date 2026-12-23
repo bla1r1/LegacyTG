@@ -297,6 +297,7 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 			if (isDirectGroup) {
 				member = YES;
 				answer[@"isDirectMessages"] = @YES;
+				answer[@"isOwnDirectMessages"] = @([group[@"is_administered_direct_messages_group"] boolValue]);
 			}
 			answer[@"isMember"] = @(member);
 			answer[@"status"] = status[@"@type"] ?: @"";
@@ -465,6 +466,8 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		info[@"readOutbox"] = chat[@"last_read_outbox_message_id"];
 	if (chat[@"last_read_inbox_message_id"])
 		info[@"readInbox"] = chat[@"last_read_inbox_message_id"];
+	if ([chat[@"theme"] isKindOfClass:NSDictionary.class])
+		info[@"chatTheme"] = chat[@"theme"];
 	if ([chat[@"background"] isKindOfClass:NSDictionary.class])
 		info[@"chatBackground"] = chat[@"background"];
 	else
@@ -553,6 +556,7 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 		if (!draft.length) draft = @"[Video message]";
 	}
 	info[@"draft"] = draft ?: @"";
+	[info setValue:TGDraftMessageOffer(chat[@"draft_message"]) forKey:@"draftOffer"];
 
 	NSDictionary *last = chat[@"last_message"];
 	if ([last isKindOfClass:NSDictionary.class]){
@@ -807,6 +811,7 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 			[info removeObjectForKey:@"draftVideoNotePath"];
 		}
 		info[@"draft"] = draft ?: @"";
+		[info setValue:TGDraftMessageOffer(update[@"draft_message"]) forKey:@"draftOffer"];
 	}
 	if (update[@"last_read_inbox_message_id"])
 		info[@"readInbox"] = update[@"last_read_inbox_message_id"];

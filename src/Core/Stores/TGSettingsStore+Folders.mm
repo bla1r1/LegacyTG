@@ -562,6 +562,7 @@ static NSDictionary *TGChatNotificationSettingsRecord(NSDictionary *current, BOO
 	// People waiting to join: the chat's "N Requests to Join" bar.
 	id pending = chat[@"pending_join_requests"];
 	info[@"joinRequestCount"] = [pending isKindOfClass:NSDictionary.class] ? (pending[@"total_count"] ?: @0) : @0;
+	info[@"joinRequestUserIds"] = [pending isKindOfClass:NSDictionary.class] ? (pending[@"user_ids"] ?: @[]) : @[];
 	if (chat[@"last_read_outbox_message_id"])
 		info[@"readOutbox"] = chat[@"last_read_outbox_message_id"];
 	if (chat[@"last_read_inbox_message_id"])

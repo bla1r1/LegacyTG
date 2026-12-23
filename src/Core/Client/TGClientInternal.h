@@ -51,6 +51,8 @@ FOUNDATION_EXPORT id TGMessageTopicForThread(TGClient *client, int64_t chatId, i
 FOUNDATION_EXPORT NSDictionary *TGDraftMessageObject(NSString *text, int64_t replyToId);
 /// The text of a draftMessage's draftMessageContentText; "" otherwise.
 FOUNDATION_EXPORT NSString *TGDraftMessageText(NSDictionary *draftMessage);
+/// Its inputSuggestedPostInfo; nil when the draft offers nothing.
+FOUNDATION_EXPORT NSDictionary *TGDraftMessageOffer(NSDictionary *draftMessage);
 
 @interface TGClient ()
 /// td_json_client_execute, for the handful of td_api functions that answer
@@ -191,6 +193,7 @@ FOUNDATION_EXPORT NSString *TGDraftMessageText(NSDictionary *draftMessage);
 @property (nonatomic, strong) NSArray *attachmentMenuBotsValue;
 @property (nonatomic, assign) int64_t fileDownloadsTotalSizeValue;
 @property (nonatomic, strong) NSArray *allowedBotUsernameSuffixesValue;
+@property (nonatomic, strong) NSDictionary *defaultPaidReactionTypeValue;
 @property (nonatomic, strong) NSArray *activeGiftAuctionsValue;
 /// Text composition styles arrive whole in updateTextCompositionStyles and
 /// change only through the seven calls in TGClient+TextStyles. The manager
@@ -226,6 +229,9 @@ FOUNDATION_EXPORT NSString *TGDraftMessageText(NSDictionary *draftMessage);
 @property (nonatomic, strong) NSDictionary *codeInfo;
 @property (nonatomic, strong) NSDictionary *loginPasswordInfo;
 @property (nonatomic, strong) NSDictionary *emailCodeInfo;
+@property (nonatomic, strong) NSDictionary *paidSignIn;
+/// The join request a guard bot's Mini App is open for.
+@property (nonatomic, assign) int64_t guardQueryId;
 @property (nonatomic, copy)   NSString *qrCodeLink;
 
 // Internal methods shared across categories

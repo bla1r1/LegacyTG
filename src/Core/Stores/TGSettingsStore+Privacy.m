@@ -263,18 +263,19 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 }
 
 - (void)privacyRuleDetails:(NSString *)setting
-                completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds))completion {
+                completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds, NSArray *categories))completion {
 	[[TGClient shared] request:@{
 		@"@type"   : @"getUserPrivacySettingRules",
 		@"setting" : @{@"@type" : [@"userPrivacySetting" stringByAppendingString:setting]},
 	} completion:^(NSDictionary *result){
 		if (![result[@"@type"] isEqualToString:@"userPrivacySettingRules"]){
-			if (completion) completion(@"everybody", @[], @[]);
+			if (completion) completion(@"everybody", @[], @[], @[]);
 			return;
 		}
 		NSString *ruleType = @"nobody";
 		NSMutableArray *allowUsers = [NSMutableArray array];
 		NSMutableArray *restrictUsers = [NSMutableArray array];
+		NSMutableArray *categories = [NSMutableArray array];
 
 		for (NSDictionary *entry in result[@"rules"]){
 			if (![entry isKindOfClass:NSDictionary.class]) continue;
@@ -293,9 +294,19 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 				if ([entry[@"user_ids"] isKindOfClass:[NSArray class]]) {
 					[restrictUsers addObjectsFromArray:entry[@"user_ids"]];
 				}
+			} else if ([type isEqualToString:@"userPrivacySettingRuleAllowChatMembers"]) {
+				// Chat ids are negative, so the lists hold people and groups together.
+				if ([entry[@"chat_ids"] isKindOfClass:[NSArray class]])
+					[allowUsers addObjectsFromArray:entry[@"chat_ids"]];
+			} else if ([type isEqualToString:@"userPrivacySettingRuleRestrictChatMembers"]) {
+				if ([entry[@"chat_ids"] isKindOfClass:[NSArray class]])
+					[restrictUsers addObjectsFromArray:entry[@"chat_ids"]];
+			} else if ([type isEqualToString:@"userPrivacySettingRuleAllowPremiumUsers"] ||
+					[type isEqualToString:@"userPrivacySettingRuleAllowBots"]) {
+				[categories addObject:type];
 			}
 		}
-		if (completion) completion(ruleType, allowUsers, restrictUsers);
+		if (completion) completion(ruleType, allowUsers, restrictUsers, categories);
 	}];
 }
 
@@ -303,6 +314,8 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
                   type:(NSString *)ruleType
           allowUserIds:(NSArray *)allowUserIds
        restrictUserIds:(NSArray *)restrictUserIds
+              category:(NSString *)category
+               allowed:(BOOL)allowed
             completion:(void (^)(BOOL ok, NSString *error))completion {
 	NSString *base = @"userPrivacySettingRuleRestrictAll";
 	if ([ruleType isEqualToString:@"everybody"]) {
@@ -311,8 +324,8 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 		base = @"userPrivacySettingRuleAllowContacts";
 	}
 	NSDictionary *settingObject = @{@"@type" : [@"userPrivacySetting" stringByAppendingString:setting]};
-	// This page edits the user lists and the catch-all; the rules it does not
-	// show (group members, Premium, bots, close friends) are read first and
+	// This page edits the lists and the catch-all; the rules it does not
+	// show (Premium, bots, close friends) are read first and
 	// written back, since setUserPrivacySettingRules replaces the whole list.
 	[[TGClient shared] request:@{@"@type" : @"getUserPrivacySettingRules", @"setting" : settingObject}
 	   completion:^(NSDictionary *current){
@@ -325,16 +338,30 @@ NSString *TGSettingsBlockedSenderName(NSDictionary *answer) {
 		dispatch_once(&once, ^{
 			ours = [NSSet setWithObjects:@"userPrivacySettingRuleAllowAll",
 					@"userPrivacySettingRuleAllowContacts", @"userPrivacySettingRuleRestrictAll",
-					@"userPrivacySettingRuleAllowUsers", @"userPrivacySettingRuleRestrictUsers", nil];
+					@"userPrivacySettingRuleAllowUsers", @"userPrivacySettingRuleRestrictUsers",
+					@"userPrivacySettingRuleAllowChatMembers", @"userPrivacySettingRuleRestrictChatMembers", nil];
 		});
 		NSMutableArray *rules = [NSMutableArray array];
+		NSPredicate *people = [NSPredicate predicateWithFormat:@"longLongValue > 0"];
+		NSPredicate *groups = [NSPredicate predicateWithFormat:@"longLongValue < 0"];
+		void (^add)(NSArray *, NSString *) = ^(NSArray *ids, NSString *verb){
+			NSArray *users = [ids filteredArrayUsingPredicate:people];
+			NSArray *chats = [ids filteredArrayUsingPredicate:groups];
+			if (users.count)
+				[rules addObject:@{@"@type" : [NSString stringWithFormat:@"userPrivacySettingRule%@Users", verb],
+								   @"user_ids" : users}];
+			if (chats.count)
+				[rules addObject:@{@"@type" : [NSString stringWithFormat:@"userPrivacySettingRule%@ChatMembers", verb],
+								   @"chat_ids" : chats}];
+		};
 		for (NSDictionary *entry in current[@"rules"])
-			if ([entry isKindOfClass:NSDictionary.class] && ![ours containsObject:entry[@"@type"]])
+			if ([entry isKindOfClass:NSDictionary.class] && ![ours containsObject:entry[@"@type"]]
+					&& ![entry[@"@type"] isEqual:category])
 				[rules addObject:entry];
-		if (allowUserIds.count)
-			[rules addObject:@{@"@type" : @"userPrivacySettingRuleAllowUsers", @"user_ids" : allowUserIds}];
-		if (restrictUserIds.count)
-			[rules addObject:@{@"@type" : @"userPrivacySettingRuleRestrictUsers", @"user_ids" : restrictUserIds}];
+		if (category && allowed)
+			[rules addObject:@{@"@type" : category}];
+		add(allowUserIds, @"Allow");
+		add(restrictUserIds, @"Restrict");
 		[rules addObject:@{@"@type" : base}];
 		[[TGClient shared] request:@{
 			@"@type"   : @"setUserPrivacySettingRules",

@@ -320,6 +320,7 @@ NSString *const TGGridItemEnabled  = @"enabled";
 NSString *const TGGridItemTap      = @"tileTap";
 NSString *const TGGridItemCustomEmojiId   = @"customEmojiId";
 NSString *const TGGridItemCustomEmojiSide = @"customEmojiSide";
+NSString *const TGGridItemStickerFileId   = @"stickerFileId";
 NSString *const TGGridItemTint            = @"tint";
 NSString *const TGGridItemHold     = @"tileHold";
 

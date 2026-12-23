@@ -96,6 +96,8 @@ FOUNDATION_EXPORT NSUInteger TGStoryRowProbeLimit(TGDeviceTier tier);
 				 duration:(double)duration
 				  caption:(NSString *)caption
 			   completion:(void (^)(BOOL, NSString *))completion;
+/// Keeps this account's stories from one user, or lets them see them again.
+- (void)hideMyStories:(BOOL)hidden fromUser:(int64_t)userId completion:(void (^)(BOOL ok))completion;
 - (void)storyInteractionsForStory:(int32_t)storyId
 							query:(NSString *)query
 					 onlyContacts:(BOOL)onlyContacts

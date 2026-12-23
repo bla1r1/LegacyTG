@@ -6,6 +6,7 @@
 //
 #import "TGPollPresentation.h"
 #import "TGLocalization.h"
+#import "TGUIFormat.h"
 
 static long long TGPollLongLong(id value) {
 	if ([value isKindOfClass:NSNumber.class] || [value isKindOfClass:NSString.class])
@@ -239,4 +240,58 @@ NSString *TGPollAddOptionText(NSString *typed) {
 		end = next;
 	}
 	return [[clean substringToIndex:end] stringByTrimmingCharactersInSet:blank];
+}
+
+NSArray *TGPollVotesAfterToggle(NSDictionary *poll, NSInteger index) {
+	NSArray *options = [poll isKindOfClass:NSDictionary.class] ? poll[@"options"] : nil;
+	id refusal = poll[@"voteRestriction"];
+	if (index < 0 || index >= (NSInteger)options.count || TGPollBool(poll[@"isClosed"]) ||
+			([refusal isKindOfClass:NSString.class] && [refusal length]))
+		return nil;
+	if (TGPollAnyChosen(poll) && (TGPollBool(poll[@"isQuiz"]) || !TGPollBool(poll[@"allowsRevoting"])))
+		return nil;
+	NSMutableArray *votes = [NSMutableArray array];
+	[options enumerateObjectsUsingBlock:^(NSDictionary *option, NSUInteger i, BOOL *stop){
+		if (TGPollBool(option[@"isChosen"]))
+			[votes addObject:@(i)];
+	}];
+	if ([votes containsObject:@(index)]) {
+		[votes removeObject:@(index)];
+		return votes;
+	}
+	if (!TGPollBool(poll[@"allowsMultiple"]))
+		[votes removeAllObjects];
+	[votes addObject:@(index)];
+	return votes;
+}
+
+NSString *TGPollOptionAddedText(NSDictionary *option, int64_t myId, NSString *(^nameOf)(NSDictionary *sender)) {
+	NSDictionary *author = [option[@"author"] isKindOfClass:NSDictionary.class] ? option[@"author"] : nil;
+	NSTimeInterval date = [option[@"addition_date"] doubleValue];
+	if (!author || date <= 0)
+		return nil;
+	NSDate *when = [NSDate dateWithTimeIntervalSince1970:date];
+	NSString *time = TGAppDate(date, NSDateFormatterNoStyle, NSDateFormatterShortStyle) ?: @"";
+	NSDateComponents *day = [[NSDateComponents alloc] init];
+	day.day = -1;
+	NSCalendar *calendar = [NSCalendar currentCalendar];
+	BOOL (^sameDay)(NSDate *) = ^BOOL(NSDate *other){
+		NSUInteger units = NSYearCalendarUnit | NSMonthCalendarUnit | NSDayCalendarUnit;
+		return [[calendar components:units fromDate:when] isEqual:[calendar components:units fromDate:other]];
+	};
+	NSDate *now = [NSDate date];
+	BOOL today = sameDay(now);
+	BOOL yesterday = !today && sameDay([calendar dateByAddingComponents:day toDate:now options:0]);
+	NSString *full = today || yesterday ? time
+			: TGAppDate(date, NSDateFormatterMediumStyle, NSDateFormatterNoStyle) ?: @"";
+	if (myId && [author[@"user_id"] longLongValue] == myId)
+		return today ? TGLocalizedFormat(@"Added by you today at %1$@", full)
+				: yesterday ? TGLocalizedFormat(@"Added by you yesterday at %1$@", full)
+				: TGLocalizedFormat(@"Added by you %1$@", full);
+	NSString *name = nameOf ? nameOf(author) : nil;
+	if (!name.length)
+		return nil;
+	return today ? TGLocalizedFormat(@"Added by %1$@ today at %2$@", name, full)
+			: yesterday ? TGLocalizedFormat(@"Added by %1$@ yesterday at %2$@", name, full)
+			: TGLocalizedFormat(@"Added by %1$@ %2$@", name, full);
 }

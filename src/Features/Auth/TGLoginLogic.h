@@ -56,3 +56,7 @@ FOUNDATION_EXPORT NSArray *TGCountrySections(NSArray *countries, NSString *query
 /// bundled emoji font; as text the iOS 6 system font has ten flags and drew
 /// the rest as two boxed letters ("A F Afghanistan").
 FOUNDATION_EXPORT NSString *TGCountryRowTitle(NSDictionary *country);
+/// What a number too dear to text is told: Telegram asks for Premium first,
+/// and this device cannot buy it (official AuthorizationSequencePaymentScreen).
+FOUNDATION_EXPORT NSString *TGPaidSignInText(NSInteger days);
+

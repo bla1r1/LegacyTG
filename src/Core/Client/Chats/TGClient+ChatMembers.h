@@ -101,6 +101,12 @@
 		  inChat:(int64_t)chatId
 		  thread:(int64_t)threadId
 		 replyTo:(int64_t)replyToId;
+/// `offer` (inputSuggestedPostInfo) stays with the draft of a suggested post.
+- (void)setDraft:(NSString *)text
+		  inChat:(int64_t)chatId
+		  thread:(int64_t)threadId
+		 replyTo:(int64_t)replyToId
+		   offer:(NSDictionary *)offer;
 
 /// What was last typed into this chat and not sent, by any client of this
 /// account. Empty when there is none.
@@ -109,6 +115,8 @@
 - (NSString *)draftForChat:(int64_t)chatId thread:(int64_t)threadId;
 - (void)loadDraftForChat:(int64_t)chatId thread:(int64_t)threadId
 			  completion:(void (^)(NSString *draft))completion;
+- (void)rememberReadsOfTopic:(int64_t)threadId inChat:(int64_t)chatId inbox:(int64_t)inbox outbox:(int64_t)outbox;
+- (int64_t)lastReadInChat:(int64_t)chatId thread:(int64_t)threadId outbox:(BOOL)outbox;
 - (void)rememberDraft:(NSString *)draft inChat:(int64_t)chatId thread:(int64_t)threadId;
 
 /// Clears the @ and the reaction badge. Reading the messages does not: those

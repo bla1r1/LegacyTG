@@ -1324,8 +1324,8 @@
 				[weakSelf finish:NO error:error title:@"OAuth"];
 				return;
 			}
-			NSString *line = [NSString stringWithFormat:@"Bot: %@ (@%@)\nMatches: %@",
-					info[@"botName"], info[@"botUsername"],
+			NSString *line = [NSString stringWithFormat:@"Bot: %@ (%@)\nMatches: %@",
+					info[@"botUserId"], info[@"domain"],
 					[info[@"matches"] componentsJoinedByString:@", "]];
 			[weakSelf showText:line title:@"OAuth"];
 		}];

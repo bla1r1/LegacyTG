@@ -1,4 +1,5 @@
 #import "TGLoginLogic.h"
+#import "TGAlertSheet.h"
 #import "TGTextDraw.h"
 #import "TGLocalization.h"
 #import "TGLoginViewControllerInternal.h"
@@ -1070,6 +1071,22 @@ static void TGCrossFadeStepChange(UIScrollView *scrollView) {
     [self enableCodeBoxesWithLength:6];
     [self layoutActiveStep];
     [self applyTheme];
+}
+
+- (void)showPaidSignIn:(NSDictionary *)state {
+    [self setBusy:NO];
+    NSString *address = [state[@"support_email_address"] isKindOfClass:NSString.class] ? state[@"support_email_address"] : @"";
+    NSString *subject = [state[@"support_email_subject"] isKindOfClass:NSString.class] ? state[@"support_email_subject"] : @"";
+    NSString *text = TGPaidSignInText([state[@"premium_day_count"] integerValue]);
+    if (!address.length) {
+        [TGAlertSheet showMessage:text title:TGLocalized(@"SMS Fee") inView:self.view];
+        return;
+    }
+    [TGAlertSheet showConfirm:text title:TGLocalized(@"SMS Fee") action:TGLocalized(@"Help") destructive:NO inView:self.view onConfirm:^{
+        NSString *link = [NSString stringWithFormat:@"mailto:%@?subject=%@", address,
+                [subject stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding] ?: @""];
+        [[UIApplication sharedApplication] openURL:[NSURL URLWithString:link]];
+    }];
 }
 
 - (void)showEmailStep {

@@ -147,6 +147,9 @@ static BOOL TGNotificationsWarning(void) {
 		})];
 		[sections addObject:TGSection(nil, nil, accountRows)];
 	} else {
+		NSDictionary *question = [self accountQuestionSection];
+		if (question)
+			[sections addObject:question];
 		// Official lists the other accounts here, then Add Account; with one
 		// account there is no section and Edit Profile offers another.
 		if ([TGAccountStore accountSlots].count > 1)
@@ -240,20 +243,7 @@ static BOOL TGNotificationsWarning(void) {
 			[weakSelf.navigationController pushViewController:stars animated:YES];
 		}),
 		TGIconOpenRow(TGLocalized(@"Send a Gift"), @"gift", TGIconTileViolet(), ^{
-			TGContactsViewController *contacts = [[TGContactsViewController alloc] init];
-			contacts.title = TGLocalized(@"Send a Gift");
-			contacts.hidesBottomBarWhenPushed = YES;
-			__weak typeof(contacts) weakContacts = contacts;
-			contacts.onSelectUser = ^(NSDictionary *user){
-				int64_t uid = [user[@"id"] longLongValue];
-				if (!uid)
-					return;
-				NSString *name = [user[@"name"] isKindOfClass:NSString.class] ? user[@"name"] : @"";
-				TGProfileViewController *profile = [[TGProfileViewController alloc] initWithChatId:uid userId:uid title:name];
-				profile.hidesBottomBarWhenPushed = YES;
-				[weakContacts.navigationController pushViewController:profile animated:YES];
-			};
-			[weakSelf.navigationController pushViewController:contacts animated:YES];
+			[weakSelf openSendGift];
 		}),
 	] mutableCopy];
 	if (TGSettingsShowsEmojiStatusRow(me))

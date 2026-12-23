@@ -28,6 +28,9 @@ static NSString *TGLinkSettingsPage(NSDictionary *section) {
 		@"settingsSectionPrivacyPolicy"      : @"privacyPolicy",
 		@"settingsSectionFaq"                : @"faq",
 		@"settingsSectionQrCode"             : @"qrCode",
+		@"settingsSectionAskQuestion"        : @"askQuestion",
+		@"settingsSectionSearch"             : @"search",
+		@"settingsSectionSendGift"           : @"sendGift",
 	};
 	return pages[kind] ?: @"root";
 }
@@ -66,11 +69,23 @@ static NSDictionary *TGLinkSettingsSubpage(NSString *page, NSString *subsection)
 	return byPage[page][head];
 }
 
+/// The link's own size for a Mini App; full size when it names none.
+static NSString *TGLinkWebAppMode(NSDictionary *mode) {
+	NSString *kind = [mode isKindOfClass:NSDictionary.class] ? TGLinkString(mode, @"@type") : nil;
+	if ([kind isEqualToString:@"webAppOpenModeCompact"])
+		return @"compact";
+	return [kind isEqualToString:@"webAppOpenModeFullScreen"] ? @"fullScreen" : @"fullSize";
+}
+
 NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 	if (![type isKindOfClass:NSDictionary.class])
 		return nil;
 	NSString *kind = TGLinkString(type, @"@type");
 
+	// A site's sign-in link counts only when it comes from outside the app
+	// (AppDelegate+Links); in a message it does nothing, as in official.
+	if ([kind isEqualToString:@"internalLinkTypeOauth"])
+		return @{@"route" : @"ignored"};
 	if ([kind isEqualToString:@"internalLinkTypeInstantView"]) {
 		NSString *url = TGLinkString(type, @"url");
 		if (!url.length)
@@ -107,6 +122,28 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 		}
 		return @{@"route" : @"settings", @"page" : page};
 	}
+	// With neither a text nor "open profile" the path fallback opens these.
+	BOOL phone = [kind isEqualToString:@"internalLinkTypeUserPhoneNumber"];
+	if (phone || [kind isEqualToString:@"internalLinkTypePublicChat"]) {
+		NSString *name = TGLinkString(type, phone ? @"phone_number" : @"chat_username");
+		NSString *text = TGLinkString(type, @"draft_text");
+		BOOL profile = [type[@"open_profile"] boolValue];
+		if (!name.length || (!text.length && !profile))
+			return nil;
+		return @{@"route" : phone ? @"phoneNumber" : @"publicChat",
+				 phone ? @"phone" : @"username" : name,
+				 @"text" : text, @"profile" : @(profile)};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeBusinessChat"]) {
+		NSString *name = TGLinkString(type, @"link_name");
+		return name.length ? @{@"route" : @"businessChat", @"linkName" : name} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeInvoice"]) {
+		NSString *name = TGLinkString(type, @"invoice_name");
+		return name.length ? @{@"route" : @"invoice", @"name" : name} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypePremiumFeaturesPage"])
+		return @{@"route" : @"premium"};
 	if ([kind isEqualToString:@"internalLinkTypeCallsPage"])
 		return @{@"route" : @"tab", @"name" : @"calls"};
 	// "new" is official's Add Contact form (OpenResolvedUrl.swift, .contacts(.new)).
@@ -131,6 +168,50 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 							  @"startParameter" : TGLinkString(type, @"start_parameter"),
 							  @"rights" : [type[@"administrator_rights"] isKindOfClass:NSDictionary.class]
 									  ? type[@"administrator_rights"] : @{}} : nil;
+	}
+	// Links to a screen of the app that carry nothing.
+	NSString *screen = @{
+		@"internalLinkTypeSavedMessages"  : @"savedMessages",
+		@"internalLinkTypeNewPrivateChat" : @"newMessage",
+		@"internalLinkTypeNewGroupChat"   : @"newMessage",
+		@"internalLinkTypeNewChannelChat" : @"newChannel",
+		@"internalLinkTypeNewStory"       : @"newStory",
+		@"internalLinkTypeSearch"         : @"search",
+	}[kind];
+	if (screen)
+		return @{@"route" : screen};
+	if ([kind isEqualToString:@"internalLinkTypePremiumGiftPurchase"])
+		return @{@"route" : @"settings", @"page" : @"sendGift"};
+	if ([kind isEqualToString:@"internalLinkTypePremiumGiftCode"]) {
+		NSString *code = TGLinkString(type, @"code");
+		if (code.length)
+			return @{@"route" : @"giftCode", @"code" : code};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeGiftAuction"]) {
+		NSString *auction = TGLinkString(type, @"auction_id");
+		if (auction.length)
+			return @{@"route" : @"auction", @"id" : auction};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeUpgradedGift"]) {
+		NSString *name = TGLinkString(type, @"name");
+		if (name.length)
+			return @{@"route" : @"gift", @"name" : name};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeChatAffiliateProgram"]) {
+		NSString *username = TGLinkString(type, @"username");
+		if (username.length)
+			return @{@"route" : @"affiliate", @"username" : username,
+					 @"referrer" : TGLinkString(type, @"referrer")};
+	}
+	if ([kind isEqualToString:@"internalLinkTypePhoneNumberConfirmation"]) {
+		NSString *hash = TGLinkString(type, @"hash"), *phone = TGLinkString(type, @"phone_number");
+		if (hash.length && phone.length)
+			return @{@"route" : @"confirmPhone", @"hash" : hash, @"phone" : phone};
+	}
+	if ([kind isEqualToString:@"internalLinkTypeGame"]) {
+		NSString *bot = TGLinkString(type, @"bot_username"), *game = TGLinkString(type, @"game_short_name");
+		if (bot.length && game.length)
+			return @{@"route" : @"game", @"botUsername" : bot, @"game" : game};
 	}
 	if ([kind isEqualToString:@"internalLinkTypeMessageDraft"]) {
 		NSDictionary *ft = [type[@"text"] isKindOfClass:NSDictionary.class] ? type[@"text"] : @{};
@@ -157,7 +238,8 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 		NSString *bot = TGLinkString(type, @"bot_username");
 		return bot.length ? @{@"route" : @"webApp", @"botUsername" : bot,
 							  @"shortName" : TGLinkString(type, @"web_app_short_name"),
-							  @"startParameter" : TGLinkString(type, @"start_parameter")} : nil;
+							  @"startParameter" : TGLinkString(type, @"start_parameter"),
+							  @"mode" : TGLinkWebAppMode(type[@"mode"])} : nil;
 	}
 	if ([kind isEqualToString:@"internalLinkTypeRequestManagedBot"]) {
 		return @{@"route" : @"requestManagedBot",
@@ -191,7 +273,22 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 	// .joinVoiceChat); here the chat opens with its call bar to tap.
 	if ([kind isEqualToString:@"internalLinkTypeVideoChat"]) {
 		NSString *username = TGLinkString(type, @"chat_username");
-		return username.length ? @{@"route" : @"videoChat", @"username" : username} : nil;
+		return username.length ? @{@"route" : @"videoChat", @"username" : username,
+				@"inviteHash" : TGLinkString(type, @"invite_hash")} : nil;
+	}
+	// A bot of the attachment menu, opened in this chat, one to pick, or one
+	// the link names.
+	if ([kind isEqualToString:@"internalLinkTypeAttachmentMenuBot"]) {
+		NSString *bot = TGLinkString(type, @"bot_username");
+		NSDictionary *target = [type[@"target_chat"] isKindOfClass:NSDictionary.class] ? type[@"target_chat"] : nil;
+		NSDictionary *link = [target[@"link"] isKindOfClass:NSDictionary.class] ? target[@"link"] : nil;
+		return bot.length ? @{@"route" : @"attachmentBot", @"username" : bot, @"url" : TGLinkString(type, @"url"),
+				@"choose" : @([target[@"@type"] isEqual:@"targetChatChosen"]),
+				@"chat" : TGLinkString(link, @"chat_username")} : nil;
+	}
+	if ([kind isEqualToString:@"internalLinkTypeTextCompositionStyle"]) {
+		NSString *style = TGLinkString(type, @"style_name");
+		return style.length ? @{@"route" : @"textStyle", @"name" : style} : nil;
 	}
 	// These the chat still reads from the path or getDeepLinkInfo, which gets
 	// them right. Every other kind has no screen here, and the path guess
@@ -203,8 +300,8 @@ NSDictionary *TGInternalLinkRoute(NSDictionary *type) {
 		byPath = [NSSet setWithArray:@[@"internalLinkTypePublicChat", @"internalLinkTypeMessage",
 			@"internalLinkTypeChatInvite", @"internalLinkTypeStickerSet",
 			@"internalLinkTypeUserPhoneNumber", @"internalLinkTypeUserToken",
-			@"internalLinkTypeBotStart", @"internalLinkTypeGame",
-			@"internalLinkTypeAttachmentMenuBot", @"internalLinkTypeUnknownDeepLink"]];
+			@"internalLinkTypeBotStart",
+			@"internalLinkTypeUnknownDeepLink"]];
 	});
 	if (!kind.length || [byPath containsObject:kind])
 		return nil;

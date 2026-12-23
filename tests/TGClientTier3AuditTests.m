@@ -461,6 +461,27 @@ static NSDictionary *plainT3(NSDictionary *dictionary) {
 	XCTAssertEqualObjects(r[@"in_app_origin"], @"");
 }
 
+- (void)testOauthLinkInfo_NamesTheSiteAndTheDevice {
+	TGClient *c = T3();
+	__block NSDictionary *info = nil;
+	[[TGDevStore shared] oauthLinkInfo:@"tg://oauth?token=x" origin:@"" completion:^(NSDictionary *i, NSString *e){ info = i; }];
+	answerT3(c, @{@"@type" : @"oauthLinkInfo", @"domain" : @"example.com", @"browser" : @"Safari 17",
+		@"platform" : @"macOS", @"ip_address" : @"1.2.3.4", @"location" : @"Berlin, Germany", @"bot_user_id" : @7,
+		@"request_write_access" : @YES, @"match_codes" : @[@"a", @"b"]});
+	XCTAssertEqualObjects(info[@"domain"], @"example.com");
+	XCTAssertEqualObjects(info[@"ip"], @"1.2.3.4");
+	XCTAssertEqualObjects(info[@"askWrite"], @YES);
+	XCTAssertEqualObjects(info[@"matches"], (@[@"a", @"b"]));
+}
+
+/// A site without match codes was refused before the request left.
+- (void)testAcceptOauth_WithoutAMatchCode {
+	TGClient *c = T3();
+	[[TGDevStore shared] acceptOauthRequest:@"tg://oauth?token=x" matchCode:nil
+		 allowWriteAccess:NO allowPhoneNumberAccess:NO completion:nil];
+	XCTAssertEqualObjects(lastT3(c, @"acceptOauthRequest")[@"match_code"], @"");
+}
+
 - (void)testOauthMatchCode_SendsTheCode {
 	TGClient *c = T3();
 	[[TGDevStore shared] checkOauthMatchCode:@"AB12" forURL:@"https://t.me/x" completion:nil];
@@ -647,6 +668,14 @@ static NSDictionary *plainT3(NSDictionary *dictionary) {
 	NSDictionary *r = lastT3(c, @"searchGiftsForResale");
 	XCTAssertEqualObjects(r[@"order"][@"@type"], @"giftForResaleOrderPrice");
 	XCTAssertEqualObjects(r[@"attributes"], @[]);
+	// The buy button reads the price from the row; without it nothing happened.
+	__block NSArray *offers = nil;
+	[[TGStarsStore shared] searchGiftsForResaleFromGift:5 order:@"giftForResaleOrderPrice"
+							 offset:@"" limit:20 completion:^(NSArray *g, NSString *e){ offers = g; }];
+	answerT3(c, plainT3(@{@"@type" : @"giftsForResale", @"next_offset" : @"", @"gifts" : @[@{@"@type" : @"giftForResale",
+			@"gift" : @{@"@type" : @"upgradedGift", @"id" : @"8", @"title" : @"Cake", @"name" : @"Cake-1", @"number" : @1,
+						@"resale_parameters" : @{@"@type" : @"giftResaleParameters", @"star_count" : @125}}}]}));
+	XCTAssertEqualObjects(offers.firstObject[@"resaleStarCount"], @125);
 }
 
 - (void)testGiftStatusesThemesAndAnimation_AskForTheirLists {

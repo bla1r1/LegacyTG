@@ -20,13 +20,32 @@ static NSDictionary *saArea(double x, double y, double w, double h, double rotat
 		saArea(50, 50, 20, 10, 0, @{ @"@type" : @"storyAreaTypeLink", @"url" : @"https://t.me/x" }),
 		saArea(20, 20, 10, 10, 0, @{ @"@type" : @"storyAreaTypeMessage", @"chat_id" : @(-100), @"message_id" : @(7) }),
 		saArea(80, 80, 10, 10, 0, @{ @"@type" : @"storyAreaTypeWeather", @"temperature" : @(3), @"emoji" : @"x" }),
+		saArea(80, 80, 10, 10, 0, @{ @"@type" : @"storyAreaTypeSuggestedReaction", @"total_count" : @2,
+				@"reaction_type" : @{ @"@type" : @"reactionTypeEmoji", @"emoji" : @"❤" } }),
+		saArea(80, 80, 10, 10, 0, @{ @"@type" : @"storyAreaTypeSomethingNew" }),
 	]);
-	XCTAssertEqual(areas.count, (NSUInteger)2);
+	XCTAssertEqual(areas.count, (NSUInteger)4);
+	XCTAssertEqualObjects(areas[2][@"kind"], @"weather");
+	XCTAssertEqualObjects(areas[3][@"emoji"], @"❤");
 	XCTAssertEqualObjects(areas[0][@"kind"], @"link");
 	XCTAssertEqualObjects(areas[0][@"url"], @"https://t.me/x");
 	XCTAssertTrue(fabs([areas[0][@"w"] doubleValue] - 0.2) < 0.0001);
 	XCTAssertEqualObjects(areas[1][@"kind"], @"message");
 	XCTAssertEqualObjects(areas[1][@"messageId"], @7);
+}
+
+/// A story is drawn whole, so on a 2:3 screen its areas are not where the
+/// same shares of the screen are.
+- (void)testPictureRect_AndWeather {
+	CGRect r = TGStoryPictureRect(CGSizeMake(900, 1600), CGRectMake(0, 0, 320, 480));
+	XCTAssertEqual(r.size.width, (CGFloat)270);
+	XCTAssertEqual(r.origin.x, (CGFloat)25);
+	XCTAssertEqual(TGStoryPictureRect(CGSizeZero, CGRectMake(0, 0, 320, 480)).size.width, (CGFloat)270);
+	XCTAssertEqualObjects(TGStoryTemperature(3, YES), @"3°C");
+	XCTAssertEqualObjects(TGStoryTemperature(10, NO), @"50°F");
+	NSArray *weather = TGStoryAreasFromTD(@[
+		saArea(50, 50, 20, 10, 0, @{ @"@type" : @"storyAreaTypeWeather", @"temperature" : @(3), @"emoji" : @"x" }) ]);
+	XCTAssertNil(TGStoryAreaAt(weather, CGPointMake(50, 50), CGRectMake(0, 0, 100, 100)));
 }
 
 - (void)testHit_CentreAndTenthMargin {
@@ -77,7 +96,7 @@ static NSDictionary *saArea(double x, double y, double w, double h, double rotat
 			@"venue" : @{@"provider" : @"foursquare", @"id" : @"42", @"title" : @"Cafe"}}},
 		@{@"position" : pos, @"type" : @{@"@type" : @"storyAreaTypeUpgradedGift", @"gift_name" : @"Cake-7"}},
 		@{@"position" : pos, @"type" : @{@"@type" : @"storyAreaTypeWeather", @"temperature" : @3, @"emoji" : @"x"}}]);
-	XCTAssertEqual(areas.count, (NSUInteger)3, @"weather has nothing to do on a tap");
+	XCTAssertEqual(areas.count, (NSUInteger)4, @"weather is drawn");
 	XCTAssertEqualObjects(areas[0][@"kind"], @"location");
 	XCTAssertEqualObjects(areas[0][@"query"], @"UA, , Kyiv, Khreshchatyk");
 	XCTAssertEqualObjects(areas[1][@"kind"], @"venue");

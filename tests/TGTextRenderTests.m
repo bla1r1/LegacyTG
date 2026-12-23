@@ -104,6 +104,25 @@ static NSMutableAttributedString *trText(NSString *s) {
 	XCTAssertEqual(TGTextRenderIndexAtPoint(t, box, CGPointMake(2, 28)), (NSUInteger)NSNotFound);
 }
 
+/// A quote whose words repeat is found by its place, not at its first copy.
+- (void)testQuotePlace_TheCopyNearestToTheQuotedPlace {
+	NSString *text = @"yes, no, yes, maybe, yes";
+	XCTAssertEqual(TGQuotePlace(text, @"yes", 0), (NSUInteger)0);
+	XCTAssertEqual(TGQuotePlace(text, @"yes", 10), (NSUInteger)9);
+	XCTAssertEqual(TGQuotePlace(text, @"yes", 500), (NSUInteger)21);
+	XCTAssertEqual(TGQuotePlace(text, @"never", 3), (NSUInteger)NSNotFound);
+	XCTAssertEqual(TGQuotePlace(text, @"", 3), (NSUInteger)NSNotFound);
+}
+
+- (void)testLineMiddle_GrowsWithTheLine {
+	NSMutableAttributedString *t = trText(@"one\ntwo\nthree");
+	CGSize box = CGSizeMake(200, 90);
+	CGFloat first = TGTextRenderLineMiddle(t, box, 0), third = TGTextRenderLineMiddle(t, box, 9);
+	XCTAssertTrue(first > 0 && first < 20);
+	XCTAssertTrue(third > first * 3);
+	XCTAssertTrue(TGTextRenderLineMiddle(t, box, 99) < 0);
+}
+
 - (void)testAttachment_IsLeftToTheLabel {
 	NSMutableAttributedString *t = trText(@"a b");
 	XCTAssertTrue(TGTextRenderCan(t));

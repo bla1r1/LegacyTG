@@ -248,6 +248,9 @@ static NSDictionary *TGGForumTopicRow(NSDictionary *topic) {
 	id thread = info[@"forum_topic_id"] ?: info[@"message_thread_id"];
 	if (![thread isKindOfClass:NSNumber.class])
 		thread = @(0);
+	if (topic[@"last_read_outbox_message_id"])
+		[[TGClient shared] rememberReadsOfTopic:[thread longLongValue] inChat:[info[@"chat_id"] longLongValue]
+				inbox:[topic[@"last_read_inbox_message_id"] longLongValue] outbox:[topic[@"last_read_outbox_message_id"] longLongValue]];
 	NSDictionary *settings = [topic[@"notification_settings"]
 			isKindOfClass:NSDictionary.class] ? topic[@"notification_settings"] : nil;
 	NSString *title = last ? (TGMessagePreview(last) ?: @"") : @"";

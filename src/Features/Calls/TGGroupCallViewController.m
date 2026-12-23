@@ -898,7 +898,23 @@ static UIImage *TGGroupCallDisc(TGVideoChatColour top, TGVideoChatColour bottom)
 		row[TGRowTap] = ^{ [weakSelf openMenuOfParticipant:participant]; };
 		[rows addObject:row];
 	}
-	return rows.count ? @[TGSection(nil, nil, rows)] : @[];
+	NSMutableArray *sections = [NSMutableArray array];
+	// Official keeps the key above the people and opens its explanation on a tap
+	// (VideoChatEncryptionKeyComponent).
+	NSString *key = [[TGCallStore shared] encryptionEmojiOfCall:self.groupCallId];
+	if (key){
+		NSMutableDictionary *row = TGTapRow(TGLocalized(@"End-to-end encrypted"), key, ^{ [weakSelf explainKey]; });
+		row[TGRowTitleColour] = TGColourVideoChat(TGVideoChatText);
+		[sections addObject:TGSection(nil, nil, @[row])];
+	}
+	if (rows.count)
+		[sections addObject:TGSection(nil, nil, rows)];
+	return sections;
+}
+
+- (void)explainKey {
+	[TGAlertSheet showMessage:TGLocalized(@"These four emojis represent the call's encryption key. They must match for all participants and change when someone joins or leaves.")
+						title:[[TGCallStore shared] encryptionEmojiOfCall:self.groupCallId] inView:self.view];
 }
 
 /// Official's tap on a person: a context menu on the row (volume, mute,
@@ -1122,7 +1138,7 @@ static UIImage *TGGroupCallDisc(TGVideoChatColour top, TGVideoChatColour bottom)
 	NSDictionary *parameters = TGGroupCallJoinParameters(audioSourceId, localPayload, YES, NO);
 	if ([self.call[@"isVideoChat"] boolValue] || [self.call[@"isLiveStory"] boolValue]){
 		[[TGCallStore shared]joinVideoChat:self.groupCallId participant:nil
-							   parameters:parameters inviteHash:@""
+							   parameters:parameters inviteHash:self.inviteHash ?: @""
 							   completion:^(NSString *payload, NSString *error){
 			if (payload)
 				weakSelf.joinPayload = payload;

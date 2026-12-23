@@ -106,9 +106,12 @@
 	XCTAssertEqualObjects(TGPrivacyRuleRowTitles(@"contacts", 1, 2),
 			(@[@"Everybody", @"My Contacts", @"Nobody", @"Always Allow",
 			@"Never Allow"]));
-	XCTAssertEqualObjects(TGPrivacyExceptionDetail(0), @"Never");
-	XCTAssertEqualObjects(TGPrivacyExceptionDetail(1), @"1 user");
-	XCTAssertEqualObjects(TGPrivacyExceptionDetail(2), @"2 users");
+	XCTAssertEqualObjects(TGPrivacyExceptionDetail(0, nil), @"Never");
+	XCTAssertEqualObjects(TGPrivacyExceptionDetail(1, nil), @"1 user");
+	XCTAssertEqualObjects(TGPrivacyExceptionDetail(2, nil), @"2 users");
+	XCTAssertEqualObjects(TGPrivacyExceptionDetail(0, @"Premium Users"), @"Premium Users");
+	XCTAssertEqualObjects(TGPrivacyExceptionDetail(3, @"Mini Apps"), @"Mini Apps +3");
+	XCTAssertNil(TGPrivacyExceptionCategory(@"ShowStatus"));
 }
 
 #pragma mark - text styles

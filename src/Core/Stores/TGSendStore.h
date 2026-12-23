@@ -79,6 +79,10 @@ extern NSString *const TGSendStoreCanRetryKey;
 - (void)sendContactNamed:(NSString *)name phone:(NSString *)phone toChat:(int64_t)chatId;
 /// The user's own contact, with their user_id, for a bot that asked for it.
 - (void)sendOwnContactToChat:(int64_t)chatId;
+- (void)sendGame:(NSString *)shortName ofBot:(int64_t)botId toChat:(int64_t)chatId;
+/// A story as a message of its own, and an answer the poster sees under it.
+- (void)forwardStory:(int32_t)storyId ofChat:(int64_t)posterId toChat:(int64_t)chatId;
+- (void)sendText:(NSString *)text asReplyToStory:(int32_t)storyId ofChat:(int64_t)posterId;
 - (void)sendEphemeralText:(NSString *)text toChat:(int64_t)chatId
 			 receiverUserId:(int64_t)receiverUserId
 			ephemeralReplyId:(NSInteger)ephemeralReplyId
@@ -87,6 +91,13 @@ extern NSString *const TGSendStoreCanRetryKey;
 			   longitude:(double)longitude toChat:(int64_t)chatId
 			  completion:(void (^)(int64_t messageId))completion;
 - (void)sendLocation:(double)latitude longitude:(double)longitude toChat:(int64_t)chatId;
+/// Photos a channel sells for `stars`; they open once paid for.
+- (void)sendPaidPhotosAtPaths:(NSArray *)paths stars:(NSInteger)stars caption:(NSString *)caption
+					   toChat:(int64_t)chatId;
+/// TDLib's venues around a point, from the bot the server names for it.
+- (void)placesNearLatitude:(double)latitude longitude:(double)longitude query:(NSString *)query
+					inChat:(int64_t)chatId completion:(void (^)(NSArray *venues))completion;
+- (void)sendVenue:(NSDictionary *)venue toChat:(int64_t)chatId thread:(int64_t)threadId;
 - (void)sendPhotoAlbumAtPaths:(NSArray *)paths caption:(NSString *)caption
 					   toChat:(int64_t)chatId thread:(int64_t)threadId;
 - (void)sendPhotoAlbumAtPaths:(NSArray *)paths caption:(NSString *)caption

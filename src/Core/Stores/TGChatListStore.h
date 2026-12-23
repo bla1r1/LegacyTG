@@ -44,6 +44,9 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 /// TDLib's suggested actions as {title, action} rows; the list's notice comes
 /// from these. Changes post TGSuggestedActionsChangedNotification.
 @property (nonatomic, readonly) NSArray *suggestedActions;
+/// Where Telegram suggests topping up for expiring subscriptions, asks how many
+/// Stars are missing; the row then carries "missingStars" and "subscription".
+- (void)countMissingStars;
 /// The notice's close button: hideSuggestedAction.
 - (void)hideSuggestedAction:(NSDictionary *)action;
 
@@ -111,7 +114,8 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 
 /// Per-chat background object from TDLib (`chat.background`), or nil when the
 /// chat uses the account default wallpaper.
-- (NSDictionary *)chatBackgroundForChat:(int64_t)chatId;
+/// The chat's own wallpaper, else the one of the theme set for the chat.
+- (NSDictionary *)chatBackgroundForChat:(int64_t)chatId dark:(BOOL)dark;
 
 #pragma mark - newsfeed (TDLib 1.8.72)
 

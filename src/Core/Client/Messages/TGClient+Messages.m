@@ -229,7 +229,8 @@ static NSDictionary *TGTextOrDiceContent(TGClient *client, int64_t chatId, NSDic
 	for (NSDictionary *c in self.archivedChats)
 		if ([c[@"id"] longLongValue] == chatId)
 			return c[@"title"];
-	return nil;
+	// A chat met through a link is in neither list.
+	return self.chatsById[@(chatId)][@"title"];
 }
 
 - (void)sendText:(NSString *)text toChat:(int64_t)chatId {
@@ -327,15 +328,19 @@ static NSDictionary *TGTextOrDiceContent(TGClient *client, int64_t chatId, NSDic
 
 /// The composer's "Add an animated effect" choice rides in `options` as
 /// effectId (with disable_notification beside it) and becomes
-/// messageSendOptions.effect_id.
+/// messageSendOptions.effect_id. "suggestedPost" is the offer a post to a
+/// channel's direct messages goes with.
 static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictionary *options) {
 	int64_t effectId = [options[@"effectId"] longLongValue];
-	if (effectId <= 0)
+	NSDictionary *offer = [options[@"suggestedPost"] isKindOfClass:NSDictionary.class] ? options[@"suggestedPost"] : nil;
+	if (effectId <= 0 && !offer)
 		return sendOptions;
 	NSMutableDictionary *out = [(sendOptions[@"@type"] ? sendOptions
 			: [TGClient messageSendOptionsSilent:[options[@"disable_notification"] boolValue]
 								 schedulingState:nil]) mutableCopy];
 	out[@"effect_id"] = @(effectId);
+	if (offer)
+		out[@"suggested_post_info"] = offer;
 	return out;
 }
 
@@ -478,6 +483,14 @@ static NSDictionary *TGSendOptionsWithEffect(NSDictionary *sendOptions, NSDictio
 				@"text" : @{@"@type" : @"formattedText", @"text" : quote, @"entities" : qEntities},
 				@"position" : pos
 			};
+		}
+		if ([options[@"replyOptionId"] isKindOfClass:NSString.class])
+			replyTo[@"poll_option_id"] = options[@"replyOptionId"];
+		// A message of another chat is answered by naming that chat too.
+		NSNumber *from = [options[@"replyChatId"] isKindOfClass:NSNumber.class] ? options[@"replyChatId"] : nil;
+		if (from.longLongValue && from.longLongValue != chatId) {
+			replyTo[@"@type"] = @"inputMessageReplyToExternalMessage";
+			replyTo[@"chat_id"] = from;
 		}
 		request[@"reply_to"] = replyTo;
 	}

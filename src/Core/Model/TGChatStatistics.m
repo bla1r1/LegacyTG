@@ -28,7 +28,9 @@ NSArray *TGChatStatisticsRows(NSDictionary *result, TGStatName name,
 		NSString *(^postText)(int64_t messageId)) {
 	NSMutableArray *rows = [NSMutableArray array];
 	NSString *kind = [result[@"@type"] isKindOfClass:NSString.class] ? result[@"@type"] : @"";
-	[rows addObject:@{@"title" : @"Members", @"detail" : TGStatValueText(result[@"member_count"])}];
+	NSDictionary *period = [result[@"period"] isKindOfClass:NSDictionary.class] ? result[@"period"] : @{};
+	[rows addObject:@{@"title" : @"Members", @"detail" : TGStatValueText(result[@"member_count"]),
+			@"from" : period[@"start_date"] ?: @0, @"to" : period[@"end_date"] ?: @0}];
 	if ([kind isEqualToString:@"chatStatisticsSupergroup"]) {
 		[rows addObject:@{@"title" : @"Messages", @"detail" : TGStatValueText(result[@"message_count"])}];
 		[rows addObject:@{@"title" : @"Viewers", @"detail" : TGStatValueText(result[@"viewer_count"])}];
@@ -88,6 +90,9 @@ NSArray *TGChatStatisticsRows(NSDictionary *result, TGStatName name,
 			NSString *detail = views > 0 ? TGStatCount(@"%@ view", @"%@ views", views) : TGLocalized(@"No views");
 			if (shares > 0)
 				detail = [NSString stringWithFormat:@"%@, %@", detail, TGStatCount(@"%@ forward", @"%@ forwards", shares)];
+			NSInteger reactions = [info[@"reaction_count"] integerValue];
+			if (reactions > 0)
+				detail = [NSString stringWithFormat:@"%@, %@", detail, TGStatCount(@"%@ reaction", @"%@ reactions", reactions)];
 			[rows addObject:@{@"section" : @"RECENT POSTS", @"title" : title.length ? title : TGLocalized(@"Message"),
 					@"detail" : detail}];
 		}

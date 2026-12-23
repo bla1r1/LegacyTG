@@ -50,12 +50,20 @@
 	return ms > 0 ? ms : 100;
 }
 
+/// A paid comment is pinned for as long as its level bought, then it is one
+/// of the rest.
+static BOOL TGStreamCommentIsPinned(NSDictionary *message) {
+	NSNumber *until = message[@"pinnedUntil"];
+	return [message[@"paidStarCount"] longLongValue] > 0 &&
+			(!until || until.doubleValue > [[NSDate date] timeIntervalSince1970]);
+}
+
 + (NSArray *)pinnedPaidMessagesFrom:(NSArray *)messages {
 	if (![messages isKindOfClass:[NSArray class]] || !messages.count)
 		return @[];
 	NSMutableArray *paid = [NSMutableArray array];
 	for (NSDictionary *m in messages) {
-		if ([m isKindOfClass:[NSDictionary class]] && [m[@"paidStarCount"] longLongValue] > 0)
+		if ([m isKindOfClass:[NSDictionary class]] && TGStreamCommentIsPinned(m))
 			[paid addObject:m];
 	}
 	[paid sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
@@ -73,7 +81,7 @@
 		return @[];
 	NSMutableArray *regular = [NSMutableArray array];
 	for (NSDictionary *m in messages) {
-		if ([m isKindOfClass:[NSDictionary class]] && [m[@"paidStarCount"] longLongValue] <= 0)
+		if ([m isKindOfClass:[NSDictionary class]] && !TGStreamCommentIsPinned(m))
 			[regular addObject:m];
 	}
 	return regular;

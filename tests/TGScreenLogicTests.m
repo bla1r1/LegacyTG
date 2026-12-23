@@ -372,4 +372,9 @@
 			containsString:@"Telegram app"]);
 }
 
+- (void)testPaidSignInText {
+	XCTAssertTrue([TGPaidSignInText(7) hasPrefix:@"Sign up for a 7 days Telegram Premium subscription"]);
+	XCTAssertTrue([TGPaidSignInText(0) hasPrefix:@"Sign up for Telegram Premium subscription"]);
+}
+
 @end

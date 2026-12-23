@@ -33,6 +33,7 @@
 #import "TGChatRowCell.h"
 #import "TGPeerStore.h"
 #import "TGJoinSheet.h"
+#import "TGStarsCheckout.h"
 #import "TGIcons.h"
 
 
@@ -1274,7 +1275,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 			return;
 		}
 		if ([kind isEqualToString:@"message"] && value.length){
-			[[TGSearchStore shared] messageLinkInfo:value completion:^(int64_t chatId, int64_t messageId){
+			[[TGSearchStore shared] messageLinkInfo:value completion:^(int64_t chatId, int64_t messageId, int32_t seconds){
 				TGSearchViewController *live = weakSelf;
 				if (!live || !chatId)
 					return;
@@ -1282,14 +1283,14 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 				chat.chatId = chatId;
 				chat.chatTitle = [[TGSearchStore shared] titleForChat:chatId] ?: @"Chat";
 				chat.initialMessageId = messageId;
+				chat.initialMediaSeconds = seconds;
 				chat.hidesBottomBarWhenPushed = YES;
 				[live.navigationController pushViewController:chat animated:YES];
 			}];
 			return;
 		}
 		if ([kind isEqualToString:@"inviteLink"] && value.length){
-			[TGJoinSheet openLink:value inView:self.navigationController.view ?: self.view
-						   opened:^(int64_t chatId, NSString *title){
+			void (^opened)(int64_t, NSString *) = ^(int64_t chatId, NSString *title){
 				TGSearchViewController *live = weakSelf;
 				if (!live)
 					return;
@@ -1298,11 +1299,14 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 				chat.chatTitle = title.length ? title : @"Chat";
 				chat.hidesBottomBarWhenPushed = YES;
 				[live.navigationController pushViewController:chat animated:YES];
-			}
-				  guarded:^(int64_t botId, NSString *url){
-		[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
-								ofBot:botId from:weakSelf];
-	}];
+			};
+			[TGJoinSheet openLink:value inView:self.navigationController.view ?: self.view opened:opened
+						  guarded:^(int64_t botId, NSString *url){
+				[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+										ofBot:botId from:weakSelf];
+			} paid:^(NSDictionary *card){
+				[TGStarsCheckout subscribeByLink:value card:card from:weakSelf joined:opened];
+			}];
 			return;
 		}
 		NSURL *url = [NSURL URLWithString:link];

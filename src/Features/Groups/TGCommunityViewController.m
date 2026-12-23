@@ -2,6 +2,8 @@
 // TGCommunityViewController.m
 //
 #import "TGCommunityViewController.h"
+#import "TGUIFormat.h"
+#import "TGLocalization.h"
 #import "TGProfileStore.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
@@ -378,6 +380,29 @@ static const CGFloat kCommunityPhotoBar  = 92.0f;
 	}];
 }
 
+/// "Ann · Dec 3, 2026 · Restricted by Bob": who is out, since when and by whom.
+- (NSString *)bannedLineFor:(NSDictionary *)member {
+	TGMessageStore *store = [TGMessageStore shared];
+	int64_t userId = [member[@"member_id"][@"user_id"] longLongValue], by = [member[@"banned_by_user_id"] longLongValue];
+	NSString *name = userId ? [store nameForUserId:userId] : [store titleForChat:[member[@"member_id"][@"chat_id"] longLongValue]];
+	NSMutableArray *parts = [NSMutableArray arrayWithObject:name.length ? name : TGLocalized(@"Someone")];
+	if ([member[@"ban_date"] doubleValue] > 0)
+		[parts addObject:TGAppDate([member[@"ban_date"] doubleValue], NSDateFormatterMediumStyle, NSDateFormatterNoStyle)];
+	NSString *admin = by ? [store nameForUserId:by] : nil;
+	if (admin.length)
+		[parts addObject:TGLocalizedFormat(@"Restricted by %@", admin)];
+	return [parts componentsJoinedByString:@" · "];
+}
+
+/// The chat somebody wants in the community, and who that is.
+- (NSString *)requestLineFor:(NSDictionary *)request {
+	TGMessageStore *store = [TGMessageStore shared];
+	NSString *title = [store titleForChat:[request[@"chat_id"] longLongValue]];
+	NSString *who = [store nameForUserId:[request[@"sender_user_id"] longLongValue]];
+	return [NSString stringWithFormat:@"%@ · %@", title.length ? title : TGLocalized(@"Chat"),
+			who.length ? who : TGLocalized(@"Someone")];
+}
+
 - (void)showBannedMembers {
 	__weak typeof(self) weakSelf = self;
 	[[TGGroupStore shared] communityBannedMembers:self.communityId query:@"" offset:0 limit:50
@@ -385,8 +410,7 @@ static const CGFloat kCommunityPhotoBar  = 92.0f;
 		if (error){ [weakSelf toast:error]; return; }
 		NSMutableArray *titles = [NSMutableArray array];
 		for (NSDictionary *m in members)
-			[titles addObject:[NSString stringWithFormat:@"Member %@",
-					m[@"member_id"][@"user_id"] ?: m[@"member_id"][@"chat_id"] ?: @0]];
+			[titles addObject:[self bannedLineFor:m]];
 		[titles addObject:@"Ban User ID..."];
 		[TGPresent showList:titles title:@"Banned Members" destructiveIndex:-1
 					   from:weakSelf onPick:^(NSInteger idx){
@@ -421,7 +445,7 @@ static const CGFloat kCommunityPhotoBar  = 92.0f;
 		if (!requests.count){ [weakSelf toast:@"No pending requests."]; return; }
 		NSMutableArray *titles = [NSMutableArray array];
 		for (NSDictionary *r in requests)
-			[titles addObject:[NSString stringWithFormat:@"Chat %@", r[@"chat_id"] ?: @0]];
+			[titles addObject:[self requestLineFor:r]];
 		[titles addObject:@"Approve All"];
 		[titles addObject:@"Decline All"];
 		[TGPresent showList:titles title:@"Add Chat Requests" destructiveIndex:(NSInteger)titles.count - 1

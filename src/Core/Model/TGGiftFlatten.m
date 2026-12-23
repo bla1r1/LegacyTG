@@ -230,6 +230,9 @@ NSDictionary *TGFlattenReceivedGift(NSDictionary *receivedGift) {
 		@"prepaidUpgradeStarCount" : @([receivedGift[@"prepaid_upgrade_star_count"] longLongValue]),
 		@"transferStarCount" : @([receivedGift[@"transfer_star_count"] longLongValue]),
 		@"sellStarCount"   : @(sellStarCount),
+		@"canBeDeleted"    : @([receivedGift[@"can_be_deleted"] boolValue]),
+		@"wasConverted"    : @([receivedGift[@"was_converted"] boolValue]),
+		@"upgradedReceivedGiftId" : ([receivedGift[@"upgraded_received_gift_id"] isKindOfClass:NSString.class] ? receivedGift[@"upgraded_received_gift_id"] : @""),
 		@"isCollectible"   : @(isCollectible),
 	}];
 
@@ -261,6 +264,21 @@ NSDictionary *TGFlattenReceivedGift(NSDictionary *receivedGift) {
 		NSString *modelStickerFormat = TGExtractStickerFormat(modelSticker);
 		if (modelStickerFormat.length)
 			out[@"modelStickerFormat"] = modelStickerFormat;
+
+		// What the page's actions need: its link name, the kind it crafts
+		// from, and what the server lets the reader do with it.
+		out[@"giftName"] = [giftObj[@"name"] isKindOfClass:NSString.class] ? giftObj[@"name"] : @"";
+		out[@"uniqueGiftId"] = giftObj[@"id"] ?: @0;
+		out[@"giftId"] = @([giftObj[@"regular_gift_id"] longLongValue]);
+		out[@"craftPerMille"] = @([giftObj[@"craft_probability_per_mille"] integerValue]);
+		out[@"canOffer"] = @([giftObj[@"can_send_purchase_offer"] boolValue]);
+		out[@"canBeTheme"] = @([giftObj[@"is_theme_available"] boolValue]);
+		out[@"themeChatId"] = @([giftObj[@"used_theme_chat_id"] longLongValue]);
+		out[@"onBlockchain"] = @([giftObj[@"gift_address"] isKindOfClass:NSString.class] &&
+				[giftObj[@"gift_address"] length] > 0);
+		NSDictionary *stickerKind = [modelSticker[@"full_type"] isKindOfClass:NSDictionary.class]
+				? modelSticker[@"full_type"] : nil;
+		out[@"modelEmojiId"] = @([stickerKind[@"custom_emoji_id"] longLongValue]);
 
 		NSDictionary *symbol = [giftObj[@"symbol"] isKindOfClass:[NSDictionary class]] ? giftObj[@"symbol"] : nil;
 		NSString *symbolName = [symbol[@"name"] isKindOfClass:[NSString class]] ? symbol[@"name"] : @"";
@@ -321,6 +339,7 @@ NSDictionary *TGFlattenReceivedGift(NSDictionary *receivedGift) {
 		if ([rawStars respondsToSelector:@selector(longLongValue)])
 			starCount = [rawStars longLongValue];
 		out[@"starCount"] = @(starCount);
+		out[@"upgradeStarCount"] = @([giftObj[@"upgrade_star_count"] longLongValue]);
 
 		NSDictionary *sticker = [giftObj[@"sticker"] isKindOfClass:[NSDictionary class]] ? giftObj[@"sticker"] : nil;
 		NSString *emoji = [sticker[@"emoji"] isKindOfClass:[NSString class]] ? sticker[@"emoji"] : @"";

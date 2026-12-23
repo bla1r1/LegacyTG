@@ -21,6 +21,7 @@
 @property (nonatomic, copy) NSString *ruleType; // "everybody", "contacts", "nobody"
 @property (nonatomic, strong) NSMutableArray *allowUserIds;
 @property (nonatomic, strong) NSMutableArray *restrictUserIds;
+@property (nonatomic, assign) BOOL allowsCategory;
 @property (nonatomic, assign) BOOL loaded;
 @property (nonatomic, assign) int64_t publicPhotoId;
 @property (nonatomic, copy) NSString *p2pRuleType;
@@ -91,11 +92,12 @@
 - (void)loadDetails {
 	__weak typeof(self) weakSelf = self;
 	[[TGSettingsStore shared] privacyRuleDetails:self.setting
-							   completion:^(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds){
+							   completion:^(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds, NSArray *categories){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			weakSelf.ruleType = ruleType.length ? ruleType : @"everybody";
 			weakSelf.allowUserIds = [NSMutableArray arrayWithArray:allowUserIds ?: @[]];
 			weakSelf.restrictUserIds = [NSMutableArray arrayWithArray:restrictUserIds ?: @[]];
+			weakSelf.allowsCategory = [categories containsObject:TGPrivacyExceptionCategory(weakSelf.setting) ?: @""];
 			weakSelf.loaded = YES;
 			[weakSelf rebuildSections];
 		});
@@ -108,6 +110,8 @@
 								 type:self.ruleType
 						 allowUserIds:self.allowUserIds
 					  restrictUserIds:self.restrictUserIds
+							 category:TGPrivacyExceptionCategory(self.setting)
+							  allowed:self.allowsCategory
 						   completion:^(BOOL ok, NSString *error){
 		dispatch_async(dispatch_get_main_queue(), ^{
 			if (!ok) {
@@ -141,10 +145,11 @@
 			[self.ruleTitle uppercaseString]];
 	NSMutableArray *exceptionRows = [NSMutableArray array];
 	[exceptionRows addObject:TGOpenRow(TGLocalized(@"Always Allow"),
-			TGPrivacyExceptionDetail(self.allowUserIds.count),
+			TGPrivacyExceptionDetail(self.allowUserIds.count,
+					self.allowsCategory ? TGPrivacyExceptionCategoryTitle(self.setting) : nil),
 			^{ [weakSelf openExceptionsAllowing:YES]; })];
 	[exceptionRows addObject:TGOpenRow(TGLocalized(@"Never Allow"),
-			TGPrivacyExceptionDetail(self.restrictUserIds.count),
+			TGPrivacyExceptionDetail(self.restrictUserIds.count, nil),
 			^{ [weakSelf openExceptionsAllowing:NO]; })];
 
 	NSMutableArray *sections = [@[
@@ -277,7 +282,15 @@
 																		  ? TGLocalized(@"Always Allow")
 																		  : TGLocalized(@"Never Allow")];
 	__weak typeof(self) weakSelf = self;
+	__weak TGUserPickerViewController *weakPicker = picker;
+	if (allowing && TGPrivacyExceptionCategory(self.setting)){
+		picker.categoryTitle = TGPrivacyExceptionCategoryTitle(self.setting);
+		picker.categorySelected = self.allowsCategory;
+	}
+	picker.offersGroups = YES;
 	picker.onDone = ^(NSSet *chosenIds){
+		if (weakPicker.categoryTitle)
+			weakSelf.allowsCategory = weakPicker.categorySelected;
 		NSMutableArray *ids = [NSMutableArray arrayWithArray:chosenIds.allObjects];
 		if (allowing)
 			weakSelf.allowUserIds = ids;

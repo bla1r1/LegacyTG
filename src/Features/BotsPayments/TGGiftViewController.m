@@ -2,6 +2,7 @@
 // TGGiftViewController.m - detail screen for a received gift.
 //
 #import "TGGiftViewController.h"
+#import "TGGiftViewController+Actions.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
 #import "TGStyle.h"
@@ -67,7 +68,7 @@ static UIImage *TGGiftRadialGradient(int32_t centerColor, int32_t edgeColor, CGF
 }
 
 @interface TGGiftViewController ()
-@property (nonatomic, copy) NSDictionary *gift;
+@property (nonatomic, copy, readwrite) NSDictionary *gift;
 @property (nonatomic, strong) TGLottieView *lottieView;
 @property (nonatomic, assign) int64_t requestedUserId;
 /// The sender line in the table header. The name may arrive after the header
@@ -101,6 +102,13 @@ static UIImage *TGGiftRadialGradient(int32_t centerColor, int32_t edgeColor, CGF
 	_lottieView = nil;
 }
 
+- (void)changeGift:(NSDictionary *)changes {
+	NSMutableDictionary *gift = [self.gift mutableCopy];
+	[gift addEntriesFromDictionary:changes];
+	self.gift = gift;
+	[self rebuildSections];
+}
+
 - (NSString *)currentGiftId {
 	id rid = self.gift[@"receivedGiftId"];
 	if ([rid isKindOfClass:[NSString class]] && [rid length] > 0)
@@ -131,6 +139,7 @@ static UIImage *TGGiftRadialGradient(int32_t centerColor, int32_t edgeColor, CGF
 	[self setupTableHeader];
 	[self rebuildSections];
 	[self requestPublisherIfNeeded];
+	[self updateMoreButton];
 
 	// iOS 6 chrome: the navigation bar stays, with Back when pushed and Close
 	// when this is the first screen of a sheet. A bar-less page with a
@@ -457,13 +466,26 @@ static UIImage *TGGiftRadialGradient(int32_t centerColor, int32_t edgeColor, CGF
 		[rows addObject:row];
 	}
 
-	NSMutableArray *sections = [NSMutableArray arrayWithObject:TGSection(nil, nil, rows)];
+	__weak typeof(self) shownSelf = self;
+	NSString *shown = [self visibilityText];
+	NSMutableArray *sections = [NSMutableArray arrayWithObject:shown
+			? TGSectionWithFooterLink(nil, shown, rows, ^{ [shownSelf toggleVisibility]; })
+			: TGSection(nil, nil, rows)];
+	NSArray *ownerRows = [self ownerRows];
+	if (ownerRows.count)
+		[sections addObject:TGSection(nil, nil, ownerRows)];
 	NSString *receivedGiftId = [self.gift[@"receivedGiftId"] isKindOfClass:NSString.class]
 			? self.gift[@"receivedGiftId"] : @"";
 	if (receivedGiftId.length && [self.gift[@"isCollectible"] boolValue]){
 		__weak typeof(self) weakSelf = self;
 		[sections addObject:TGSection(nil, nil, @[
 			TGTapRow(TGLocalized(@"Sell for Stars"), nil, ^{
+				NSTimeInterval from = [weakSelf.gift[@"nextResaleDate"] doubleValue];
+				if (from > [[NSDate date] timeIntervalSince1970]) {
+					[TGAlertSheet showMessage:TGGiftDayText(TGLocalized(@"You will be able to resell this gift on %@."), from)
+										title:TGLocalized(@"Try Later") inView:weakSelf.view];
+					return;
+				}
 				[TGAlertSheet showInput:TGLocalized(@"Sell for Stars")
 								message:TGLocalized(@"Enter Star price (0 to cancel resale)")
 							placeholder:@"100"
@@ -492,6 +514,14 @@ static UIImage *TGGiftRadialGradient(int32_t centerColor, int32_t edgeColor, CGF
 				}];
 			}),
 		])];
+	}
+
+	if (self.onBuy) {
+		__weak typeof(self) weakSelf = self;
+		[sections addObject:TGSection(nil, nil, @[TGActionRow(self.buyTitle, ^{
+			if (weakSelf)
+				weakSelf.onBuy(weakSelf);
+		})])];
 	}
 
 	self.sections = sections;

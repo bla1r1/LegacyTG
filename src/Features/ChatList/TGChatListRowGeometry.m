@@ -1,23 +1,73 @@
 #import <UIKit/UIKit.h>
 #import "TGChatListRowGeometry.h"
+#import "TGGiftAuction.h"
 #import "TGLocalization.h"
 
-NSDictionary *TGChatListNotice(NSArray *suggestedRows) {
-	NSDictionary *password = nil, *premium = nil;
+NSDictionary *TGSuggestedAction(NSArray *suggestedRows, NSString *type) {
 	for (NSDictionary *row in suggestedRows){
 		NSDictionary *action = [row isKindOfClass:NSDictionary.class] ? row[@"action"] : nil;
-		if (![action isKindOfClass:NSDictionary.class])
-			continue;
-		NSString *type = action[@"@type"];
-		if ([type isEqualToString:@"suggestedActionSetPassword"] && !password)
-			password = action;
-		else if ([type isEqualToString:@"suggestedActionExtendPremium"] && !premium)
-			premium = action;
+		if ([action isKindOfClass:NSDictionary.class] && [action[@"@type"] isEqual:type])
+			return action;
 	}
+	return nil;
+}
+
+static NSString *TGPlaceText(NSInteger place) {
+	NSString *form = place == 1 ? @"%@st" : place == 2 ? @"%@nd" : place == 3 ? @"%@rd" : @"%@th";
+	return TGLocalizedFormat(form, @(place));
+}
+
+/// The auctions this account bids in (official ChatListNoticeItem).
+static NSDictionary *TGAuctionsNotice(NSArray *auctions) {
+	NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+	NSInteger outbid = 0;
+	for (NSDictionary *auction in auctions)
+		outbid += TGGiftAuctionBidState(auction, now) == TGGiftBidOutbid;
+	NSInteger count = (NSInteger)auctions.count;
+	NSString *title, *text;
+	if (count == 1){
+		NSDictionary *one = auctions[0];
+		TGGiftBidState state = TGGiftAuctionBidState(one, now);
+		title = state == TGGiftBidEarly ? TGLocalized(@"Upcoming Auction") : TGLocalized(@"Active Auction");
+		text = state == TGGiftBidEarly ? TGLocalized(@"You've placed an early bid.")
+				: state == TGGiftBidOutbid ? TGLocalized(@"You've been outbid.")
+				: TGLocalizedFormat(@"You're winning (%@ place).", TGPlaceText(TGGiftAuctionPlace(one[@"bids"],
+						[one[@"bid"] longLongValue], [one[@"bidDate"] doubleValue], NULL)));
+	} else {
+		title = TGLocalizedPluralValue(@"Active Auction", @"%@ Active Auctions", [@(count) description], count);
+		text = !outbid ? TGLocalized(@"You're winning all of them.")
+				: outbid == count ? TGLocalized(@"You've been outbid in all of them.")
+				: TGLocalizedPluralValue(@"You've been outbid in %@ of them.", @"You've been outbid in %@ of them.",
+						[@(outbid) description], outbid);
+	}
+	return @{ @"kind" : @"auctions", @"closable" : @NO, @"auctions" : auctions, @"title" : title, @"text" : text };
+}
+
+NSDictionary *TGChatListNotice(NSArray *suggestedRows) {
+	NSDictionary *password = TGSuggestedAction(suggestedRows, @"suggestedActionSetPassword");
+	NSDictionary *premium = TGSuggestedAction(suggestedRows, @"suggestedActionExtendPremium");
 	if (password)
 		return @{ @"kind" : @"setupPassword", @"closable" : @NO, @"action" : password,
 				  @"title" : TGLocalized(@"Protect Your Account"),
 				  @"text" : TGLocalized(@"Set a password that will be required each time you log in with this phone number.") };
+	for (NSDictionary *row in suggestedRows)
+		if ([row[@"auctions"] count])
+			return TGAuctionsNotice(row[@"auctions"]);
+	for (NSDictionary *row in suggestedRows) {
+		// The store adds the missing Stars once Telegram has counted them.
+		NSInteger stars = [row[@"missingStars"] integerValue];
+		if (stars <= 0)
+			continue;
+		NSString *name = row[@"subscription"];
+		NSString *needed = TGLocalizedPluralValue(@"%@ Star needed", @"%@ Stars needed",
+				[NSString stringWithFormat:@"%ld", (long)stars], stars);
+		return @{ @"kind" : @"starsNeeded", @"closable" : @YES, @"action" : row[@"action"],
+				  @"title" : [@"\u2B50\uFE0F " stringByAppendingString:name.length
+						? TGLocalizedFormat(@"%1$@ for %2$@", needed, name)
+						: TGLocalizedFormat(@"%@ for your subscriptions", needed)],
+				  @"text" : name.length ? TGLocalized(@"Insufficient funds to cover your subscription.")
+						: TGLocalized(@"Insufficient funds to cover your subscriptions.") };
+	}
 	if (premium){
 		NSString *url = premium[@"manage_premium_subscription_url"];
 		NSMutableDictionary *notice = [@{ @"kind" : @"premiumGrace", @"closable" : @YES, @"action" : premium,
@@ -27,6 +77,20 @@ NSDictionary *TGChatListNotice(NSArray *suggestedRows) {
 			notice[@"url"] = url;
 		return notice;
 	}
+	NSDictionary *custom = TGSuggestedAction(suggestedRows, @"suggestedActionCustom");
+	if ([custom[@"title"][@"text"] length])
+		return @{ @"kind" : @"custom", @"closable" : @YES, @"action" : custom, @"title" : custom[@"title"][@"text"],
+				  @"text" : custom[@"description"][@"text"] ?: @"", @"url" : custom[@"url"] ?: @"" };
+	NSDictionary *birthday = TGSuggestedAction(suggestedRows, @"suggestedActionSetBirthdate");
+	if (birthday)
+		return @{ @"kind" : @"setupBirthday", @"closable" : @YES, @"action" : birthday,
+				  @"title" : TGLocalized(@"Add your birthday! \U0001F382"),
+				  @"text" : TGLocalized(@"Let your contacts know when you're celebrating.") };
+	NSDictionary *photo = TGSuggestedAction(suggestedRows, @"suggestedActionSetProfilePhoto");
+	if (photo)
+		return @{ @"kind" : @"setupPhoto", @"closable" : @YES, @"action" : photo,
+				  @"title" : TGLocalized(@"Add your photo! \U0001F4F8"),
+				  @"text" : TGLocalized(@"Help your friends spot you easily.") };
 	return nil;
 }
 

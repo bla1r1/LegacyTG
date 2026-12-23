@@ -386,7 +386,7 @@ heightForHeaderInSection:(NSInteger)section {
 		int64_t botId = self.userId;
 		__weak typeof(self) weakSelf = self;
 		picker.onPicked = ^(int64_t chatId){
-			[[TGContactsStore shared] addUser:botId toChat:chatId completion:^(BOOL ok, NSArray *failed){
+			[[TGContactsStore shared] addUser:botId toChat:chatId completion:^(BOOL ok, NSArray *failed, NSString *why){
 				TGProfileViewController *me = weakSelf;
 				if (me && !ok)
 					[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:nil inView:me.view];

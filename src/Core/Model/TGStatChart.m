@@ -1,4 +1,5 @@
 #import "TGStatChart.h"
+#import "TGLocalization.h"
 
 NSDictionary *TGStatChartParse(NSString *json) {
 	if (![json isKindOfClass:NSString.class] || !json.length)
@@ -51,4 +52,42 @@ NSArray *TGBoostOverview(NSDictionary *status, BOOL channel) {
 		@[@"Existing Boosts", number(count)],
 		@[@"Boosts to Level Up", number(MAX(0, next - count))],
 	];
+}
+
+NSDictionary *TGBoostRow(NSDictionary *boost, NSString *name, NSString *until) {
+	NSString *source = boost[@"source"];
+	BOOL giveaway = [source isEqualToString:@"giveaway"], gift = [source isEqualToString:@"giftCode"];
+	NSInteger stars = [boost[@"starCount"] integerValue];
+	NSString *title = [boost[@"unclaimed"] boolValue] ? TGLocalized(@"Unclaimed")
+			: name.length ? name
+			: giveaway && stars > 0 ? TGLocalizedPluralValue(@"%@ Star", @"%@ Stars", [NSString stringWithFormat:@"%ld", (long)stars], stars)
+			: giveaway ? TGLocalized(@"To Be Distributed") : nil;
+	if (!title)
+		return nil;
+	if ([boost[@"count"] integerValue] > 1)
+		title = [title stringByAppendingFormat:@" ×%@", boost[@"count"]];
+	if (!until.length)
+		return @{@"title" : title, @"detail" : @""};
+	if (!giveaway && !gift)
+		return @{@"title" : title, @"detail" : TGLocalizedFormat(@"Boost expires on %@", until)};
+	NSString *what = TGLocalized(giveaway ? @"Giveaway" : @"Gift");
+	if (stars > 0)
+		return @{@"title" : title, @"detail" : [NSString stringWithFormat:@"%@ • %@", what, until]};
+	NSInteger months = (NSInteger)lround(([boost[@"expirationDate"] doubleValue] - [boost[@"startDate"] doubleValue]) / (86400.0 * 30.0));
+	return @{@"title" : title, @"detail" : [NSString stringWithFormat:@"%@ • %@ • %@", what,
+			TGLocalizedFormat(@"%@m", @(months)), until]};
+}
+
+NSDictionary *TGPrepaidGiveawayRow(NSDictionary *giveaway) {
+	NSDictionary *prize = [giveaway[@"prize"] isKindOfClass:NSDictionary.class] ? giveaway[@"prize"] : nil;
+	NSInteger winners = [giveaway[@"winner_count"] integerValue];
+	NSInteger stars = [prize[@"star_count"] integerValue];
+	NSString *many = [NSString stringWithFormat:@"%ld", (long)winners];
+	if (stars > 0)
+		return @{@"title" : TGLocalizedPluralValue(@"%@ Star", @"%@ Stars",
+						[NSString stringWithFormat:@"%ld", (long)stars], stars),
+				 @"detail" : TGLocalizedPluralValue(@"for %@ winner", @"among %@ winners", many, winners)};
+	return @{@"title" : TGLocalizedPluralValue(@"%@ Telegram Premium", @"%@ Telegram Premiums", many, winners),
+			 @"detail" : TGLocalizedFormat(@"%@-month subscriptions",
+					[NSString stringWithFormat:@"%ld", (long)[prize[@"month_count"] integerValue]])};
 }

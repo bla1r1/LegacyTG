@@ -143,6 +143,10 @@
 	[TGObservers observe:TGThemeChangedNotification owner:self usingBlock:^(NSNotification *note){
 		[weakSelf repaint];
 	}];
+	[TGObservers observe:TGSuggestedActionsChangedNotification owner:self usingBlock:^(NSNotification *note){
+		if (weakSelf.page == TGSettingsPageRoot)
+			[weakSelf rebuild];
+	}];
 	[TGObservers observe:TGPrivacyRulesChangedNotification owner:self usingBlock:^(NSNotification *note){
 		[weakSelf privacyRulesChanged];
 	}];

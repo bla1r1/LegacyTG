@@ -350,7 +350,7 @@ static char kTGReactionChipsShownKey;
 		cell.onQuoteTapped = [m[@"replyStoryId"] intValue] ? ^{
 			[weakCells openRepliedStoryOf:m];
 		} : replyId ? ^{
-			[weakCells jumpToReplyById:replyId.longLongValue];
+			[weakCells jumpToReplyOf:m];
 		} : nil;
 	}
 
@@ -835,7 +835,7 @@ static char kTGReactionChipsShownKey;
 															 inChat:self.chatId];
 	return TGTickKindFor(sendState == TGSendStateFailed || [m[@"failed"] boolValue],
 			sendState == TGSendStateSending || [m[@"sending"] boolValue],
-			messageId, [[TGSettingsStore shared] lastReadOutboxForChat:self.chatId],
+			messageId, [[TGMessageStore shared] lastReadInChat:self.chatId thread:self.threadId outbox:YES],
 			self.chatId == [[TGMessageStore shared] savedMessagesChatId]);
 }
 
@@ -1440,6 +1440,12 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	if ([message[@"reactorsHidden"] boolValue] && [info[@"emoji"] length]){
 		[[TGMessageStore shared] reactTo:[message[@"id"] longLongValue] inChat:self.chatId
 								   emoji:info[@"emoji"]];
+		return;
+	}
+	// The star chip adds one more Star, as official's; the bar gives a few
+	// seconds to take it back.
+	if (![info[@"emoji"] length] && ![info[@"customEmojiId"] longLongValue]) {
+		[self sendStarToMessage:[message[@"id"] longLongValue]];
 		return;
 	}
 	[self showReactorsOfMessage:message

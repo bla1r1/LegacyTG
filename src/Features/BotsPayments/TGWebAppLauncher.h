@@ -11,10 +11,10 @@ FOUNDATION_EXPORT BOOL TGWebAppTLSAvailable(void);
 
 /// The bot's main app ("Open App").
 + (void)openMainAppOfBot:(int64_t)botId name:(NSString *)name chat:(int64_t)chatId
-		  startParameter:(NSString *)parameter from:(UIViewController *)host;
+		  startParameter:(NSString *)parameter mode:(NSString *)mode from:(UIViewController *)host;
 /// t.me/bot/app.
 + (void)openApp:(NSString *)shortName ofBot:(int64_t)botId name:(NSString *)name chat:(int64_t)chatId
- startParameter:(NSString *)parameter from:(UIViewController *)host;
+ startParameter:(NSString *)parameter mode:(NSString *)mode from:(UIViewController *)host;
 /// A key under a message; an empty address is the attachment menu's.
 + (void)openURL:(NSString *)url ofBot:(int64_t)botId name:(NSString *)name chat:(int64_t)chatId
 		   from:(UIViewController *)host;
@@ -24,6 +24,8 @@ FOUNDATION_EXPORT BOOL TGWebAppTLSAvailable(void);
 			   button:(NSString *)button from:(UIViewController *)host;
 /// A game's page (the callback answer of a game key), on the same screen
 /// with no terms question, as official opens games.
++ (void)openGuardURL:(NSString *)url title:(NSString *)title ofBot:(int64_t)botId
+				from:(UIViewController *)host;
 + (void)openGameURL:(NSString *)url title:(NSString *)title ofBot:(int64_t)botId
 			   from:(UIViewController *)host;
 

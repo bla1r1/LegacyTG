@@ -1,3 +1,6 @@
+#import "TGOptions.h"
+#import "TGServiceMessageText.h"
+#import "TGStarsStore.h"
 #import "TGErrorText.h"
 #import "TGFileRow.h"
 #import "TGDownloadStore.h"
@@ -60,6 +63,10 @@
 
 #pragma mark - controller
 
+
+static NSString *TGPlainText(NSString *text) {
+	return [text stringByReplacingOccurrencesOfString:@"**" withString:@""];
+}
 
 @implementation TGChatViewController (TGChatViewTaps)
 
@@ -220,6 +227,14 @@
 	[TGMediaViewer presentItems:@[item] startAt:0 inChat:self.chatId isAlbum:NO];
 }
 
+- (void)playLinkedMessage:(int64_t)messageId {
+	int32_t seconds = self.initialMediaSeconds;
+	self.initialMediaSeconds = 0;
+	for (NSDictionary *m in seconds > 0 ? self.rawMessages : nil)
+		if ([m[@"id"] longLongValue] == messageId)
+			[self openMediaOfMessage:m atSeconds:seconds];
+}
+
 /// A plain retry, unless TDLib says it would fail again: a chat that now
 /// charges more asks to pay (official's Confirm Payment), and a message only
 /// another identity may send says why instead of bouncing once more.
@@ -303,7 +318,53 @@
 	[TGPresent presentModal:preview kind:TGModalBare from:self];
 }
 
+/// Accept or Reject for an offer on one of this account's gifts, each asked
+/// again (official Chat.GiftPurchaseOffer).
+- (BOOL)answerGiftOfferOfMessage:(NSDictionary *)m {
+	NSDictionary *offer = [m[@"giftOffer"] isKindOfClass:NSDictionary.class] ? m[@"giftOffer"] : nil;
+	if (!offer || [m[@"outgoing"] boolValue] || [offer[@"until"] doubleValue] <= [[NSDate date] timeIntervalSince1970])
+		return NO;
+	int64_t messageId = [m[@"id"] longLongValue];
+	NSString *who = self.chatTitle ?: @"";
+	int64_t stars = [offer[@"stars"] longLongValue];
+	__weak typeof(self) weakSelf = self;
+	void (^answer)(BOOL) = ^(BOOL accept){
+		[[TGStarsStore shared] processGiftPurchaseOfferMessage:messageId accept:accept completion:^(BOOL ok, NSString *error){
+			dispatch_async(dispatch_get_main_queue(), ^{
+				if (!ok && weakSelf)
+					[TGAlertSheet showMessage:error ?: TGLocalized(@"An error occurred.") title:nil inView:weakSelf.view];
+			});
+		}];
+	};
+	[TGAlertSheet showChoices:@[TGLocalized(@"Accept"), TGLocalized(@"Reject")] title:offer[@"gift"]
+			 destructiveIndex:1 inView:self.view onChoice:^(NSInteger index){
+		if (!weakSelf)
+			return;
+		if (index == 1) {
+			[TGAlertSheet showConfirm:TGPlainText(TGLocalizedFormat(@"Are you sure you want to reject the offer from **%@**?", who))
+								title:TGLocalized(@"Reject Offer") action:TGLocalized(@"Reject")
+						  destructive:YES inView:weakSelf.view onConfirm:^{ answer(NO); }];
+			return;
+		}
+		// Telegram keeps a part of the price; what is left is said before the sale.
+		int64_t share = TGOptionInteger(stars > 0 ? "gift_resale_star_earnings_per_mille" : "gift_resale_gram_earnings_per_mille", 1000);
+		int64_t cents = [offer[@"gramCents"] longLongValue];
+		NSString *(^worth)(int64_t) = ^NSString *(int64_t perMille){
+			int64_t count = stars * perMille / 1000;
+			return stars > 0 ? TGLocalizedPluralValue(@"%@ Star", @"%@ Stars", [NSString stringWithFormat:@"%lld", (long long)count], (NSInteger)count)
+					: TGServiceTon(cents * perMille / 1000 * 10000000);
+		};
+		[TGAlertSheet showConfirm:TGPlainText(TGLocalizedFormat(@"Do you want to sell **%1$@** to %2$@ for **%3$@**? You'll receive **%4$@** after fees.",
+						offer[@"gift"], who, worth(1000), worth(share)))
+							title:TGLocalized(@"Confirm Sale") action:TGLocalized(@"Confirm Sale")
+					  destructive:NO inView:weakSelf.view onConfirm:^{ answer(YES); }];
+	}];
+	return YES;
+}
+
 - (BOOL)acceptSuggestionOfMessage:(NSDictionary *)m {
+	if ([self answerGiftOfferOfMessage:m])
+		return YES;
 	NSString *kind = m[@"kind"];
 	if ([kind isEqualToString:@"messageSuggestProfilePhoto"]) {
 		int32_t fileId = [m[@"suggestedPhotoFileId"] intValue];
@@ -486,7 +547,7 @@
 	// down on the first tap on a voice note.
 	NSNumber *replyTo = [m[@"replyId"] isKindOfClass:NSNumber.class] ? m[@"replyId"] : nil;
 	if (replyTo && (part == TGMessageTapQuote || part == TGMessageTapWhole)){
-		[self jumpToReplyById:replyTo.longLongValue];
+		[self jumpToReplyOf:m];
 		return;
 	}
 

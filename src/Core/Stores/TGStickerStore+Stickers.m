@@ -114,6 +114,7 @@ static NSArray *TGSFlattenStickerSets(NSArray *sets) {
 		info[@"installed"] = @([set[@"is_installed"] boolValue]);
 		info[@"archived"] = @([set[@"is_archived"] boolValue]);
 		info[@"owned"] = @([set[@"is_owned"] boolValue]);
+		info[@"viewed"] = @([set[@"is_viewed"] boolValue]);
 		info[@"allowedAsChatEmojiStatus"] = @([set[@"is_allowed_as_chat_emoji_status"] boolValue]);
 		// td_api settled on "name"; older fixtures and the search answer
 		// this file has always read use "short_name". Both are the same
@@ -1010,6 +1011,15 @@ static NSDictionary *TGReactionAnimation(NSDictionary *reaction) {
 			return info;
 	}
 	return nil;
+}
+
+- (void)effectOfReaction:(NSString *)emoji big:(BOOL)big completion:(void (^)(NSInteger fileId))completion {
+	[[TGClient shared] request:@{@"@type" : @"getEmojiReaction", @"emoji" : emoji ?: @""}
+	   completion:^(NSDictionary *result){
+		NSDictionary *sticker = result[big ? @"effect_animation" : @"around_animation"];
+		if (completion)
+			completion([sticker isKindOfClass:NSDictionary.class] ? [sticker[@"sticker"][@"id"] integerValue] : 0);
+	}];
 }
 
 - (void)emojiReactionForEmoji:(NSString *)emoji

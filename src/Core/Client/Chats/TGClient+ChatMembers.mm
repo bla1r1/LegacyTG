@@ -1,6 +1,7 @@
 #import "TGClient+ChatMembers.h"
 #import "TGErrorText.h"
 #import "TGClientInternal.h"
+#import "TGClient+FeatureSupport.h"
 extern "C" {
 #import "TGClient+AuditSupport.h"
 }
@@ -34,10 +35,18 @@ NSString *TGDraftMessageText(NSDictionary *draftMessage) {
 	if (![draftMessage isKindOfClass:NSDictionary.class])
 		return @"";
 	NSDictionary *content = [draftMessage[@"content"] isKindOfClass:NSDictionary.class] ? draftMessage[@"content"] : nil;
+	// A formatted draft of another device is kept here by its words.
+	if ([content[@"@type"] isEqualToString:@"draftMessageContentRichMessage"])
+		return [TGClient plainTextFromRichMessage:content[@"message"]] ?: @"";
 	if (![content[@"@type"] isEqualToString:@"draftMessageContentText"])
 		return @"";
 	NSString *text = content[@"text"][@"text"];
 	return [text isKindOfClass:NSString.class] ? text : @"";
+}
+
+NSDictionary *TGDraftMessageOffer(NSDictionary *draftMessage) {
+	NSDictionary *offer = [draftMessage isKindOfClass:NSDictionary.class] ? draftMessage[@"suggested_post_info"] : nil;
+	return [offer isKindOfClass:NSDictionary.class] ? offer : nil;
 }
 
 NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
@@ -377,6 +386,7 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 	if (!guard || ![result[@"@type"] isEqualToString:@"chatJoinResultGuardBotApprovalRequired"])
 		return NO;
 	int64_t botId = [result[@"bot_user_id"] longLongValue];
+	self.guardQueryId = [result[@"query_id"] longLongValue];
 	[self request:@{@"@type" : @"getGuardBotWebAppUrl", @"query_id" : result[@"query_id"] ?: @0,
 					@"parameters" : TGAuditWebAppParameters(@"fullSize")}
 	   completion:^(NSDictionary *answer){
@@ -439,14 +449,26 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 		  inChat:(int64_t)chatId
 		  thread:(int64_t)threadId
 		 replyTo:(int64_t)replyToId {
+	[self setDraft:text inChat:chatId thread:threadId replyTo:replyToId offer:nil];
+}
+
+- (void)setDraft:(NSString *)text
+		  inChat:(int64_t)chatId
+		  thread:(int64_t)threadId
+		 replyTo:(int64_t)replyToId
+		   offer:(NSDictionary *)offer {
 	NSMutableDictionary *request = [@{
 		@"@type"             : @"setChatDraftMessage",
 		@"chat_id"           : @(chatId),
 		@"topic_id" : TGMessageTopicForThread(self, chatId, threadId),
 	} mutableCopy];
 
-	if (text.length)
-		request[@"draft_message"] = TGDraftMessageObject(text, replyToId);
+	if (text.length) {
+		NSMutableDictionary *draft = [TGDraftMessageObject(text, replyToId) mutableCopy];
+		if (offer)
+			draft[@"suggested_post_info"] = offer;
+		request[@"draft_message"] = draft;
+	}
 	// With no draft_message at all the draft is cleared, which is what an
 	// empty composer means.
 
@@ -463,6 +485,7 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			cached[@"threadDrafts"] = threads;
 		} else {
 			cached[@"draft"] = text ?: @"";
+			[cached setValue:text.length ? offer : nil forKey:@"draftOffer"];
 		}
 		self.chatsById[@(chatId)] = cached;
 		if (!threadId)
@@ -503,10 +526,30 @@ NSDictionary *TGMemberRowForMember(NSDictionary *member, NSString *name) {
 			return;
 		NSString *draft = TGDraftMessageText(result[@"draft_message"]);
 		dispatch_async(dispatch_get_main_queue(), ^{
+			if ([result[@"@type"] isEqualToString:@"forumTopic"])
+				[weakSelf rememberReadsOfTopic:threadId inChat:chatId inbox:[result[@"last_read_inbox_message_id"] longLongValue]
+										outbox:[result[@"last_read_outbox_message_id"] longLongValue]];
 			[weakSelf rememberDraft:draft inChat:chatId thread:threadId];
 			if (completion) completion(draft);
 		});
 	}];
+}
+
+/// A forum topic is read on its own: the chat's marks say nothing about it.
+- (void)rememberReadsOfTopic:(int64_t)threadId inChat:(int64_t)chatId inbox:(int64_t)inbox outbox:(int64_t)outbox {
+	NSMutableDictionary *cached = [self.chatsById[@(chatId)] mutableCopy];
+	if (!cached || !threadId)
+		return;
+	NSMutableDictionary *reads = [cached[@"topicReads"] mutableCopy] ?: [NSMutableDictionary dictionary];
+	reads[@(threadId)] = @[@(inbox), @(outbox)];
+	cached[@"topicReads"] = reads;
+	self.chatsById[@(chatId)] = cached;
+}
+
+- (int64_t)lastReadInChat:(int64_t)chatId thread:(int64_t)threadId outbox:(BOOL)outbox {
+	NSDictionary *chat = self.chatsById[@(chatId)];
+	NSArray *reads = threadId ? chat[@"topicReads"][@(threadId)] : nil;
+	return [(reads ? reads[outbox ? 1 : 0] : chat[outbox ? @"readOutbox" : @"readInbox"]) longLongValue];
 }
 
 - (void)rememberDraft:(NSString *)draft inChat:(int64_t)chatId thread:(int64_t)threadId {

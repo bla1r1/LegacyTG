@@ -266,6 +266,8 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 - (void)downloadFile:(NSInteger)fileId priority:(NSInteger)priority completion:(void (^)(NSString *path))completion;
 
 - (NSString *)draftForChat:(int64_t)chatId;
+/// What the draft offers the channel for its post; nil for none.
+- (NSDictionary *)draftOfferForChat:(int64_t)chatId;
 /// A topic's or thread's own draft (the chat's when threadId is 0); load asks
 /// TDLib for it, the getter answers from what is known.
 - (NSString *)draftForChat:(int64_t)chatId thread:(int64_t)threadId;
@@ -431,11 +433,16 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (void)labelSavedTag:(NSDictionary *)tag label:(NSString *)label;
 
-- (int64_t)lastReadInboxForChat:(int64_t)chatId;
+/// Up to where this account has read, and (outbox) been read. A forum topic
+/// has its own marks; any other thread takes the chat's.
+- (int64_t)lastReadInChat:(int64_t)chatId thread:(int64_t)threadId outbox:(BOOL)outbox;
 
 - (void)linkPreviewForText:(NSString *)text
 				completion:(void (^)(NSDictionary *preview))completion;
 
+/// The link to one answer of a poll.
+- (void)linkToMessage:(int64_t)messageId inChat:(int64_t)chatId pollOption:(NSString *)optionId
+		   completion:(void (^)(NSString *link))completion;
 - (void)linkToMessage:(int64_t)messageId
 			   inChat:(int64_t)chatId
 		   completion:(void (^)(NSString *link))completion;
@@ -540,7 +547,7 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 				 completion:(void (^)(NSDictionary *effect))completion;
 
 - (void)messageLinkInfo:(NSString *)link
-			 completion:(void (^)(int64_t chatId, int64_t messageId))completion;
+			 completion:(void (^)(int64_t chatId, int64_t messageId, int32_t seconds))completion;
 
 - (void)messagePropertiesForChat:(int64_t)chatId
 					   messageId:(int64_t)messageId
@@ -835,6 +842,12 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 		  inChat:(int64_t)chatId
 		  thread:(int64_t)threadId
 		 replyTo:(int64_t)replyToId;
+/// `offer` (inputSuggestedPostInfo) stays with the draft of a suggested post.
+- (void)setDraft:(NSString *)text
+		  inChat:(int64_t)chatId
+		  thread:(int64_t)threadId
+		 replyTo:(int64_t)replyToId
+		   offer:(NSDictionary *)offer;
 
 - (void)setEmojiPhotoForChat:(int64_t)chatId
 				customEmojiId:(int64_t)customEmojiId

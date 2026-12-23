@@ -360,7 +360,7 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 	TGClient *c = TGSSClient();
 	NSDictionary *saved = c.me;
 	c.me = @{@"id" : @(4242), @"first_name" : @"Ann", @"last_name" : @"Lee",
-			 @"phone_number" : @"15551234"};
+			 @"phone" : @"15551234"};   // the key TGUpdateHandlers stores it under
 	[[TGSendStore shared] sendOwnContactToChat:77];
 	NSDictionary *contact = TGSSRequest(c, @"sendMessage", NO)[@"input_message_content"][@"contact"];
 	c.me = saved;
@@ -368,6 +368,50 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(contact[@"phone_number"], @"15551234");
 	XCTAssertEqualObjects(contact[@"first_name"], @"Ann");
 	XCTAssertEqualObjects(contact[@"last_name"], @"Lee");
+}
+
+/// A reply to a story went out as a plain message: the poster could not tell
+/// which story it answers.
+- (void)testStoryReplyAndForwardNameTheStory {
+	TGClient *c = TGSSClient();
+	[[TGSendStore shared] sendText:@"Nice" asReplyToStory:9 ofChat:5];
+	NSDictionary *reply = TGSSRequest(c, @"sendMessage", NO);
+	XCTAssertEqualObjects(reply[@"chat_id"], @5);
+	XCTAssertEqualObjects(reply[@"reply_to"][@"@type"], @"inputMessageReplyToStory");
+	XCTAssertEqualObjects(reply[@"reply_to"][@"story_id"], @9);
+	c = TGSSClient();
+	[[TGSendStore shared] forwardStory:9 ofChat:5 toChat:7];
+	NSDictionary *sent = TGSSRequest(c, @"sendMessage", NO);
+	XCTAssertEqualObjects(sent[@"chat_id"], @7);
+	XCTAssertEqualObjects(sent[@"input_message_content"][@"story_poster_chat_id"], @5);
+}
+
+/// The bot named for venues is asked with the place, and its venue goes out whole.
+- (void)testPlacesNearAndVenue {
+	TGClient *c = TGSSClient();
+	__block NSArray *venues = nil;
+	[[TGSendStore shared] placesNearLatitude:52.5 longitude:13.4 query:@"cafe" inChat:7
+			completion:^(NSArray *found){ venues = found; }];
+	XCTAssertNotNil(TGSSRequest(c, @"searchPublicChat", NO)[@"username"]);
+	TGSSAnswer(c, @{@"@type" : @"chat", @"id" : @99, @"type" : @{@"@type" : @"chatTypePrivate", @"user_id" : @99}});
+	NSDictionary *ask = TGSSRequest(c, @"getInlineQueryResults", NO);
+	XCTAssertEqualObjects(ask[@"user_location"][@"latitude"], @52.5);
+	NSDictionary *cafe = @{@"@type" : @"venue", @"title" : @"Cafe", @"address" : @"Street 1", @"provider" : @"foursquare", @"id" : @"x"};
+	TGSSAnswer(c, @{@"@type" : @"inlineQueryResults", @"results" : @[
+			@{@"@type" : @"inlineQueryResultVenue", @"id" : @"1", @"venue" : cafe}]});
+	XCTAssertEqualObjects(venues, @[cafe]);
+	[[TGSendStore shared] sendVenue:venues[0] toChat:7 thread:0];
+	XCTAssertEqualObjects(TGSSRequest(c, @"sendMessage", NO)[@"input_message_content"][@"venue"][@"id"], @"x");
+}
+
+- (void)testPaidPhotosCarryTheirPrice {
+	TGClient *c = TGSSClient();
+	[[TGSendStore shared] sendPaidPhotosAtPaths:@[@"/a.jpg", @"/b.jpg"] stars:50 caption:@"Hi" toChat:-100];
+	NSDictionary *content = TGSSRequest(c, @"sendMessage", NO)[@"input_message_content"];
+	XCTAssertEqualObjects(content[@"@type"], @"inputMessagePaidMedia");
+	XCTAssertEqualObjects(content[@"star_count"], @50);
+	XCTAssertEqual([content[@"paid_media"] count], (NSUInteger)2);
+	XCTAssertEqualObjects(content[@"paid_media"][1][@"type"][@"@type"], @"inputPaidMediaTypePhoto");
 }
 
 @end

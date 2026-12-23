@@ -36,6 +36,10 @@ NSUInteger TGChatListArchiveUnread(NSArray *archivedChats);
 /// The Saved Messages chat among the loaded ones, nil when it is not loaded.
 NSDictionary *TGChatListSavedChat(NSArray *chats, int64_t savedChatId);
 
+/// The first of Telegram's suggestions (updateSuggestedActions rows) of this
+/// type, or nil.
+NSDictionary *TGSuggestedAction(NSArray *suggestedRows, NSString *type);
+
 /// The notice over the chat list from TDLib's suggested actions (rows of
 /// {title, action}), as official ChatListNoticeItem: "setupPassword" (no
 /// close) or "premiumGrace" (closable, opens the subscription page). Keys:

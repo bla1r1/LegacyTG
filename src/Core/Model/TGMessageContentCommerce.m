@@ -8,6 +8,7 @@
 //
 #import "TGMessageContentCommerce.h"
 #import "TGBase64.h"
+#import "TGGiftFlatten.h"
 
 static NSDictionary *TGCDict(id value) {
 	return [value isKindOfClass:NSDictionary.class] ? value : nil;
@@ -256,7 +257,7 @@ NSDictionary *TGFlattenCommerceContent(NSDictionary *content) {
 	if ([type isEqualToString:@"messageGift"]) {
 		NSDictionary *gift = TGCDict(content[@"gift"]) ?: @{};
 		NSDictionary *sticker = TGCDict(gift[@"sticker"]) ?: @{};
-		return @{@"gift" : @{
+		return @{@"giftPage" : TGFlattenReceivedGift(content) ?: @{}, @"gift" : @{
 			@"giftId"            : TGCNumber(gift[@"id"]),
 			@"stickerFileId"     : TGCStickerFileId(sticker),
 			@"stickerThumbFileId": TGCThumbFileId(sticker),
@@ -285,7 +286,7 @@ NSDictionary *TGFlattenCommerceContent(NSDictionary *content) {
 		NSDictionary *symbol = TGCDict(gift[@"symbol"]) ?: @{};
 		NSDictionary *backdrop = TGCDict(gift[@"backdrop"]) ?: @{};
 		NSDictionary *colors = TGCDict(backdrop[@"colors"]) ?: @{};
-		return @{@"upgradedGift" : @{
+		return @{@"giftPage" : TGFlattenReceivedGift(content) ?: @{}, @"upgradedGift" : @{
 			@"title"               : TGCString(gift[@"title"]),
 			@"number"              : TGCNumber(gift[@"number"]),
 			@"modelName"           : TGCString(model[@"name"]),

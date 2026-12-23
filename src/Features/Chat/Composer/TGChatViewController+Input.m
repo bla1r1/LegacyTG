@@ -484,7 +484,7 @@ static NSString *TGFirstLinkIn(NSString *text) {
 /// Nothing is asked until the typing stops, and never while the banner is
 /// already carrying a reply or an edit.
 - (void)refreshLinkPreview {
-	if (self.replyToId != 0 || self.editingId != 0)
+	if (self.replyToId != 0 || self.editingId != 0 || self.suggestedOffer)
 		return;
 
 	NSString *link = TGFirstLinkIn(self.input.text ?: @"");
@@ -548,9 +548,11 @@ static NSString *TGFirstLinkIn(NSString *text) {
 /// missing, and reached from the recorder and from the banner's own cancel.
 - (void)clearComposeState {
 	self.replyToId = 0;
+	self.replyOptionId = nil;
 	self.replyQuoteText = nil;
 	self.replyQuotePosition = 0;
 	self.replyQuoteEntities = nil;
+	self.suggestedOffer = nil;
 	self.editingId = 0;
 	self.editingIsCaption = NO;
 	self.previewedLink = nil;
@@ -593,6 +595,12 @@ static NSString *TGFirstLinkIn(NSString *text) {
 }
 
 - (void)composeBannerTapped {
+	if (self.suggestedOffer)
+		return [self openSuggestedTerms];
+	if (self.replyToId != 0 && self.editingId == 0) {
+		[self showReplyOptions];
+		return;
+	}
 	if (!self.previewedLink.length || self.replyToId != 0 || self.editingId != 0)
 		return;
 	BOOL above = [objc_getAssociatedObject(self, &kTGLinkPreviewAboveKey) boolValue];
@@ -621,6 +629,12 @@ static NSString *TGFirstLinkIn(NSString *text) {
 static const NSInteger kBannerTitleTag    = 71;
 static const NSInteger kBannerSubtitleTag = 72;
 static char kTGLinkPreviewAboveKey;
+
+- (NSArray *)composeBannerTexts {
+	UILabel *title = (UILabel *)[self.composeBanner viewWithTag:kBannerTitleTag];
+	UILabel *preview = (UILabel *)[self.composeBanner viewWithTag:kBannerSubtitleTag];
+	return @[title.text ?: @"", preview.text ?: @""];
+}
 
 /// Their layout: an accent stripe, who is being answered on the first line and
 /// what they said on the second. `subtitle` nil keeps the one-line form the
@@ -798,6 +812,7 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 				opts[@"disable_notification"] = @YES;
 			if (self.pendingEffectId)
 				opts[@"effectId"] = @(self.pendingEffectId);
+			[opts setValue:self.suggestedOffer forKey:@"suggestedPost"];
 			self.pendingEffectId = 0;
 			if (self.replyQuoteText.length) {
 				opts[@"quote"] = self.replyQuoteText;
@@ -805,6 +820,10 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 				if (self.replyQuoteEntities.count)
 					opts[@"quoteEntities"] = self.replyQuoteEntities;
 			}
+			if (self.replyOptionId)
+				opts[@"replyOptionId"] = self.replyOptionId;
+			if (self.replyToChatId)
+				opts[@"replyChatId"] = @(self.replyToChatId);
 			[[TGSendStore shared] sendFormattedText:ft
 											toChat:self.chatId
 											thread:self.threadId
@@ -1056,7 +1075,7 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 	if (!text.length)
 		return;
 	[[TGSendStore shared] sendText:text toChat:self.chatId
-							thread:self.threadId replyTo:self.replyToId
+							thread:self.threadId replyTo:[self sameChatReplyToId]
 					schedulingState:state silent:self.silentPosting];
 	self.input.text = @"";
 	self.composerText = [[TGComposerText alloc] initWithText:@"" entities:@[]];
@@ -1073,7 +1092,7 @@ static void TGTextFieldSetSelectedRange(UITextView *tf, NSRange range) {
 	if (!text.length)
 		return;
 	[[TGSendStore shared] sendText:text toChat:self.chatId
-							thread:self.threadId replyTo:self.replyToId
+							thread:self.threadId replyTo:[self sameChatReplyToId]
 					schedulingState:nil silent:YES];
 	self.input.text = @"";
 	self.composerText = [[TGComposerText alloc] initWithText:@"" entities:@[]];
@@ -1461,6 +1480,7 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 	sheet.onSendSelection = ^(NSArray *images, NSString *caption, BOOL viewOnce, NSInteger seconds, BOOL asFile, BOOL hasSpoiler){
 		[weakSelf sendPickedImages:images caption:caption viewOnce:viewOnce seconds:seconds asFile:asFile hasSpoiler:hasSpoiler];
 	};
+	[self offerPaidPhotosIn:sheet];
 	sheet.onPhoto = ^(UIImage *image){
 		[weakSelf confirmSendingImage:image];
 	};

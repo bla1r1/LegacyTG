@@ -773,6 +773,11 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 					[me routeForAuthState:state];
 					[me.loginVC showEmailCodeStep];
 					break;
+				case TGAuthStateWaitPremiumPurchase:
+					TGSetAuthorizedSession(NO);
+					[me routeForAuthState:state];
+					[me.loginVC showPaidSignIn:[TGClient shared].paidSignIn];
+					break;
 				case TGAuthStateWaitRegistration:
 					TGSetAuthorizedSession(NO);
 					[me routeForAuthState:state];
@@ -796,6 +801,7 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 					me.signedOutOfAccount = NO;
 					[me.loginVC setBusy:NO];
 					[me showMainUI];
+					[me openPendingLink];
 					[[TGUpdateStore shared] checkIfDue:NO];
 					break;
 				case TGAuthStateClosed:

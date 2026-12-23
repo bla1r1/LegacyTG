@@ -27,3 +27,13 @@
 - (void)showMessage:(NSString *)message;
 
 @end
+
+@interface AppDelegate (Links)
+
+/// Follows a tg:// link from outside, once the account is signed in. NO for
+/// any other scheme.
+- (BOOL)openTelegramLink:(NSString *)link;
+/// The account is ready: the link that waited for it opens.
+- (void)openPendingLink;
+
+@end

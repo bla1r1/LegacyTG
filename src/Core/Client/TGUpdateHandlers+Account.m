@@ -1,6 +1,7 @@
 //
 // TGUpdateHandlers+Account.m - one family of update* branches.
 //
+#import "TGGiftAuction.h"
 #import "TGUpdateHandlers.h"
 #import "TGUpdateHandlersSupport.h"
 #import "TGClient.h"
@@ -385,9 +386,19 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 		self.client.allowedBotUsernameSuffixesValue = suffixes;
 		return YES;
 	}
+	if ([type isEqualToString:@"updateDefaultPaidReactionType"]) {
+		self.client.defaultPaidReactionTypeValue = [obj[@"type"] isKindOfClass:NSDictionary.class] ? obj[@"type"] : nil;
+		return YES;
+	}
 	if ([type isEqualToString:@"updateActiveGiftAuctions"]) {
 		NSArray *states = [obj[@"states"] isKindOfClass:NSArray.class] ? obj[@"states"] : @[];
 		self.client.activeGiftAuctionsValue = states;
+		[[NSNotificationCenter defaultCenter] postNotificationName:TGSuggestedActionsChangedNotification object:nil];
+		return YES;
+	}
+	if ([type isEqualToString:@"updateGiftAuctionState"]) {
+		NSDictionary *auction = TGFlattenGiftAuction(obj[@"state"]);
+		[[NSNotificationCenter defaultCenter] postNotificationName:TGGiftAuctionChangedNotification object:auction];
 		return YES;
 	}
 	return NO;

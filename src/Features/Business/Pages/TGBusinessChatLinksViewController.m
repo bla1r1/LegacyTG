@@ -1,3 +1,4 @@
+#import "TGLocalization.h"
 #import "TGBusinessViewController.h"
 #import "TGBusinessMessagesViewController.h"
 #import "TGTheme.h"
@@ -70,7 +71,10 @@
 			title = link[@"link"] ?: @"Link";
 		NSString *text = link[@"text"][@"text"];
 		if (!text.length)
-			text = @"Add a preset message...";
+			text = TGLocalized(@"No text");
+		NSInteger clicks = [link[@"view_count"] integerValue];
+		text = [NSString stringWithFormat:@"%@ • %@", text, clicks > 0
+				? TGLocalizedPlural(@"%d click", @"%d clicks", clicks) : TGLocalized(@"no clicks")];
 		NSMutableDictionary *row = [TGBAction(title, text, @"link") mutableCopy];
 		row[@"link"] = link;
 		[rows addObject:row];

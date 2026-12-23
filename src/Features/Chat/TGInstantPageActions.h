@@ -2,7 +2,7 @@
 // TGInstantPageActions.h - what a tap in the Instant View reader does, kept
 // apart from UIKit so the host suite can pin it. A tappable run carries one
 // action string: "anchor:<name>", "ref:<name>", "details:<n>", "url:<url>",
-// "copy:<text>" or "feedback".
+// "copy:<text>", "media:<n>" or "feedback".
 //
 #import <Foundation/Foundation.h>
 

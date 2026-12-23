@@ -5,6 +5,7 @@
 #import "TGLocalization.h"
 #import "TGRows.h"
 #import "TGAccountStore.h"
+#import "TGMessageStore.h"
 #import "TGBarItem.h"
 #import "TGAlertSheet.h"
 
@@ -84,7 +85,30 @@
 		row[TGRowTap] = ^{ [weakSelf toggleContact:contact]; };
 		[rows addObject:row];
 	}
-	self.sections = @[TGSection(nil, nil, rows)];
+	NSMutableArray *sections = [NSMutableArray array];
+	if (self.categoryTitle)
+		[sections addObject:TGSection(TGLocalized(@"USER TYPES"), nil, @[
+			TGCheckRow(self.categoryTitle, nil, self.categorySelected, ^{
+				weakSelf.categorySelected = !weakSelf.categorySelected;
+				[weakSelf rebuildSections];
+				[weakSelf.tableView reloadData];
+			}),
+		])];
+	NSMutableArray *groups = [NSMutableArray array];
+	if (self.offersGroups)
+		for (NSDictionary *chat in [TGMessageStore shared].chats){
+			if (![chat[@"isGroup"] boolValue] || [chat[@"isChannel"] boolValue] || !chat[@"id"])
+				continue;
+			NSMutableDictionary *row = TGPeerRow(chat[@"id"], chat[@"title"], nil, nil);
+			row[TGRowAccessory] = TGRowAccessoryCheck;
+			row[TGRowChecked] = @([self.selectedIds containsObject:chat[@"id"]]);
+			row[TGRowTap] = ^{ [weakSelf toggleContact:chat]; };
+			[groups addObject:row];
+		}
+	[sections addObject:TGSection(groups.count ? TGLocalized(@"CONTACTS") : nil, nil, rows)];
+	if (groups.count)
+		[sections addObject:TGSection(TGLocalized(@"GROUPS"), nil, groups)];
+	self.sections = sections;
 }
 
 - (void)toggleContact:(NSDictionary *)contact {
@@ -93,6 +117,9 @@
 		return;
 	if ([self.selectedIds containsObject:uid])
 		[self.selectedIds removeObject:uid];
+	else if (self.maxCount == 1)
+		// One person: the tick moves.
+		[self.selectedIds setSet:[NSSet setWithObject:uid]];
 	else if (self.maxCount && self.selectedIds.count >= self.maxCount){
 		[TGAlertSheet showMessage:self.maxCountText title:nil inView:self.view];
 		return;

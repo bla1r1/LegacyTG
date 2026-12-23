@@ -303,6 +303,7 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 	}
 
 	self.actionBarLabel.text = say;
+	[self showActionBarFaces:[kind isEqualToString:@"pendingJoinRequests"] ? [self actionBarRow][@"joinRequestUserIds"] : nil];
 	if (reveal)
 		self.actionBarView.alpha = TGAlphaTransparent;
 	self.actionBarView.hidden = NO;
@@ -312,6 +313,34 @@ static const CGFloat kActionBarCloseSide = TGMetricButtonLargeH;
 		[UIView animateWithDuration:TGAnimationDurationFast animations:^{
 			self.actionBarView.alpha = TGAlphaOpaque;
 		}];
+}
+
+/// Who waits to be let in, up to three round faces at the left of the bar
+/// (official ChatRequestsTitlePanelNode, AnimatedAvatarSetNode).
+- (void)showActionBarFaces:(NSArray *)userIds {
+	CGFloat side = TGMetricLineSubhead + TGMetricPad;
+	CGFloat x = TGHalf(TGMetricGutter);
+	for (NSUInteger i = 0; i < 3; i++){
+		NSInteger tag = 20 + (NSInteger)i;
+		UIImageView *face = (UIImageView *)[self.actionBarView viewWithTag:tag];
+		BOOL wanted = i < userIds.count;
+		if (!wanted){
+			face.hidden = YES;
+			continue;
+		}
+		if (!face){
+			face = [[UIImageView alloc] init];
+			face.tag = tag;
+			face.layer.cornerRadius = TGCornerCapsule(side);
+			face.layer.masksToBounds = YES;
+			[self.actionBarView addSubview:face];
+		}
+		int64_t userId = [userIds[i] longLongValue];
+		face.hidden = NO;
+		face.frame = CGRectMake(x, TGCenteredOrigin(kComposeBannerHeight, side), side, side);
+		face.image = [self avatarForUser:userId name:[[TGMessageStore shared] nameForUserId:userId] ?: @""];
+		x += side - TGMetricPad;
+	}
 }
 
 /// The buttons hang from the right, the X outermost; the label keeps what is
@@ -720,16 +749,21 @@ static const NSInteger kUnreadJumpBadgeTag = 0x9101;
 /// TDLib marks a reaction or a vote read when its message is viewed; rows
 /// the list only scrolls past were never reported, so the counter stuck.
 - (void)noteUnreadMarksOfMessage:(NSDictionary *)m {
-	if (![m[@"unreadReactions"] integerValue] && ![m[@"unreadPollVotes"] boolValue] &&
-		![m[@"unreadMention"] boolValue])
-		return;
 	NSNumber *messageId = m[@"id"];
+	if (![m[@"unreadReactions"] integerValue] && ![m[@"unreadPollVotes"] boolValue] &&
+		![m[@"unreadMention"] boolValue]) {
+		// Read again: the next reaction to the same message is a new mark.
+		if (messageId)
+			[self.unreadMarksSeen removeObject:messageId];
+		return;
+	}
 	if (![messageId isKindOfClass:NSNumber.class] || [self.unreadMarksSeen containsObject:messageId] ||
 		[TGChatViewController activeChatId] != self.chatId)
 		return;
 	if (!self.unreadMarksSeen)
 		self.unreadMarksSeen = [NSMutableSet set];
 	[self.unreadMarksSeen addObject:messageId];
+	[self playUnreadReactionOf:m];
 	[[TGMessageStore shared] markRead:@[messageId] inChat:self.chatId];
 }
 

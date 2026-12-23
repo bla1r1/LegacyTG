@@ -115,6 +115,7 @@ static const NSInteger kLiveMaxCommentsShown = 5;
 
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(rebuildCommentsOverlay) object:nil];
 	[self.navigationController setNavigationBarHidden:self.navBarWasHidden animated:animated];
 }
 
@@ -554,6 +555,9 @@ static const NSInteger kLiveMaxCommentsShown = 5;
 			else if (engine.state == TGGroupCallEngineStateFailed)
 				[sub addObject:TGLocalized(@"Connection failed")];
 		}
+		int64_t given = [[TGCallStore shared] starsGivenInCall:self.groupCallId];
+		if (given > 0)
+			[sub addObject:[NSString stringWithFormat:@"★ %lld", given]];
 		if (self.statusNote.length)
 			[sub addObject:self.statusNote];
 		self.subtitleLabel.text = [sub componentsJoinedByString:@" · "];
@@ -598,12 +602,15 @@ static const NSInteger kLiveMaxCommentsShown = 5;
 		int64_t stars = [msg[@"paidStarCount"] longLongValue];
 		NSString *sender = msg[@"senderName"] ?: TGLocalized(@"Member");
 		NSString *text = msg[@"text"] ?: @"";
-		NSString *line = stars > 0
+		NSString *line = stars > 0 && !text.length
+				? [NSString stringWithFormat:@" ★ %lld · %@", stars, sender]
+				: stars > 0
 				? [NSString stringWithFormat:@" ★ %lld · %@: %@", stars, sender, text]
 				: [NSString stringWithFormat:@" %@: %@", sender, text];
 		UIButton *pill = [UIButton buttonWithType:UIButtonTypeCustom];
 		pill.tag = (NSInteger)i;
-		pill.backgroundColor = stars > 0 ? [theme accentColour] : [theme scrimColour];
+		pill.backgroundColor = stars <= 0 ? [theme scrimColour]
+				: msg[@"colour"] ? TGColourFromRGB([msg[@"colour"] intValue]) : [theme accentColour];
 		pill.layer.cornerRadius = TGMetricCornerControl;
 		pill.clipsToBounds = YES;
 		pill.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
@@ -615,6 +622,15 @@ static const NSInteger kLiveMaxCommentsShown = 5;
 		[self.commentsOverlay addSubview:pill];
 	}
 	[self layoutCommentsOverlay];
+
+	// A pin runs out on its own: look again when the first of them does.
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:_cmd object:nil];
+	NSTimeInterval next = 0;
+	for (NSDictionary *pin in pinned)
+		if ([pin[@"pinnedUntil"] doubleValue] > 0)
+			next = next > 0 ? MIN(next, [pin[@"pinnedUntil"] doubleValue]) : [pin[@"pinnedUntil"] doubleValue];
+	if (next > 0 && self.view.window)
+		[self performSelector:_cmd withObject:nil afterDelay:MAX(1, next - [[NSDate date] timeIntervalSince1970])];
 }
 
 #pragma mark - actions
@@ -952,6 +968,12 @@ static const NSInteger kLiveMaxCommentsShown = 5;
 	                 inView:self.view onSubmit:^(NSString *text) {
 		TGLiveStoryViewController *me = weakSelf;
 		if (!me || !text.length) return;
+		NSInteger limit = [[TGCallStore shared] maxCommentLengthForStars:paidStars owner:me.hosting];
+		if (limit > 0 && (NSInteger)text.length > limit) {
+			[TGAlertSheet showMessage:TGLocalizedFormat(@"%@ is too long.", TGLocalized(@"Message"))
+			                    title:title inView:me.view];
+			return;
+		}
 		[[TGCallStore shared] sendGroupCallMessage:text inCall:me.groupCallId
 		                             paidStarCount:paidStars
 		                                completion:^(BOOL ok, NSString *error) {

@@ -1,4 +1,5 @@
 #import "TGAttachSheet.h"
+#import "TGOptions.h"
 #import "TGObservers.h"
 #import "TGLocalization.h"
 #import "TGTheme.h"
@@ -164,6 +165,7 @@ static NSString *const kTileIdentifier = @"tile";
 @property (nonatomic, assign) NSInteger selectedTimerSeconds;
 @property (nonatomic, assign) BOOL sendAsFile;
 @property (nonatomic, assign) BOOL sendWithSpoiler;
+@property (nonatomic, assign) NSInteger paidStars;
 @property (nonatomic, strong) NSArray *choiceItems;
 @property (nonatomic, strong) UIBarButtonItem *sendItem;
 @property (nonatomic, strong) UILabel *message;
@@ -445,6 +447,8 @@ static NSString *const kTileIdentifier = @"tile";
 		[choices addObject:(self.sendWithSpoiler
 				? TGLocalized(@"Remove Spoiler")
 				: TGLocalized(@"Hide with Spoiler"))];
+		if (self.allowsPaid)
+			[choices addObject:self.paidStars ? TGLocalized(@"Edit Price") : TGLocalized(@"Make This Content Paid")];
 	}
 	[TGAlertSheet showChoices:choices
 						title:nil
@@ -456,13 +460,39 @@ static NSString *const kTileIdentifier = @"tile";
 			return;
 		if (index == 0) {
 			me.sendAsFile = !me.sendAsFile;
-			if (me.sendAsFile)
+			if (me.sendAsFile){
 				me.sendWithSpoiler = NO;
+				me.paidStars = 0;
+			}
 		} else if (index == 1 && !me.sendAsFile) {
 			me.sendWithSpoiler = !me.sendWithSpoiler;
+		} else if (index == 2) {
+			[me askPrice];
+			return;
 		}
-		me.optionsItem.title = me.sendAsFile ? TGLocalized(@"File")
-				: (me.sendWithSpoiler ? TGLocalized(@"Spoiler") : TGLocalized(@"Options"));
+		[me showOptions];
+	}];
+}
+
+- (void)showOptions {
+	NSString *price = [NSString stringWithFormat:@"%ld", (long)self.paidStars];
+	self.optionsItem.title = self.sendAsFile ? TGLocalized(@"File")
+			: self.paidStars ? TGLocalizedPluralValue(@"%@ Star", @"%@ Stars", price, self.paidStars)
+			: self.sendWithSpoiler ? TGLocalized(@"Spoiler") : TGLocalized(@"Options");
+}
+
+/// 0 or an empty field makes the media free again.
+- (void)askPrice {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showInput:TGLocalized(@"Paid Content")
+					message:TGLocalized(@"Users will have to transfer this amount of Stars to your channel in order to view this media.")
+				placeholder:TGLocalized(@"Stars to Unlock")
+					   text:self.paidStars ? [NSString stringWithFormat:@"%ld", (long)self.paidStars] : nil
+					 action:TGLocalized(@"Make This Media Paid")
+					 inView:self.superview ?: self onSubmit:^(NSString *text){
+		TGAttachSheet *me = weakSelf;
+		me.paidStars = (NSInteger)MIN(MAX(0, [text longLongValue]), TGOptionInteger("paid_media_message_star_count_max", 10000));
+		[me showOptions];
 	}];
 }
 
@@ -534,6 +564,7 @@ static NSString *const kTileIdentifier = @"tile";
 		self.selectedTimerSeconds = 0;
 		self.sendAsFile = NO;
 		self.sendWithSpoiler = NO;
+		self.paidStars = 0;
 		self.timerItem.title = TGLocalized(@"Timer");
 		self.optionsItem.title = TGLocalized(@"Options");
 		[self.toolbar setItems:self.choiceItems animated:YES];
@@ -813,6 +844,8 @@ static NSString *const kTileIdentifier = @"tile";
 			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	if (!caption.length)
 		caption = nil;
+	void (^onSendPaid)(NSArray *, NSString *, NSInteger) = self.onSendPaid;
+	NSInteger paidStars = self.paidStars;
 	BOOL viewOnce = self.selectedViewOnce;
 	NSInteger seconds = self.selectedTimerSeconds;
 	BOOL asFile = self.sendAsFile;
@@ -821,6 +854,10 @@ static NSString *const kTileIdentifier = @"tile";
 	[self dismiss];
 	if (!images.count)
 		return;
+	if (paidStars && onSendPaid) {
+		onSendPaid(images, caption, paidStars);
+		return;
+	}
 	if (onSendSelection) {
 		onSendSelection(images, caption, viewOnce, seconds, asFile, hasSpoiler);
 		return;

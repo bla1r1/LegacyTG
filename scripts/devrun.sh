@@ -132,6 +132,15 @@ install_over_ssh() {
 	say "installing over SSH into /Applications"
 	# tar over the pipe: the device has tar and gzip but no rsync, and scp of a
 	# whole bundle costs one connection per file.
+	# The registry needs telling only when Info.plist changed. After uicache lsd
+	# can stop answering, and SpringBoard then waits for it at start until the
+	# watchdog reboots the phone: so lsd is killed with it, and once more when
+	# SpringBoard is already asking.
+	local register="uicache 2>/dev/null; killall -9 lsd SpringBoard 2>/dev/null; sleep 8; killall -9 lsd 2>/dev/null; true"
+	if ssh $SSH_OPTS "$SSH_HOST" "cat /Applications/LegacyTG.app/Info.plist" 2>/dev/null \
+			| cmp -s - "$app/Info.plist"; then
+		register="killall LegacyTG 2>/dev/null; true"
+	fi
 	# Re-signed on the device with the same entitlements the Makefile gives
 	# it: a bare `ldid -S` here stripped the keychain access group.
 	ssh $SSH_OPTS "$SSH_HOST" "cat > /tmp/LegacyTG.xcent" \
@@ -142,7 +151,7 @@ install_over_ssh() {
 			ldid -S/tmp/LegacyTG.xcent /Applications/LegacyTG.app/LegacyTG && \
 			chmod 755 /Applications/LegacyTG.app/LegacyTG && \
 			chown -R root:wheel /Applications/LegacyTG.app && \
-			uicache 2>/dev/null; killall -9 SpringBoard 2>/dev/null; sleep 3; true" || return 1
+			{ $register; }" || return 1
 	echo "installed into /Applications"
 }
 

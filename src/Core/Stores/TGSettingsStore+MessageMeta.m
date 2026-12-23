@@ -16,11 +16,6 @@
 /// to the chat and the exact message inside it. The link type itself is
 /// decided by Telegram, at internalLinkKind:; a link to a nonexistent or a
 /// private-place message answers as an error, said as a zero chat id.
-- (void)messageLinkInfo:(NSString *)link
-			 completion:(void (^)(int64_t chatId, int64_t messageId))completion {
-	[[TGMessageStore shared] messageLinkInfo:link completion:completion];
-}
-
 /// Every chat's draft, dropped at once - the ones typed here and the ones
 /// typed on another device: TDLib owns all of them.
 - (void)clearAllDraftMessages {

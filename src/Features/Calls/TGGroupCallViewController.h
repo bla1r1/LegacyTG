@@ -19,6 +19,9 @@
 @property (nonatomic, assign) int64_t chatId;
 @property (nonatomic, assign) int32_t groupCallId;
 
+/// The hash of an invite link to the call; it lets the user speak at once.
+@property (nonatomic, copy) NSString *inviteHash;
+
 /// A zero id asks the chat record for its video chat. A chat with none gets
 /// the setup screen instead of an invented call.
 - (instancetype)initWithChatId:(int64_t)chatId groupCallId:(int32_t)groupCallId;

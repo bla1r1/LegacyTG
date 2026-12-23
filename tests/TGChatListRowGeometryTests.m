@@ -221,6 +221,24 @@ static const CGFloat kGap = 8.0f;
 	XCTAssertEqualObjects(notice[@"kind"], @"setupPassword");
 	XCTAssertFalse([notice[@"closable"] boolValue]);
 	XCTAssertEqualObjects(notice[@"title"], @"Protect Your Account");
+	NSDictionary *birthday = @{ @"action" : @{ @"@type" : @"suggestedActionSetBirthdate" } };
+	NSDictionary *photo = @{ @"action" : @{ @"@type" : @"suggestedActionSetProfilePhoto" } };
+	XCTAssertEqualObjects(TGChatListNotice(@[photo, birthday])[@"kind"], @"setupBirthday");
+	XCTAssertEqualObjects(TGChatListNotice(@[photo])[@"kind"], @"setupPhoto");
+	XCTAssertEqualObjects(TGChatListNotice(@[photo, birthday, premium])[@"kind"], @"premiumGrace");
+	NSDictionary *stars = @{ @"action" : @{ @"@type" : @"suggestedActionExtendStarSubscriptions" },
+			@"missingStars" : @250, @"subscription" : @"Cats" };
+	notice = TGChatListNotice(@[birthday, stars]);
+	XCTAssertEqualObjects(notice[@"kind"], @"starsNeeded");
+	XCTAssertTrue([notice[@"title"] hasSuffix:@"250 Stars needed for Cats"]);
+	NSDictionary *custom = @{ @"action" : @{ @"@type" : @"suggestedActionCustom", @"title" : @{ @"text" : @"Hi" },
+			@"description" : @{ @"text" : @"There" }, @"url" : @"https://t.me/x" } };
+	XCTAssertEqualObjects(TGChatListNotice(@[birthday, custom])[@"text"], @"There");
+	NSDictionary *auction = @{ @"startDate" : @1, @"endDate" : @4102444800, @"giftsPerRound" : @5, @"bid" : @10, @"bids" : @[] };
+	XCTAssertEqualObjects(TGChatListNotice(@[birthday, @{ @"auctions" : @[auction] }])[@"text"], @"You're winning (1st place).");
+	XCTAssertNil(TGChatListNotice(@[@{ @"action" : stars[@"action"] }]), @"nothing to say before the count is known");
+	// Asked in Settings, not over the chats.
+	XCTAssertNil(TGChatListNotice(@[@{ @"action" : @{ @"@type" : @"suggestedActionCheckPhoneNumber" } }]));
 }
 
 - (void)testSwipeGestureShouldBegin_RejectsVerticalAndAcceptsHorizontal {

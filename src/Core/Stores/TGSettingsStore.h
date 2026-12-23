@@ -115,10 +115,10 @@ FOUNDATION_EXPORT NSDictionary *TGChatNotificationSettingsMerged(NSDictionary *c
 	- (void)recentCallsWithCompletion:(void (^)(NSArray *calls))completion;
 	- (void)recentCallsFromOffset:(NSString *)offset completion:(void (^)(NSArray *calls, NSString *nextOffset))completion;
 	- (void)privacyRule:(NSString *)setting completion:(void (^)(NSString *value))completion;
-	- (void)privacyRuleDetails:(NSString *)setting completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds))completion;
+	- (void)privacyRuleDetails:(NSString *)setting completion:(void (^)(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds, NSArray *categories))completion;
 	- (void)setPrivacyRule:(NSString *)setting to:(NSString *)value;
 	- (void)setPrivacyRule:(NSString *)setting to:(NSString *)value completion:(void (^)(BOOL ok, NSString *error))completion;
-	- (void)setPrivacyRule:(NSString *)setting type:(NSString *)ruleType allowUserIds:(NSArray *)allowUserIds restrictUserIds:(NSArray *)restrictUserIds completion:(void (^)(BOOL ok, NSString *error))completion;
+	- (void)setPrivacyRule:(NSString *)setting type:(NSString *)ruleType allowUserIds:(NSArray *)allowUserIds restrictUserIds:(NSArray *)restrictUserIds category:(NSString *)category allowed:(BOOL)allowed completion:(void (^)(BOOL ok, NSString *error))completion;
 	- (void)blockedUsersWithCompletion:(void (^)(NSArray *users))completion;
 	- (void)accountTtlWithCompletion:(void (^)(NSInteger days))completion;
 	- (void)setAccountTtlDays:(NSInteger)days;
@@ -374,6 +374,8 @@ extern NSString *const TGAutoProxyStatusChangedNotification;
 #pragma mark - Payments
 FOUNDATION_EXPORT NSDictionary *TGMessageInvoice(int64_t messageId, int64_t chatId);
 FOUNDATION_EXPORT NSDictionary *TGNamedInvoice(NSString *slug);
+/// Joining a channel by a link that costs Stars every month.
+FOUNDATION_EXPORT NSDictionary *TGJoinInvoice(NSString *link);
 @interface TGSettingsStore (Payments)
 
 	- (void)savedOrderInfoWithCompletion:(void (^)(NSDictionary *order, NSString *error))completion;
@@ -393,7 +395,6 @@ FOUNDATION_EXPORT NSDictionary *TGNamedInvoice(NSString *slug);
 #pragma mark - MessageMeta
 @interface TGSettingsStore (MessageMeta)
 
-	- (void)messageLinkInfo:(NSString *)link completion:(void (^)(int64_t chatId, int64_t messageId))completion;
 	- (void)clearAllDraftMessages;
 	- (void)defaultMessageAutoDeleteTimeWithCompletion: (void (^)(NSInteger seconds))completion;
 	- (void)setDefaultMessageAutoDeleteTime:(NSInteger)seconds;

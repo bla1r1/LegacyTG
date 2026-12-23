@@ -1,4 +1,5 @@
 #import "TGReportViewController.h"
+#import "TGGiftShopViewController.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGMessageStore.h"
 #import "TGStarsStore.h"
@@ -299,7 +300,6 @@
 			[items addObject:@{@"title" : @"Change Wallpaper", @"icon" : @"brush"}];
 		if (self.canSendGift)
 			[items addObject:@{@"title" : @"Send a Gift", @"icon" : @"gift"}];
-		[items addObject:@{@"title" : @"Share", @"icon" : @"share"}];
 	}
 	// A group's own management lives on one screen now. The menu keeps the
 	// way in and the rows that are not group management (a note, the date
@@ -437,6 +437,7 @@
 				: [NSString stringWithFormat:@"tg://user?id=%lld", (long long)self.userId];
 		TGAccountQRViewController *qr = [[TGAccountQRViewController alloc] init];
 		qr.code = code;
+		qr.userId = self.userId;
 		qr.hidesBottomBarWhenPushed = YES;
 		[self.navigationController pushViewController:qr animated:YES];
 		return;
@@ -478,80 +479,14 @@
 	}
 
 	if ([title isEqualToString:@"Send a Gift"]){
-		NSString *ownerKind = self.userId > 0 ? @"user" : @"chat";
-		int64_t ownerId = self.userId > 0 ? self.userId : self.chatId;
-		__weak typeof(self) weakSelf = self;
-		[[TGStarsStore shared] availableGiftsWithCompletion:^(NSArray *gifts, NSString *error){
-			dispatch_async(dispatch_get_main_queue(), ^{
-				TGProfileViewController *me = weakSelf;
-				if (!me)
-					return;
-				if (!gifts.count){
-					[TGAlertSheet showMessage:(error.length ? error : TGLocalized(@"An error occurred."))
-										title:TGLocalized(@"Send a Gift") inView:me.view];
-					return;
-				}
-				NSUInteger limit = MIN(gifts.count, (NSUInteger)15);
-				NSMutableArray *choices = [NSMutableArray arrayWithCapacity:limit];
-				for (NSUInteger i = 0; i < limit; i++){
-					NSDictionary *g = gifts[i];
-					NSString *emoji = [g[@"emoji"] isKindOfClass:NSString.class] ? g[@"emoji"] : @"🎁";
-					NSString *label = [g[@"title"] isKindOfClass:NSString.class] && [g[@"title"] length]
-							? g[@"title"] : TGLocalized(@"Gift");
-					long long stars = [g[@"starCount"] longLongValue];
-					[choices addObject:[NSString stringWithFormat:@"%@ %@ — %lld ★", emoji, label, stars]];
-				}
-				[TGAlertSheet showChoices:choices
-									title:TGLocalized(@"Send a Gift")
-								  message:nil
-						 destructiveIndex:-1
-								   inView:me.view
-								 onChoice:^(NSInteger index){
-					if (index < 0 || (NSUInteger)index >= limit)
-						return;
-					NSDictionary *picked = gifts[(NSUInteger)index];
-					int64_t giftId = [picked[@"id"] longLongValue];
-					void (^doSend)(NSString *) = ^(NSString *note){
-						[[TGStarsStore shared] sendGift:giftId
-												toOwner:ownerKind
-												ownerId:ownerId
-												   text:note
-											  isPrivate:NO
-										  payForUpgrade:NO
-											 completion:^(BOOL ok, NSString *sendError){
-							dispatch_async(dispatch_get_main_queue(), ^{
-								TGProfileViewController *s = weakSelf;
-								if (!s)
-									return;
-								if (ok)
-									[TGSnackbar showInView:s.view text:TGLocalized(@"Gift sent.") seconds:2 onCommit:nil];
-								else
-									[TGAlertSheet showMessage:(sendError.length ? sendError : TGLocalized(@"An error occurred."))
-														title:TGLocalized(@"Send a Gift") inView:s.view];
-							});
-						}];
-					};
-					[TGAlertSheet showChoices:@[TGLocalized(@"Send"), TGLocalized(@"Add a Message")]
-										title:choices[(NSUInteger)index]
-									  message:nil
-							 destructiveIndex:-1
-									   inView:me.view
-									 onChoice:^(NSInteger sendIdx){
-						if (sendIdx == 0){
-							doSend(@"");
-						} else if (sendIdx == 1){
-							[TGAlertSheet showInput:choices[(NSUInteger)index]
-											message:nil
-										placeholder:TGLocalized(@"Message")
-											   text:@""
-											 action:TGLocalized(@"Send")
-											 inView:me.view
-										   onSubmit:doSend];
-						}
-					}];
-				}];
-			});
-		}];
+		TGGiftShopViewController *shop = [[TGGiftShopViewController alloc] initWithStyle:UITableViewStyleGrouped];
+		shop.ownerKind = self.userId > 0 ? @"user" : @"chat";
+		shop.ownerId = self.userId > 0 ? self.userId : self.chatId;
+		shop.ownerName = self.userId > 0 ? [[TGMessageStore shared] nameForUserId:self.userId]
+				: [[TGMessageStore shared] titleForChat:self.chatId];
+		shop.acceptedTypes = self.acceptedGiftTypes;
+		shop.hidesBottomBarWhenPushed = YES;
+		[self.navigationController pushViewController:shop animated:YES];
 		return;
 	}
 
@@ -725,62 +660,6 @@
 						[TGAlertSheet showMessage:@"An error occurred."
 											title:(chatTitle ?: @"Topics")
 										   inView:me.view];
-				}];
-			}];
-		}];
-		return;
-	}
-
-	if ([title isEqualToString:@"Share"]){
-		int64_t userId = self.userId;
-		__weak typeof(self) weakSelf = self;
-		[[TGProfileStore shared] profileShareThemeBackdropsWithCompletion:^(NSArray *backdrops,
-																	   NSString *error){
-			TGProfileViewController *me = weakSelf;
-			if (!me)
-				return;
-			if (error.length){
-				[TGAlertSheet showMessage:error title:@"Share" inView:me.view];
-				return;
-			}
-			NSMutableArray *titles = [NSMutableArray arrayWithObject:@"Default"];
-			for (NSDictionary *backdrop in backdrops)
-				[titles addObject:backdrop[@"name"] ?: @"Backdrop"];
-			if (titles.count == 1){
-				[TGAlertSheet showMessage:@"An error occurred."
-									title:@"Share" inView:me.view];
-				return;
-			}
-			[TGAlertSheet showChoices:titles
-								title:@"Share"
-							  message:nil
-					 destructiveIndex:-1
-							   inView:me.view
-							 onChoice:^(NSInteger index){
-				[[TGProfileStore shared] privateChatWithUser:userId completion:^(int64_t chatId){
-					if (!chatId){
-						[TGAlertSheet showMessage:@"An error occurred."
-											title:@"Share" inView:me.view];
-						return;
-					}
-					void (^answer)(BOOL, NSString *) = ^(BOOL ok, NSString *error){
-						[TGAlertSheet showMessage:(ok
-								? @"Saved"
-								: (error ?: @"An error occurred."))
-											title:@"Share" inView:me.view];
-						if (ok)
-							[me loadDetails];
-					};
-					if (index == 0){
-						[[TGProfileStore shared] clearProfileShareThemeForChat:chatId
-															  completion:answer];
-						return;
-					}
-					NSDictionary *backdrop = backdrops[(NSUInteger)index - 1];
-					[[TGProfileStore shared] setProfileShareThemeForChat:chatId
-														backdropId:[backdrop[@"id"] integerValue]
-														useDefault:NO
-														completion:answer];
 				}];
 			}];
 		}];

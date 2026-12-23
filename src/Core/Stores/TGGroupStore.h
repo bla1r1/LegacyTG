@@ -152,6 +152,10 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 			   forUser:(int64_t)userId
 				inChat:(int64_t)chatId
 			completion:(void (^)(BOOL ok, NSString *error))completion;
+/// A bot link's answer: with `rights` the bot becomes an admin, without them a
+/// member; `parameter` goes to it as /start. nil error is success.
+- (void)addBot:(int64_t)botId toChat:(int64_t)chatId parameter:(NSString *)parameter
+		rights:(NSDictionary *)rights completion:(void (^)(NSString *error))completion;
 - (void)bannedMembersOfChat:(int64_t)chatId
 				 completion:(void (^)(NSArray *members))completion;
 /// The group's own chatPermissions and whether it is a forum, from getChat.

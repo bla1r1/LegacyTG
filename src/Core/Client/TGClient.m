@@ -2,6 +2,7 @@
 #import "TGGhostMode.h"
 #import "TGClientInternal.h"
 #import "TGTransport.h"
+#import "TGNativeDict_Decls_Payments.h"
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
 #import "TGState.h"
@@ -45,7 +46,9 @@ NSString *const TGDownloadsChangedNotification = @"TGDownloadsChangedNotificatio
 NSString *const TGFullInfoChangedNotification = @"TGFullInfoChangedNotification";
 NSString *const TGStickerListsChangedNotification = @"TGStickerListsChangedNotification";
 NSString *const TGChatMembersChangedNotification = @"TGChatMembersChangedNotification";
+NSString *const TGSiteLoginRequestedNotification = @"TGSiteLoginRequestedNotification";
 NSString *const TGWebAppMessageSentNotification = @"TGWebAppMessageSentNotification";
+NSString *const TGJoinRequestAnsweredNotification = @"TGJoinRequestAnsweredNotification";
 NSString *const TGNotificationSettingsChangedNotification = @"TGNotificationSettingsChangedNotification";
 NSString *const TGForumTopicsChangedNotification = @"TGForumTopicsChangedNotification";
 NSString *const TGTextCompositionStylesChangedNotification = @"TGTextCompositionStylesChangedNotification";
@@ -76,6 +79,7 @@ NSString *const TGStoriesChangedNotification = @"TGStoriesChangedNotification";
 NSString *const TGStoryPostFinishedNotification = @"TGStoryPostFinishedNotification";
 NSString *const TGChatRevenueChangedNotification = @"TGChatRevenueChangedNotification";
 NSString *const TGStarRevenueChangedNotification = @"TGStarRevenueChangedNotification";
+NSString *const TGGiftAuctionChangedNotification = @"TGGiftAuctionChangedNotification";
 NSString *const TGQuickRepliesChangedNotification = @"TGQuickRepliesChangedNotification";
 NSString *const TGSuggestedActionsChangedNotification = @"TGSuggestedActionsChangedNotification";
 NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotification";
@@ -97,6 +101,8 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 - (NSDictionary *)loginPasswordInfo { return [TGAccountSession shared].loginPasswordInfo; }
 - (void)setLoginPasswordInfo:(NSDictionary *)value { [TGAccountSession shared].loginPasswordInfo = value; }
 - (NSDictionary *)emailCodeInfo { return [TGAccountSession shared].emailCodeInfo; }
+- (NSDictionary *)paidSignIn { return [TGAccountSession shared].paidSignIn; }
+- (void)setPaidSignIn:(NSDictionary *)value { [TGAccountSession shared].paidSignIn = value; }
 - (void)setEmailCodeInfo:(NSDictionary *)value { [TGAccountSession shared].emailCodeInfo = value; }
 - (NSString *)qrCodeLink { return [TGAccountSession shared].qrCodeLink; }
 - (void)setQrCodeLink:(NSString *)value { [TGAccountSession shared].qrCodeLink = value; }
@@ -632,7 +638,9 @@ NSDictionary *TGFormattedText(NSString *text) {
 	}
 	case TG_TYPE_authorizationStateWaitPremiumPurchase:
 		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitPremiumPurchase");
-		return;
+		s = TGAuthStateWaitPremiumPurchase;
+		self.paidSignIn = TGNativeDictFrom_authorizationStateWaitPremiumPurchase(&state->as.authorizationStateWaitPremiumPurchase);
+		break;
 	case TG_TYPE_authorizationStateWaitRegistration: {
 		NSLog(@"TGClient: <<< AUTH STATE: authorizationStateWaitRegistration");
 		s = TGAuthStateWaitRegistration;
@@ -696,7 +704,8 @@ NSDictionary *TGFormattedText(NSString *text) {
 		s = TGAuthStateWaitEmailCode;
 		self.emailCodeInfo = state;
 	} else if ([type isEqualToString:@"authorizationStateWaitPremiumPurchase"]){
-		return;
+		s = TGAuthStateWaitPremiumPurchase;
+		self.paidSignIn = state;
 	} else if ([type isEqualToString:@"authorizationStateWaitRegistration"]){
 		s = TGAuthStateWaitRegistration;
 		// The terms come with the state and nowhere else; a screen that has

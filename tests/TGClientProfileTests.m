@@ -492,6 +492,29 @@ static void P_assertColour(UIColor *colour, int rgb) {
 	XCTAssertEqualObjects(rules[2][@"@type"], @"userPrivacySettingRuleAllowAll");
 }
 
+/// Groups share the lists with people, by their negative ids, and are written
+/// back as a rule of their own.
+- (void)testPrivacyExceptions_HoldGroups {
+	TGClient *c = P();
+	__block NSArray *allowed = nil;
+	[[TGSettingsStore shared] privacyRuleDetails:@"ShowStatus"
+			completion:^(NSString *type, NSArray *allow, NSArray *restrict, NSArray *categories){ allowed = allow; }];
+	answerP(c, plainP(@{@"@type" : @"userPrivacySettingRules",
+						@"rules" : @[@{@"@type" : @"userPrivacySettingRuleAllowChatMembers", @"chat_ids" : @[@(-100)]},
+									 @{@"@type" : @"userPrivacySettingRuleAllowUsers", @"user_ids" : @[@7]},
+									 @{@"@type" : @"userPrivacySettingRuleRestrictAll"}]}));
+	XCTAssertEqualObjects(allowed, (@[@(-100), @7]));
+	[[TGSettingsStore shared] setPrivacyRule:@"ShowStatus" type:@"nobody" allowUserIds:allowed
+			restrictUserIds:@[@(-200)] category:nil allowed:NO completion:nil];
+	answerP(c, plainP(@{@"@type" : @"userPrivacySettingRules",
+						@"rules" : @[@{@"@type" : @"userPrivacySettingRuleAllowChatMembers", @"chat_ids" : @[@(-100)]}]}));
+	NSArray *rules = lastP(c, @"setUserPrivacySettingRules")[@"rules"][@"rules"];
+	XCTAssertEqual(rules.count, (NSUInteger)4);
+	XCTAssertEqualObjects(rules[0][@"user_ids"], @[@7]);
+	XCTAssertEqualObjects(rules[1][@"chat_ids"], @[@(-100)]);
+	XCTAssertEqualObjects(rules[2][@"@type"], @"userPrivacySettingRuleRestrictChatMembers");
+}
+
 /// A failed read must not go on to write a catch-all over the real list.
 - (void)testPrivacyWrite_FailedReadWritesNothing {
 	TGClient *c = P();
@@ -567,13 +590,37 @@ static void P_assertColour(UIColor *colour, int rgb) {
 
 - (void)testShareTheme_WritesTheBackdropAndAnEmoji {
 	TGClient *c = P();
-	[[TGProfileStore shared] setProfileShareThemeForChat:77 backdropId:9 useDefault:NO completion:nil];
+	[[TGProfileStore shared] setProfileShareThemeForChat:77 backdropId:9 completion:nil];
 	NSDictionary *r = lastP(c, @"setProfileShareTheme");
 	XCTAssertEqualObjects(r[@"chat_id"], @(77));
 	XCTAssertEqualObjects(r[@"theme"][@"@type"], @"inputProfileShareThemeEmoji");
 	XCTAssertEqualObjects(r[@"theme"][@"background_backdrop_id"], @(9));
 	XCTAssertEqualObjects(r[@"theme"][@"use_default_background"], @NO);
 	XCTAssertEqual([r[@"theme"][@"emojis"] count], 1);
+}
+
+- (void)testShareTheme_ACollectibleIsSentByItsReceivedId {
+	TGClient *c = P();
+	[[TGProfileStore shared] setProfileShareThemeForChat:77 gift:@"g5" completion:nil];
+	NSDictionary *r = lastP(c, @"setProfileShareTheme");
+	XCTAssertEqualObjects(r[@"theme"], (@{@"@type" : @"inputProfileShareThemeUpgradedGift", @"received_gift_id" : @"g5"}));
+}
+
+- (void)testQRTheme_ACollectibleGivesItsColoursAndSymbol {
+	TGClient *c = P();
+	__block NSDictionary *theme = nil;
+	[[TGProfileStore shared] qrThemeOfUser:7 completion:^(NSDictionary *t){ theme = t; }];
+	answerP(c, plainP(@{@"@type" : @"userFullInfo", @"share_theme" : @{@"@type" : @"profileShareThemeUpgradedGift", @"gift" : @{
+			@"symbol" : @{@"sticker" : @{@"full_type" : @{@"custom_emoji_id" : @"55"}}},
+			@"backdrop" : @{@"colors" : @{@"center_color" : @1, @"edge_color" : @2, @"symbol_color" : @3, @"text_color" : @4}}}}}));
+	XCTAssertEqualObjects(theme[@"emojis"], @[@55]);
+	XCTAssertEqualObjects(theme[@"tinted"], @YES);
+}
+
+- (void)testTitleForChat_KnowsAChatOutsideTheLists {
+	TGClient *c = P();
+	c.chatsById[@(-100500)] = [@{@"id" : @(-100500), @"title" : @"Telegram News"} mutableCopy];
+	XCTAssertEqualObjects([c titleForChat:-100500], @"Telegram News");
 }
 
 - (void)testShareTheme_DefaultIsANullTheme {

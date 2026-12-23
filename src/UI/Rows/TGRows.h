@@ -217,6 +217,8 @@ extern NSString *const TGGridItemTap;      // void(^)(void), overrides the row
 /// never holds every picture: NSNumber id, and the side it is drawn at.
 extern NSString *const TGGridItemCustomEmojiId;
 extern NSString *const TGGridItemCustomEmojiSide;
+/// Any sticker file the tile loads itself while on screen: NSNumber file id.
+extern NSString *const TGGridItemStickerFileId;
 extern NSString *const TGGridItemTint;     // UIColor: the picture's shape in it
 extern NSString *const TGGridItemHold;     // void(^)(void), long press
 

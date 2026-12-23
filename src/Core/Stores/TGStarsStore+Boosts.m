@@ -190,6 +190,10 @@
 				@"expirationDate" : TGAuditNumber(boost, @"expiration_date"),
 				@"source" : TGAuditShortType(boost[@"source"][@"@type"]),
 				@"userId" : @([boost[@"source"][@"user_id"] longLongValue]),
+				@"giftCode" : TGAuditString(boost[@"source"], @"gift_code"),
+				@"starCount" : TGAuditNumber(boost[@"source"], @"star_count"),
+				@"giveawayMessageId" : TGAuditNumber(boost[@"source"], @"giveaway_message_id"),
+				@"unclaimed" : @([boost[@"source"][@"is_unclaimed"] boolValue]),
 			}];
 		}
 		if (completion)

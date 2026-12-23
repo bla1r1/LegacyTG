@@ -510,7 +510,7 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 - (void)testPrivacyExceptionsWrite_KeepsGroupPremiumAndBotRules {
 	TGClient *c = TPSSettingsClient();
 	[[TGSettingsStore shared] setPrivacyRule:@"ShowStatus" type:@"contacts"
-								allowUserIds:@[@(7)] restrictUserIds:@[] completion:nil];
+								allowUserIds:@[@(7), @(-100)] restrictUserIds:@[] category:nil allowed:NO completion:nil];
 	TPSAnswer(c, @{@"@type" : @"userPrivacySettingRules",
 				   @"rules" : @[@{@"@type" : @"userPrivacySettingRuleAllowChatMembers", @"chat_ids" : @[@(-100)]},
 								@{@"@type" : @"userPrivacySettingRuleAllowPremiumUsers"},
@@ -530,12 +530,31 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(rules[users][@"user_ids"], @[@(7)], @"the page's own user list replaces the old one");
 }
 
+- (void)testPrivacyCategory_IsReadAndWritten {
+	TGClient *c = TPSSettingsClient();
+	NSDictionary *stored = @{@"@type" : @"userPrivacySettingRules", @"rules" : @[
+			@{@"@type" : @"userPrivacySettingRuleAllowPremiumUsers"}, @{@"@type" : @"userPrivacySettingRuleRestrictAll"}]};
+	__block NSArray *read = nil;
+	[[TGSettingsStore shared] privacyRuleDetails:@"AllowChatInvites" completion:^(NSString *t, NSArray *a, NSArray *r, NSArray *categories){
+		read = categories;
+	}];
+	TPSAnswer(c, stored);
+	XCTAssertEqualObjects(read, @[@"userPrivacySettingRuleAllowPremiumUsers"]);
+	for (NSNumber *allowed in @[@NO, @YES]){
+		[[TGSettingsStore shared] setPrivacyRule:@"AllowChatInvites" type:@"nobody" allowUserIds:@[] restrictUserIds:@[]
+				category:@"userPrivacySettingRuleAllowPremiumUsers" allowed:allowed.boolValue completion:nil];
+		TPSAnswer(c, stored);
+		NSArray *rules = TPSLastRequest(c, @"setUserPrivacySettingRules")[@"rules"][@"rules"];
+		XCTAssertEqual([rules containsObject:@{@"@type" : @"userPrivacySettingRuleAllowPremiumUsers"}], allowed.boolValue);
+	}
+}
+
 - (void)testPrivacyRuleDetails_ExtractsRuleTypeAndExceptionLists {
 	TGClient *c = TPSSettingsClient();
 	__block NSString *type = nil;
 	__block NSArray *allows = nil;
 	__block NSArray *restricts = nil;
-	[[TGSettingsStore shared] privacyRuleDetails:@"ShowStatus" completion:^(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds){
+	[[TGSettingsStore shared] privacyRuleDetails:@"ShowStatus" completion:^(NSString *ruleType, NSArray *allowUserIds, NSArray *restrictUserIds, NSArray *categories){
 		type = ruleType;
 		allows = allowUserIds;
 		restricts = restrictUserIds;
@@ -561,6 +580,7 @@ static void TPSAnswer(TGClient *c, NSDictionary *answer) {
 				 type:@"nobody"
 		 allowUserIds:@[@(501)]
 	  restrictUserIds:@[@(601), @(602)]
+			 category:nil allowed:NO
 		   completion:^(BOOL ok, NSString *error){
 		done = ok;
 	}];

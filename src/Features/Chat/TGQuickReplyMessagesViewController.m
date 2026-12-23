@@ -4,6 +4,13 @@
 #import "TGQuickReplyMessagesViewController.h"
 #import "TGMessageStore.h"
 #import "TGAlertSheet.h"
+#import "TGLocalization.h"
+#import "TGQuickReplyGroups.h"
+
+static NSString *TGQuickReplyRowText(NSDictionary *message) {
+	NSString *text = message[@"text"], *kind = message[@"kind"];
+	return text.length ? text : kind.length ? kind : @"Message";
+}
 
 @interface TGQuickReplyMessagesViewController ()
 @property (nonatomic, assign) NSInteger shortcutId;
@@ -54,21 +61,28 @@
 - (void)rebuild {
 	__weak typeof(self) weakSelf = self;
 	NSMutableArray *messageRows = [NSMutableArray array];
-	for (NSDictionary *message in self.messages){
-		NSNumber *ident = message[@"id"];
-		NSString *text = message[@"text"];
-		if (!text.length){
-			NSString *kind = message[@"kind"];
-			text = kind.length ? kind : @"Message";
-		}
+	for (NSArray *group in TGQuickReplyGroups(self.messages)){
+		// An album is one message to pick or delete, as the chat shows it.
+		NSArray *ids = [group valueForKey:@"id"];
+		NSNumber *ident = ids[0];
+		NSString *text = TGQuickReplyRowText(group[0]);
+		for (NSDictionary *part in group)
+			if ([part[@"text"] length]){
+				text = part[@"text"];
+				break;
+			}
+		NSMutableArray *details = [NSMutableArray array];
+		for (NSDictionary *message in self.messages)
+			if ([group[0][@"replyTo"] longLongValue] && [message[@"id"] isEqual:group[0][@"replyTo"]])
+				[details addObject:[@"> " stringByAppendingString:TGQuickReplyRowText(message)]];
+		if (group.count > 1)
+			[details addObject:TGLocalizedPlural(@"%d media file", @"%d media files", (NSInteger)group.count)];
 		BOOL checked = [self.selectedIds containsObject:ident];
-		[messageRows addObject:TGFeatureCheck(text, nil, checked, ^{
-			if (!ident)
-				return;
+		[messageRows addObject:TGFeatureCheck(text, details.count ? [details componentsJoinedByString:@", "] : nil, checked, ^{
 			if ([weakSelf.selectedIds containsObject:ident])
-				[weakSelf.selectedIds removeObject:ident];
+				[weakSelf.selectedIds minusSet:[NSSet setWithArray:ids]];
 			else
-				[weakSelf.selectedIds addObject:ident];
+				[weakSelf.selectedIds addObjectsFromArray:ids];
 			[weakSelf rebuild];
 		})];
 	}
@@ -175,6 +189,10 @@
 	}
 	if (!message)
 		return;
+	if (![message[@"canEdit"] boolValue]){
+		[self toast:@"Sorry, you can't edit this message."];
+		return;
+	}
 	__weak typeof(self) weakSelf = self;
 	[TGAlertSheet showInput:@"Edit Message"
 					message:self.shortcutName

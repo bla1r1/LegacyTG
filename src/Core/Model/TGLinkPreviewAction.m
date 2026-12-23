@@ -50,6 +50,17 @@ NSDictionary *TGLinkPreviewAction(NSDictionary *lp) {
 		return @{@"action" : TGLPKey(@"Conversation.ViewTheme", @"VIEW THEME"),
 				 @"title" : TGLPKey(@"Conversation.Theme", @"Color Theme"),
 				 @"dropsText" : @YES};
+	if ([kind isEqualToString:@"linkPreviewTypeGiftAuction"]) {
+		NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+		NSDictionary *gift = [type[@"gift"] isKindOfClass:NSDictionary.class] ? type[@"gift"] : @{};
+		NSDictionary *info = [gift[@"auction_info"] isKindOfClass:NSDictionary.class] ? gift[@"auction_info"] : @{};
+		if (now < [info[@"start_date"] doubleValue])
+			return @{@"action" : TGLPKey(@"Chat.Auction.View", @"VIEW"), @"dropsText" : @YES,
+					 @"title" : TGLPKey(@"Chat.Auction.Upcoming", @"Upcoming Auction")};
+		return @{@"action" : [type[@"auction_end_date"] doubleValue] < now
+						? TGLPKey(@"Chat.Auction.ViewResults", @"VIEW RESULTS") : TGLPKey(@"Chat.Auction.Join", @"JOIN"),
+				 @"title" : TGLPKey(@"Chat.Auction", @"Gift Auction"), @"dropsText" : @YES};
+	}
 	NSDictionary *simple = @{
 		@"linkPreviewTypeWebApp"             : @[@"Conversation.OpenBotApp", @"OPEN APP"],
 		@"linkPreviewTypeShareableChatFolder": @[@"Conversation.OpenChatFolder", @"VIEW CHAT LIST"],

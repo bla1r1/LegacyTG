@@ -181,6 +181,7 @@ static const NSUInteger TGPagedListCap = 500;
 /// From authorizationStateWaitEmailCode: "code_info" (with
 /// "email_address_pattern" and "length") and "can_reset_email_address".
 @property (nonatomic, readonly) NSDictionary *emailCodeInfo;
+@property (nonatomic, readonly) NSDictionary *paidSignIn;
 
 /// Fire-and-forget request. `request` is a JSON object; @extra is not tracked.
 - (void)send:(NSDictionary *)request;

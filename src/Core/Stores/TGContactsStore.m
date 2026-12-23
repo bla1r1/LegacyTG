@@ -256,6 +256,47 @@ static NSDictionary *TGContactEntryFromUser(NSDictionary *u) {
 
 #pragma mark - the group picker
 
+static NSArray *TGRefusedMemberIds(NSArray *entries) {
+	NSMutableArray *ids = [NSMutableArray array];
+	if ([entries isKindOfClass:NSArray.class])
+		for (NSDictionary *entry in entries)
+			if (entry[@"user_id"])
+				[ids addObject:entry[@"user_id"]];
+	return ids;
+}
+
+static NSSet *sPremiumOnly;
+
+BOOL TGRefusedMemberTakesLink(NSNumber *userId) {
+	return ![sPremiumOnly containsObject:userId];
+}
+
+NSString *TGRefusedMembersText(NSArray *entries) {
+	NSArray *ids = TGRefusedMemberIds(entries);
+	NSMutableSet *premiumOnly = [NSMutableSet set];
+	if (ids.count)
+		for (NSDictionary *entry in entries)
+			if ([entry[@"premium_required_to_send_messages"] boolValue] && entry[@"user_id"])
+				[premiumOnly addObject:entry[@"user_id"]];
+	sPremiumOnly = premiumOnly;
+	if (!ids.count)
+		return nil;
+	NSInteger count = (NSInteger)ids.count;
+	if (count > 1)
+		return TGLocalizedPlural(@"%d user restrict adding them to groups.\nYou can send them an invite link as message instead.",
+				@"%d users restrict adding them to groups.\nYou can send them an invite link as message instead.", count);
+	NSString *name = [[TGClient shared] nameForUserId:[ids[0] longLongValue]] ?: TGLocalized(@"User");
+	// Premium would have let this account invite them (TextContactsAndPremium).
+	if ([[entries firstObject][@"premium_would_allow_invite"] boolValue] &&
+			!TGRefusedMemberTakesLink(ids[0]))
+		return TGLocalizedFormat(@"%@ accepts invitations to groups from contacts and Premium users.", name);
+	if ([[entries firstObject][@"premium_would_allow_invite"] boolValue])
+		return [NSString stringWithFormat:@"%@\n\n%@",
+				TGLocalizedFormat(@"%@ accepts invitations to groups from contacts and Premium users.", name),
+				TGLocalized(@"You can try to send an invite link instead.")];
+	return TGLocalizedFormat(@"%@ restricts adding them to groups.\nYou can send them an invite link as message instead.", name);
+}
+
 /// InviteUsersToBotError and OpenResolvedUrl's sentence for each refusal.
 NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger count) {
 	NSString *rpc = [message isKindOfClass:NSString.class] ? message : @"";
@@ -294,7 +335,7 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 
 - (void)addUser:(int64_t)userId
 		 toChat:(int64_t)chatId
-	 completion:(void (^)(BOOL, NSArray *))completion {
+	 completion:(void (^)(BOOL, NSArray *, NSString *))completion {
 	[[TGClient shared] request:@{
 		@"@type"         : @"addChatMember",
 		@"chat_id"       : @(chatId),
@@ -303,22 +344,18 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 	} completion:^(NSDictionary *result){
 		if (!completion)
 			return;
-		NSMutableArray *failed = [NSMutableArray array];
-		for (NSDictionary *entry in result[@"failed_to_add_members"]) {
-			if (entry[@"user_id"]) {
-				[failed addObject:entry[@"user_id"]];
-			}
-		}
+		NSArray *entries = result[@"failed_to_add_members"];
+		NSArray *failed = TGRefusedMemberIds(entries);
 		BOOL errored = [result[@"@type"] isEqualToString:@"error"];
-		completion(!errored && failed.count == 0, failed);
+		completion(!errored && failed.count == 0, failed, TGRefusedMembersText(entries));
 	}];
 }
 
 - (void)addUsers:(NSArray *)userIds
 		  toChat:(int64_t)chatId
-	  completion:(void (^)(BOOL, NSArray *))completion {
+	  completion:(void (^)(BOOL, NSArray *, NSString *))completion {
 	if (!userIds.count){
-		if (completion) completion(NO, @[]);
+		if (completion) completion(NO, @[], nil);
 		return;
 	}
 	[[TGClient shared] request:@{
@@ -328,22 +365,18 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 	} completion:^(NSDictionary *result){
 		if (!completion)
 			return;
-		NSMutableArray *failed = [NSMutableArray array];
-		for (NSDictionary *entry in result[@"failed_to_add_members"]) {
-			if (entry[@"user_id"]) {
-				[failed addObject:entry[@"user_id"]];
-			}
-		}
+		NSArray *entries = result[@"failed_to_add_members"];
+		NSArray *failed = TGRefusedMemberIds(entries);
 		BOOL errored = [result[@"@type"] isEqualToString:@"error"];
-		completion(!errored && failed.count == 0, failed);
+		completion(!errored && failed.count == 0, failed, TGRefusedMembersText(entries));
 	}];
 }
 
 - (void)createGroupNamed:(NSString *)title
 			   withUsers:(NSArray *)userIds
-			  completion:(void (^)(int64_t, NSArray *))completion {
+			  completion:(void (^)(int64_t, NSArray *, NSString *))completion {
 	if (!title.length || !userIds.count){
-		if (completion) completion(0, userIds ?: @[]);
+		if (completion) completion(0, userIds ?: @[], nil);
 		return;
 	}
 	[[TGClient shared] request:@{
@@ -356,11 +389,8 @@ NSString *TGBotInviteErrorText(NSInteger code, NSString *message, NSInteger coun
 			return;
 		// Someone whose privacy settings refuse group invitations is reported
 		// rather than silently missing from the new group.
-		NSMutableArray *failed = [NSMutableArray array];
-		for (NSDictionary *entry in result[@"failed_to_add_members"][@"failed_to_add_members"])
-			if (entry[@"user_id"])
-				[failed addObject:entry[@"user_id"]];
-		completion([result[@"chat_id"] longLongValue], failed);
+		NSArray *entries = result[@"failed_to_add_members"][@"failed_to_add_members"];
+		completion([result[@"chat_id"] longLongValue], TGRefusedMemberIds(entries), TGRefusedMembersText(entries));
 	}];
 }
 

@@ -10,6 +10,9 @@
 #import "TGOptions.h"
 #import "TGMessageStore.h"
 #import "TGStarsStore.h"
+#import "TGProfileStore.h"
+#import "TGStarsCheckout.h"
+#import "TGSnackbar.h"
 #import "TGInstantViewController.h"
 #import "TGMessageAudienceViewController.h"
 #import "TGChecklistViewController.h"
@@ -495,6 +498,86 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 		self.holdLiftView = nil;
 		self.holdReturning = NO;
 	});
+}
+
+- (void)sendStarToMessage:(int64_t)messageId {
+	int64_t chatId = self.chatId;
+	if ([TGStarsCheckout askToBuyStarsFor:1 from:self because:
+			TGLocalizedFormat(@"Buy Stars to send paid reactions %@ and other channels.", self.chatTitle ?: @"")])
+		return;
+	__weak typeof(self) weakSelf = self;
+	[TGSnackbar showInView:self.view text:TGLocalized(@"Star sent!") seconds:4 onCommit:^{
+		[[TGStarsStore shared] sendPaidReactionInChat:chatId messageId:messageId starCount:1 type:nil
+										   completion:^(BOOL ok, NSString *error){
+			dispatch_async(dispatch_get_main_queue(), ^{
+				TGChatViewController *me = weakSelf;
+				if (me && !ok)
+					[TGAlertSheet showMessage:error.length ? error : TGLocalized(@"An error occurred.")
+										title:TGLocalized(@"React with Stars") inView:me.view];
+			});
+		}];
+	}];
+}
+
+/// How many Stars, and under whose name: the last row says who the reaction is
+/// from and picks another of the names Telegram allows in this chat.
+- (void)askPaidReactionForMessage:(int64_t)messageId as:(NSDictionary *)type {
+	int64_t chatId = self.chatId;
+	__weak typeof(self) weakSelf = self;
+	NSArray *choices = @[@"1 ★", @"10 ★", @"50 ★", @"100 ★", TGLocalizedFormat(@"from %@", [self paidReactionName:type])];
+	static const int64_t counts[] = {1, 10, 50, 100};
+	[TGAlertSheet showChoices:choices title:TGLocalized(@"React with Stars")
+					  message:[TGLocalizedFormat(@"Choose how many stars you want to send to **%@** to support this post.",
+							self.chatTitle ?: @"") stringByReplacingOccurrencesOfString:@"**" withString:@""]
+			 destructiveIndex:-1 inView:self.view onChoice:^(NSInteger index){
+		if (index == 4)
+			[weakSelf askPaidReactionSenderForMessage:messageId];
+		if (index < 0 || index > 3)
+			return;
+		[[TGStarsStore shared] sendPaidReactionInChat:chatId messageId:messageId starCount:counts[index] type:type
+										   completion:^(BOOL ok, NSString *error){
+			dispatch_async(dispatch_get_main_queue(), ^{
+				TGChatViewController *me = weakSelf;
+				if (!me)
+					return;
+				if (ok)
+					[TGSnackbar showInView:me.view text:TGLocalized(@"Reaction sent.") seconds:2 onCommit:nil];
+				else
+					[TGAlertSheet showMessage:(error.length ? error : TGLocalized(@"An error occurred."))
+										title:TGLocalized(@"React with Stars") inView:me.view];
+			});
+		}];
+	}];
+}
+
+- (NSString *)paidReactionName:(NSDictionary *)type {
+	if ([type[@"@type"] isEqual:@"paidReactionTypeAnonymous"])
+		return TGLocalized(@"Anonymous");
+	if ([type[@"@type"] isEqual:@"paidReactionTypeChat"])
+		return [[TGMessageStore shared] titleForChat:[type[@"chat_id"] longLongValue]] ?: @"";
+	return [[TGMessageStore shared] nameForUserId:[[TGProfileStore shared].me[@"id"] longLongValue]] ?: @"";
+}
+
+- (void)askPaidReactionSenderForMessage:(int64_t)messageId {
+	__weak typeof(self) weakSelf = self;
+	[[TGStarsStore shared] paidReactionSendersForChat:self.chatId completion:^(NSArray *senders, NSString *error){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		NSMutableArray *types = [NSMutableArray arrayWithObjects:@{@"@type" : @"paidReactionTypeRegular"},
+				@{@"@type" : @"paidReactionTypeAnonymous"}, nil];
+		for (NSDictionary *sender in senders)
+			if ([sender[@"kind"] isEqual:@"chat"])
+				[types addObject:@{@"@type" : @"paidReactionTypeChat", @"chat_id" : sender[@"id"]}];
+		NSMutableArray *names = [NSMutableArray array];
+		for (NSDictionary *type in types)
+			[names addObject:[me paidReactionName:type]];
+		[TGAlertSheet showChoices:names title:TGLocalized(@"React with Stars") destructiveIndex:-1 inView:me.view
+						 onChoice:^(NSInteger index){
+			if (index >= 0 && index < (NSInteger)types.count)
+				[weakSelf askPaidReactionForMessage:messageId as:types[(NSUInteger)index]];
+		}];
+	}];
 }
 
 /// The facts the message dictionary cannot carry: what the chat knows about
@@ -1006,35 +1089,7 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 		[self reportMessages:@[@(messageId)] title:TGLocalized(@"Report Message") optionId:nil];
 
 	} else if ([action isEqualToString:@"Paid Reaction"]){
-		int64_t reactionChatId = self.chatId;
-		__weak typeof(self) weakSelf = self;
-		NSArray *choices = @[@"1 ★", @"10 ★", @"50 ★", @"100 ★"];
-		static const int64_t counts[] = {1, 10, 50, 100};
-		[TGAlertSheet showChoices:choices
-							title:TGLocalized(@"Star Reaction")
-						  message:TGLocalized(@"Choose how many Stars to send as a reaction.")
-				 destructiveIndex:-1
-						   inView:self.view
-						 onChoice:^(NSInteger index){
-			if (index < 0 || index >= 4)
-				return;
-			[[TGStarsStore shared] sendPaidReactionInChat:reactionChatId
-												messageId:messageId
-												starCount:counts[index]
-												anonymous:NO
-											   completion:^(BOOL ok, NSString *error){
-				dispatch_async(dispatch_get_main_queue(), ^{
-					TGChatViewController *me = weakSelf;
-					if (!me)
-						return;
-					if (ok)
-						[TGSnackbar showInView:me.view text:TGLocalized(@"Reaction sent.") seconds:2 onCommit:nil];
-					else
-						[TGAlertSheet showMessage:(error.length ? error : TGLocalized(@"An error occurred."))
-											title:TGLocalized(@"Star Reaction") inView:me.view];
-				});
-			}];
-		}];
+		[self askPaidReactionForMessage:messageId as:[TGStarsStore shared].defaultPaidReactionType];
 
 	} else if ([action isEqualToString:@"Report Reaction"]){
 		// The flattening decided who is being reported: the latest reactor
@@ -1615,7 +1670,8 @@ static NSString *TGStatGraphLine(NSDictionary *graph, NSString *label) {
 		NSArray *emoji = [me reactionsWithDefaultFirst:
 				(offered.count ? offered : fallback)];
 		[TGAlertSheet showChoices:emoji
-							title:@"Reactions"
+							title:[[TGMessageStore shared] chatIsSavedMessages:me.chatId]
+									? TGLocalized(@"Tag the message with an emoji for quick access later") : TGLocalized(@"Reactions")
 				 destructiveIndex:-1
 						   inView:me.view
 						 onChoice:^(NSInteger index){
@@ -1625,5 +1681,64 @@ static NSString *TGStatGraphLine(NSDictionary *graph, NSString *label) {
 	}];
 }
 
+#pragma mark - reply options
+
+- (int64_t)sameChatReplyToId {
+	return self.replyToChatId ? 0 : self.replyToId;
+}
+
+/// A tap on the reply strip (official ChatMessageActionOptions): the answer
+/// can move to another chat, unless the message is protected.
+- (void)showReplyOptions {
+	int64_t messageId = self.replyToId;
+	int64_t fromChat = self.replyToChatId ?: self.chatId;
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] messagePropertiesForChat:fromChat messageId:messageId
+										   completion:^(NSDictionary *properties){
+		TGChatViewController *me = weakSelf;
+		if (!me || me.replyToId != messageId)
+			return;
+		BOOL movable = [properties[@"can_be_replied_in_another_chat"] boolValue];
+		NSMutableArray *choices = [NSMutableArray array];
+		if (movable)
+			[choices addObject:TGLocalizedKey(@"Conversation.MessageOptionsReplyInAnotherChat", @"Reply in Another Chat")];
+		[choices addObject:TGLocalizedKey(@"Conversation.MessageOptionsReplyCancel", @"Do Not Reply")];
+		[TGAlertSheet showChoices:choices title:nil destructiveIndex:(NSInteger)choices.count - 1
+						   inView:me.view onChoice:^(NSInteger index){
+			TGChatViewController *live = weakSelf;
+			if (!live || index < 0 || live.replyToId != messageId)
+				return;
+			if (index == 0 && movable)
+				[live pickChatForReplyFrom:fromChat];
+			else
+				[live clearComposeState];
+		}];
+	}];
+}
+
+- (void)pickChatForReplyFrom:(int64_t)fromChat {
+	__weak typeof(self) weakSelf = self;
+	TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+	picker.onPicked = ^(int64_t pickedChatId){
+		TGChatViewController *me = weakSelf;
+		if (!me || !me.replyToId || pickedChatId == me.chatId)
+			return;
+		TGChatViewController *chat = [[TGChatViewController alloc] init];
+		chat.chatId = pickedChatId;
+		chat.chatTitle = [[TGMessageStore shared] titleForChat:pickedChatId] ?: @"";
+		chat.hidesBottomBarWhenPushed = YES;
+		(void)chat.view;   // the strip needs the composer in place
+		chat.replyToId = me.replyToId;
+		chat.replyToChatId = fromChat == pickedChatId ? 0 : fromChat;
+		chat.replyQuoteText = me.replyQuoteText;
+		chat.replyQuotePosition = me.replyQuotePosition;
+		chat.replyQuoteEntities = me.replyQuoteEntities;
+		NSArray *lines = [me composeBannerTexts];
+		[chat showComposeBanner:lines[0] subtitle:lines[1]];
+		[me clearComposeState];
+		[me.navigationController pushViewController:chat animated:YES];
+	};
+	[TGPresent presentModal:picker kind:TGModalForm from:self];
+}
 
 @end

@@ -820,6 +820,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		me.isChannelMember = isMember;
 		me.silentPosting = [kind[@"silent"] boolValue];
 		me.canBeAnonymous = [kind[@"canBeAnonymous"] boolValue];
+		me.canSuggestPost = [kind[@"isDirectMessages"] boolValue] && ![kind[@"isOwnDirectMessages"] boolValue];
 		NSInteger count = [kind[@"memberCount"] integerValue];
 		// A chat opened from a profile came in as private, and the rows laid out so
 		// far took no sender line or group spacing.
@@ -1168,7 +1169,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	__weak typeof(self) weakSelf = self;
 	[[TGMessageStore shared] joinChat:self.chatId guard:^(int64_t botId, NSString *url){
 		button.enabled = YES;
-		[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+		[TGWebAppLauncher openGuardURL:url title:[[TGMessageStore shared] nameForUserId:botId]
 								ofBot:botId from:weakSelf];
 	} completion:^(BOOL ok, BOOL requestSent){
 		TGChatViewController *me = weakSelf;
@@ -1240,8 +1241,10 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 /// upwards does, and the scroll is tried again. `gone` is said if even that
 /// does not find it.
 - (void)showMessageId:(int64_t)messageId gone:(NSString *)gone {
-	if ([self scrollToMessageId:messageId])
+	if ([self scrollToMessageId:messageId]) {
+		[self playLinkedMessage:messageId];
 		return;
+	}
 	__weak typeof(self) weakSelf = self;
 	[[TGMessageStore shared] historyForChat:self.chatId
 					   aroundMessageId:messageId
@@ -1256,6 +1259,8 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		[me.table reloadData];
 		if (![me scrollToMessageId:messageId])
 			[TGSnackbar showInView:me.view text:gone seconds:2 onCommit:nil];
+		else
+			[me playLinkedMessage:messageId];
 	}];
 }
 
@@ -1439,10 +1444,16 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 /// does; then the chat that actually holds it, because a reply can point
 /// across chats - and that one opens rather than scrolls.
 - (void)jumpToReplyById:(int64_t)replyId {
+	[self jumpToReplyById:replyId shown:nil];
+}
+
+- (void)jumpToReplyById:(int64_t)replyId shown:(void (^)(void))shown {
 	if (!replyId)
 		return;
-	if ([self scrollToMessageId:replyId])
+	if ([self scrollToMessageId:replyId]) {
+		if (shown) shown();
 		return;
+	}
 
 	__weak typeof(self) weakSelf = self;
 	[[TGMessageStore shared] historyForChat:self.chatId
@@ -1457,8 +1468,10 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 			me.rawMessages = [me.streamStore messages];
 			me.messages = [me groupedMessagesFromMessages:me.rawMessages];
 			[me.table reloadData];
-			if ([me scrollToMessageId:replyId])
+			if ([me scrollToMessageId:replyId]) {
+				if (shown) shown();
 				return;
+			}
 		}
 		// Not in this chat's history: ask TDLib what the reply names.
 		[[TGMessageStore shared] repliedMessageTo:replyId inChat:me.chatId
@@ -1629,21 +1642,8 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		break;
 	}
 	case TGMessageCardActionViewGift: {
-		NSDictionary *gift = [m[@"gift"] isKindOfClass:NSDictionary.class] ? m[@"gift"] : @{};
-		NSNumber *thumb = [gift[@"stickerThumbFileId"] longLongValue] ? gift[@"stickerThumbFileId"]
-				: @(card.imageFileId);
-		NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithDictionary:@{
-			@"starCount"          : gift[@"starCount"] ?: @0,
-			@"note"               : gift[@"text"] ?: @"",
-			@"senderUserId"       : gift[@"senderUserId"] ?: @0,
-			@"date"               : m[@"date"] ?: @0,
-			@"thumbFileId"        : thumb ?: @0,
-			@"stickerThumbFileId" : thumb ?: @0,
-		}];
-		if (gift[@"stickerFileId"])
-			dict[@"stickerFileId"] = gift[@"stickerFileId"];
-		if (gift[@"isCollectible"])
-			dict[@"isCollectible"] = gift[@"isCollectible"];
+		NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithDictionary:m[@"giftPage"] ?: @{}];
+		dict[@"date"] = m[@"date"] ?: @0;
 		TGGiftViewController *vc = [[TGGiftViewController alloc] initWithGift:dict];
 		vc.hidesBottomBarWhenPushed = YES;
 		[self.navigationController pushViewController:vc animated:YES];

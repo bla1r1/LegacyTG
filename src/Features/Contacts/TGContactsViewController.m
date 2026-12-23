@@ -7,6 +7,9 @@
 #import "TGNewContactViewController.h"
 #import "TGChatViewController.h"
 #import "TGContactsStore.h"
+#import "TGGroupStore.h"
+#import "TGGroupLogic.h"
+#import "TGSendStore.h"
 #import "TGMessageStore.h"
 #import "TGProfileStore.h"
 #import "TGSearchStore.h"
@@ -669,9 +672,11 @@ static NSString *TGContactName(NSDictionary *u) {
 			NSNumber *only = userIds.firstObject;
 			[[TGContactsStore shared] addUser:only.longLongValue
 								toChat:chatId
-							completion:^(BOOL ok, NSArray *refused){
+							completion:^(BOOL ok, NSArray *refused, NSString *why){
 				TGContactsViewController *me = weakSelf;
-				if (!ok)
+				if (why)
+					[me offerInviteLinkTo:refused chat:chatId why:why over:me.navigationController.view];
+				else if (!ok)
 					[TGAlertSheet showMessage:@"An error occurred."
 										  title:@"Add Members" inView:me.view];
 				[me.navigationController popViewControllerAnimated:YES];
@@ -681,9 +686,11 @@ static NSString *TGContactName(NSDictionary *u) {
 		// One request for the whole pick: the N-request loop this replaced
 		// answered the server once per contact and could strand half of the
 		// batch on a slow connection.
-		[[TGContactsStore shared] addUsers:userIds toChat:chatId completion:^(BOOL ok, NSArray *refused){
+		[[TGContactsStore shared] addUsers:userIds toChat:chatId completion:^(BOOL ok, NSArray *refused, NSString *why){
 			TGContactsViewController *me = weakSelf;
-			if (refused.count)
+			if (why)
+				[me offerInviteLinkTo:refused chat:chatId why:why over:me.navigationController.view];
+			else if (!ok)
 				[TGAlertSheet showMessage:@"An error occurred."
 									title:@"Add Members" inView:me.view];
 			[me.navigationController popViewControllerAnimated:YES];
@@ -692,6 +699,43 @@ static NSString *TGContactName(NSDictionary *u) {
 	}
 
 	[self openNewGroupFormWithUsers:userIds];
+}
+
+/// People who cannot be added get the group's link in a private message, once
+/// asked (official SendInviteLinkScreen).
+- (void)offerInviteLinkTo:(NSArray *)userIds chat:(int64_t)chatId why:(NSString *)why over:(UIView *)host {
+	__weak UIView *weakHost = host;
+	userIds = [userIds filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSNumber *userId, NSDictionary *b){
+		return TGRefusedMemberTakesLink(userId);
+	}]];
+	if (!userIds.count){
+		[TGAlertSheet showMessage:why title:nil inView:host];
+		return;
+	}
+	[[TGGroupStore shared] inviteLinksForChat:chatId completion:^(NSArray *links){
+		NSString *link = TGInviteLinkPreferred(links)[@"link"];
+		UIView *view = weakHost;
+		if (!view)
+			return;
+		if (!link.length){
+			// No link to offer: the admins keep it to themselves.
+			NSString *text = userIds.count == 1
+					? TGLocalizedFormat(@"%@ can only be invited via an invite link.\nHowever the admin of this group restricts you from sharing invite links.",
+							[[TGMessageStore shared] nameForUserId:[userIds[0] longLongValue]] ?: @"")
+					: TGLocalizedPlural(@"%d user can only be invited via an invite link.\nHowever the admin of this group restricts you from sharing invite links.",
+							@"%d users can only be invited via an invite link.\nHowever the admin of this group restricts you from sharing invite links.", (NSInteger)userIds.count);
+			[TGAlertSheet showMessage:text title:TGLocalized(@"You can't create a link") inView:view];
+			return;
+		}
+		[TGAlertSheet showConfirm:why title:TGLocalized(@"Invite via Link")
+						   action:TGLocalized(@"Send Invite Link") destructive:NO inView:view onConfirm:^{
+			for (NSNumber *userId in userIds)
+				[[TGMessageStore shared] privateChatWithUser:userId.longLongValue completion:^(int64_t privateId){
+					if (privateId)
+						[[TGSendStore shared] sendText:link toChat:privateId thread:0];
+				}];
+		}];
+	}];
 }
 
 /// Official CreateGroupController: the name, then the people picked, and
@@ -724,7 +768,7 @@ static NSString *TGContactName(NSDictionary *u) {
 		if (!title.length)
 			return;
 		[[TGContactsStore shared] createGroupNamed:title withUsers:userIds
-				completion:^(int64_t chatId, NSArray *failed){
+				completion:^(int64_t chatId, NSArray *failed, NSString *why){
 			TGContactsViewController *me = weakSelf;
 			TGPageViewController *shown = weakForm;
 			if (!chatId){
@@ -743,9 +787,8 @@ static NSString *TGContactName(NSDictionary *u) {
 			[stack removeObject:me];
 			[stack addObject:chat];
 			[me.navigationController setViewControllers:stack animated:YES];
-			if (failed.count)
-				[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:TGLocalized(@"New Group")
-						inView:chat.view];
+			if (why)
+				[me offerInviteLinkTo:failed chat:chatId why:why over:chat.view];
 		}];
 	};
 	[TGPresent openController:form from:self];

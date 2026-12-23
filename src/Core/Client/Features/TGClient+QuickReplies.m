@@ -372,6 +372,9 @@
 			@"text"    : flat[@"text"] ?: @"",
 			@"kind"    : flat[@"kind"] ?: @"",
 			@"photoId" : flat[@"photoId"] ?: [NSNull null],
+			@"canEdit" : @([message[@"can_be_edited"] boolValue]),
+			@"albumId" : message[@"media_album_id"] ?: @0,
+			@"replyTo" : message[@"reply_to_message_id"] ?: @0,
 		}];
 	}
 	self.quickReplyMessagesByShortcut[ident] = messages;

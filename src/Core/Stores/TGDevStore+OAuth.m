@@ -30,11 +30,8 @@
 			return;
 		}
 		NSMutableArray *matches = [NSMutableArray array];
-		for (NSDictionary *match in result[@"match_codes"]){
-			[matches addObject:TGAuditString(match, @"code")];
-		}
 		NSArray *codes = result[@"match_codes"];
-		if (!matches.count && [codes isKindOfClass:NSArray.class]){
+		if ([codes isKindOfClass:NSArray.class]){
 			for (id code in codes){
 				if ([code isKindOfClass:NSString.class])
 					[matches addObject:code];
@@ -42,8 +39,16 @@
 		}
 		if (completion)
 			completion(@{@"botUserId" : TGAuditNumber(result, @"bot_user_id"),
-						 @"botName" : TGAuditString(result, @"bot_name"),
-						 @"botUsername" : TGAuditString(result, @"bot_username"),
+						 @"domain" : TGAuditString(result, @"domain"),
+						 @"fromApp" : @([result[@"from_app"] boolValue]),
+						 @"appName" : TGAuditString(result, @"verified_app_name"),
+						 @"browser" : TGAuditString(result, @"browser"),
+						 @"platform" : TGAuditString(result, @"platform"),
+						 @"ip" : TGAuditString(result, @"ip_address"),
+						 @"location" : TGAuditString(result, @"location"),
+						 @"askWrite" : @([result[@"request_write_access"] boolValue]),
+						 @"askPhone" : @([result[@"request_phone_number_access"] boolValue]),
+						 @"matchCodeFirst" : @([result[@"match_code_first"] boolValue]),
 						 @"url" : TGAuditString(result, @"url"),
 						 @"matches" : matches}, nil);
 	}];
@@ -69,13 +74,13 @@
 			allowWriteAccess:(BOOL)allowWriteAccess
 		 allowPhoneNumberAccess:(BOOL)allowPhoneNumberAccess
 				completion:(void (^)(NSString *, NSString *))completion {
-	if (!url.length || !code.length){
-		if (completion) completion(nil, @"A link and a match code are needed.");
+	if (!url.length){
+		if (completion) completion(nil, @"A link is needed.");
 		return;
 	}
 	[[TGClient shared] request:@{@"@type" : @"acceptOauthRequest",
 					@"url" : url,
-					@"match_code" : code,
+					@"match_code" : code ?: @"",
 					@"allow_write_access" : @(allowWriteAccess),
 					@"allow_phone_number_access" : @(allowPhoneNumberAccess),
 					@"ton_connect_connect_data" : [NSNull null]}

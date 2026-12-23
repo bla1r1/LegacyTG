@@ -342,4 +342,25 @@ static NSDictionary *ppOtherOption(void) {
 	XCTAssertEqual(TGPollAddOptionText(edge).length, (NSUInteger)99);
 }
 
+- (void)testVotesAfterToggle_AddsReplacesAndTakesBack {
+	NSDictionary *(^poll)(BOOL, BOOL) = ^(BOOL multiple, BOOL revoting){
+		return @{ @"allowsMultiple" : @(multiple), @"allowsRevoting" : @(revoting), @"options" : @[
+			@{ @"isChosen" : @YES }, @{ @"isChosen" : @NO }, @{ @"isChosen" : @NO } ] };
+	};
+	XCTAssertEqualObjects(TGPollVotesAfterToggle(poll(YES, YES), 2), (@[@0, @2]));
+	XCTAssertEqualObjects(TGPollVotesAfterToggle(poll(NO, YES), 2), @[@2]);
+	XCTAssertEqualObjects(TGPollVotesAfterToggle(poll(NO, YES), 0), @[]);
+	XCTAssertNil(TGPollVotesAfterToggle(poll(NO, NO), 0));
+	XCTAssertNil(TGPollVotesAfterToggle(poll(NO, YES), 3));
+}
+
+- (void)testOptionAddedText_NamesWhoAndWhen {
+	NSDictionary *option = @{ @"author" : @{ @"@type" : @"messageSenderUser", @"user_id" : @7 },
+			@"addition_date" : @([[NSDate date] timeIntervalSince1970]) };
+	NSString *(^name)(NSDictionary *) = ^NSString *(NSDictionary *sender){ return @"Alice"; };
+	XCTAssertTrue([TGPollOptionAddedText(option, 1, name) hasPrefix:@"Added by Alice today at "]);
+	XCTAssertTrue([TGPollOptionAddedText(option, 7, name) hasPrefix:@"Added by you today at "]);
+	XCTAssertNil(TGPollOptionAddedText(@{ @"addition_date" : @0 }, 1, name));
+}
+
 @end

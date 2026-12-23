@@ -6,6 +6,7 @@
 // invisible until Telegram refuses it. Nested reads (getMessage before a
 // checklist editor) are answered in order, the way the receive loop would.
 #import "TGTestRunner.h"
+#import "TGQuickReplyGroups.h"
 #import "TGMessageStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
@@ -244,6 +245,24 @@ static NSDictionary *t2Message(NSDictionary *content) {
 	t2Answer(c, @{@"@type" : @"ok"});
 	XCTAssertEqual(got.count, (NSUInteger)1);
 	XCTAssertEqualObjects(got[0][@"text"], @"Saved line");
+}
+
+/// Album members came as separate rows, and Edit was offered on every message.
+- (void)testQuickReplyMessages_KeepAlbumReplyAndEditRight {
+	TGClient *c = T2();
+	NSDictionary *text = @{@"@type" : @"messageText", @"text" : @{@"text" : @"x"}};
+	[c handleUpdate:@{@"@type" : @"updateQuickReplyShortcutMessages", @"shortcut_id" : @4, @"messages" : @[
+			@{@"id" : @1, @"content" : text, @"can_be_edited" : @YES},
+			@{@"id" : @2, @"content" : text, @"media_album_id" : @"77", @"reply_to_message_id" : @1},
+			@{@"id" : @3, @"content" : text, @"media_album_id" : @"77"},
+			@{@"id" : @4, @"content" : text}]}];
+	NSArray *rows = c.quickReplyMessagesByShortcut[@4];
+	XCTAssertTrue([rows[0][@"canEdit"] boolValue]);
+	XCTAssertFalse([rows[1][@"canEdit"] boolValue]);
+	XCTAssertEqual([rows[1][@"replyTo"] longLongValue], 1LL);
+	NSArray *groups = TGQuickReplyGroups(rows);
+	XCTAssertEqual(groups.count, (NSUInteger)3);
+	XCTAssertEqual([groups[1] count], (NSUInteger)2);
 }
 
 - (void)testAddQuickReplyShortcutMessage_SendsTheNameAndTheContent {

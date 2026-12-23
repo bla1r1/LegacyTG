@@ -54,6 +54,7 @@
 				@"name"     : [me nameForUserId:userId.longLongValue] ?: @"Member",
 				@"date"     : member[@"joined_chat_date"] ?: @(0),
 				@"approver" : member[@"approver_user_id"] ?: @(0),
+				@"viaFolder" : member[@"via_chat_folder_invite_link"] ?: @NO,
 			}];
 		}
 		if (completion)
@@ -168,7 +169,9 @@
 				@"name"        : result[@"name"] ?: @"",
 				@"members"     : result[@"member_count"] ?: @(0),
 				@"memberLimit" : result[@"member_limit"] ?: @(0),
-				@"expiration"  : result[@"expiration_date"] ?: @(0),
+				@"date"        : result[@"date"] ?: @(0),
+				@"creator"     : [[TGClient shared] nameForUserId:[result[@"creator_user_id"] longLongValue]] ?: @"",
+				@"expireDate"  : result[@"expiration_date"] ?: @(0),
 				@"requests"    : result[@"pending_join_request_count"] ?: @(0),
 				@"joinRequest" : result[@"creates_join_request"] ?: @NO,
 				@"primary"     : result[@"is_primary"] ?: @NO,

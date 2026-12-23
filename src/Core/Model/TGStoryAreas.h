@@ -12,8 +12,15 @@
 /// Each TDLib storyArea as @{x, y (centre), w, h (fractions of the picture),
 /// rotation (degrees), kind, ...}: "link" url, "message" chatId messageId,
 /// "location" / "venue" query (as the public stories search reads it), "gift" url.
-/// Areas with nothing to do on a tap here are left out.
+/// "reaction" emoji count isDark isFlipped and "weather" emoji temperature
+/// (Celsius) colour (ARGB) are widgets the viewer draws. Others are left out.
 FOUNDATION_EXPORT NSArray *TGStoryAreasFromTD(NSArray *areas);
+
+/// Where the picture itself is in a view that fits it whole; a story whose size
+/// is not known yet is 9:16. The fractions above are of this, not of the screen.
+FOUNDATION_EXPORT CGRect TGStoryPictureRect(CGSize image, CGRect frame);
+/// "23°C", or in Fahrenheit where the region measures so.
+FOUNDATION_EXPORT NSString *TGStoryTemperature(double celsius, BOOL metric);
 
 /// The area under `point` in a picture drawn at `picture`, or nil. A later
 /// area lies over an earlier one, as in the story's own stacking.

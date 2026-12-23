@@ -147,6 +147,10 @@
 - (void)checkPremiumGiftCode:(NSString *)code
 				  completion:(void (^)(NSDictionary *info,
 									   NSString *error))completion;
+/// The chat of a referral link, with its referrer told to Telegram; 0 when
+/// the program is gone.
+- (void)chatForAffiliateProgram:(NSString *)username referrer:(NSString *)referrer
+					 completion:(void (^)(int64_t chatId, NSString *title))completion;
 
 - (void)applyPremiumGiftCode:(NSString *)code
 				  completion:(void (^)(BOOL ok, NSString *error))completion;
@@ -187,10 +191,15 @@
 						chargeId:(NSString *)chargeId
 					  completion:(void (^)(BOOL ok, NSString *error))completion;
 
+/// Who a paid reaction is from unless another name is picked: Telegram keeps
+/// the last choice (updateDefaultPaidReactionType).
+@property (nonatomic, readonly) NSDictionary *defaultPaidReactionType;
+
+/// `type` nil is defaultPaidReactionType.
 - (void)sendPaidReactionInChat:(int64_t)chatId
 					 messageId:(int64_t)messageId
 					 starCount:(int64_t)starCount
-					 anonymous:(BOOL)anonymous
+						  type:(NSDictionary *)type
 					completion:(void (^)(BOOL ok, NSString *error))completion;
 
 @end
@@ -231,7 +240,7 @@
 				  starCount:(int64_t)starCount
 					   text:(NSString *)text
 				  isPrivate:(BOOL)isPrivate
-				 completion:(void (^)(NSString *receivedGiftId, NSString *error))completion;
+				 completion:(void (^)(NSString *receivedGiftId, int64_t newPrice, NSString *error))completion;
 
 - (void)setGiftResaleStarPrice:(int64_t)starCount
 			   forReceivedGift:(NSString *)receivedGiftId
@@ -294,11 +303,17 @@
 					 completion:(void (^)(NSArray *collections,
 										  NSString *error))completion;
 
+/// Each as TGFlattenReceivedGift; `chances` is what TGGiftCraftAttributeLines reads.
 - (void)giftsForCraftingFromGift:(int64_t)regularGiftId
 						  offset:(NSString *)offset
 						   limit:(int32_t)limit
-					  completion:(void (^)(NSArray *gifts,
+					  completion:(void (^)(NSArray *gifts, NSArray *chances,
 										   NSString *error))completion;
+
+/// One page of a sold-out gift's resale, each as TGFlattenReceivedGift plus
+/// "name" and "resaleStarCount". `order` is a giftForResaleOrder.
+- (void)resaleOfGift:(int64_t)regularGiftId order:(NSString *)order offset:(NSString *)offset
+		  completion:(void (^)(NSArray *gifts, NSString *nextOffset, NSInteger total, NSString *error))completion;
 
 - (void)searchGiftsForResaleFromGift:(int64_t)regularGiftId
 							   order:(NSString *)order
@@ -320,6 +335,10 @@
 - (void)giftAuctionStateForAuction:(NSString *)auctionId
 						completion:(void (^)(NSDictionary *state,
 											 NSString *error))completion;
+
+/// The same state as TGFlattenGiftAuction gives it. While the auction is open
+/// (below) every change comes as TGGiftAuctionChangedNotification.
+- (void)auctionById:(NSString *)auctionId completion:(void (^)(NSDictionary *auction, NSString *error))completion;
 
 - (void)giftAuctionAcquiredGiftsForGift:(int64_t)giftId
 							 completion:(void (^)(NSArray *gifts,
@@ -511,6 +530,11 @@
 		newOwnerKind:(NSString *)ownerKind
 		  newOwnerId:(int64_t)ownerId
 		   starCount:(int64_t)starCount
+		  completion:(void (^)(BOOL ok, NSString *error))completion;
+/// The collectible beside the reader's name; nil takes the status off.
+- (void)wearGift:(NSDictionary *)gift completion:(void (^)(BOOL ok, NSString *error))completion;
+/// The gift's colours and symbol as the theme of a private chat.
+- (void)setGiftTheme:(NSString *)giftName forChat:(int64_t)chatId
 		  completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)dropGiftOriginalDetails:(NSString *)receivedGiftId
 					  starCount:(int64_t)starCount

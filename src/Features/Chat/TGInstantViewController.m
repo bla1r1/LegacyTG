@@ -10,6 +10,9 @@
 #import "TGPresent.h"
 #import "TGControls.h"
 #import "TGURLSafety.h"
+#import "TGInstantEmbeds.h"
+#import "TGMediaViewer.h"
+#import "TGMessageFlatten.h"
 
 static NSString *const TGInstantRule = @"────────────────────────────────";
 
@@ -24,6 +27,14 @@ static NSString *const TGInstantAnchorAttribute = @"TGInstantAnchor";
 static NSMutableDictionary *TGInstantReferences;
 static NSSet *TGInstantToggledDetails;
 static NSInteger TGInstantDetailsCounter;
+// The views laid over the text, the pictures the viewer pages through, and
+// the width both are made for.
+static NSMutableArray *TGInstantEmbedViews;
+static NSMutableArray *TGInstantMedia;
+static CGFloat TGInstantWidth;
+
+/// Marks the empty lines a view covers; the value is its number.
+static NSString *const TGInstantEmbedAttribute = @"TGInstantEmbed";
 
 static NSAttributedString *TGInstantTappable(NSAttributedString *text, NSString *action,
 											 UIColor *colour) {
@@ -204,10 +215,47 @@ static void TGInstantAppend(NSMutableAttributedString *out,
 	TGInstantAppendAligned(out, text, indent, before, after, NSTextAlignmentLeft);
 }
 
+/// iOS 6's text view has no attachments, so a view gets empty lines as tall as
+/// it and is laid over them once the text stands.
+static void TGInstantAppendEmbed(NSMutableAttributedString *out, TGInstantEmbed *view, CGFloat indent) {
+	if (!view)
+		return;
+	NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+	style.firstLineHeadIndent = indent;
+	style.headIndent = indent;
+	NSDictionary *attributes = @{NSFontAttributeName : TGFontBody(), NSParagraphStyleAttributeName : style,
+			NSForegroundColorAttributeName : [UIColor clearColor],
+			TGInstantEmbedAttribute : @(TGInstantEmbedViews.count)};
+	NSInteger lines = (NSInteger)ceilf(view.bounds.size.height / TGFontBody().lineHeight) + 1;
+	for (NSInteger i = 0; i < lines; i++)
+		[out appendAttributedString:[[NSAttributedString alloc] initWithString:@"\u00a0\n" attributes:attributes]];
+	[TGInstantEmbedViews addObject:view];
+}
+
 static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 								  NSArray *blocks,
 								  CGFloat indent,
 								  TGTheme *theme);
+
+/// The block's picture as the media viewer takes it; nil when it has none.
+static NSDictionary *TGInstantMediaItem(NSDictionary *block) {
+	NSString *type = block[@"@type"];
+	NSString *key = [type isEqualToString:@"pageBlockPhoto"] ? @"photo"
+			: [type isEqualToString:@"pageBlockVideo"] ? @"video"
+			: [type isEqualToString:@"pageBlockAnimation"] ? @"animation" : nil;
+	NSDictionary *media = key ? block[key] : nil;
+	if (![media isKindOfClass:NSDictionary.class] || !media.count)
+		return nil;
+	NSString *kind = [key isEqualToString:@"photo"] ? @"messagePhoto"
+			: [key isEqualToString:@"video"] ? @"messageVideo" : @"messageAnimation";
+	NSMutableDictionary *item = [TGFlattenMessage(@{@"@type" : @"message", @"content" : @{
+			@"@type" : kind, key : media, @"caption" : block[@"caption"][@"text"] ? @{
+				@"text" : TGInstantCaption(block[@"caption"], [UIColor clearColor]).string ?: @""} : @{}}}) mutableCopy];
+	// A looped video plays round and round, which the viewer does for a GIF.
+	if ([block[@"is_looped"] boolValue])
+		item[@"kind"] = @"messageAnimation";
+	return [item[@"photoId"] isKindOfClass:NSNumber.class] || [item[@"docId"] isKindOfClass:NSNumber.class] ? item : nil;
+}
 
 static void TGInstantAppendBlock(NSMutableAttributedString *out,
 								 NSDictionary *block,
@@ -398,6 +446,14 @@ static void TGInstantAppendBlock(NSMutableAttributedString *out,
 		else if ([type isEqualToString:@"pageBlockDocument"])
 			name = TGLocalized(@"File");
 		NSAttributedString *caption = TGInstantCaption(block[@"caption"], secondary);
+		NSDictionary *item = TGInstantMediaItem(block);
+		if (item) {
+			TGInstantAppendEmbed(out, TGInstantPicture(item, TGInstantWidth - indent,
+					[NSString stringWithFormat:@"media:%lu", (unsigned long)TGInstantMedia.count]), indent);
+			[TGInstantMedia addObject:item];
+			TGInstantAppend(out, caption, indent, TGMetricZero, TGMetricPadMedium);
+			return;
+		}
 		NSMutableAttributedString *line = [[NSMutableAttributedString alloc] init];
 		[line appendAttributedString:TGInstantPlain(name, TGFontCaption(), secondary)];
 		if (caption.length) {
@@ -413,30 +469,40 @@ static void TGInstantAppendBlock(NSMutableAttributedString *out,
 	}
 	if ([type isEqualToString:@"pageBlockEmbedded"] ||
 			[type isEqualToString:@"pageBlockEmbeddedPost"]) {
+		// The page a live web view would show opens on a tap; its poster
+		// stands in for it.
 		NSString *html = block[@"html"];
+		if ([type isEqualToString:@"pageBlockEmbeddedPost"]) {
+			NSTimeInterval date = [block[@"date"] doubleValue];
+			NSDictionary *photo = TGInstantMediaItem(@{@"@type" : @"pageBlockPhoto", @"photo" : block[@"author_photo"] ?: @{}});
+			TGInstantAppendEmbed(out, TGInstantAuthor(photo[@"photoId"], block[@"author"],
+					date > 0 ? TGAppDate(date, NSDateFormatterMediumStyle, NSDateFormatterNoStyle) : nil,
+					TGInstantWidth - indent), indent);
+		}
+		NSString *address = [block[@"url"] length] ? [@"url:" stringByAppendingString:block[@"url"]] : nil;
+		NSDictionary *poster = TGInstantMediaItem(@{@"@type" : @"pageBlockPhoto", @"photo" : block[@"poster_photo"] ?: @{}});
+		if (poster)
+			TGInstantAppendEmbed(out, TGInstantPicture(poster, TGInstantWidth - indent, address), indent);
 		NSAttributedString *caption = TGInstantCaption(block[@"caption"], secondary);
 		NSString *url = block[@"url"];
 		if (!caption.length)
 			caption = TGInstantPlain(url ?: (html.length ? @"Embedded HTML" : @"Embedded content"), TGFontCaption(), secondary);
+		if (address)
+			caption = TGInstantTappable(caption, address, accent);
 		TGInstantAppend(out, caption, indent, TGMetricPadSmall, TGMetricPadMedium);
 		if ([type isEqualToString:@"pageBlockEmbeddedPost"])
 			TGInstantAppendBlocks(out, block[@"blocks"], indent + TGMetricPadLarge, theme);
 		return;
 	}
 	if ([type isEqualToString:@"pageBlockTable"]) {
-		for (NSArray *row in block[@"cells"]) {
-			NSMutableAttributedString *line = [[NSMutableAttributedString alloc] init];
-			for (NSDictionary *cell in row) {
-				if (line.length)
-					[line appendAttributedString:TGInstantPlain(@"  |  ", TGFontCaption(), secondary)];
-				// A header cell reads bold, as official's table draws it.
-				UIFont *cellFont = [cell[@"is_header"] boolValue]
-						? TGFontBoldAtSize(TGFontCaption().pointSize) : TGFontCaption();
-				[line appendAttributedString:TGInstantRichText(cell[@"text"],
-						cellFont, primary, accent)];
-			}
-			TGInstantAppend(out, line, indent, TGMetricPadTiny, TGMetricPadTiny);
-		}
+		TGInstantAppend(out, TGInstantRichText(block[@"caption"], TGFontCaption(), secondary, accent),
+				indent, TGMetricPadSmall, TGMetricPadSmall);
+		TGInstantAppendEmbed(out, TGInstantTable(block, TGInstantWidth - indent, ^(NSDictionary *cell){
+			// A header cell reads bold, as official's table draws it.
+			UIFont *cellFont = [cell[@"is_header"] boolValue]
+					? TGFontBoldAtSize(TGFontCaption().pointSize) : TGFontCaption();
+			return TGInstantRichText(cell[@"text"], cellFont, primary, accent);
+		}, TGInstantActionAttribute), indent);
 		return;
 	}
 	if ([type isEqualToString:@"pageBlockRelatedArticles"]) {
@@ -448,6 +514,9 @@ static void TGInstantAppendBlock(NSMutableAttributedString *out,
 					[NSString stringWithFormat:@"•  %@", title],
 					TGFontBody(), primary),
 					indent + TGMetricPadLarge, TGMetricZero, TGMetricPadSmall);
+			if ([article[@"description"] length])
+				TGInstantAppend(out, TGInstantPlain(article[@"description"], TGFontCaption(), secondary),
+						indent + TGMetricPadLarge, TGMetricZero, TGMetricPadSmall);
 		}
 		return;
 	}
@@ -479,6 +548,12 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 @property (nonatomic, weak) UITextView *reader;
 @property (nonatomic, copy) NSSet *toggledDetails;
 @property (nonatomic, copy) NSDictionary *references;
+@property (nonatomic, copy) NSArray *embeds;
+@property (nonatomic, copy) NSArray *media;
+@property (nonatomic, assign) CGFloat laidWidth;
+/// The page as built: iOS 6's text view keeps only the attributes it knows, so
+/// links, anchors and picture places are looked up here.
+@property (nonatomic, copy) NSAttributedString *pageText;
 @property (nonatomic, strong) UIView *progressTrack;
 @property (nonatomic, strong) UIView *progressFill;
 @end
@@ -507,13 +582,14 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 	reader.textColor = [theme primaryTextColour];
 	reader.font = TGFontBody();
 	reader.dataDetectorTypes = UIDataDetectorTypeLink;
-	reader.contentInset = UIEdgeInsetsMake(TGMetricPadLarge, TGMetricPadLarge,
-										   TGMetricPadLarge, TGMetricPadLarge);
+	// Only above and below: a side inset does not narrow the text, it lets the
+	// page slide sideways.
+	reader.contentInset = UIEdgeInsetsMake(TGMetricPadLarge, 0, TGMetricPadLarge, 0);
 	reader.scrollIndicatorInsets = reader.contentInset;
 
-	reader.attributedText = [self readerText];
 	[self.view addSubview:reader];
 	self.reader = reader;
+	[self showText];
 	// Links, anchors, details and buttons are runs in the text; iOS 6's text
 	// view has no link attribute, so a tap finds its run through the text
 	// position under the finger.
@@ -538,7 +614,58 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme) name:TGThemeChangedNotification object:nil];
 }
 
+/// Sets the page and lays its pictures and tables over the lines kept for them.
+- (void)showText {
+	for (UIView *old in self.embeds)
+		[old removeFromSuperview];
+	UITextView *reader = self.reader;
+	self.laidWidth = reader.bounds.size.width;
+	NSAttributedString *text = [self readerText];
+	self.pageText = text;
+	reader.attributedText = text;
+	for (UIView *embed in self.embeds)
+		[reader addSubview:embed];
+	[self placeEmbeds];
+}
+
+- (void)placeEmbeds {
+	UITextView *reader = self.reader;
+	NSAttributedString *text = self.pageText;
+	[text enumerateAttribute:TGInstantEmbedAttribute inRange:NSMakeRange(0, text.length) options:0
+				  usingBlock:^(NSNumber *number, NSRange range, BOOL *stop){
+		if (!number || number.unsignedIntegerValue >= self.embeds.count)
+			return;
+		UITextPosition *start = [reader positionFromPosition:reader.beginningOfDocument offset:(NSInteger)range.location];
+		UITextPosition *end = start ? [reader positionFromPosition:start offset:1] : nil;
+		if (!end)
+			return;
+		CGRect line = [reader firstRectForRange:[reader textRangeFromPosition:start toPosition:end]];
+		if (CGRectIsInfinite(line) || CGRectIsNull(line))
+			return;
+		UIView *embed = self.embeds[number.unsignedIntegerValue];
+		CGRect frame = embed.frame;
+		frame.origin = line.origin;
+		embed.frame = frame;
+	}];
+	[self loadNearEmbeds];
+}
+
+- (void)loadNearEmbeds {
+	CGRect near = CGRectInset(self.reader.bounds, 0, -self.reader.bounds.size.height);
+	for (TGInstantEmbed *embed in self.embeds)
+		[embed setNear:CGRectIntersectsRect(near, embed.frame)];
+}
+
+- (void)viewDidLayoutSubviews {
+	[super viewDidLayoutSubviews];
+	if (self.reader.bounds.size.width != self.laidWidth)
+		[self showText];
+	else
+		[self placeEmbeds];
+}
+
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+	[self loadNearEmbeds];
 	CGFloat room = scrollView.contentSize.height - scrollView.bounds.size.height;
 	CGFloat part = room > 0 ? (scrollView.contentOffset.y + scrollView.contentInset.top) / room : 1;
 	part = MAX(0, MIN(1, part));
@@ -557,7 +684,7 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 	[theme styleNavigationBar:self.navigationController.navigationBar];
 	// The page carries its colours inside the attributed text, so a new theme
 	// means laying it out again.
-	self.reader.attributedText = [self readerText];
+	[self showText];
 	[self applyThemeToReader:self.reader];
 }
 
@@ -567,8 +694,16 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 	TGInstantReferences = [NSMutableDictionary dictionary];
 	TGInstantToggledDetails = self.toggledDetails ?: [NSSet set];
 	TGInstantDetailsCounter = 0;
+	TGInstantEmbedViews = [NSMutableArray array];
+	TGInstantMedia = [NSMutableArray array];
+	// Less the text view's own 8 pt margins.
+	TGInstantWidth = self.reader.bounds.size.width - TGDoubled(TGMetricPad);
 	TGInstantAppendBlocks(text, self.blocks, TGMetricZero, theme);
 	self.references = TGInstantReferences;
+	self.embeds = TGInstantEmbedViews;
+	self.media = TGInstantMedia;
+	TGInstantEmbedViews = nil;
+	TGInstantMedia = nil;
 	// Official's last row: "Wrong layout?" to the previews bot
 	// (InstantPageFeedbackItem, webPageInstantView.feedback_link).
 	if (TGInstantFeedbackURL(self.feedbackLink).length)
@@ -595,7 +730,14 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 
 - (void)readerTapped:(UITapGestureRecognizer *)tap {
 	UITextView *reader = self.reader;
-	NSAttributedString *text = reader.attributedText;
+	for (TGInstantEmbed *embed in self.embeds)
+		if (CGRectContainsPoint(embed.frame, [tap locationInView:reader])) {
+			NSString *action = [embed actionAtPoint:[tap locationInView:embed]];
+			if (action.length)
+				[self runAction:action];
+			return;
+		}
+	NSAttributedString *text = self.pageText;
 	UITextPosition *position = [reader closestPositionToPoint:[tap locationInView:reader]];
 	if (!position || !text.length)
 		return;
@@ -624,12 +766,14 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 			[toggled addObject:number];
 		self.toggledDetails = toggled;
 		CGPoint offset = self.reader.contentOffset;
-		self.reader.attributedText = [self readerText];
+		[self showText];
 		self.reader.contentOffset = offset;
 	} else if ([action hasPrefix:@"url:"]) {
 		NSURL *url = [NSURL URLWithString:[action substringFromIndex:4]];
 		if (url)
 			TGOpenSafeExternalURL(url);
+	} else if ([action hasPrefix:@"media:"]) {
+		[TGMediaViewer presentItems:self.media startAt:[[action substringFromIndex:6] integerValue] inChat:0];
 	} else if ([action hasPrefix:@"copy:"]) {
 		[UIPasteboard generalPasteboard].string = [action substringFromIndex:5];
 		[TGAlertSheet showMessage:TGLocalized(@"Copied to clipboard.") title:nil inView:self.view];
@@ -648,8 +792,8 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 		return;
 	}
 	__block NSRange found = NSMakeRange(NSNotFound, 0);
-	[reader.attributedText enumerateAttribute:TGInstantAnchorAttribute
-			inRange:NSMakeRange(0, reader.attributedText.length) options:0
+	[self.pageText enumerateAttribute:TGInstantAnchorAttribute
+			inRange:NSMakeRange(0, self.pageText.length) options:0
 		 usingBlock:^(id value, NSRange range, BOOL *stop){
 		if ([value isKindOfClass:NSString.class] && [value isEqualToString:name]) {
 			found = range;

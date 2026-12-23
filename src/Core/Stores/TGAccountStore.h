@@ -94,6 +94,10 @@ FOUNDATION_EXPORT NSString *TGAccountStoreDefaultsKey(NSString *base);
 	- (void)phoneNumberInfoForPrefix:(NSString *)prefix completion:(void (^)(NSDictionary *info))completion;
 	- (NSDictionary *)phoneNumberInfoForPrefixSync:(NSString *)prefix;
 	- (void)sendPhoneNumberChangeCode:(NSString *)phoneNumber completion:(void (^)(NSDictionary *info, NSString *error))completion;
+/// The code that stops a deletion somebody else asked for; answered with
+/// -checkPhoneNumberChangeCode:.
+- (void)sendOwnershipCodeToPhone:(NSString *)phone hash:(NSString *)hash
+					  completion:(void (^)(NSDictionary *info, NSString *error))completion;
 	- (void)checkPhoneNumberChangeCode:(NSString *)code completion:(void (^)(NSString *error))completion;
 	- (void)resendPhoneNumberChangeCodeWithCompletion: (void (^)(NSDictionary *info, NSString *error))completion;
 	- (void)reportPhoneNumberCodeMissingWithCompletion: (void (^)(NSString *error))completion;

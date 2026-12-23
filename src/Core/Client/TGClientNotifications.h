@@ -73,9 +73,17 @@ extern NSString *const TGStickerListsChangedNotification;
 /// a join request arrived. userInfo carries "chatId".
 extern NSString *const TGChatMembersChangedNotification;
 
+/// A site asks to sign in with this account. userInfo carries "url", good for
+/// a minute.
+extern NSString *const TGSiteLoginRequestedNotification;
+
 /// A Mini App sent its message, so its window closes. userInfo carries
 /// "launchId".
 extern NSString *const TGWebAppMessageSentNotification;
+/// The bot that decides on joins has answered the request made last: its Mini
+/// App closes. userInfo: chatId, 0 when it said no, and
+/// queued when the admins have the last word.
+extern NSString *const TGJoinRequestAnsweredNotification;
 
 /// The local notification list changed: a group arrived, went away, or a row
 /// inside it changed. TDLib sends this while the app is running; the Active
@@ -197,6 +205,10 @@ extern NSString *const TGQuickRepliesChangedNotification;
 /// updateSuggestedActions added or removed rows. No payload; the list that
 /// draws them re-reads the client.
 extern NSString *const TGSuggestedActionsChangedNotification;
+
+/// updateGiftAuctionState: an open auction moved. The object is the auction as
+/// TGFlattenGiftAuction gives it.
+extern NSString *const TGGiftAuctionChangedNotification;
 
 /// Posted on the main queue when the running account changes: after the old
 /// account's in-memory state is cleared and before the new client resumes, so

@@ -67,6 +67,7 @@ static NSString *TGStarsWithdrawalState(NSDictionary *state) {
 				@"commissionStarAmount" : TGAuditNumber(transaction[@"type"], @"commission_star_amount"),
 				@"viaOffer" : @([transaction[@"type"][@"via_offer"] boolValue]),
 				@"withdrawal" : TGStarsWithdrawalState(transaction[@"type"][@"withdrawal_state"]),
+				@"raw" : transaction,
 			}];
 		}
 		if (completion)
@@ -159,22 +160,24 @@ static NSString *TGStarsWithdrawalState(NSDictionary *state) {
 	}];
 }
 
+- (NSDictionary *)defaultPaidReactionType {
+	return [TGClient shared].defaultPaidReactionTypeValue ?: @{@"@type" : @"paidReactionTypeRegular"};
+}
+
 - (void)sendPaidReactionInChat:(int64_t)chatId
 					 messageId:(int64_t)messageId
 					 starCount:(int64_t)starCount
-					 anonymous:(BOOL)anonymous
+						  type:(NSDictionary *)type
 					completion:(void (^)(BOOL, NSString *))completion {
 	if (!chatId || !messageId || starCount <= 0){
 		if (completion) completion(NO, @"A message and positive star count are needed.");
 		return;
 	}
-	NSDictionary *type = @{@"@type" : anonymous ? @"paidReactionTypeAnonymous"
-												: @"paidReactionTypeRegular"};
 	[[TGClient shared] request:@{@"@type" : @"addPendingPaidMessageReaction",
 					@"chat_id" : @(chatId),
 					@"message_id" : @(messageId),
 					@"star_count" : @(starCount),
-					@"type" : type}
+					@"type" : type ?: self.defaultPaidReactionType}
 	   completion:^(NSDictionary *result){
 		if (TGAuditFailed(result)){
 			if (completion) completion(NO, TGAuditError(result));

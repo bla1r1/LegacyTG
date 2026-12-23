@@ -583,9 +583,15 @@ static NSDictionary *albumAnswer(long long albumId) {
 			  @"next_offset" : @"", @"interactions" : @[
 				  @{@"actor_id" : @{@"@type" : @"messageSenderUser", @"user_id" : @(8)},
 					@"interaction_date" : @(1700000000),
+					@"block_list" : @{@"@type" : @"blockListStories"},
 					@"type" : @{@"@type" : @"storyInteractionTypeView",
 								@"chosen_reaction_type" : @{@"@type" : @"reactionTypeEmoji",
 															@"emoji" : @"❤️"}}}]});
+	XCTAssertEqualObjects(page[@"interactions"][0][@"storiesHidden"], @YES);
+	[[TGStoryStore shared] hideMyStories:YES fromUser:8 completion:nil];
+	XCTAssertEqualObjects(lastStoryRequest(c, @"setMessageSenderBlockList")[@"block_list"][@"@type"], @"blockListStories");
+	[[TGStoryStore shared] hideMyStories:NO fromUser:8 completion:nil];
+	XCTAssertEqual(lastStoryRequest(c, @"setMessageSenderBlockList")[@"block_list"], [NSNull null]);
 	XCTAssertEqualObjects(page[@"interactions"][0][@"kind"], @"view");
 	XCTAssertEqualObjects(page[@"interactions"][0][@"reaction"], @"❤️");
 }

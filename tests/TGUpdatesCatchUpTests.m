@@ -131,6 +131,21 @@ static NSDictionary *CatchUpStory(long long storyId, long long chatId) {
 	XCTAssertEqualObjects(info[@"error"], @"Story file is too big");
 }
 
+/// The server's own text for a limit is a code; error_type says it in words.
+- (void)testStoryPostFailed_NamesTheLimit {
+	TGClient *c = CatchUpClient();
+	__block NSDictionary *info = nil;
+	id token = [[NSNotificationCenter defaultCenter]
+			addObserverForName:TGStoryPostFinishedNotification object:nil
+			queue:nil usingBlock:^(NSNotification *n){ info = n.userInfo; }];
+	[c handleUpdate:@{@"@type" : @"updateStoryPostFailed",
+					  @"error_type" : @{@"@type" : @"canPostStoryResultWeeklyLimitExceeded", @"retry_after" : @(60)},
+					  @"error" : @{@"@type" : @"error", @"code" : @(400),
+								   @"message" : @"STORY_SEND_FLOOD_WEEKLY"}}];
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	XCTAssertEqualObjects(info[@"error"], @"The weekly story limit is reached.");
+}
+
 - (void)testStoryListChatCount_IsKeptPerList {
 	TGClient *c = CatchUpClient();
 	[c handleUpdate:@{@"@type" : @"updateStoryListChatCount",

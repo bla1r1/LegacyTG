@@ -4,6 +4,7 @@
 // one. Neither was drawn before, so a bot that asked a question offered no
 // way to answer it.
 //
+#import "TGChatParityModel.h"
 #import "TGWebAppLauncher.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGLocalization.h"
@@ -21,6 +22,8 @@
 #import "TGPollComposeViewController.h"
 #import "TGUserPickerViewController.h"
 #import "TGOneShotLocation.h"
+#import "TGSuggestedOffer.h"
+#import "TGSuggestPostViewController.h"
 #import <objc/runtime.h>
 
 static char kTGAutocompleteKindKey;
@@ -122,7 +125,7 @@ static char kTGAutocompleteTokenRangeKey;
 	} else if ([kind isEqualToString:@"switch"]) {
 		// Inline mode is typed into the composer: "@bot query" - here, or in
 		// a chat the user picks first when the button says so.
-		BOOL choose = [button[@"chooseChat"] boolValue];
+		BOOL choose = [button[@"chooseChat"] boolValue] || [button[@"chatUsername"] length];
 		[[TGMessageStore shared] userInfo:[m[@"senderId"] longLongValue] completion:^(NSDictionary *user){
 			TGChatViewController *me = weakSelf;
 			NSArray *names = user[@"usernames"][@"active_usernames"];
@@ -135,9 +138,7 @@ static char kTGAutocompleteTokenRangeKey;
 				[me inputChanged];
 				return;
 			}
-			TGForwardPicker *picker = [[TGForwardPicker alloc] init];
-			picker.sourceChatId = me.chatId;
-			picker.onPicked = ^(int64_t targetChatId){
+			void (^typeIn)(int64_t) = ^(int64_t targetChatId){
 				TGChatViewController *other = [[TGChatViewController alloc] init];
 				other.chatId = targetChatId;
 				other.chatTitle = [[TGMessageStore shared] titleForChat:targetChatId] ?: @"";
@@ -147,6 +148,16 @@ static char kTGAutocompleteTokenRangeKey;
 				other.input.text = text;
 				[other inputChanged];
 			};
+			if ([button[@"chatUsername"] length]){
+				[[TGMessageStore shared] chatWithUsername:button[@"chatUsername"] completion:^(int64_t named, NSString *title){
+					if (named)
+						typeIn(named);
+				}];
+				return;
+			}
+			TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+			picker.sourceChatId = me.chatId;
+			picker.onPicked = typeIn;
 			[TGPresent presentModal:picker kind:TGModalForm from:me];
 		}];
 	} else if ([kind isEqualToString:@"copy"]) {
@@ -206,6 +217,70 @@ static char kTGAutocompleteTokenRangeKey;
 	}
 #endif
 	[[TGMessageStore shared] botCommandsForChat:self.chatId completion:apply];
+}
+
+#pragma mark - posts for a channel
+
+- (void)setCanSuggestPost:(BOOL)can {
+	if (can == self.canSuggestPost)
+		return;
+	objc_setAssociatedObject(self, @selector(canSuggestPost), @(can), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	NSDictionary *kept = can ? [[TGMessageStore shared] draftOfferForChat:self.chatId] : nil;
+	if (kept)
+		[self offerPost:kept];
+	else
+		[self refreshSuggestPostKey];
+}
+
+- (BOOL)canSuggestPost {
+	return [objc_getAssociatedObject(self, @selector(canSuggestPost)) boolValue];
+}
+
+- (void)setSuggestedOffer:(NSDictionary *)offer {
+	objc_setAssociatedObject(self, @selector(suggestedOffer), offer, OBJC_ASSOCIATION_COPY_NONATOMIC);
+	if (self.canSuggestPost)
+		[self refreshSuggestPostKey];
+}
+
+- (NSDictionary *)suggestedOffer {
+	return objc_getAssociatedObject(self, @selector(suggestedOffer));
+}
+
+/// In a channel's direct messages the field carries a key that offers the
+/// post being typed for publishing; it leaves while an offer is up
+/// (ChatInterfaceInputContexts, .suggestPost).
+- (void)refreshSuggestPostKey {
+	if (!self.canSuggestPost || self.suggestedOffer) {
+		self.input.rightViewMode = UITextFieldViewModeNever;
+		return;
+	}
+	UIButton *key = [UIButton buttonWithType:UIButtonTypeCustom];
+	key.frame = CGRectMake(0, 0, TGMetricRow - TGMetricPadMedium, self.input.bounds.size.height);
+	[key setImage:[TGIcons glyphNamed:@"compose" colour:[[TGTheme shared] secondaryTextColour] side:TGMetricMenuGlyph]
+			forState:UIControlStateNormal];
+	[key addTarget:self action:@selector(suggestPostTapped) forControlEvents:UIControlEventTouchUpInside];
+	self.input.rightView = key;
+	self.input.rightViewMode = UITextFieldViewModeAlways;
+}
+
+- (void)suggestPostTapped {
+	[self offerPost:TGSuggestedOffer(0, 0)];
+	[self.input becomeFirstResponder];
+}
+
+- (void)offerPost:(NSDictionary *)offer {
+	self.suggestedOffer = offer;
+	[self showComposeBanner:TGLocalized(@"Suggest a post below") subtitle:TGSuggestedOfferLine(offer)];
+}
+
+- (void)openSuggestedTerms {
+	TGSuggestPostViewController *page = [[TGSuggestPostViewController alloc] init];
+	page.offer = self.suggestedOffer;
+	page.channelTitle = self.chatTitle;
+	page.hidesBottomBarWhenPushed = YES;
+	__weak typeof(self) weakSelf = self;
+	page.onOffer = ^(NSDictionary *offer){ [weakSelf offerPost:offer]; };
+	[self.navigationController pushViewController:page animated:YES];
 }
 
 /// A bot's own menu button carries the bot's text and opens its Mini App
@@ -637,11 +712,15 @@ static void TGInlineResultThumbnailInfo(NSDictionary *item, NSInteger *outFileId
 			break;
 		}
 	}
+	NSDictionary *audio = [item[@"audio"] isKindOfClass:NSDictionary.class] ? item[@"audio"] : nil;
+	if (!thumb && [audio[@"album_cover_thumbnail"] isKindOfClass:NSDictionary.class])
+		thumb = audio[@"album_cover_thumbnail"];
 	if (thumb && [thumb[@"file"][@"id"] isKindOfClass:NSNumber.class]) {
 		fileId = [thumb[@"file"][@"id"] integerValue];
 	}
-	if (!fileId && [item[@"photo"] isKindOfClass:NSDictionary.class]) {
-		NSDictionary *photo = item[@"photo"];
+	NSDictionary *game = [item[@"game"] isKindOfClass:NSDictionary.class] ? item[@"game"] : nil;
+	NSDictionary *photo = item[@"photo"] ?: game[@"photo"];
+	if (!fileId && [photo isKindOfClass:NSDictionary.class]) {
 		if (!mini && photo[@"minithumbnail"][@"data"])
 			mini = TGDecodeMiniThumb(photo[@"minithumbnail"][@"data"]);
 		NSArray *sizes = [photo[@"sizes"] isKindOfClass:NSArray.class] ? photo[@"sizes"] : nil;
@@ -1164,9 +1243,8 @@ static BOOL TGInlineResultIsMediaTile(NSDictionary *item) {
 			textX = TGMetricPadLarge + thumbSide + TGMetricPadMedium;
 		}
 
-		NSString *title = [item[@"title"] isKindOfClass:NSString.class] ? item[@"title"] : nil;
-		NSString *desc = [item[@"description"] isKindOfClass:NSString.class] ? item[@"description"]
-				: ([item[@"performer"] isKindOfClass:NSString.class] ? item[@"performer"] : nil);
+		NSDictionary *texts = TGInlineResultTexts(item);
+		NSString *title = texts[@"title"], *desc = texts[@"subtitle"];
 		if (!title.length && !desc.length) {
 			title = [item[@"@type"] stringByReplacingOccurrencesOfString:@"inlineQueryResult" withString:@""];
 		}

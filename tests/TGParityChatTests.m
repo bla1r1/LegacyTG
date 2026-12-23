@@ -732,6 +732,8 @@ static NSDictionary *TGProps(NSDictionary *extra) {
 }
 
 - (void)testGiveawayInfo_EndedAndStatuses {
+	XCTAssertEqualObjects(TGGiveawayInfoText(@{@"isEnded" : @YES, @"isWinner" : @YES, @"refunded" : @YES}, @"Cats"),
+			@"The channel cancelled the prizes by reversing the payment for them.");
 	XCTAssertEqualObjects(TGGiveawayInfoText(@{@"isEnded" : @YES, @"activationCount" : @3}, @"Cats"),
 			@"You didn't win a prize in this giveaway.\n\n3 of the winners already used their gift links.");
 	XCTAssertEqualObjects(TGGiveawayInfoText(@{@"status" : @"giveawayParticipantStatusDisallowedCountry"}, @"Cats"),
@@ -826,6 +828,31 @@ static NSDictionary *TGProps(NSDictionary *extra) {
 	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"participantCount" : @0}, YES)[@"title"], @"Live Stream");
 	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"participantCount" : @0}, YES)[@"subtitle"], @"Tap to join");
 	XCTAssertEqualObjects(TGChatCallPanelTexts(@{@"title" : @"Standup"}, NO)[@"title"], @"Standup");
+}
+
+#pragma mark - inline results
+
+- (void)testInlineResultTexts_NameWhatTheResultHolds {
+	NSDictionary *(^kind)(NSString *, NSDictionary *) = ^(NSString *type, NSDictionary *rest) {
+		NSMutableDictionary *item = [rest mutableCopy];
+		item[@"@type"] = [@"inlineQueryResult" stringByAppendingString:type];
+		return TGInlineResultTexts(item);
+	};
+	XCTAssertEqualObjects(kind(@"Contact", @{@"contact" : @{@"first_name" : @"Ann", @"last_name" : @"", @"phone_number" : @"100"}}),
+			(@{@"title" : @"Ann", @"subtitle" : @"100"}));
+	XCTAssertEqualObjects(kind(@"Venue", @{@"venue" : @{@"title" : @"Cafe", @"address" : @"Main 1"}}),
+			(@{@"title" : @"Cafe", @"subtitle" : @"Main 1"}));
+	XCTAssertEqualObjects(kind(@"Game", @{@"game" : @{@"title" : @"Chess", @"description" : @"Play"}}),
+			(@{@"title" : @"Chess", @"subtitle" : @"Play"}));
+	XCTAssertEqualObjects(kind(@"Audio", @{@"audio" : @{@"title" : @"", @"file_name" : @"a.mp3", @"performer" : @"Band"}}),
+			(@{@"title" : @"a.mp3", @"subtitle" : @"Band"}));
+	XCTAssertEqualObjects(kind(@"VoiceNote", @{@"title" : @"Note", @"voice_note" : @{@"duration" : @7}}),
+			(@{@"title" : @"Note", @"subtitle" : @"0:07"}));
+	XCTAssertEqualObjects(kind(@"Location", @{@"title" : @""})[@"title"], @"Location");
+	XCTAssertEqualObjects(kind(@"Article", @{@"title" : @"T", @"description" : @"D"}),
+			(@{@"title" : @"T", @"subtitle" : @"D"}));
+	XCTAssertEqualObjects(TGInlineResultTexts(@{}), (@{@"title" : @"", @"subtitle" : @""}));
+	XCTAssertEqualObjects(kind(@"Contact", @{@"contact" : @"bad"}), (@{@"title" : @"", @"subtitle" : @""}));
 }
 
 @end

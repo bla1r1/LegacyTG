@@ -25,3 +25,6 @@ FOUNDATION_EXPORT NSString *TGLottieUnsupportedFeature(NSDictionary *animation);
 /// colour stop takes the opacity interpolated at its offset. An animated
 /// gradient takes the keyframe in force at `frame`. Nil when unreadable.
 FOUNDATION_EXPORT NSArray *TGLottieGradientStops(NSDictionary *g, double frame);
+
+/// A TGS file is this JSON, gzipped.
+FOUNDATION_EXPORT NSData *TGLottieGunzip(NSData *data);

@@ -193,6 +193,20 @@ static void answerMisc(TGClient *c, NSString *type, NSDictionary *answer) {
 	XCTAssertTrue(paid);
 }
 
+/// A subscription form was "starCount 0", which the checkout refuses as a card.
+- (void)testPaymentForm_StarSubscriptionHasItsPrice {
+	TGClient *c = MiscClient();
+	__block NSDictionary *form = nil;
+	[[TGSettingsStore shared] paymentFormForInvoice:TGJoinInvoice(@"https://t.me/+abc")
+			completion:^(NSDictionary *f, NSString *error){ form = f; }];
+	XCTAssertEqualObjects(lastMisc(c, @"getPaymentForm")[@"input_invoice"][@"purpose"][@"invite_link"], @"https://t.me/+abc");
+	answerMisc(c, @"getPaymentForm", @{@"@type" : @"paymentForm", @"id" : @"7",
+		@"type" : @{@"@type" : @"paymentFormTypeStarSubscription",
+					@"pricing" : @{@"period" : @(2592000), @"star_count" : @(50)}}});
+	XCTAssertEqualObjects(form[@"starCount"], @(50));
+	XCTAssertEqualObjects(form[@"subscription"], @YES);
+}
+
 - (void)testPaymentForm_CardFormReportsNoStarPrice {
 	TGClient *c = MiscClient();
 	__block NSDictionary *form = nil;

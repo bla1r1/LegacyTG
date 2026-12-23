@@ -15,6 +15,8 @@
 /// function the screen calls.
 
 @interface TGStoryInfoViewController ()
+/// What was changed from this sheet, by user id.
+@property (nonatomic, strong) NSDictionary *storiesHidden;
 @property (nonatomic, assign) int64_t chatId;
 @property (nonatomic, assign) int32_t storyId;
 @property (nonatomic, strong) NSDictionary *story;
@@ -128,13 +130,38 @@
 		NSString *detail = [NSString stringWithFormat:@"%@ · %@%@",
 				TGStoryDateText(row[@"date"]), kind,
 				reaction.length ? [@" · " stringByAppendingString:reaction] : @""];
-		[added addObject:TGStoryInfoRowModel(row[@"name"] ?: TGLocalized(@"Someone"),
-				detail, nil)];
+		NSMutableDictionary *line = [TGStoryInfoRowModel(row[@"name"] ?: TGLocalized(@"Someone"),
+				detail, nil) mutableCopy];
+		__weak typeof(self) weakSelf = self;
+		if (self.chatId == [[TGMessageStore shared] savedMessagesChatId] && [row[@"actorKind"] isEqual:@"user"])
+			line[TGRowTap] = ^{ [weakSelf askAboutViewer:row]; };
+		[added addObject:line];
 	}
 	if (!interactions.count)
 		[added addObject:TGStoryInfoRowModel(TGLocalized(@"No views"), nil, nil)];
 	[self.rows addObjectsFromArray:added];
 	[self publishRows];
+}
+
+/// Official's menu on a viewer of your story: whether they go on seeing them.
+- (void)askAboutViewer:(NSDictionary *)viewer {
+	BOOL hidden = [self.storiesHidden[viewer[@"actorId"]] ?: viewer[@"storiesHidden"] boolValue];
+	__weak typeof(self) weakSelf = self;
+	NSString *title = hidden ? TGLocalizedFormat(@"Show My Stories To %@", viewer[@"name"])
+			: TGLocalizedFormat(@"Hide My Stories From %@", viewer[@"name"]);
+	[TGAlertSheet showChoices:@[title] title:nil destructiveIndex:-1 inView:self.view onChoice:^(NSInteger index){
+		if (index != 0)
+			return;
+		[[TGStoryStore shared] hideMyStories:!hidden fromUser:[viewer[@"actorId"] longLongValue] completion:^(BOOL ok){
+			TGStoryInfoViewController *me = weakSelf;
+			if (ok){
+				NSMutableDictionary *known = [me.storiesHidden mutableCopy] ?: [NSMutableDictionary dictionary];
+				known[viewer[@"actorId"]] = @(!hidden);
+				me.storiesHidden = known;
+			} else if (me)
+				[TGAlertSheet showMessage:TGLocalized(@"An error occurred.") title:nil inView:me.view];
+		}];
+	}];
 }
 
 - (void)loadPublicForwards {

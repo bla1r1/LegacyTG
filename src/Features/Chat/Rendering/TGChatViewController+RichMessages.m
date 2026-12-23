@@ -154,7 +154,7 @@
 								   inView:me.view
 								onConfirm:^{
 					[[TGMessageStore shared] joinChat:me.chatId guard:^(int64_t botId, NSString *url){
-						[TGWebAppLauncher openGameURL:url title:[[TGMessageStore shared] nameForUserId:botId]
+						[TGWebAppLauncher openGuardURL:url title:[[TGMessageStore shared] nameForUserId:botId]
 												ofBot:botId from:weakSelf];
 					} completion:^(BOOL ok, BOOL requestSent){
 						dispatch_async(dispatch_get_main_queue(), ^{

@@ -172,7 +172,19 @@
 						 @"dayCount" : TGAuditNumber(result, @"day_count"),
 						 @"isFromGiveaway" : @([result[@"is_from_giveaway"] boolValue]),
 						 @"userId" : TGAuditNumber(result, @"user_id"),
+						 @"creationDate" : TGAuditNumber(result, @"creation_date"),
+						 @"creatorId" : result[@"creator_id"][@"user_id"] ?: result[@"creator_id"][@"chat_id"] ?: @0,
 						 @"useDate" : TGAuditNumber(result, @"use_date")}, nil);
+	}];
+}
+
+- (void)chatForAffiliateProgram:(NSString *)username referrer:(NSString *)referrer
+					 completion:(void (^)(int64_t, NSString *))completion {
+	[[TGClient shared] request:@{@"@type" : @"searchChatAffiliateProgram",
+								 @"username" : username ?: @"", @"referrer" : referrer ?: @""}
+	   completion:^(NSDictionary *result){
+		BOOL ok = [result[@"@type"] isEqualToString:@"chat"];
+		if (completion) completion(ok ? [result[@"id"] longLongValue] : 0, ok ? result[@"title"] : nil);
 	}];
 }
 

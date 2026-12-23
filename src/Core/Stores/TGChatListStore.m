@@ -2,6 +2,7 @@
 // TGChatListStore.m - the list's data seam and M24 row facts.
 //
 #import "TGChatListStore.h"
+#import "TGGiftAuction.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGMessageStore.h"
@@ -116,7 +117,46 @@ NSString *const TGChatListPreviewImageLoadedNotification = @"TGChatListPreviewIm
 - (NSInteger)unreadTotal { return _unreadTotal; }
 
 - (NSArray *)suggestedActions {
-	return [TGClient shared].suggestedActionsValue ?: @[];
+	NSArray *rows = [TGClient shared].suggestedActionsValue ?: @[];
+	NSMutableArray *auctions = [NSMutableArray array];
+	for (NSDictionary *state in [TGClient shared].activeGiftAuctionsValue)
+		[auctions addObject:TGFlattenGiftAuction(state)];
+	return auctions.count ? [@[@{@"auctions" : auctions}] arrayByAddingObjectsFromArray:rows] : rows;
+}
+
+- (void)countMissingStars {
+	NSDictionary *found = nil;
+	for (NSDictionary *row in [TGClient shared].suggestedActionsValue)
+		if ([row[@"action"][@"@type"] isEqual:@"suggestedActionExtendStarSubscriptions"] && !row[@"missingStars"])
+			found = row;
+	if (!found)
+		return;
+	NSDictionary *action = found[@"action"];
+	[self markSuggestedAction:action stars:@0 name:@""];
+	[[TGClient shared] request:@{@"@type" : @"getStarSubscriptions", @"only_expiring" : @YES, @"offset" : @""}
+				   completion:^(NSDictionary *result){
+		NSNumber *stars = result[@"required_star_count"];
+		NSArray *subscriptions = result[@"subscriptions"];
+		if (stars.longLongValue <= 0 || ![subscriptions isKindOfClass:NSArray.class] || !subscriptions.count)
+			return;
+		NSString *name = subscriptions.count == 1
+				? [TGClient shared].chatsById[subscriptions[0][@"chat_id"] ?: @0][@"title"] : nil;
+		[self markSuggestedAction:action stars:stars name:name ?: @""];
+		[[NSNotificationCenter defaultCenter] postNotificationName:TGSuggestedActionsChangedNotification object:nil];
+	}];
+}
+
+- (void)markSuggestedAction:(NSDictionary *)action stars:(NSNumber *)stars name:(NSString *)name {
+	NSMutableArray *rows = [NSMutableArray array];
+	for (NSDictionary *row in [TGClient shared].suggestedActionsValue) {
+		NSMutableDictionary *copy = [row mutableCopy];
+		if ([row[@"action"] isEqual:action]) {
+			copy[@"missingStars"] = stars;
+			copy[@"subscription"] = name;
+		}
+		[rows addObject:copy];
+	}
+	[TGClient shared].suggestedActionsValue = rows;
 }
 
 - (void)hideSuggestedAction:(NSDictionary *)action {
@@ -372,9 +412,21 @@ NSString *const TGChatListPreviewImageLoadedNotification = @"TGChatListPreviewIm
 	[[TGMessageStore shared] setUpdatesHeld:held];
 }
 
-- (NSDictionary *)chatBackgroundForChat:(int64_t)chatId {
+- (NSDictionary *)chatBackgroundForChat:(int64_t)chatId dark:(BOOL)dark {
 	NSDictionary *bg = [TGClient shared].chatsById[@(chatId)][@"chatBackground"];
-	return [bg isKindOfClass:NSDictionary.class] ? bg : nil;
+	if ([bg isKindOfClass:NSDictionary.class])
+		return bg;
+	// No wallpaper of its own: the theme either side picked for the chat.
+	NSDictionary *theme = [TGClient shared].chatsById[@(chatId)][@"chatTheme"];
+	if ([theme[@"@type"] isEqual:@"chatThemeEmoji"] && [theme[@"name"] length])
+		return @{@"background" : @{@"type" : @{@"@type" : @"backgroundTypeChatTheme", @"theme_name" : theme[@"name"]}}};
+	if ([theme[@"@type"] isEqual:@"chatThemeGift"]) {
+		NSString *side = dark ? @"dark_settings" : @"light_settings";
+		NSDictionary *background = theme[@"gift_theme"][side][@"background"];
+		if ([background isKindOfClass:NSDictionary.class])
+			return @{@"background" : background};
+	}
+	return nil;
 }
 
 @end

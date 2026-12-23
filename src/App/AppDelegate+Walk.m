@@ -1,14 +1,22 @@
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
+#import "TGSiteLogin.h"
 #import "TGEditPeerViewController.h"
 #import "TGEmojiAvatarViewController.h"
 #import "TGPresent.h"
 #import "TGMediaViewer.h"
-#import "TGChatViewController.h"
+#import "TGChatViewControllerInternal.h"
 //
 // AppDelegate+Walk.m
 //
+#import "TGGiftShopViewController.h"
+#import "TGInstantViewController.h"
+#import "TGAccountQRViewController.h"
+#import "TGGiftViewController.h"
+#import "TGGiftCraftViewController.h"
+#import "TGGiftFormViewControllers.h"
+#import "TGGiftShopLogic.h"
 #import "TGReportViewController.h"
 #import "TGAvatarPicker.h"
 #import "TGGiftCollectionPages.h"
@@ -389,6 +397,30 @@
 	}
 	// wallpick: the photo library cannot be driven from a route, so hand the
 	// background page a bundled picture as if the picker had returned it.
+	// itglegacy://tme/<path?query> - a tap on that t.me link in the open chat.
+	// itglegacy://replyopts - answers the newest message and taps the strip.
+	if ([host isEqualToString:@"tme"] || [host isEqualToString:@"replyopts"]){
+		TGChatViewController *chat = (TGChatViewController *)[(UINavigationController *)
+				[self activeTabBarController].selectedViewController topViewController];
+		if (![chat isKindOfClass:TGChatViewController.class])
+			return YES;
+		if ([host isEqualToString:@"tme"]){
+			[chat handleOpenLink:[@"https://t.me/" stringByAppendingString:
+					[url.absoluteString substringFromIndex:[url.absoluteString rangeOfString:@"tme/"].location + 4]]];
+			return YES;
+		}
+		chat.replyToId = [[chat.rawMessages.lastObject objectForKey:@"id"] longLongValue];
+		[chat showComposeBanner:@"Reply" subtitle:@"newest message"];
+		[chat composeBannerTapped];
+		return YES;
+	}
+	// itglegacy://sitelogin - the "Log in to example.com" page with made-up data.
+	if ([host isEqualToString:@"sitelogin"]){
+		[TGSiteLogin confirm:@{@"domain" : @"example.com", @"platform" : @"macOS", @"browser" : @"Safari 26",
+				@"ip" : @"203.0.113.7", @"location" : @"Berlin, Germany", @"askWrite" : @YES, @"botUserId" : @777000}
+				url:@"tg://oauth?token=bench" code:nil from:[self activeTabBarController]];
+		return YES;
+	}
 	if ([host isEqualToString:@"wallpick"]){
 		UIViewController *top = [(UINavigationController *)[self activeTabBarController].selectedViewController topViewController];
 		UIImage *image = [UIImage imageNamed:@"builtin-wallpaper-0.jpg"];
@@ -610,5 +642,98 @@
 #endif
 	return NO;
 }
+
+#if TG_DEV
+/// screen/giftshop[/send|store|auction]: a gift for this account, and the first
+/// page such a tap opens. Nothing is bought by a route.
+/// screen/giftshop/<unique|gift|craft|upgrade|offer>: the page of a made-up gift,
+/// for an account that owns none. Its buttons reach a server that knows no such gift.
+static UIViewController *TGWalkGiftPage(NSString *value) {
+	int64_t me = [[TGProfileStore shared].me[@"id"] longLongValue];
+	BOOL regular = [value isEqualToString:@"gift"] || [value isEqualToString:@"upgrade"];
+	NSMutableDictionary *gift = [@{@"receivedGiftId" : @"1", @"date" : @([[NSDate date] timeIntervalSince1970] - 86400),
+			@"giftId" : @5170145012310081615LL, @"title" : @"Bow", @"number" : @1207, @"isCollectible" : @(!regular)} mutableCopy];
+	[gift addEntriesFromDictionary:regular
+			? @{@"starCount" : @15, @"sellStarCount" : @13, @"canBeUpgraded" : @YES, @"upgradeStarCount" : @25,
+				@"canBeDeleted" : @YES, @"emoji" : @"🎀"}
+			: @{@"giftName" : @"Bow-1207", @"ownerUserId" : @(me), @"isSaved" : @YES, @"canBeTransferred" : @YES,
+				@"canBeTheme" : @YES, @"craftDate" : @1, @"craftPerMille" : @105, @"modelName" : @"Silk",
+				@"symbolName" : @"Fox", @"backdropName" : @"Onyx Black",
+				@"backdropCenterColor" : @0x4d5254, @"backdropEdgeColor" : @0x22272b}];
+	Class kind = @{@"unique" : TGGiftViewController.class, @"gift" : TGGiftViewController.class,
+			@"craft" : TGGiftCraftViewController.class, @"upgrade" : TGGiftUpgradeViewController.class,
+			@"offer" : TGGiftOfferViewController.class}[value];
+	if (!kind)
+		return nil;
+	if (kind == TGGiftViewController.class)
+		return [[TGGiftViewController alloc] initWithGift:gift];
+	id page = [[kind alloc] initWithPageKind:TGPageKindForm];
+	[page setGift:gift];
+	return page;
+}
+
+/// screen/instant: an Instant View with a table, an embed and an embedded post,
+/// then a page of Telegram's blog with its pictures.
+static UIViewController *TGWalkInstantPage(void) {
+	NSDictionary *(^words)(NSString *) = ^(NSString *text){ return @{@"@type" : @"richTextPlain", @"text" : text}; };
+	NSDictionary *(^cell)(NSString *, int, int, NSString *) = ^(NSString *text, int across, int down, NSString *align){
+		return @{@"text" : [text hasPrefix:@"http"] ? @{@"@type" : @"richTextUrl", @"text" : words(@"link"), @"url" : text} : words(text),
+				@"is_header" : @(across > 1), @"colspan" : @(across), @"rowspan" : @(down),
+				@"align" : @{@"@type" : [@"pageBlockHorizontalAlignment" stringByAppendingString:align]},
+				@"valign" : @{@"@type" : @"pageBlockVerticalAlignmentMiddle"}};
+	};
+	NSArray *rows = @[@[cell(@"Devices this client runs on", 3, 1, @"Center")],
+			@[cell(@"Vintage", 1, 2, @"Left"), cell(@"iPhone 4", 1, 1, @"Left"), cell(@"512 MB", 1, 1, @"Right")],
+			@[cell(@"iPod touch 4", 1, 1, @"Left"), cell(@"256 MB", 1, 1, @"Right")],
+			@[cell(@"Legacy", 1, 1, @"Left"), cell(@"https://telegram.org", 1, 1, @"Left"), cell(@"512 MB", 1, 1, @"Right")]];
+	NSArray *blocks = @[@{@"@type" : @"pageBlockTitle", @"title" : words(@"Tables")},
+			@{@"@type" : @"pageBlockTable", @"caption" : words(@"Bordered and striped"), @"cells" : rows, @"is_bordered" : @YES, @"is_striped" : @YES},
+			@{@"@type" : @"pageBlockTable", @"cells" : rows, @"is_compact" : @YES},
+			@{@"@type" : @"pageBlockEmbedded", @"url" : @"https://telegram.org", @"caption" : @{@"text" : words(@"An embedded page")}},
+			@{@"@type" : @"pageBlockEmbeddedPost", @"author" : @"Telegram", @"date" : @1700000000,
+				@"blocks" : @[@{@"@type" : @"pageBlockParagraph", @"text" : words(@"A post inside the page.")}]}];
+	TGInstantViewController *page = [[TGInstantViewController alloc] init];
+	page.pageTitle = @"Instant View";
+	page.blocks = blocks;
+	[[TGMessageStore shared] instantViewForURL:@"https://telegram.org/blog/instant-view" onlyLocal:NO
+			completion:^(NSDictionary *view){
+		NSLog(@"screen/instant: %lu blocks from the blog", (unsigned long)[view[@"blocks"] count]);
+		page.blocks = [blocks arrayByAddingObjectsFromArray:view[@"blocks"] ?: @[]];
+		[page performSelector:NSSelectorFromString(@"showText")];
+	}];
+	return page;
+}
+
+- (UIViewController *)tg_walkScreen:(NSString *)name value:(NSString *)value {
+	if ([name isEqualToString:@"instant"])
+		return TGWalkInstantPage();
+	if ([name isEqualToString:@"qr"]) {
+		TGAccountQRViewController *qr = [[TGAccountQRViewController alloc] init];
+		qr.userId = [[TGProfileStore shared].me[@"id"] longLongValue];
+		if (value.length)
+			[qr performSelector:NSSelectorFromString(@"chooseTheme") withObject:nil afterDelay:4];
+		return qr;
+	}
+	UIViewController *page = value.length ? TGWalkGiftPage(value) : nil;
+	if (page)
+		return page;
+	TGGiftShopViewController *shop = [[TGGiftShopViewController alloc] initWithStyle:UITableViewStyleGrouped];
+	shop.ownerKind = @"user";
+	shop.ownerId = [[TGProfileStore shared].me[@"id"] longLongValue];
+	shop.ownerName = [[TGMessageStore shared] nameForUserId:shop.ownerId];
+	NSUInteger tap = [@[@"send", @"store", @"auction"] indexOfObject:value];
+	if (tap != NSNotFound)
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+			TGGiftTap want = (TGGiftTap[]){TGGiftTapSend, TGGiftTapStore, TGGiftTapAuction}[tap];
+			for (NSDictionary *gift in [shop valueForKey:@"gifts"])
+				if (TGGiftTapFor(gift, NO) == want){
+					[shop performSelector:NSSelectorFromString(@"openGift:") withObject:gift];
+					return;
+				}
+			NSLog(@"screen/giftshop: no gift to %@", value);
+		});
+	return shop;
+}
+#endif
 
 @end

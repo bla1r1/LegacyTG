@@ -6,6 +6,7 @@
 #import "TGStoryAlbumsViewController.h"
 #import "TGStarsStore.h"
 #import "TGStoryStore.h"
+#import "TGStickerStills.h"
 #import "TGProfileTabs.h"
 #import "TGProfileAudioViewController.h"
 #import "TGProfileStore.h"
@@ -28,11 +29,7 @@
 #import "TGMediaCalendarViewController.h"
 #import "TGTheme.h"
 #import "TGGiftCollectionPages.h"
-#import "TGTLottie.h"
-#import "TGLottieSupport.h"
-#import "TGWebMDecoder.h"
 
-FOUNDATION_EXPORT NSData *TGLottieGunzip(NSData *data);
 
 static NSString *TGProfileFileSizeText(NSNumber *bytes) {
 	return [bytes longLongValue] > 0 ? TGBytes([bytes longLongValue]) : nil;
@@ -453,33 +450,7 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 						 completion:^(NSString *path){
 		if (!path.length)
 			return;
-		UIImage *image = [TGIcons decodedImageAtPath:path
-				fittingSize:CGSizeMake(TGMetricProfilePhotoSide,
-						TGMetricProfilePhotoSide)
-						 fill:YES
-						scale:[UIScreen mainScreen].scale];
-		if (!image) {
-			NSData *raw = [NSData dataWithContentsOfFile:path];
-			if (raw.length >= 2) {
-				const uint8_t *bytes = (const uint8_t *)raw.bytes;
-				if (bytes[0] == 0x1f && bytes[1] == 0x8b) {
-					NSData *json = TGLottieGunzip(raw);
-					TGTLottie *anim = json ? TGTLottieCreate(json, path.lastPathComponent) : NULL;
-					if (anim) {
-						CGFloat scale = [UIScreen mainScreen].scale;
-						CGFloat px = TGMetricProfilePhotoSide * scale;
-						CGImageRef cg = TGTLottieRender(anim, 0, CGSizeMake(px, px));
-						if (cg) {
-							image = [UIImage imageWithCGImage:cg scale:scale orientation:UIImageOrientationUp];
-							CGImageRelease(cg);
-						}
-						TGTLottieFree(anim);
-					}
-				} else if ([path.pathExtension.lowercaseString isEqualToString:@"webm"]) {
-					image = [TGWebMDecoder firstFrameFromFile:path];
-				}
-			}
-		}
+		UIImage *image = [TGStickerStills stillAtPath:path side:TGMetricProfilePhotoSide];
 		if (!image)
 			return;
 		dispatch_async(dispatch_get_main_queue(), ^{
@@ -653,6 +624,13 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 				[allRows addObject:TGActionRow(@"Add to Collection",
 						^{ [weakSelf addGiftsToCollection:collectionId]; })];
 		}
+		if (giftKind && self.isChannel && [self managesGifts])
+			[allRows addObject:TGSwitchRow(TGLocalized(@"Notify About New Gifts"), [TGProfileStore shared].giftNotifications, ^(BOOL on){
+				[TGProfileStore shared].giftNotifications = on;
+				[[TGStarsStore shared] toggleChatGiftNotificationsForChat:weakSelf.chatId enabled:on completion:nil];
+				[weakSelf toast:on ? TGLocalized(@"You will receive a message from Telegram when your channel receives a gift.")
+						: TGLocalized(@"You will not receive a message from Telegram when your channel receives a gift.")];
+			})];
 		[allRows addObjectsFromArray:[self mediaSelectionActionRowsForKind:kind]];
 		if (allRows.count)
 			return allRows;

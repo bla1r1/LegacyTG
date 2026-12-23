@@ -207,6 +207,9 @@
 - (void)askRecoveryAddress;
 - (void)askDeleteAccountNow;
 - (void)openSupport;
+- (void)openSendGift;
+- (void)focusSettingsSearch;
+- (NSDictionary *)accountQuestionSection;
 - (void)askCountryCode;
 - (void)showLanguagePackInfo;
 - (void)showLanguagePackStrings;

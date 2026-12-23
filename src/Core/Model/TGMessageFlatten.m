@@ -269,6 +269,10 @@ NSDictionary *TGFlattenInlineButton(NSDictionary *button) {
 		// into this one.
 		NSDictionary *target = [type[@"target_chat"] isKindOfClass:NSDictionary.class] ? type[@"target_chat"] : nil;
 		out[@"chooseChat"] = @([target[@"@type"] isEqualToString:@"targetChatChosen"]);
+		// targetChatInternalLink: the button names the chat by its link.
+		NSDictionary *link = [target[@"link"] isKindOfClass:NSDictionary.class] ? target[@"link"] : nil;
+		if ([target[@"@type"] isEqualToString:@"targetChatInternalLink"] && [link[@"chat_username"] length])
+			out[@"chatUsername"] = link[@"chat_username"];
 	} else if ([t isEqualToString:@"inlineKeyboardButtonTypeCopyText"]) {
 		out[@"kind"] = @"copy";
 		out[@"copy"] = type[@"text"] ?: @"";
@@ -605,6 +609,10 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 			[m[@"reply_to"][@"quote"] isKindOfClass:NSDictionary.class] ? m[@"reply_to"][@"quote"] : nil;
 	if ([quote[@"is_manual"] boolValue])
 		TG_EXTRA(@"replyQuoteManual", @YES);
+	if ([quote[@"position"] integerValue] > 0)
+		TG_EXTRA(@"replyQuotePosition", quote[@"position"]);
+	if (quote)
+		TG_EXTRA(@"replyQuoted", @YES);
 	NSInteger boosts = [m[@"sender_boost_count"] integerValue];
 	if (boosts > 0)
 		TG_EXTRA(@"boostCount", @(boosts));
@@ -616,6 +624,8 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 	NSDictionary *replyTo = [m[@"reply_to"] isKindOfClass:NSDictionary.class] ? m[@"reply_to"] : nil;
 	if ([replyTo[@"checklist_task_id"] longLongValue] > 0)
 		TG_EXTRA(@"replyTaskId", replyTo[@"checklist_task_id"]);
+	if ([replyTo[@"poll_option_id"] isKindOfClass:NSString.class] && [replyTo[@"poll_option_id"] length])
+		TG_EXTRA(@"replyOptionId", replyTo[@"poll_option_id"]);
 	if ([replyTo[@"@type"] isEqualToString:@"messageReplyToStory"]) {
 		TG_EXTRA(@"replyStoryId", replyTo[@"story_id"] ?: @0);
 		TG_EXTRA(@"replyStoryChatId", replyTo[@"story_poster_chat_id"] ?: @0);
@@ -627,8 +637,13 @@ static NSDictionary *TGFlattenMessageExtras(NSDictionary *m, NSDictionary *lp) {
 	if ([restriction[@"has_sensitive_content"] boolValue])
 		TG_EXTRA(@"sensitive", @YES);
 	NSArray *unread = [m[@"unread_reactions"] isKindOfClass:NSArray.class] ? m[@"unread_reactions"] : nil;
-	if (unread.count)
+	if (unread.count) {
 		TG_EXTRA(@"unreadReactions", @(unread.count));
+		// The newest one plays over the message, larger when sent large.
+		NSDictionary *newest = [unread.firstObject isKindOfClass:NSDictionary.class] ? unread.firstObject : nil;
+		if ([newest[@"type"][@"emoji"] isKindOfClass:NSString.class])
+			TG_EXTRA(@"unreadReaction", (@{@"emoji" : newest[@"type"][@"emoji"], @"big" : @([newest[@"is_big"] boolValue])}));
+	}
 	if ([m[@"contains_unread_poll_votes"] boolValue])
 		TG_EXTRA(@"unreadPollVotes", @YES);
 	NSDictionary *reactions = [m[@"interaction_info"] isKindOfClass:NSDictionary.class]
