@@ -161,7 +161,7 @@ static NSDictionary *svcSenderUser(int64_t userId) {
 		@"old_background_message_id" : @(0),
 		@"background" : @{@"@type" : @"chatBackground"},
 		@"only_for_self" : @NO,
-	}), @"Alice set a new chat background");
+	}), @"Alice set a new wallpaper for this chat");
 }
 
 - (void)testChatSetTheme {

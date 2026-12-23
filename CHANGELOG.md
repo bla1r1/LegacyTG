@@ -16,10 +16,13 @@
 - A channel opened by link shows Join Channel at once instead of a message field first.
 - Inline bots' rows show pictures, durations and places. A chat with a theme shows its wallpaper.
 - Quotes open at the quoted line. Forum topics have their own unread and read marks.
-- Polls: a menu on each option with who added it and when.
+- Polls: a menu on each option with who added it and when; the latest voters' pictures by the poll and by each answer.
+- A giveaway names the channels to join and the countries; its results name the winners. Tap a name to open it.
+- The attachment menu shows only the bots that work in this kind of chat.
 - Instant View shows tables, pictures in the text and embedded posts.
 
 ### Profile, stories and links
+- A reposted story says whose it is and opens the original; an edited one is marked.
 - A story with music names the track; tap it to save the track to your profile or Saved Messages.
 - The QR code page shows the card's theme; choose a colour or a collectible for it there.
 - Stories: comments of a live story show their Stars, reactions and time; taps on links and places land where they are drawn.

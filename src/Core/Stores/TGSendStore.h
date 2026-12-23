@@ -182,6 +182,12 @@ extern NSString *const TGSendStoreCanRetryKey;
 			canRetry:(BOOL)canRetry
 			  chatId:(int64_t)chatId;
 - (NSArray *)attachmentMenuBots;
+/// Those of them official offers in this chat.
+- (NSArray *)attachmentMenuBotsForChat:(int64_t)chatId;
+/// Whether `targets` (a menu bot's or a prepared message's allowUsers,
+/// allowBots, allowGroups, allowChannels) covers this chat. `botUserId` is the
+/// bot itself: its own chat goes by allowSelf when the bot has one.
+- (BOOL)targets:(NSDictionary *)targets ofBot:(int64_t)botUserId coverChat:(int64_t)chatId;
 - (void)toggleBotAddedToAttachmentMenu:(int64_t)botUserId
 								   add:(BOOL)add
 							completion:(void (^)(BOOL ok, NSString *error))completion;

@@ -15,6 +15,8 @@
 #import "TGMessageLayout.h"
 #import "TGPopupMenu.h"
 #import "TGStoryAreas.h"
+#import "TGFaceRow.h"
+#import "TGStoryRepostPanel.h"
 #import "TGPublicStoriesViewController.h"
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
@@ -70,10 +72,11 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 @property (nonatomic, strong) UIButton *infoButton;
 @property (nonatomic, strong) UILabel *captionLabel;
 @property (nonatomic, strong) UIButton *musicPill;
+@property (nonatomic, strong) TGStoryRepostPanel *repostPanel;
 @property (nonatomic, strong) UILabel *infoLabel;
 /// Up to three faces of the latest viewers before the views line, as
 /// official's story footer draws them (recent_viewer_user_ids).
-@property (nonatomic, strong) NSArray *viewerFaces;
+@property (nonatomic, strong) TGFaceRow *viewerFaces;
 @property (nonatomic, strong) UIActivityIndicatorView *loadingView;
 /// The still gradient the official loading effect draws behind a story while
 /// its picture downloads; no blur or animation on the A4.
@@ -170,6 +173,15 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	[_musicPill addTarget:self action:@selector(musicTapped) forControlEvents:UIControlEventTouchUpInside];
 	_musicPill.hidden = YES;
 	[self.view addSubview:_musicPill];
+
+	_repostPanel = [[TGStoryRepostPanel alloc] initWithFrame:CGRectZero];
+	[_repostPanel addTarget:self action:@selector(repostTapped) forControlEvents:UIControlEventTouchUpInside];
+	__weak typeof(self) weakRepost = self;
+	_repostPanel.onLoad = ^{ [weakRepost layoutCaption]; };
+	[self.view addSubview:_repostPanel];
+	_viewerFaces = [[TGFaceRow alloc] initWithFrame:CGRectZero];
+	_viewerFaces.hidden = YES;
+	[self.view addSubview:_viewerFaces];
 
 	_infoLabel = [[UILabel alloc] initWithFrame:CGRectZero];
 	_infoLabel.font = TGFontMeta();
@@ -389,7 +401,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	_captionLabel.frame = CGRectMake(TGMetricPadLarge,
 			height - TGMetricStoryReactionRow - TGMetricStoryCaptionBottomOffset,
 			width - TGDoubled(TGMetricPadLarge), TGMetricStoryCaptionHeight);
-	[self layoutMusic];
+	[self layoutCaption];
 	_infoLabel.frame = CGRectMake(TGMetricPadLarge,
 			height - TGMetricStoryReactionRow - TGMetricPadLarge, width -
 			TGDoubled(TGMetricPadLarge), TGMetricLineCaption);
@@ -402,25 +414,42 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	[self rebuildProgressBars];
 }
 
-/// The story's track sits under the caption, which moves up for it (official
-/// StoryContentCaptionComponent musicPanel).
-- (void)layoutMusic {
-	NSDictionary *music = self.currentStory[@"music"];
-	self.musicPill.hidden = !music;
-	if (!music)
-		return;
-	NSString *performer = [music[@"performer"] length]
-			? [NSString stringWithFormat:@" • %@", music[@"performer"]] : @"";
-	[self.musicPill setTitle:[NSString stringWithFormat:@"\u266a %@%@", music[@"title"], performer]
-					forState:UIControlStateNormal];
+/// Bottom up: the track, the caption, and over it whose story this one
+/// repeats (official StoryContentCaptionComponent musicPanel, forwardInfoPanel).
+- (void)layoutCaption {
 	CGRect caption = CGRectMake(TGMetricPadLarge,
 			self.view.bounds.size.height - TGMetricStoryReactionRow - TGMetricStoryCaptionBottomOffset,
 			self.view.bounds.size.width - TGDoubled(TGMetricPadLarge), TGMetricStoryCaptionHeight);
-	CGFloat width = MIN([self.musicPill sizeThatFits:caption.size].width, caption.size.width);
-	self.musicPill.frame = CGRectMake(caption.origin.x, CGRectGetMaxY(caption) - TGMetricStoryMusicPill,
-			width, TGMetricStoryMusicPill);
-	caption.origin.y -= TGMetricStoryMusicPill + TGMetricPadSmall;
+	NSDictionary *music = self.currentStory[@"music"];
+	self.musicPill.hidden = !music;
+	if (music) {
+		NSString *performer = [music[@"performer"] length]
+				? [NSString stringWithFormat:@" • %@", music[@"performer"]] : @"";
+		[self.musicPill setTitle:[NSString stringWithFormat:@"\u266a %@%@", music[@"title"], performer]
+						forState:UIControlStateNormal];
+		CGFloat width = MIN([self.musicPill sizeThatFits:caption.size].width, caption.size.width);
+		self.musicPill.frame = CGRectMake(caption.origin.x, CGRectGetMaxY(caption) - TGMetricStoryMusicPill,
+				width, TGMetricStoryMusicPill);
+		caption.origin.y -= TGMetricStoryMusicPill + TGMetricPadSmall;
+	}
 	self.captionLabel.frame = caption;
+
+	CGFloat textH = self.captionLabel.text.length
+			? MIN([self.captionLabel sizeThatFits:caption.size].height + TGMetricPadSmall, caption.size.height) : TGMetricZero;
+	[self.repostPanel placeAbove:textH > TGMetricZero ? CGRectGetMidY(caption) - TGHalf(textH) : CGRectGetMaxY(caption)
+							left:caption.origin.x maxWidth:caption.size.width];
+}
+
+/// Official opens the original over the repost, or its author once it is gone.
+- (void)repostTapped {
+	NSDictionary *from = self.currentStory[@"repostedFrom"];
+	int64_t chatId = [from[@"chatId"] longLongValue];
+	if (!chatId)
+		return;
+	TGStoryViewerViewController *original = [[TGStoryViewerViewController alloc] initWithChatId:chatId
+			title:[[TGPeerStore shared] peerForId:chatId].title ?: @"" stories:@[from[@"storyId"]] startIndex:0 canManage:NO];
+	[self pause];
+	[self.navigationController pushViewController:original animated:YES];
 }
 
 - (void)musicTapped {
@@ -535,7 +564,9 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 				(long)(self.index + 1), (long)self.stories.count];
 	}
 	self.senderLabel.text = name;
-	self.timeLabel.text = TGStoryRelativeTime([story[@"date"] doubleValue]);
+	NSString *time = TGStoryRelativeTime([story[@"date"] doubleValue]);
+	self.timeLabel.text = [story[@"isEdited"] boolValue]
+			? [time stringByAppendingFormat:@" • %@", TGLocalized(@"edited")] : time;
 }
 
 - (void)loadStoryId:(int32_t)storyId {
@@ -568,6 +599,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	} else {
 		self.captionLabel.text = caption;
 	}
+	self.repostPanel.origin = story[@"repostedFrom"];
 	[self.view setNeedsLayout];
 	NSInteger viewers = [story[@"viewers"] integerValue];
 	NSInteger reactions = [story[@"reactions"] integerValue];
@@ -585,7 +617,8 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	if ([story[@"isPostedToChatPage"] boolValue])
 		[bits addObject:TGLocalized(@"Story posted to your profile")];
 	self.infoLabel.text = [bits componentsJoinedByString:@" · "];
-	[self showViewerFaces:story[@"recentViewerIds"]];
+	[self.viewerFaces showPeers:story[@"recentViewerIds"] side:TGMetricLineCaption];
+	[self layoutViewerFaces];
 
 	[self loadReactionsForStory:story];
 	[self startProgressForStory:story];
@@ -616,53 +649,12 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		[self playVideoId:videoId.integerValue];
 }
 
-- (void)showViewerFaces:(NSArray *)viewerIds {
-	if (!self.viewerFaces) {
-		NSMutableArray *faces = [NSMutableArray array];
-		for (NSInteger i = 0; i < 3; i++) {
-			UIImageView *face = [[UIImageView alloc] initWithFrame:CGRectZero];
-			face.backgroundColor = [UIColor clearColor];
-			[self.view addSubview:face];
-			[faces addObject:face];
-		}
-		self.viewerFaces = faces;
-	}
-	NSArray *ids = [viewerIds isKindOfClass:NSArray.class] ? viewerIds : @[];
-	CGFloat side = TGMetricLineCaption;
-	for (NSUInteger i = 0; i < self.viewerFaces.count; i++) {
-		UIImageView *face = self.viewerFaces[i];
-		int64_t userId = i < ids.count ? [ids[i] longLongValue] : 0;
-		face.image = nil;
-		face.hidden = userId == 0;
-		face.tag = (NSInteger)userId;
-		if (!userId)
-			continue;
-		UIImage *cached = [[TGPeerStore shared] cachedAvatarForPeer:userId side:side];
-		if (cached) {
-			face.image = cached;
-			continue;
-		}
-		[[TGPeerStore shared] loadAvatarForPeer:userId side:side completion:^(UIImage *image){
-			if (face.tag == (NSInteger)userId)
-				face.image = image;
-		}];
-	}
-	[self layoutViewerFaces];
-}
-
-/// The faces overlap by a third, and the views line starts after them.
+/// The views line starts after the faces.
 - (void)layoutViewerFaces {
-	CGFloat side = TGMetricLineCaption;
 	CGRect line = self.infoLabel.frame;
-	CGFloat x = TGMetricPadLarge;
-	for (UIImageView *face in self.viewerFaces) {
-		if (face.hidden)
-			continue;
-		face.frame = CGRectMake(x, line.origin.y, side, side);
-		x += side - side / 3;
-	}
-	if (x > TGMetricPadLarge)
-		x += side / 3 + TGMetricPadSmall;
+	self.viewerFaces.frame = CGRectMake(TGMetricPadLarge, line.origin.y,
+			self.viewerFaces.frame.size.width, line.size.height);
+	CGFloat x = self.viewerFaces.hidden ? TGMetricPadLarge : CGRectGetMaxX(self.viewerFaces.frame) + TGMetricPadSmall;
 	line.size.width += line.origin.x - x;
 	line.origin.x = x;
 	self.infoLabel.frame = line;

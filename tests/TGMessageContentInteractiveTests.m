@@ -29,6 +29,15 @@ static NSDictionary *dcDiceSlotMachine(NSDictionary *background) {
 
 #pragma mark - poll
 
+- (void)testPoll_CarriesRecentVotersOfThePollAndOfEachOption {
+	NSArray *voters = @[@{@"@type" : @"messageSenderUser", @"user_id" : @5},
+			@{@"@type" : @"messageSenderChat", @"chat_id" : @(-1007)}];
+	NSDictionary *poll = TGFlattenInteractiveContent(@{ @"@type" : @"messagePoll", @"poll" : @{
+		@"recent_voter_ids" : voters, @"options" : @[@{ @"text" : @{@"text" : @"A"}, @"recent_voter_ids" : voters }] } })[@"poll"];
+	XCTAssertEqualObjects(poll[@"recentVoterIds"], (@[@5, @(-1007)]));
+	XCTAssertEqualObjects(poll[@"options"][0][@"recentVoterIds"], (@[@5, @(-1007)]));
+}
+
 - (void)testPoll_QuizCarriesTheCorrectAnswerAndExplanation {
 	NSDictionary *out = TGFlattenInteractiveContent(@{
 		@"@type" : @"messagePoll",

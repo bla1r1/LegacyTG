@@ -3,6 +3,7 @@
 //
 #import "TGTestRunner.h"
 #import "TGMessageCard.h"
+#import "TGMessageCardView.h"
 
 FOUNDATION_EXPORT NSString *TGMessageCardPrice(NSString *currency, int64_t amount);
 
@@ -454,6 +455,26 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	XCTAssertEqualObjects(card.lines[0], @"3 Telegram Premium subscriptions for 1 month");
 }
 
+- (void)testGiveaway_NamesEveryChannelAndTheCountries {
+	NSMutableDictionary *row = [mcRow(@610, @"giveaway", @{ @"starCount": @100, @"boostedChatId": @(-1001),
+		@"additionalChatIds": @[@(-1002), @(-1003)], @"countryCodes": @[@"DE", @"FR"] }) mutableCopy];
+	row[@"boostedIsGroup"] = @YES;
+	TGMessageCard *card = TGMessageCardForRow(row);
+	XCTAssertEqualObjects(card.chipIds, (@[@(-1001), @(-1002), @(-1003)]));
+	XCTAssertEqualObjects(card.lines[1], @"All members of the groups below:");
+	XCTAssertTrue([card.lines[2] hasPrefix:@"from "] && [card.lines[2] rangeOfString:@" and "].length > 0);
+}
+
+- (void)testGiveawayWinners_NamesThemAndCountsTheRest {
+	NSMutableArray *ids = [NSMutableArray array];
+	for (int i = 1; i <= 14; i++)
+		[ids addObject:@(i)];
+	TGMessageCard *card = TGMessageCardForRow(mcRow(@611, @"giveawayWinners", @{ @"winnerCount": @50, @"winnerUserIds": ids }));
+	XCTAssertEqual(card.chipIds.count, (NSUInteger)10);
+	XCTAssertEqualObjects(card.lines[card.chipsAfterLine - 1], @"Winners");
+	XCTAssertEqualObjects(card.lines.lastObject, @"and 40 more!");
+}
+
 - (void)testGiveaway_FullLinesAndDateFormat {
 	int64_t ts = 1700000000;
 	NSDate *date = [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)ts];
@@ -469,15 +490,18 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 		@"winnersSelectionDate": @(ts),
 		@"onlyNewMembers": @YES,
 		@"stickerFileId": @999,
+		@"boostedChatId": @(-1001),
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
 	XCTAssertTrue(card.centred);
 	XCTAssertEqualObjects(card.title, @"Giveaway Prizes");
+	XCTAssertEqualObjects(card.chipIds, @[@(-1001)]);
+	XCTAssertEqual(card.chipsAfterLine, (NSUInteger)3);
 	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)4);
 	XCTAssertEqualObjects(card.lines[0], @"100 Stars");
 	XCTAssertEqualObjects(card.lines[1], @"Exclusive badges");
-	XCTAssertEqualObjects(card.lines[2], expectedDateLine);
-	XCTAssertEqualObjects(card.lines[3], @"Only new subscribers");
+	XCTAssertEqualObjects(card.lines[2], @"All users who join this channel after this date:");
+	XCTAssertEqualObjects(card.lines[3], expectedDateLine);
 	XCTAssertEqual((int64_t)card.imageFileId, (int64_t)999);
 	XCTAssertTrue(fabs(card.imageAspect - 1.0f) < 0.001f);
 	XCTAssertEqualObjects(card.buttonTitle, @"Learn More");
@@ -485,16 +509,20 @@ static NSDictionary *mcUser(id userId, NSString *firstName, NSString *lastName, 
 	XCTAssertEqual((int64_t)card.actionTargetId, (int64_t)607);
 }
 
-- (void)testGiveaway_LinesCappedAtFour {
+/// The card view has six line labels; a giveaway with everything set must fit.
+- (void)testGiveaway_EveryLineFitsTheCard {
 	NSDictionary *row = mcRow(@608, @"giveaway", @{
 		@"starCount": @10,
 		@"prizeDescription": @"A great prize",
 		@"winnersSelectionDate": @1700000000,
 		@"onlyNewMembers": @YES,
+		@"boostedChatId": @(-1001),
+		@"countryCodes": @[@"DE"],
 	});
 	TGMessageCard *card = TGMessageCardForRow(row);
 	XCTAssertTrue(card != nil);
-	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)4);
+	XCTAssertEqual((NSUInteger)card.lines.count, (NSUInteger)5);
+	XCTAssertTrue(card.lines.count <= sizeof(((TGMessageCardFrames *)0)->lines) / sizeof(CGRect));
 }
 
 - (void)testGiveaway_NoPrizeWhenZeroStarsAndMonths {

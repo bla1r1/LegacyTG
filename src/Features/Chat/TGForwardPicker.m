@@ -302,6 +302,16 @@
 #pragma mark - data & list
 
 - (NSArray *)matchingItems {
+	NSArray *items = [self unfilteredItems];
+	BOOL (^accepts)(int64_t) = self.accepts;
+	if (!accepts)
+		return items;
+	return [items filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *chat, NSDictionary *bindings){
+		return accepts([chat[@"id"] longLongValue]);
+	}]];
+}
+
+- (NSArray *)unfilteredItems {
 	if (self.segment == TGShareSheetSegmentContacts) {
 		NSString *q = [self.query lowercaseString];
 		if (!q.length)

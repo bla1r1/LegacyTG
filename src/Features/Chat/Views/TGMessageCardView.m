@@ -3,6 +3,8 @@
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGMediaStore.h"
+#import "TGPeerStore.h"
+#import "TGIcons.h"
 #import "TGLottieView.h"
 #import "TGCapabilities.h"
 #import "UIImage+WebP.h"
@@ -11,7 +13,7 @@
 
 static const size_t kCardBitsPerComponent = 8;
 static const size_t kCardBytesPerPixel = 4;
-static const NSUInteger kCardLineViewsCount = 4;
+static const NSUInteger kCardLineViewsCount = 6;
 
 @interface TGMessageCardView ()
 @property (nonatomic, strong) TGMessageCard *card;
@@ -21,6 +23,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 @property (nonatomic, strong) UILabel *title;
 @property (nonatomic, strong) NSArray *lineLabels;
 @property (nonatomic, strong) UIButton *button;
+@property (nonatomic, strong) NSArray *chips;
 @property (nonatomic, strong) UITapGestureRecognizer *cardTap;
 @end
 
@@ -58,7 +61,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 		_title.backgroundColor = [UIColor clearColor];
 		[self addSubview:_title];
 
-		// Four line labels
+		// The line labels
 		NSMutableArray *lines = [NSMutableArray arrayWithCapacity:kCardLineViewsCount];
 		for (NSUInteger i = 0; i < kCardLineViewsCount; i++) {
 			UILabel *lineLabel = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -101,6 +104,53 @@ static const NSUInteger kCardLineViewsCount = 4;
 	}
 }
 
+/// A giveaway's channels or its winners, each opening its chat.
+- (void)showChipsOf:(TGMessageCard *)card {
+	[self.chips makeObjectsPerformSelector:@selector(removeFromSuperview)];
+	NSMutableArray *chips = [NSMutableArray array];
+	TGTheme *theme = [TGTheme shared];
+	for (NSNumber *peerId in card.chipIds) {
+		UIButton *chip = [UIButton buttonWithType:UIButtonTypeCustom];
+		chip.tag = (NSInteger)chips.count;
+		chip.titleLabel.font = TGFontMeta();
+		chip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+		chip.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+		CGFloat inset = TGHalf(TGMetricCardChip - TGMetricCardChipPicture);
+		chip.contentEdgeInsets = UIEdgeInsetsMake(0, inset, 0, TGMetricPad);
+		chip.titleEdgeInsets = UIEdgeInsetsMake(0, inset, 0, -inset);
+		chip.backgroundColor = [theme bubbleSeparatorColour:self.mine];
+		chip.layer.cornerRadius = TGCornerCapsule(TGMetricCardChip);
+		[chip setTitleColor:[theme bubbleAccentColour:self.mine] forState:UIControlStateNormal];
+		[chip addTarget:self action:@selector(chipTapped:) forControlEvents:UIControlEventTouchUpInside];
+		int64_t peer = peerId.longLongValue;
+		TGPeer *known = [[TGPeerStore shared] peerForId:peer];
+		[chip setTitle:known.title ?: @"" forState:UIControlStateNormal];
+		[chip setImage:[TGIcons avatarWithInitials:known.initials ?: @"" size:TGMetricCardChipPicture colourId:peer]
+			  forState:UIControlStateNormal];
+		__weak UIButton *weakChip = chip;
+		if (!known.title.length)
+			[[TGPeerStore shared] refreshPeerForId:peer completion:^(TGPeer *fresh){
+				[weakChip setTitle:fresh.title ?: @"" forState:UIControlStateNormal];
+			}];
+		[[TGPeerStore shared] loadAvatarForPeer:peer side:TGMetricCardChipPicture completion:^(UIImage *image){
+			if (image)
+				[weakChip setImage:image forState:UIControlStateNormal];
+		}];
+		[self addSubview:chip];
+		[chips addObject:chip];
+	}
+	self.chips = chips;
+}
+
+- (void)chipTapped:(UIButton *)chip {
+	TGMessageCard *target = [[TGMessageCard alloc] init];
+	target.title = [chip titleForState:UIControlStateNormal];
+	target.action = TGMessageCardActionOpenChat;
+	target.actionTargetId = [self.card.chipIds[(NSUInteger)chip.tag] longLongValue];
+	if (self.onAction)
+		self.onAction(target);
+}
+
 - (void)applyCardLayout {
 	TGMessageCard *card = self.card;
 	if (!card) {
@@ -112,6 +162,7 @@ static const NSUInteger kCardLineViewsCount = 4;
 			lineLabel.hidden = YES;
 		}
 		self.button.hidden = YES;
+		[self showChipsOf:nil];
 		return;
 	}
 
@@ -152,6 +203,9 @@ static const NSUInteger kCardLineViewsCount = 4;
 		}
 	}
 
+	[self.chips enumerateObjectsUsingBlock:^(UIButton *chip, NSUInteger i, BOOL *stop){
+		chip.frame = TGMessageCardChipFrame(i, self.chips.count, frames.chips);
+	}];
 	self.cardTap.enabled = !card.buttonTitle.length && card.action != TGMessageCardActionNone;
 
 	// Button
@@ -224,6 +278,8 @@ static const NSUInteger kCardLineViewsCount = 4;
 	BOOL samePicture = card && self.card && card.imageFileId == self.card.imageFileId &&
 			card.stickerFileId == self.card.stickerFileId &&
 			card.imageIsRound == self.card.imageIsRound && (self.picture.image || self.lottieView.loaded);
+	if (card.chipIds.count ? ![card.chipIds isEqual:self.card.chipIds] : self.chips.count > 0)
+		[self showChipsOf:card];
 	self.card = card;
 	[self applyCardLayout];
 

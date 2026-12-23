@@ -144,6 +144,39 @@ static NSArray *TGMCCapLines(NSArray *lines) {
 	return lines ?: @[];
 }
 
+/// ponytail: ten names at most, the rest are counted ("and 90 more!"); a
+/// hundred winners would be a bubble five screens tall.
+static NSArray *TGMCChips(NSArray *ids) {
+	return [ids subarrayWithRange:NSMakeRange(0, MIN(ids.count, (NSUInteger)10))];
+}
+
+/// ChatMessageGiveawayBubbleContentNode participantsText.
+static NSString *TGMCParticipantsLine(BOOL group, BOOL onlyNew, BOOL many) {
+	if (onlyNew)
+		return many ? (group ? TGLocalized(@"All users who join the groups below after this date:")
+							: TGLocalized(@"All users who join the channels below after this date:"))
+				: (group ? TGLocalized(@"All users who join this group after this date:")
+						: TGLocalized(@"All users who join this channel after this date:"));
+	return many ? (group ? TGLocalized(@"All members of the groups below:")
+						: TGLocalized(@"All subscribers of the channels below:"))
+			: (group ? TGLocalized(@"All members of this group:")
+					: TGLocalized(@"All subscribers of this channel:"));
+}
+
+/// "from Italy, Spain and France".
+static NSString *TGMCCountriesLine(id codes) {
+	NSMutableArray *names = [NSMutableArray array];
+	for (id code in [codes isKindOfClass:[NSArray class]] ? codes : @[])
+		if ([code isKindOfClass:[NSString class]])
+			[names addObject:[[NSLocale currentLocale] displayNameForKey:NSLocaleCountryCode value:code] ?: code];
+	if (!names.count)
+		return nil;
+	NSString *last = names.lastObject;
+	[names removeLastObject];
+	return TGLocalizedFormat(@"from %@", names.count ? [NSString stringWithFormat:@"%@%@%@",
+			[names componentsJoinedByString:@", "], TGLocalized(@" and "), last] : last);
+}
+
 /// Official's gift title: "Gift from Alice", "Gift for Bob", or "Gift".
 static NSString *TGMCGiftTitle(NSDictionary *row) {
 	NSString *peer = TGMCString(row[@"peerName"]);
@@ -211,15 +244,29 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 		if (desc.length)
 			[lines addObject:desc];
 
+		// Who takes part, the chats to join under it, from which countries,
+		// then the date: official's order.
+		NSMutableArray *chats = [NSMutableArray array];
+		int64_t boosted = TGMCInt64(giveaway[@"boostedChatId"]);
+		if (boosted) {
+			[chats addObject:@(boosted)];
+			if ([giveaway[@"additionalChatIds"] isKindOfClass:[NSArray class]])
+				[chats addObjectsFromArray:giveaway[@"additionalChatIds"]];
+			[lines addObject:TGMCParticipantsLine(TGMCBool(row[@"boostedIsGroup"]),
+					TGMCBool(giveaway[@"onlyNewMembers"]), chats.count > 1)];
+			card.chipIds = TGMCChips(chats);
+			card.chipsAfterLine = lines.count;
+			NSString *countries = TGMCCountriesLine(giveaway[@"countryCodes"]);
+			if (countries.length)
+				[lines addObject:countries];
+		}
+
 		int64_t selDate = TGMCInt64(giveaway[@"winnersSelectionDate"]);
 		if (selDate > 0) {
 			[lines addObject:[NSString stringWithFormat:@"Winners selected on %@", TGMCFormatGiveawayDate(selDate)]];
 		}
 
-		if (TGMCBool(giveaway[@"onlyNewMembers"]))
-			[lines addObject:@"Only new subscribers"];
-
-		card.lines = TGMCCapLines(lines);
+		card.lines = lines;
 		card.imageFileId = TGMCInt64(giveaway[@"stickerFileId"]);
 		card.imageAspect = 1.0f;
 		card.buttonTitle = @"Learn More";
@@ -252,7 +299,17 @@ TGMessageCard *TGMessageCardForRow(NSDictionary *row) {
 		if (TGMCBool(winners[@"wasRefunded"]))
 			[lines addObject:@"The giveaway was refunded"];
 
-		card.lines = TGMCCapLines(lines);
+		NSArray *people = [winners[@"winnerUserIds"] isKindOfClass:[NSArray class]] ? winners[@"winnerUserIds"] : nil;
+		if (people.count) {
+			[lines addObject:winnerCount == 1 ? TGLocalized(@"Winner") : TGLocalized(@"Winners")];
+			card.chipIds = TGMCChips(people);
+			card.chipsAfterLine = lines.count;
+			int64_t more = winnerCount - (int64_t)card.chipIds.count;
+			if (more > 0)
+				[lines addObject:TGLocalizedFormat(@"and %@ more!", @(more))];
+		}
+
+		card.lines = lines;
 		card.imageFileId = 0;
 		card.imageAspect = 0.0f;
 		card.buttonTitle = @"Learn More";

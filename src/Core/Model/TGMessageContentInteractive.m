@@ -87,6 +87,17 @@ static NSNumber *TGInteractivePhotoFileId(id photo, BOOL largest) {
 	return fileId ? TGInteractiveInt64(fileId) : @0;
 }
 
+/// Voters are people or channels, and both have a picture under their own id.
+static NSArray *TGInteractiveSenderIds(id senders) {
+	NSMutableArray *ids = [NSMutableArray array];
+	for (id sender in [senders isKindOfClass:NSArray.class] ? senders : @[]) {
+		id peer = [sender isKindOfClass:NSDictionary.class] ? sender[@"user_id"] ?: sender[@"chat_id"] : nil;
+		if ([TGInteractiveInt64(peer) longLongValue])
+			[ids addObject:TGInteractiveInt64(peer)];
+	}
+	return ids;
+}
+
 /// MessageSender is either a user or a chat; only user ids belong in these
 /// lists, a chat sender contributes 0 rather than a wrong id.
 static NSArray *TGInteractiveUserIds(id senders) {
@@ -143,6 +154,7 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 				@"percent"       : TGInteractiveInt64(raw[@"vote_percentage"]),
 				@"isChosen"      : TGInteractiveBool(raw[@"is_chosen"]),
 				@"isBeingChosen" : TGInteractiveBool(raw[@"is_being_chosen"]),
+				@"recentVoterIds" : TGInteractiveSenderIds(raw[@"recent_voter_ids"]),
 			}];
 		}
 	}
@@ -201,7 +213,7 @@ static NSDictionary *TGInteractivePoll(id rawPoll, id rawDescription, id rawCanA
 		@"correctOption"  : correctOption,
 		@"explanation"    : explanation,
 		@"explanationMedia": explanationMedia ?: [NSNull null],
-		@"recentVoterIds" : TGInteractiveUserIds(poll[@"recent_voter_ids"]),
+		@"recentVoterIds" : TGInteractiveSenderIds(poll[@"recent_voter_ids"]),
 		@"openPeriod"     : TGInteractiveInt64(poll[@"open_period"]),
 		@"closeDate"      : TGInteractiveInt64(poll[@"close_date"]),
 		@"canAddOption"   : TGInteractiveBool(rawCanAddOption),

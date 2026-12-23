@@ -126,6 +126,8 @@ static inline NSArray *TGForwardPickerOrderedChats(NSArray *chats,
 
 @interface TGForwardPicker : TGRowsViewController
 @property (nonatomic, copy) void (^onPicked)(int64_t chatId);
+/// Set when only some chats will do; the others are not listed.
+@property (nonatomic, copy) BOOL (^accepts)(int64_t chatId);
 @property (nonatomic, copy) void (^onPickedWithOptions)(int64_t chatId, BOOL hideSenderName, BOOL hideCaptions);
 @property (nonatomic, copy) void (^onPickedWithOptionsAndTopic)(int64_t chatId, int64_t topicId, BOOL hideSenderName, BOOL hideCaptions);
 /// Full ShareScreen callback: carries silent flag and optional comment text.

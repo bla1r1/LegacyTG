@@ -280,6 +280,9 @@ static const CGFloat TGMetricToastBottomOffset = 70.0f;
 static const CGFloat TGMetricStoryCaptionBottomOffset = 76.0f;
 static const CGFloat TGMetricStoryCaptionHeight       = 60.0f;
 static const CGFloat TGMetricStoryMusicPill           = 26.0f;
+/// A name button on a giveaway card, and the picture in it.
+static const CGFloat TGMetricCardChip                 = 26.0f;
+static const CGFloat TGMetricCardChipPicture          = 20.0f;
 
 #pragma mark - stories
 

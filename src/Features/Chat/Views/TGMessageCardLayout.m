@@ -11,6 +11,14 @@ static const CGFloat kCardGap = TGMetricPad;           // picture to text, text 
 static const CGFloat kCardLineGap = TGMetricPadTiny;   // between text rows
 static const CGFloat kWideAspectThreshold = 1.01f;
 
+CGRect TGMessageCardChipFrame(NSUInteger index, NSUInteger count, CGRect chips) {
+	CGFloat width = floor(TGHalf(chips.size.width - kCardLineGap));
+	BOOL alone = index + 1 == count && index % 2 == 0;
+	CGFloat x = alone ? TGCenteredOrigin(chips.size.width, width) : (index % 2) * (width + kCardLineGap);
+	CGFloat y = chips.origin.y + (index / 2) * (TGMetricCardChip + kCardLineGap);
+	return CGRectMake(x, y, width, TGMetricCardChip);
+}
+
 /// Official's service card: everything centred under a round picture
 /// (ChatMessageProfilePhotoSuggestionContentNode and its siblings).
 static TGMessageCardFrames TGMessagePlateLayout(TGMessageCard *card, CGFloat width) {
@@ -37,6 +45,11 @@ static TGMessageCardFrames TGMessagePlateLayout(TGMessageCard *card, CGFloat wid
 		CGFloat h = ceil(MAX(TGMetricLineSubhead, TGTextSize(line, TGFontSubhead(), width).height));
 		frames.lines[i] = CGRectMake(0, y, width, h);
 		y = CGRectGetMaxY(frames.lines[i]) + kCardLineGap;
+		if (card.chipIds.count && i + 1 == card.chipsAfterLine) {
+			NSUInteger rows = (card.chipIds.count + 1) / 2;
+			frames.chips = CGRectMake(0, y, width, rows * (TGMetricCardChip + kCardLineGap));
+			y = CGRectGetMaxY(frames.chips) + kCardLineGap;
+		}
 	}
 	if (card.buttonTitle.length) {
 		CGFloat w = MIN(width, ceil(TGTextSize(card.buttonTitle, TGFontBodyStrong(), 0).width) +
@@ -124,7 +137,7 @@ TGMessageCardFrames TGMessageCardLayout(TGMessageCard *card, CGFloat width) {
 
 	// 4. Lines (up to 4)
 	NSUInteger lineCount = [card.lines isKindOfClass:NSArray.class] ? card.lines.count : 0;
-	NSUInteger maxLines = sizeof(frames.lines) / sizeof(frames.lines[0]);
+	NSUInteger maxLines = 4;
 	NSUInteger limit = MIN(lineCount, maxLines);
 	for (NSUInteger i = 0; i < limit; i++) {
 		id lineObj = card.lines[i];

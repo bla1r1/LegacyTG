@@ -741,7 +741,8 @@ static UIViewController *TGWalkInstantPage(void) {
 	if ([name isEqualToString:@"storymusic"])
 		return [[TGStoryViewerViewController alloc] initWithChatId:[[TGProfileStore shared].me[@"id"] longLongValue]
 				title:@"Story" stories:@[@{@"storyId" : @0, @"caption" : @"A caption over\nthe music line",
-					@"isVideo" : @YES, @"duration" : @60, @"date" : @((long long)time(NULL)),
+					@"isVideo" : @YES, @"duration" : @60, @"date" : @((long long)time(NULL)), @"isEdited" : @YES,
+					@"repostedFrom" : value.length ? @{@"chatId" : @(value.longLongValue), @"storyId" : @1} : @{@"name" : @"Hidden Author"},
 					@"music" : @{@"title" : @"Song", @"performer" : @"Band"}}] startIndex:0 canManage:NO];
 	if ([name isEqualToString:@"qr"]) {
 		TGAccountQRViewController *qr = [[TGAccountQRViewController alloc] init];

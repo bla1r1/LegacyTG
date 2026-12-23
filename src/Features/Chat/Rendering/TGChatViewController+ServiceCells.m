@@ -7,6 +7,7 @@
 #import "TGStyle.h"
 #import "TGFileRow.h"
 #import "TGPollPresentation.h"
+#import "TGFaceRow.h"
 #import "TGLocalization.h"
 #import "TGLiveLocation.h"
 #import "TGChecklistPresentation.h"
@@ -36,6 +37,9 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 		peer = [[TGPeerStore shared] peerForId:poster].title ?: peer;
 	NSMutableDictionary *row = [m mutableCopy];
 	row[@"peerName"] = peer ?: @"";
+	int64_t boosted = [m[@"giveaway"][@"boostedChatId"] longLongValue];
+	if (boosted)
+		row[@"boostedIsGroup"] = @([[TGPeerStore shared] peerForId:boosted].isGroup);
 	TGMessageCard *card = TGMessageCardForRow(row);
 	if (card.action == TGMessageCardActionOpenUser && card.actionTargetId != 0) {
 		card.titleStatusEmojiId = [[TGMessageStore shared] emojiStatusIdForUser:card.actionTargetId];
@@ -378,6 +382,8 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 		NSUInteger revision = 5381;
 		revision = revision * 33 + (NSUInteger)[poll[@"totalVoterCount"] longLongValue];
 		revision = revision * 33 + options.count;
+		for (NSNumber *voter in poll[@"recentVoterIds"])
+			revision = revision * 33 + (NSUInteger)voter.longLongValue;
 		revision = revision * 33 + (closed ? 1 : 0);
 		revision = revision * 33 + (TGPollCanAddOption(poll) ? 1 : 0);
 		revision = revision * 33 + (showsResults ? 1 : 0);
@@ -393,6 +399,8 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 			revision = revision * 33 + (NSUInteger)(TGPollMarkForOption(poll, i) + 1);
 			revision = revision * 33 + (NSUInteger)[option[@"percent"] longLongValue];
 			revision = revision * 33 + TGPollDisplayIndex(poll, i);
+			for (NSNumber *voter in option[@"recentVoterIds"])
+				revision = revision * 33 + (NSUInteger)voter.longLongValue;
 			if ([pending containsIndex:i])
 				revision = revision * 33 + (i + 1);
 		}
@@ -416,6 +424,12 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 			kind.backgroundColor = [UIColor clearColor];
 			kind.text = kindLine;
 			[cell.bubble addSubview:kind];
+			// Official puts the latest voters right after "Public Poll".
+			TGFaceRow *voters = [[TGFaceRow alloc] initWithFrame:CGRectMake(kPadH +
+					MIN(TGTextSize(kindLine, kind.font, 0).width + TGMetricPadSmall, contentW), kindY, 0, 0)];
+			voters.tag = 0x91E1;
+			[voters showPeers:poll[@"recentVoterIds"] side:kPollKindLine];
+			[cell.bubble addSubview:voters];
 
 			CGFloat rowW = layout.bubbleFrame.size.width - TGDoubled(kPadH);
 			CGFloat rowY = optionsY;
@@ -489,6 +503,15 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 					percent.textColor = [pollTheme primaryTextColour];
 					percent.backgroundColor = [UIColor clearColor];
 					[row addSubview:percent];
+
+					// Who picked this answer, in the column the radio left free.
+					NSArray *pickers = option[@"recentVoterIds"];
+					pickers = [pickers subarrayWithRange:NSMakeRange(0, MIN(pickers.count, (NSUInteger)2))];
+					TGFaceRow *faces = [[TGFaceRow alloc] initWithFrame:CGRectMake(rowW - (TGPollOptionHasMedia(option)
+							? kPollMediaSide + TGMetricPadSmall : TGMetricZero) - [TGFaceRow widthForCount:pickers.count side:kPollBadgeSide],
+							textY, 0, 0)];
+					[faces showPeers:pickers side:kPollBadgeSide];
+					[row addSubview:faces];
 
 					// The bar and its mark have a line of their own under the
 					// text. A picture on the right keeps its column to itself.

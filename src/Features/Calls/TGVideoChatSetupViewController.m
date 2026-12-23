@@ -161,10 +161,12 @@
 		[rows addObject:[self rowWithTitle:@"Stop"
 				detail:nil
 				tap:^{ [weakSelf stopScreenSharing]; }]];
-		[rows addObject:[self rowWithTitle:@"Messages"
+		if ([self.call[@"canToggleAreMessagesAllowed"] boolValue])
+			[rows addObject:[self rowWithTitle:@"Messages"
 				detail:[self callDetail:@"areMessagesAllowed" yes:@"On" no:@"Off"]
 				tap:^{ [weakSelf toggleMessagesAllowed]; }]];
-		[rows addObject:[self rowWithTitle:@"Muted"
+		if ([self.call[@"canToggleMuteNewParticipants"] boolValue])
+			[rows addObject:[self rowWithTitle:@"Muted"
 				detail:[self callDetail:@"muteNewParticipants" yes:@"On" no:@"Off"]
 				tap:^{ [weakSelf toggleMuteNewParticipants]; }]];
 		[rows addObject:[self rowWithTitle:@"Notifications"

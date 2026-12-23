@@ -641,8 +641,11 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"poll" : @{@"question" : @"What processor powers the iPhone 4S?", @"description" : @"",
 			@"options" : @[
 				@{@"text" : @"Apple A4", @"voterCount" : @5, @"percent" : @5, @"isChosen" : @YES},
-				@{@"text" : @"Apple A5 (Dual Core)", @"voterCount" : @92, @"percent" : @92, @"isChosen" : @NO},
-				@{@"text" : @"Apple A6", @"voterCount" : @3, @"percent" : @3, @"isChosen" : @NO}],
+				@{@"text" : @"Apple A5 (Dual Core)", @"voterCount" : @92, @"percent" : @92, @"isChosen" : @NO,
+				  @"recentVoterIds" : @[@(senderPeer), @(senderBot)]},
+				@{@"text" : @"Apple A6", @"voterCount" : @3, @"percent" : @3, @"isChosen" : @NO,
+				  @"recentVoterIds" : @[@(senderBot)]}],
+			@"recentVoterIds" : @[@(senderPeer), @(senderBot)],
 			@"totalVoterCount" : @100, @"isAnonymous" : @NO, @"isClosed" : @YES, @"isQuiz" : @YES,
 			@"allowsMultiple" : @NO, @"allowsRevoting" : @NO, @"correctOption" : @1,
 			@"explanation" : @"The 4S runs a dual-core A5.", @"closeDate" : @0, @"openPeriod" : @0},
@@ -718,7 +721,8 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 		@"outgoing" : @NO, @"date" : @(baseTime + 292), @"kind" : @"messageGiveaway", @"text" : @"Giveaway",
 		@"giveaway" : @{@"winnerCount" : @3, @"premiumMonths" : @3, @"starCount" : @0,
 			@"winnersSelectionDate" : @(baseTime + 86400), @"onlyNewMembers" : @YES,
-			@"prizeDescription" : @"", @"stickerFileId" : @0}}];
+			@"boostedChatId" : @(kDevChatId), @"additionalChatIds" : @[@777000, @(senderBot)],
+			@"countryCodes" : @[@"DE", @"FR"], @"prizeDescription" : @"", @"stickerFileId" : @0}}];
 	[list addObject:@{@"id" : @33, @"chatId" : @(kDevChatId), @"senderId" : @(senderBot),
 		@"outgoing" : @YES, @"date" : @(baseTime + 293), @"kind" : @"messageUsersShared", @"text" : @"Shared contact",
 		@"sharedUsers" : @[@{@"userId" : @(senderPeer), @"firstName" : @"Pavel", @"lastName" : @"",
@@ -857,6 +861,9 @@ static NSDictionary *TGShowcaseEntity(NSString *text, NSString *part, NSDictiona
 			@{@"text" : @{@"text" : @"Read the plan", @"entities" : @[@{@"offset" : @9, @"length" : @4,
 					@"type" : @{@"@type" : @"textEntityTypeTextUrl", @"url" : @"https://t.me"}}]}},
 			@{@"text" : @{@"text" : @"The menu"}, @"media" : @{@"@type" : @"pollMediaDocument", @"document" : @{}}}]}})];
+	[list addObject:raw(57, @{@"@type" : @"messageGiveawayWinners", @"boosted_chat_id" : @(kDevChatId),
+		@"winner_count" : @12, @"winner_user_ids" : @[@777000, @(senderBot), @(senderPeer)],
+		@"prize" : @{@"@type" : @"giveawayPrizeStars", @"star_count" : @500}})];
 	[list addObject:raw(48, @{@"@type" : @"messageStakeDice", @"value" : @5, @"stake_gram_amount" : @1000000000LL,
 		@"prize_gram_amount" : @2000000000LL, @"final_state" : @{@"@type" : @"diceStickersRegular", @"sticker" : @{}}})];
 	[list addObject:raw(50, @{@"@type" : @"messageTonConnectRequest", @"session_id" : @1,

@@ -1398,10 +1398,10 @@ static NSDictionary *pmPaidMediaMsgContent(id starCount, NSString *caption, NSAr
 
 - (void)testBoostOverview_OfficialOrderAndLevelUp {
 	NSArray *rows = TGBoostOverview(@{@"level" : @2, @"boostCount" : @7, @"nextLevelBoostCount" : @10,
-			@"premiumMemberCount" : @3}, NO);
+			@"premiumMemberCount" : @3, @"premiumMemberPercentage" : @12.5}, NO);
 	XCTAssertEqual(rows.count, 4u);
 	XCTAssertEqualObjects(rows[0], (@[@"Level", @"2"]));
-	XCTAssertEqualObjects(rows[1], (@[@"Premium Members", @"3"]));
+	XCTAssertEqualObjects(rows[1], (@[@"Premium Members", @"~3 (12.50%)"]));
 	XCTAssertEqualObjects(rows[3], (@[@"Boosts to Level Up", @"3"]));
 	XCTAssertEqualObjects(TGBoostOverview(@{}, YES)[1][0], @"Premium Subscribers");
 }

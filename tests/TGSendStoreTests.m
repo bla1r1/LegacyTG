@@ -404,6 +404,18 @@ static void TGSSAnswer(TGClient *c, NSDictionary *answer) {
 	XCTAssertEqualObjects(TGSSRequest(c, @"sendMessage", NO)[@"input_message_content"][@"venue"][@"id"], @"x");
 }
 
+- (void)testTargetsCoverOnlyTheirKindsOfChat {
+	TGClient *c = TGSSClient();
+	c.rawUsersById = (id)[@{@5 : @{@"type" : @{@"@type" : @"userTypeRegular"}}, @6 : @{@"type" : @{@"@type" : @"userTypeBot"}}} mutableCopy];
+	TGSendStore *store = [TGSendStore shared];
+	NSDictionary *people = @{@"allowUsers" : @YES, @"allowBots" : @NO, @"allowGroups" : @NO, @"allowSelf" : @YES};
+	XCTAssertTrue([store targets:people ofBot:9 coverChat:5]);
+	XCTAssertFalse([store targets:people ofBot:9 coverChat:6]);
+	XCTAssertTrue([store targets:people ofBot:6 coverChat:6]);
+	XCTAssertFalse([store targets:people ofBot:9 coverChat:-100]);
+	c.rawUsersById = nil;
+}
+
 - (void)testPaidPhotosCarryTheirPrice {
 	TGClient *c = TGSSClient();
 	[[TGSendStore shared] sendPaidPhotosAtPaths:@[@"/a.jpg", @"/b.jpg"] stars:50 caption:@"Hi" toChat:-100];

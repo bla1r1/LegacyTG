@@ -28,8 +28,13 @@ typedef NS_ENUM(NSInteger, TGMessageCardAction) {
 @property (nonatomic, copy) NSString *kicker;
 /// The bold line. Never empty for a card that exists.
 @property (nonatomic, copy) NSString *title;
-/// Up to four detail lines in reading order; empty array for none.
+/// Up to four detail lines in reading order, six on a centred card; empty
+/// array for none.
 @property (nonatomic, copy) NSArray *lines;
+/// Chats or people named by a small button each, two in a row: a giveaway's
+/// channels, its winners. They stand under the first `chipsAfterLine` lines.
+@property (nonatomic, copy) NSArray *chipIds;
+@property (nonatomic, assign) NSUInteger chipsAfterLine;
 /// A TDLib file id to show as the card's picture, or 0 for none.
 @property (nonatomic, assign) int64_t imageFileId;
 /// Optional animated sticker file id (e.g. gift / upgradedGift artwork).

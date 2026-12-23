@@ -48,7 +48,8 @@ NSArray *TGBoostOverview(NSDictionary *status, BOOL channel) {
 	NSString *(^number)(NSInteger) = ^NSString *(NSInteger n){ return [NSString stringWithFormat:@"%ld", (long)n]; };
 	return @[
 		@[@"Level", number([status[@"level"] integerValue])],
-		@[channel ? @"Premium Subscribers" : @"Premium Members", number([status[@"premiumMemberCount"] integerValue])],
+		@[channel ? @"Premium Subscribers" : @"Premium Members", [NSString stringWithFormat:@"~%@ (%.2f%%)",
+				number([status[@"premiumMemberCount"] integerValue]), [status[@"premiumMemberPercentage"] doubleValue]]],
 		@[@"Existing Boosts", number(count)],
 		@[@"Boosts to Level Up", number(MAX(0, next - count))],
 	];

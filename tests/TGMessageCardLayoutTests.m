@@ -366,4 +366,21 @@ static BOOL mclAllHeightsIntegral(TGMessageCardFrames frames) {
 	XCTAssertEqual(f.button.size.height, TGMetricButtonHeightSmall);
 }
 
+/// Channel buttons push what follows them down by whole rows, two in each.
+- (void)testChips_StandAfterTheirLineAndNeverOverlap {
+	TGMessageCard *card = [[TGMessageCard alloc] init];
+	card.centred = YES;
+	card.lines = @[@"All subscribers of the channels below:", @"Winners selected on Nov 14, 2023"];
+	card.chipIds = @[@1, @2, @3];
+	card.chipsAfterLine = 1;
+	TGMessageCardFrames f = TGMessageCardLayout(card, 200);
+	XCTAssertTrue(f.chips.origin.y >= CGRectGetMaxY(f.lines[0]));
+	XCTAssertTrue(f.lines[1].origin.y >= CGRectGetMaxY(f.chips));
+	CGRect a = TGMessageCardChipFrame(0, 3, f.chips), b = TGMessageCardChipFrame(1, 3, f.chips),
+			c = TGMessageCardChipFrame(2, 3, f.chips);
+	XCTAssertTrue(CGRectGetMaxX(a) < b.origin.x && CGRectGetMaxX(b) <= 200.0f);
+	XCTAssertTrue(c.origin.y >= CGRectGetMaxY(a) && CGRectGetMaxY(c) <= CGRectGetMaxY(f.chips));
+	XCTAssertTrue(fabs(CGRectGetMidX(c) - 100) <= 1.0f);
+}
+
 @end

@@ -1491,7 +1491,7 @@ static NSInteger const kTGRepeatPeriods[] = {0, 86400, 604800, 2592000};
 		[weakSelf sendImageAlbum:images];
 	};
 	sheet.hidesPoll = self.secretChatId != 0;
-	sheet.attachmentBots = [[TGSendStore shared] attachmentMenuBots];
+	sheet.attachmentBots = [[TGSendStore shared] attachmentMenuBotsForChat:self.chatId];
 	sheet.onAttachmentBot = ^(NSDictionary *bot) {
 		[TGWebAppLauncher openURL:@"" ofBot:[bot[@"botUserId"] longLongValue]
 				name:bot[@"name"] ?: @"" chat:weakSelf.chatId from:weakSelf];

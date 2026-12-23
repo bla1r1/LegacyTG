@@ -363,19 +363,15 @@ static NSArray *TGParsedProfileAccentColors(NSArray *colors) {
 		for (NSDictionary *bot in raw) {
 			if (![bot isKindOfClass:NSDictionary.class])
 				continue;
-			NSDictionary *iconCol = [bot[@"icon_color"] isKindOfClass:NSDictionary.class] ? bot[@"icon_color"] : @{};
-			NSDictionary *nameCol = [bot[@"name_color"] isKindOfClass:NSDictionary.class] ? bot[@"name_color"] : @{};
 			[parsed addObject:@{
 				@"botUserId" : @([bot[@"bot_user_id"] longLongValue]),
 				@"name" : bot[@"name"] ?: @"",
 				@"showInAttachmentMenu" : @([bot[@"show_in_attachment_menu"] boolValue]),
-				@"defaultIcon" : bot[@"default_icon"] ?: @{},
-				@"iosStaticIcon" : bot[@"ios_static_icon"] ?: @{},
-				@"iconLightColor" : @([iconCol[@"light_color"] integerValue]),
-				@"iconDarkColor" : @([iconCol[@"dark_color"] integerValue]),
-				@"nameLightColor" : @([nameCol[@"light_color"] integerValue]),
-				@"nameDarkColor" : @([nameCol[@"dark_color"] integerValue]),
-				@"webAppPlaceholder" : bot[@"web_app_placeholder"] ?: @{},
+				@"allowUsers" : @([bot[@"supports_user_chats"] boolValue]),
+				@"allowBots" : @([bot[@"supports_bot_chats"] boolValue]),
+				@"allowGroups" : @([bot[@"supports_group_chats"] boolValue]),
+				@"allowChannels" : @([bot[@"supports_channel_chats"] boolValue]),
+				@"allowSelf" : @([bot[@"supports_self_chat"] boolValue]),
 			}];
 		}
 		self.client.attachmentMenuBotsValue = parsed;

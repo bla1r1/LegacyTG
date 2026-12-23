@@ -465,22 +465,16 @@ read  TGGiftFlatten.m receivedGift.can_be_upgraded
 read  TGGiftFlatten.m receivedGift.craft_date
 read  TGGiftFlatten.m receivedGift.is_pinned
 read  TGGiftFlatten.m receivedGift.is_saved
-read  TGGiftFlatten.m receivedGift.drop_original_details_star_count
 read  TGGiftFlatten.m receivedGift.is_private
-read  TGGiftFlatten.m receivedGift.is_upgrade_separate
-read  TGGiftFlatten.m receivedGift.mint_date
 read  TGGiftFlatten.m receivedGift.next_resale_date
 read  TGGiftFlatten.m receivedGift.next_transfer_date
-read  TGGiftFlatten.m receivedGift.prepaid_upgrade_hash
 read  TGGiftFlatten.m receivedGift.prepaid_upgrade_star_count
 read  TGGiftFlatten.m receivedGift.sell_star_count
 read  TGGiftFlatten.m receivedGift.sender_id
 read  TGGiftFlatten.m receivedGift.transfer_star_count
 read  TGGiftFlatten.m receivedGift.was_refunded
 read  TGGiftFlatten.m upgradeGiftResult.can_be_transferred
-read  TGGiftFlatten.m upgradeGiftResult.drop_original_details_star_count
 read  TGGiftFlatten.m upgradeGiftResult.is_saved
-read  TGGiftFlatten.m upgradeGiftResult.mint_date
 read  TGGiftFlatten.m upgradeGiftResult.next_resale_date
 read  TGGiftFlatten.m upgradeGiftResult.next_transfer_date
 read  TGGiftFlatten.m upgradeGiftResult.received_gift_id
@@ -693,3 +687,435 @@ skip  -         savedCredentials.title  a card is paid on the provider's page
 skip  -         groupCallMessageLevel.first_color  a comment pill has one flat colour here
 skip  -         groupCallMessageLevel.second_color  a comment pill has one flat colour here
 skip  -         groupCallMessageLevel.max_custom_emoji_count  comments are typed as plain text here
+skip  -         addedProxy.last_used_date  official's proxy list shows the ping, not the last use (ProxySettingsServerItem)
+skip  -         animatedEmoji.is_regular_emoji  TDLib-only hint; official decides by the emoji itself
+skip  -         attachmentMenuBot.default_icon  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBot.icon_color  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBot.ios_static_icon  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBot.name_color  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBot.web_app_placeholder  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBotColor.dark_color  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBotColor.light_color  the attachment sheet draws the bot's own picture on its own tile
+skip  -         attachmentMenuBot.is_added  the menu lists what TDLib sends for it; adding is confirmed by the link route
+todo  later     attachmentMenuBot.request_write_access  the "allow messages" tick in the alert that adds a bot
+todo  later     foundWebApp.request_write_access  the "allow messages" tick in the alert before a mini app link opens
+todo  later     foundWebApp.skip_confirmation  the "allow messages" tick in the alert before a mini app link opens
+skip  -         auctionStateActive.distributed_item_count  the auction card counts what is left
+skip  -         audio.mime_type  the player opens the file by its content
+skip  -         authenticationCodeTypeFirebaseIos.push_timeout  the Firebase push needs official's own app id
+skip  -         availableReactions.allow_custom_emoji  the picker offers custom emoji by Premium and the chat's own list
+skip  -         background.is_default  official marks the chosen wallpaper, not the built-in ones
+todo  Devices   businessConnectedBotInfo.connection_date  RecentSession.ConnectedBot.Date, .Device, .ConnectedFrom
+todo  Devices   businessConnectedBotInfo.device_model  RecentSession.ConnectedBot.Date, .Device, .ConnectedFrom
+todo  Devices   businessConnectedBotInfo.location  RecentSession.ConnectedBot.Date, .Device, .ConnectedFrom
+skip  -         canPostStoryResultMonthlyLimitExceeded.retry_after  the refusal text says monthly and gives no date, as official
+skip  -         canPostStoryResultWeeklyLimitExceeded.retry_after  the refusal text says weekly and gives no date, as official
+skip  -         canPostStoryResultOk.story_count  a count of what is left; official shows none
+skip  -         chatActionBarBotInvite.owner_user_id  the bar names the bot and opens it
+todo  BoostLevels  chatBoostFeatures.min_automatic_translation_boost_level  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostFeatures.min_background_custom_emoji_boost_level  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostFeatures.min_chat_theme_background_boost_level  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostFeatures.min_custom_background_boost_level  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostFeatures.min_custom_emoji_sticker_set_boost_level  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostFeatures.min_profile_background_custom_emoji_boost_level  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.accent_color_count  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.can_enable_automatic_translation  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.can_set_background_custom_emoji  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.can_set_custom_background  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.can_set_custom_emoji_sticker_set  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.can_set_emoji_status  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.can_set_profile_background_custom_emoji  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.chat_theme_background_count  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.custom_emoji_reaction_count  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.profile_accent_color_count  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+todo  BoostLevels  chatBoostLevelFeatures.title_color_count  "Level %@ Unlocks:" table (PremiumBoostLevelsScreen)
+skip  -         chatBoostStatus.gift_code_boost_count  official's overview shows level, premium members and boosts only
+todo  Monetization  chatRevenueStatistics.revenue_by_hour_graph  the hourly graph and the dollar line under a balance
+todo  Monetization  chatRevenueStatistics.usd_rate  the hourly graph and the dollar line under a balance
+todo  Monetization  gramRevenueStatistics.usd_rate  the dollar line under a balance
+todo  Monetization  starRevenueStatistics.usd_rate  the dollar line under a balance
+skip  -         chatRevenueTransactionTypeFragmentRefund.refund_date  official shows the transaction's own date
+skip  -         chatRevenueTransactionTypeFragmentWithdrawal.withdrawal_date  official shows the transaction's own date
+skip  -         chatRevenueTransactions.gram_amount  the balance comes from the revenue status
+skip  -         community.have_access  a community without access is not listed
+skip  -         communityChat.can_view_history  the server refuses the chat itself and we show its text
+todo  AffiliateProgram  affiliateProgramInfo.daily_revenue_per_user_amount  "Daily revenue per user" row
+todo  AffiliateProgram  connectedAffiliateProgram.connection_date  the date in a connected program's sheet
+skip  -         connectedWebsite.log_in_date  official shows the last active date
+todo  Chat     directMessagesChatTopic.can_send_unpaid_messages  whether "Remove fee" was already used for this person
+skip  -         emojiCategory.is_greeting  we ask for the greeting category by its type
+skip  -         forumTopicInfo.is_name_implicit  only bots' topics have one; the name is drawn the same
+skip  -         gift.default_sell_star_count  official's gift list draws none of them
+skip  -         gift.has_colors  official's gift list draws none of them
+todo  GiftInfo  gift.first_send_date  First Sale and Last Sale rows of a limited gift
+todo  GiftInfo  gift.last_send_date  First Sale and Last Sale rows of a limited gift
+todo  GiftInfo  gift.next_send_date  First Sale and Last Sale rows of a limited gift
+skip  -         giftResaleParameters.gram_only  TON wallet and on-chain sales are not offered
+skip  -         giveawayParameters.has_public_winners  official's card does not say it; the winners card shows the list
+skip  -         giveawayParticipantStatusDisallowedCountry.user_country_code  the refusal text names no country
+skip  -         groupCall.can_enable_video  group call video is not offered; the list pages by its own order
+skip  -         groupCall.has_hidden_listeners  group call video is not offered; the list pages by its own order
+skip  -         groupCall.is_my_video_enabled  group call video is not offered; the list pages by its own order
+skip  -         groupCall.is_video_recorded  group call video is not offered; the list pages by its own order
+skip  -         groupCall.loaded_all_participants  group call video is not offered; the list pages by its own order
+skip  -         groupCallParticipant.screen_sharing_audio_source_id  group call video is not offered
+skip  -         groupCallParticipantVideoInfo.endpoint_id  group call video is not offered
+skip  -         groupCallParticipantVideoInfo.is_paused  group call video is not offered
+skip  -         groupCallVideoSourceGroup.source_ids  group call video is not offered
+skip  -         invoice.is_flexible  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.max_tip_amount  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.need_email_address  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.need_name  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.need_phone_number  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.need_shipping_address  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.recurring_payment_terms_of_service_url  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.send_email_address_to_provider  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.send_phone_number_to_provider  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.suggested_tip_amounts  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         invoice.terms_of_service_url  card invoices are refused: the provider's page does not open with the TLS of iOS 6-8 (TGStarsCheckout.m)
+skip  -         messageInvoice.need_shipping_address  card invoices are refused (TGStarsCheckout.m)
+skip  -         paymentFormTypeRegular.payment_provider_user_id  card invoices are refused (TGStarsCheckout.m)
+skip  -         paymentReceiptTypeRegular.payment_provider_user_id  official's receipt names the shop, not the provider's bot
+skip  -         messageChatShared.button_id  a bot's own identifier
+skip  -         messageUsersShared.button_id  a bot's own identifier
+skip  -         messageDice.success_animation_frame_number  the confetti frame; the animation plays without it
+todo  GiftInfo  messageGift.is_from_auction  "Gift an upgrade" on somebody's gift, and the auction line
+todo  GiftInfo  messageGift.is_prepaid_upgrade  "Gift an upgrade" on somebody's gift, and the auction line
+todo  GiftInfo  messageGift.is_upgrade_separate  "Gift an upgrade" on somebody's gift, and the auction line
+todo  GiftInfo  messageGift.prepaid_upgrade_hash  "Gift an upgrade" on somebody's gift, and the auction line
+todo  GiftInfo  messageUpgradedGift.drop_original_details_star_count  "Remove description" for Stars, and when it can go to the blockchain
+todo  GiftInfo  messageUpgradedGift.mint_date  "Remove description" for Stars, and when it can go to the blockchain
+todo  GiftInfo  messageUpgradedGift.was_transferred  "Remove description" for Stars, and when it can go to the blockchain
+todo  GiftInfo  receivedGift.drop_original_details_star_count  the same rows in a profile's gift
+todo  GiftInfo  receivedGift.is_upgrade_separate  the same rows in a profile's gift
+todo  GiftInfo  receivedGift.mint_date  the same rows in a profile's gift
+todo  GiftInfo  receivedGift.prepaid_upgrade_hash  the same rows in a profile's gift
+todo  GiftInfo  upgradeGiftResult.drop_original_details_star_count  the same rows after an upgrade
+todo  GiftInfo  upgradeGiftResult.mint_date  the same rows after an upgrade
+todo  GiftInfo  upgradedGift.is_burned  the burned and crafted marks, and the Value row
+todo  GiftInfo  upgradedGift.is_crafted  the burned and crafted marks, and the Value row
+todo  GiftInfo  upgradedGift.value_usd_amount  the burned and crafted marks, and the Value row
+skip  -         upgradedGift.can_be_ton_wallet_card_background  TON wallet and on-chain sales are not offered
+skip  -         upgradedGift.owner_address  TON wallet and on-chain sales are not offered
+todo  GiftInfo  upgradedGiftModel.is_crafted  the rarity word of a crafted model
+todo  GiftInfo  upgradedGiftValueInfo.fragment_listed_gift_count  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.initial_sale_date  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.initial_sale_price  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.initial_sale_star_count  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.is_last_sale_on_fragment  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.is_value_average  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.last_sale_date  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.last_sale_price  the Value sheet (Gift.Value.*)
+todo  GiftInfo  upgradedGiftValueInfo.telegram_listed_gift_count  the Value sheet (Gift.Value.*)
+skip  -         upgradedGiftOriginOffer.price  the service line names the price from the offer
+skip  -         upgradedGiftOriginResale.price  the service line names the price from the message
+skip  -         upgradedGiftOriginUpgrade.gift_message_id  an identifier; nothing on the screen names it
+skip  -         starTransactionTypeUpgradedGiftSale.via_offer  official's title is Gift Sale either way
+skip  -         paidReactor.is_me  the sender id says who it is, and the list is sorted by Stars
+skip  -         paidReactor.is_top  the sender id says who it is, and the list is sorted by Stars
+todo  Passkeys  passkey.addition_date  Privacy > Passkeys; iOS 6-15 cannot make one, but the list and Delete could be shown
+todo  Passkeys  passkey.last_usage_date  Privacy > Passkeys; iOS 6-15 cannot make one, but the list and Delete could be shown
+todo  Passkeys  passkey.software_icon_custom_emoji_id  Privacy > Passkeys; iOS 6-15 cannot make one, but the list and Delete could be shown
+todo  Passkeys  passkey.id  Privacy > Passkeys; iOS 6-15 cannot make one, but the list and Delete could be shown
+todo  Passkeys  passkey.name  Privacy > Passkeys; iOS 6-15 cannot make one, but the list and Delete could be shown
+todo  later     pollOption.is_being_chosen  the spinner on an answer while the vote is sent
+skip  -         pollOptionProperties.can_be_deleted  the option menu decides from the poll and the chat, as official
+skip  -         pollOptionProperties.can_be_replied  the option menu decides from the poll and the chat, as official
+skip  -         pollOptionProperties.can_be_replied_in_another_chat  the option menu decides from the poll and the chat, as official
+skip  -         pollOptionProperties.can_get_link  the option menu decides from the poll and the chat, as official
+skip  -         premiumFeatures.payment_link  the subscribe button goes through the bot invoice
+todo  Boosts    prepaidGiveaway.payment_date  the date on a prepaid giveaway's row
+todo  ChannelColour  profileAccentColor.min_supergroup_chat_boost_level  the lock level on a group's profile colours
+skip  -         remoteFile.unique_id  an identifier; nothing on the screen names it
+skip  -         stakeDiceState.current_streak  stake dice need the TON wallet
+skip  -         stakeDiceState.stake_gram_amount  stake dice need the TON wallet
+skip  -         stakeDiceState.state_hash  stake dice need the TON wallet
+skip  -         stakeDiceState.streak_prize_per_mille  stake dice need the TON wallet
+todo  MySubscriptions  starSubscription.is_canceled  My Subscriptions as a list (Stars.Intro.Subscriptions.*); a text dump today
+todo  MySubscriptions  starSubscriptionTypeBot.invoice_link  My Subscriptions as a list; a text dump today
+todo  MySubscriptions  starSubscriptionTypeBot.is_canceled_by_bot  My Subscriptions as a list; a text dump today
+todo  MySubscriptions  starSubscriptionTypeBot.photo  My Subscriptions as a list; a text dump today
+todo  MySubscriptions  starSubscriptionTypeBot.title  My Subscriptions as a list; a text dump today
+skip  -         stickerSet.is_allowed_as_chat_emoji_status  the status picker asks for the allowed sets by their own request
+skip  -         stickerSetInfo.is_allowed_as_chat_emoji_status  the status picker asks for the allowed sets by their own request
+todo  Story     story.can_get_statistics  the viewer's menu decides these rows by ownership
+todo  Story     story.can_get_interactions  the viewer's menu decides these rows by ownership
+todo  Story     story.can_set_privacy_settings  the viewer's menu decides these rows by ownership
+skip  -         story.album_ids  the server refuses with its own text; the tray shows posting
+skip  -         story.can_be_added_to_album  the server refuses with its own text; the tray shows posting
+skip  -         story.can_be_replied  the server refuses with its own text; the tray shows posting
+skip  -         story.is_being_edited  the server refuses with its own text; the tray shows posting
+skip  -         story.is_being_posted  the server refuses with its own text; the tray shows posting
+skip  -         story.is_visible_only_for_self  the server refuses with its own text; the tray shows posting
+skip  -         story.poster_id  the server refuses with its own text; the tray shows posting
+skip  -         storyAreaTypeSuggestedReaction.is_flipped  only the bubble's tail side
+skip  -         storyContentLive.is_rtmp_stream  the live viewer plays both the same way
+skip  -         textCompositionStyle.creator_user_id  official's style menu shows the name and the icon
+skip  -         textCompositionStyle.install_count  official's style menu shows the name and the icon
+skip  -         textCompositionStyle.is_custom  official's style menu shows the name and the icon
+skip  -         userTypeBot.allows_users_to_create_topics  TDLib and the bot session act on them; official draws none
+skip  -         userTypeBot.can_manage_bots  TDLib and the bot session act on them; official draws none
+skip  -         userTypeBot.has_topic_sidebar  TDLib and the bot session act on them; official draws none
+skip  -         userTypeBot.has_topics  TDLib and the bot session act on them; official draws none
+skip  -         userTypeBot.is_inline  TDLib and the bot session act on them; official draws none
+skip  -         userTypeBot.need_location  TDLib and the bot session act on them; official draws none
+skip  -         userTypeBot.supports_guest_queries  TDLib and the bot session act on them; official draws none
+skip  -         businessMessage.message  arrives only in a bot session
+skip  -         newsfeedItemMessage.message  the app has no news feed
+skip  -         newsfeedItemMessageAlbum.messages  the app has no news feed
+skip  -         pushMessageContentAnimation.animation  push payloads; notifications are built from messages
+skip  -         pushMessageContentAnimation.caption  push payloads; notifications are built from messages
+skip  -         pushMessageContentAnimation.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentAudio.audio  push payloads; notifications are built from messages
+skip  -         pushMessageContentAudio.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentDocument.document  push payloads; notifications are built from messages
+skip  -         pushMessageContentDocument.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentGameScore.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentGameScore.score  push payloads; notifications are built from messages
+skip  -         pushMessageContentGameScore.title  push payloads; notifications are built from messages
+skip  -         pushMessageContentGift.star_count  push payloads; notifications are built from messages
+skip  -         pushMessageContentGiveaway.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentGiveaway.winner_count  push payloads; notifications are built from messages
+skip  -         pushMessageContentInvoice.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentInvoice.price  push payloads; notifications are built from messages
+skip  -         pushMessageContentLocation.is_live  push payloads; notifications are built from messages
+skip  -         pushMessageContentLocation.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentMediaAlbum.total_count  push payloads; notifications are built from messages
+skip  -         pushMessageContentPhoto.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentPoll.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentPoll.question  push payloads; notifications are built from messages
+skip  -         pushMessageContentStory.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentTonWalletTransfer.amount  push payloads; notifications are built from messages
+skip  -         pushMessageContentTonWalletTransfer.comment  push payloads; notifications are built from messages
+skip  -         pushMessageContentTonWalletTransfer.sender_user_id  push payloads; notifications are built from messages
+skip  -         pushMessageContentVideo.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentVideoNote.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentVideoNote.video_note  push payloads; notifications are built from messages
+skip  -         pushMessageContentVoiceNote.is_pinned  push payloads; notifications are built from messages
+skip  -         pushMessageContentVoiceNote.voice_note  push payloads; notifications are built from messages
+skip  -         richTextDiff.text  AI text diff is not offered
+skip  -         tonNftAttribute.value  the TON wallet and TON Connect have no screen here
+skip  -         tonWalletCardSticker.position  the TON wallet and TON Connect have no screen here
+skip  -         tonWalletMessage.gram_amount  the TON wallet and TON Connect have no screen here
+skip  -         tonWalletState.address  the TON wallet and TON Connect have no screen here
+skip  -         tonWalletState.gram_amount  the TON wallet and TON Connect have no screen here
+skip  -         updateBusinessMessageEdited.message  arrives only in a bot session
+skip  -         updateNewBotProfileWidgetQuery.data  arrives only in a bot session
+skip  -         updateNewBotProfileWidgetQuery.id  arrives only in a bot session
+skip  -         updateNewBusinessMessage.message  arrives only in a bot session
+skip  -         updateNewCustomQuery.data  arrives only in a bot session
+skip  -         updateNewCustomQuery.id  arrives only in a bot session
+skip  -         updateNewGuestQuery.id  arrives only in a bot session
+skip  -         updateNewGuestQuery.message  arrives only in a bot session
+skip  -         updateNewWidgetCopyQuery.data  arrives only in a bot session
+skip  -         updateNewWidgetCopyQuery.id  arrives only in a bot session
+skip  -         updateWebProxyCarrierData.data  the web proxy carrier is opened by the official apps only
+read  TGStarsStore+Affiliate.m affiliateProgramInfo.parameters
+read  TGStarsStore+Affiliate.m affiliateProgramInfo.end_date
+read  TGVideoAvatar.m animatedChatPhoto.file
+read  TGAccountStore+Auth.m authenticationCodeTypeFirebaseAndroid.length
+read  TGAccountStore+Auth.m authenticationCodeTypeFirebaseIos.length
+read  TGMessageStore+History.m basicGroupFullInfo.bot_commands
+read  TGMessageStore+History.m supergroupFullInfo.bot_commands
+read  TGProfileStore.m basicGroupFullInfo.can_hide_members
+read  TGProfileStore.m supergroupFullInfo.outgoing_paid_message_star_count
+read  TGProfileStore.m userFullInfo.outgoing_paid_message_star_count
+read  TGChatAutomationViewController.m businessConnectedBot.bot_user_id
+read  TGChatAutomationViewController.m businessConnectedBot.recipients
+read  TGChatAutomation.m businessConnectedBot.rights
+read  TGStarsStore+Boosts.m chatBoostLink.is_public
+read  TGStarsStore+Boosts.m chatBoostLink.link
+read  TGStarsStore+Boosts.m prepaidGiveaway.boost_count
+read  TGGroupStore+Invites.m chatInviteLinkMembers.members
+read  TGGroupStore+Invites.m chatMember.joined_chat_date
+read  TGGroupStore+Groups.m chatInviteLinks.invite_links
+read  TGGroupStore+Groups.m chatMemberStatusAdministrator.can_be_edited
+read  TGGroupStore+Groups.m chatMembers.members
+read  TGGroupStore+Groups.m starSubscriptionTypeChannel.can_reuse
+read  TGGroupStore+Groups.m communityMemberStatusAdministrator.can_be_edited
+read  TGClient+Groups.m chatJoinRequests.requests
+read  TGClient+ChatFolders.mm chatMemberStatusCreator.is_anonymous
+read  TGClient+ChatFolders.mm communityMemberStatusAdministrator.rights
+read  TGGroupMemberActions.m chatMemberStatusRestricted.permissions
+read  TGClient+StoriesSupport.m chatPhotoInfo.big
+read  TGClient+StoriesSupport.m chatPhotoInfo.small
+read  TGClient+StoriesSupport.m storyRepostInfo.origin
+read  TGMessageContentCommerce.m chatPhotoInfo.minithumbnail
+read  TGSettingsStore+Folders.mm chatPosition.list
+read  TGClient+ChatsSupport.mm chatPosition.order
+read  TGStarsStore+Revenue.m chatRevenueStatistics.revenue_amount
+read  TGStarsStore+Revenue.m chatRevenueTransactions.transactions
+read  TGStarsStore+Revenue.m gramRevenueStatistics.revenue_by_day_graph
+read  TGStarsStore+Revenue.m gramRevenueStatistics.status
+read  TGStarsStore+Revenue.m starRevenueStatistics.revenue_by_day_graph
+read  TGStarsStore+Revenue.m starRevenueStatistics.status
+read  TGGroupStore+Community.m chats.chat_ids
+read  TGGroupStore+Community.m communityAddChatRequests.requests
+read  TGGroupStore+Community.m communityBannedMembers.members
+read  TGGroupStore+Community.m communityChat.chat_id
+read  TGGroupStore+Community.m communityChat.is_hidden
+read  TGClient+Messages.m draftMessageContentText.link_preview_options
+read  TGSettingsStore+Downloads.m foundFileDownloads.files
+read  TGSettingsStore+MessageMeta.m foundMessages.total_count
+read  TGSettingsStore+MessageMeta.m unreadReaction.sender_id
+read  TGChatThemeStore.m giftChatTheme.dark_settings
+read  TGChatThemeStore.m giftChatTheme.light_settings
+read  TGStarsStore+Gifts.m giftChatTheme.gift
+read  TGGiftAuction.m giftPurchaseLimits.total_count
+read  TGCallStore.m groupCallMessageLevel.background_color
+read  TGCallStore.m updateGroupCallVerificationState.emojis
+read  TGCallStore.m updateGroupCallVerificationState.group_call_id
+read  TGContactsStore.m importedContacts.user_ids
+read  TGMessageFlatten.m messageReactions.are_tags
+read  TGMessageFlatten.m messageReactions.reactions
+read  TGMessageFlatten.m messageText.link_preview
+read  TGMessageFlatten.m textQuote.position
+read  TGMessageFlatten.m textQuote.text
+read  TGServiceMessageText.m messageGiftedGrams.gifter_user_id
+read  TGServiceMessageText.m messageGiftedGrams.receiver_user_id
+read  TGServiceMessageText.m messageGiftedPremium.gifter_user_id
+read  TGServiceMessageText.m messageGiftedPremium.receiver_user_id
+read  TGServiceMessageText.m messageGiftedStars.gifter_user_id
+read  TGServiceMessageText.m messageGiftedStars.receiver_user_id
+read  TGSettingsStore+Storage.mm networkStatisticsEntryFile.file_type
+read  TGSettingsStore+Storage.mm storageStatistics.size
+read  TGSettingsStore+Storage.mm storageStatisticsByChat.chat_id
+read  TGSettingsStore+Storage.mm storageStatisticsByChat.size
+read  TGSettingsStore+Storage.mm storageStatisticsByFileType.file_type
+read  TGSettingsStore+Storage.mm storageStatisticsByFileType.size
+read  TGStarsStore+Discovery.m paymentFormTypeRegular.invoice
+read  TGPollPresentation.m pollOption.addition_date
+read  TGStarsStore+Premium.m premiumFeatures.features
+read  TGSavedTopicsViewController.m savedMessagesTag.tag
+read  TGStarTransaction.m starAmount.star_count
+read  TGStarTransaction.m starTransactionTypeBotInvoiceSale.affiliate
+read  TGStarTransaction.m starTransactionTypeBotInvoiceSale.product_info
+read  TGStarTransaction.m starTransactionTypeBotInvoicePurchase.product_info
+read  TGStarTransaction.m starTransactionTypeBotSubscriptionPurchase.product_info
+read  TGStarTransaction.m starTransactionTypeBotPaidMediaSale.affiliate
+read  TGStarTransaction.m starTransactionTypeBotPaidMediaSale.media
+read  TGStarTransaction.m starTransactionTypePaidGroupCallMessageReceive.commission_star_amount
+read  TGStarTransaction.m starTransactionTypePaidGroupCallReactionReceive.commission_star_amount
+read  TGStarTransaction.m starTransactionTypePaidGroupCallMessageReceive.commission_per_mille
+read  TGStarTransaction.m starTransactionTypePaidGroupCallReactionReceive.commission_per_mille
+read  TGSettingsStore+Tools.m statisticalValue.value
+read  TGStickerStore+Stickers.m stickerSets.sets
+read  TGStickerStore+Stickers.m trendingStickerSets.sets
+read  TGUpdateHandlers+Account.m updateApplicationVerificationRequired.nonce
+read  TGUpdateHandlers+Account.m updateApplicationVerificationRequired.verification_id
+read  TGUpdateHandlers+Misc.m updateUnreadChatCount.chat_list
+read  TGUpdateHandlers+Misc.m updateUnreadChatCount.total_count
+read  TGProfileStore+AccountProfileMedia.m userLink.url
+read  TGGroupStore+Topics.m messageLink.link
+read  TGStarTransaction.m starTransactionTypeBotInvoicePurchase.user_id
+read  TGStarTransaction.m starTransactionTypeBotInvoiceSale.user_id
+read  TGStarTransaction.m starTransactionTypeBotPaidMediaSale.user_id
+read  TGStarTransaction.m starTransactionTypeBotSubscriptionPurchase.user_id
+read  TGStarTransaction.m starTransactionTypeBotSubscriptionSale.user_id
+read  TGStarTransaction.m starTransactionTypeChannelSubscriptionSale.user_id
+read  TGStarTransaction.m starTransactionTypePaidGroupCallMessageReceive.sender_id
+read  TGStarTransaction.m starTransactionTypePaidGroupCallReactionReceive.sender_id
+read  TGStarTransaction.m starTransactionTypePaidMessageReceive.sender_id
+read  TGStarTransaction.m starTransactionTypePremiumPurchase.month_count
+read  TGStarTransaction.m starTransactionTypePremiumPurchase.user_id
+read  TGStarTransaction.m starTransactionTypeUpgradedGiftSale.user_id
+read  TGMessageFlatten.m addedReactions.total_count
+read  TGMessageFlatten.m linkPreviewTypeUser.photo
+read  TGMessageFlatten.m linkPreviewTypeVideoChat.photo
+read  TGMessageFlatten.m linkPreviewTypeVideo.cover
+read  TGMessageFlatten.m linkPreviewTypeVideo.video
+read  TGMessageFlatten.m pollMediaVideo.video
+read  TGMessageFlatten.m pollMediaVideo.alternative_videos
+read  TGProfileStore.m chatMembers.total_count
+read  TGSettingsStore+Folders.mm messageGiftedGrams.sticker
+read  TGStarsStore+Revenue.m chatRevenueAmount.cryptocurrency
+read  TGStarsStore+Affiliate.m chatRevenueTransactions.next_offset
+read  TGProfileStore+Profile.m emojiStatusTypeUpgradedGift.symbol_custom_emoji_id
+read  TGProfileStore+Profile.m upgradedGiftBackdropCount.backdrop
+read  TGProfileStore+Profile.m upgradedGiftSymbolCount.symbol
+read  TGContactsStore.m foundUsers.user_ids
+read  TGStickerStore+Stickers.m premiumFeaturePromotionAnimation.animation
+read  TGUpdateHandlers+Files.m updateBasicGroupFullInfo.basic_group_id
+read  TGUpdateHandlers+Files.m updateSupergroupFullInfo.supergroup_id
+read  TGUpdateHandlers+Files.m updateUserFullInfo.user_id
+read  TGSettingsStore+Language.m updateLanguagePackStrings.language_pack_id
+read  TGUpdateHandlers+Core.m updateMessageContent.chat_id
+read  TGUpdateHandlers+Chats.m updateUnreadMessageCount.chat_list
+read  TGUpdateHandlers+Chats.m updateUnreadMessageCount.unread_unmuted_count
+read  TGStarsStore+Gifts.m upgradedGiftModelCount.model
+read  TGDownloadStore.mm inputFileGenerated.original_path
+read  TGSuggestedOffer.m messageSuggestedPostApproved.send_date
+read  TGMessageStore+History.m giftChatThemes.next_offset
+skip  -        animatedChatPhoto.length  the clip is drawn at the size of its frame
+skip  -        botVerification.bot_user_id  official shows the icon and the description, not the bot
+skip  -        chatInviteLinkMembers.total_count  the list pages to its end
+skip  -        chats.total_count  the list pages to its end
+skip  -        messages.total_count  the list pages to its end
+skip  -        chatPosition.source  the proxy sponsor and PSA mark; the list shows the chat as any other
+skip  -        chatRevenueTransactionTypeFragmentWithdrawal.state  TON withdrawals are made on Fragment only
+todo  later    foundWebApp.web_app  the name and picture in the alert before a mini app link opens
+skip  -        giftResaleParameters.star_count  the price comes with the gift
+skip  -        inputDocument.thumbnail  we fill it in when sending; TDLib never hands it to us
+skip  -        inputFileGenerated.expected_size  we fill it in when sending; TDLib never hands it to us
+skip  -        inputMessageDice.emoji  we fill it in when sending; TDLib never hands it to us
+skip  -        inputMessageForwarded.message_id  we fill it in when sending; TDLib never hands it to us
+skip  -        inputMessageGame.bot_user_id  we fill it in when sending; TDLib never hands it to us
+skip  -        inputMessageSharedWidget.caption  we fill it in when sending; TDLib never hands it to us
+skip  -        inputMessageSharedWidget.show_caption_above_media  we fill it in when sending; TDLib never hands it to us
+skip  -        inputPaidMediaTypeVideo.cover  we fill it in when sending; TDLib never hands it to us
+skip  -        inputPaidMediaTypeVideo.duration  we fill it in when sending; TDLib never hands it to us
+skip  -        inputPaidMediaTypeVideo.start_timestamp  we fill it in when sending; TDLib never hands it to us
+skip  -        inputRichMessage.is_rtl  we fill it in when sending; TDLib never hands it to us
+skip  -        inputRichMessage.source  we fill it in when sending; TDLib never hands it to us
+todo  Chat     inputTextQuote.position  the quote of a draft's reply, written on another device
+todo  Chat     inputTextQuote.text  the quote of a draft's reply, written on another device
+skip  -        internalLinkTypeTonConnect.version  the TON wallet and TON Connect have no screen here
+skip  -        linkPreviewTypeExternalAudio.duration  the preview opens the page
+skip  -        linkPreviewTypeExternalAudio.url  the preview opens the page
+todo  Chat     linkPreviewTypeVideo.start_timestamp  where the video starts
+todo  Chat     paidMediaVideo.start_timestamp  where the video starts
+todo  Chat     pollMediaVideo.start_timestamp  where the video starts
+todo  Chat     messageVideo.cover  the picture a sender chose for a video; its own thumbnail is drawn today
+todo  Chat     paidMediaVideo.cover  the picture a sender chose for a video; its own thumbnail is drawn today
+todo  Chat     pollMediaVideo.cover  the picture a sender chose for a video; its own thumbnail is drawn today
+skip  -        localFile.can_be_deleted  deleting asks TDLib, which refuses by itself
+skip  -        messageChatUpgradeFrom.basic_group_id  an identifier; the line names people and chats
+skip  -        messageInviteVideoChatParticipants.group_call_id  an identifier; the line names people and chats
+skip  -        messageManagedBotCreated.bot_user_id  an identifier; the line names people and chats
+todo  Chat     messageForumTopicCreated.icon  the topic's icon in the service line
+todo  Chat     messageForumTopicEdited.icon_custom_emoji_id  the topic's icon in the service line
+skip  -        messageLinkInfo.topic_id  the message's own topic is used
+skip  -        messageRefundedUpgradedGift.origin  official's line is the same for every origin
+skip  -        messageTonWalletTransfer.sender_user_id  the TON wallet and TON Connect have no screen here
+skip  -        messageWebAppDataReceived.data  arrives only in a bot session
+skip  -        proxyTypeWeb.path  the web proxy carrier is opened by the official apps only
+skip  -        proxyTypeWeb.secret  the web proxy carrier is opened by the official apps only
+skip  -        shippingOption.id  card invoices are refused (TGStarsCheckout.m)
+todo  MySubscriptions starSubscriptionTypeChannel.invite_link  My Subscriptions as a list; a text dump today
+skip  -        starTransactionTypeBotPaidMediaSale.payload  a bot's own data
+skip  -        starTransactionTypePremiumPurchase.sticker  the transaction sheet shows the person's picture
+skip  -        updateUnreadMessageCount.unread_count  the badge counts unmuted messages or chats
+todo  GiftInfo upgradedGiftBackdropCount.total_count  counts in the resale filter menus
+todo  GiftInfo upgradedGiftModelCount.total_count  counts in the resale filter menus
+todo  GiftInfo upgradedGiftSymbolCount.total_count  counts in the resale filter menus
+skip  -        widgetPublicData.data  handed whole to the widget's page
+todo  GiftShop availableGift.resale_count  "resale" filter and ribbon count (GiftOptionsScreen)
+todo  GiftShop giftPurchaseLimits.remaining_count  "%@ left" ribbon of a per-person limit (Gift.Options.Gift.Limited.Left)
+todo  GiftShop gift.is_for_birthday  birthday gifts go first on somebody's birthday
+todo  GiftAuction gift.upgrade_variant_count  "%@ variants" on the auction page (Gift.Auction.Variants)
+todo  Search   publicPostSearchLimits.daily_free_query_count  the number in the limit text of global post search
+todo  Admin    userTypeBot.is_guard  a guard bot's own row on its admin page (ChannelAdminController)
+todo  later    starAmount.nanostar_count  the fraction of a Star in affiliate payouts
+todo  QR       userFullInfo.share_theme  the theme a person or a channel chose for their QR code
+todo  QR       supergroupFullInfo.share_theme  the theme a person or a channel chose for their QR code
+todo  later    supergroup.has_forum_tabs  topics as tabs over one chat instead of a list
+skip  -        chatActiveStories.can_be_archived  the menu decides between Hide and Archive by the list the row is in
+todo  Chat     foundChatMessages.total_count  "1 of N" counts only the messages loaded so far
+skip  -        updateMessageContent.message_id  the chat reads its window again when any message in it changed
+skip  -        updateUnreadChatCount.unread_count  folder badges are counted from the chats themselves
+skip  -        updateUnreadChatCount.unread_unmuted_count  folder badges are counted from the chats themselves
+skip  -        callServerTypeWebrtc.username  TURN credentials; the call engine relays through Telegram's reflectors and uses only STUN here
+skip  -        callServerTypeWebrtc.password  TURN credentials; the call engine relays through Telegram's reflectors and uses only STUN here
+read  TGStarTransaction.m starTransactionTypeBotSubscriptionPurchase.subscription_period
+read  TGStarTransaction.m starTransactionTypeChannelSubscriptionSale.subscription_period
+read  TGClient+Messages.m messageText.link_preview_options

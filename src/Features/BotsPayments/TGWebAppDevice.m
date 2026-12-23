@@ -464,6 +464,9 @@ static UIViewController *TGWebAppHost(UIView *view) {
 			}
 			int64_t queryId = [prepared[@"id"] longLongValue];
 			TGForwardPicker *picker = [[TGForwardPicker alloc] init];
+			picker.accepts = ^BOOL(int64_t chatId){
+				return [[TGSendStore shared] targets:prepared ofBot:0 coverChat:chatId];
+			};
 			picker.onPicked = ^(int64_t chatId){
 				[[TGSendStore shared] sendInlineQueryResult:resultId queryId:queryId toChat:chatId thread:0];
 				reply(@"prepared_message_sent", @{});

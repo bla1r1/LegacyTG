@@ -419,7 +419,13 @@ NSString *TGServiceMessageText(NSDictionary *message,
 			return [actor isEqualToString:@"You"]
 					? TGLocalized(@"You set the same wallpaper for this chat")
 					: TGLocalizedFormat(@"%1$@ set the same wallpaper for this chat", actor);
-		return [NSString stringWithFormat:@"%@ set a new chat background", actor];
+		int64_t chat = [message[@"chat_id"] longLongValue];
+		if (![actor isEqualToString:@"You"])
+			return TGLocalizedFormat(@"%1$@ set a new wallpaper for this chat", actor);
+		// Only a private chat has a wallpaper for one side or for both.
+		NSString *peer = chat > 0 && [content[@"only_for_self"] isEqual:@NO] && chatTitle ? chatTitle(chat) : nil;
+		return peer.length ? TGLocalizedFormat(@"You set a new wallpaper for %@ and you.", peer)
+				: TGLocalized(@"You set a new wallpaper for this chat");
 	}
 	if ([type isEqualToString:@"messageChatSetTheme"]) {
 		NSDictionary *theme = content[@"theme"];

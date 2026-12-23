@@ -9,6 +9,7 @@
 //
 #import "TGOptions.h"
 #import "TGSendStore.h"
+#import "TGPeerStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGClient+MessagesInternal.h"
@@ -1108,6 +1109,25 @@ NSString *TGErrorMessage(NSDictionary *message, NSDictionary *fallback) {
 			postNotificationName:TGSendStoreMessageStateChangedNotification
 						  object:self
 						userInfo:info];
+}
+
+- (BOOL)targets:(NSDictionary *)targets ofBot:(int64_t)botUserId coverChat:(int64_t)chatId {
+	if (chatId > 0) {
+		if (chatId == botUserId && targets[@"allowSelf"])
+			return [targets[@"allowSelf"] boolValue];
+		NSDictionary *user = [TGClient shared].rawUsersById[@(chatId)];
+		BOOL bot = [user[@"type"][@"@type"] isEqual:@"userTypeBot"];
+		return [targets[bot ? @"allowBots" : @"allowUsers"] boolValue];
+	}
+	return [targets[[[TGPeerStore shared] peerForId:chatId].isChannel ? @"allowChannels" : @"allowGroups"] boolValue];
+}
+
+- (NSArray *)attachmentMenuBotsForChat:(int64_t)chatId {
+	NSMutableArray *bots = [NSMutableArray array];
+	for (NSDictionary *bot in [self attachmentMenuBots])
+		if ([self targets:bot ofBot:[bot[@"botUserId"] longLongValue] coverChat:chatId])
+			[bots addObject:bot];
+	return bots;
 }
 
 - (NSArray *)attachmentMenuBots {

@@ -26,6 +26,14 @@
 # reads (drawn: delete the line). `--update` adds the missing ones as open
 # and drops the stale ones; run it on purpose, then sort the new lines.
 #
+# Read means shown. A field copied into a camelCase key that nobody looks up
+# again counts as unread, and src/Features/Dev does not count as looking. A
+# name many types share (title, cover, user_id) must be read in one function
+# next to its own type or that type's other fields; otherwise the lint asks for
+# a line, and a `read` line is written only after looking at the place.
+# ponytail: a value carried through a local variable or a whole object handed to
+# a screen is not followed; add a data-flow pass if such a loss turns up.
+#
 # A field read only through a computed key shows as unread: give it a skip
 # line that says where the key comes from.
 set -u
@@ -57,12 +65,72 @@ def strip_comments(text):
         return s if s.startswith(('"', '@"')) else ''
     return re.sub(r'@?"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', repl, text, flags=re.S)
 
-src, files = '', {}
+files = {}
 for f in sorted(glob.glob('src/**/*.m', recursive=True) + glob.glob('src/**/*.mm', recursive=True)):
     if '/Bridge/' in f:
         continue
     files[f] = strip_comments(open(f, errors='ignore').read())
-    src += files[f] + '\n'
+
+def expr_end(text, i):
+    """Where the value that starts at i ends: its comma, bracket or semicolon."""
+    depth = 0
+    for m in re.compile(r'"(?:\\.|[^"\\])*"|[\[({]|[\])}]|[,;]').finditer(text, i):
+        c = m.group(0)
+        if c in '[({':
+            depth += 1
+        elif c in '])}' or c in ',;':
+            if depth == 0:
+                return m.start()
+            if c in '])}':
+                depth -= 1
+    return len(text)
+
+WRITE = re.compile(r'(?<=[{,(\[])(\s*)@"([a-z]+[A-Z]\w*)"\s*:(?!:)|\[@"([a-z]+[A-Z]\w*)"\]\s*=(?!=)')
+
+def drop_unshown(texts, shows):
+    """Blanks the value of every camelCase key we flatten a field into and never
+    look up again: `@"recentVoterIds" : poll[@"recent_voter_ids"]` with no
+    row[@"recentVoterIds"] anywhere is a parsed field, not a shown one. Repeats,
+    because a key read only to fill another dropped key is dropped too."""
+    texts = dict(texts)
+    while True:
+        written, used = collections.defaultdict(list), collections.Counter()
+        for f, text in texts.items():
+            keys = {}
+            for m in WRITE.finditer(text):
+                key = m.group(2) or m.group(3)
+                if key in cons or key in ret:
+                    continue   # a table keyed by TDLib type, not a flattened row
+                end = expr_end(text, m.end())
+                written[key].append((f, m.end(), end))
+                keys[text.index('"', m.start()) + 1] = 1
+                # Copying a key onto itself shows nothing.
+                for own in re.finditer('"(%s)"' % key, text[m.end():end]):
+                    keys[m.end() + own.start(1)] = 1
+            if shows(f):
+                for m in re.finditer(r'"([a-z]+[A-Z]\w*)"', text):
+                    used[m.group(1)] += m.start(1) not in keys
+        cuts = collections.defaultdict(list)
+        for key, places in written.items():
+            if not used[key]:
+                for f, a, b in places:
+                    if '"' in texts[f][a:b]:
+                        cuts[f].append((a, b))
+        if not cuts:
+            return texts
+        for f, spans in cuts.items():
+            text = list(texts[f])
+            for a, b in spans:
+                text[a:b] = ' ' * (b - a)
+            texts[f] = ''.join(text)
+
+demo = drop_unshown({'a': '@{@"voterIds" : p[@"voter_ids"], @"bigText" : t(p[@"big_text"], 1), @"mid" : r[@"midWay"]};'
+                          ' o[@"midWay"] = p[@"mid_way"]; o[@"deadKey"] = @{@"x" : r[@"midWay"]};', 'b': 'r[@"bigText"];'},
+                    lambda f: True)['a']
+assert 'voter_ids' not in demo and 'big_text' in demo and 'mid_way' in demo
+
+files = drop_unshown(files, lambda f: '/Dev/' not in f)
+src = '\n'.join(files.values())
 
 def reads_in(text):
     text = re.sub(r'(?m)^\s*\(void\)[^;]*;', '', text)
@@ -126,6 +194,27 @@ for c in seen:
         if not any(owners[n] == 1 or near & names for names in readers[n]):
             unread.add(c + '.' + n)
 
+# A shared name read somewhere in the right file may still be another type's:
+# story.music hid behind audio's. So one function has to read it next to the
+# type's own name or the type's other fields; if none does, the field needs a
+# `read` line that names the file, written after looking.
+parts = collections.defaultdict(list)
+for f, text in files.items():
+    for part in re.split(r'(?m)^(?=[-+] ?\(|static |[A-Z]\w+ \*?\w+\()', text):
+        names = set(re.findall(r'"([A-Za-z]\w*)"', part))
+        found = reads_in(part)
+        for n in found:
+            parts[n].append((found, names))
+weak = set()
+for c in seen:
+    fields = {n for n, _ in cons[c]}
+    for n in fields:
+        near = {c} | (parents[c] if len(fields) == 1 else set())
+        if owners[n] > 1 and c + '.' + n not in unread and not any(
+                near & names or len(fields & found) > min(2, len(fields) - 1)
+                for found, names in parts[n]):
+            weak.add(c + '.' + n)
+
 lines, listed, bad = [], {}, []
 for n, line in enumerate(open(LIST).read().splitlines(), 1):
     lines.append(line)
@@ -140,10 +229,11 @@ for n, line in enumerate(open(LIST).read().splitlines(), 1):
         bad.append('%s:%d: %s does not read %s' % (LIST, n, parts[1], parts[2]))
 
 whole = {k[:-2] for k in listed if k.endswith('.*')}
-missing = sorted(f for f in unread - set(listed) if f.split('.')[0] not in whole)
+missing = sorted(f for f in (unread | weak) - set(listed) if f.split('.')[0] not in whole)
 unread_types = {f.split('.')[0] for f in unread}
 stale = sorted(f for f in listed
-               if (f[:-2] not in unread_types if f.endswith('.*') else f not in unread))
+               if (f[:-2] not in unread_types if f.endswith('.*')
+                   else f not in unread | weak))
 
 if UPDATE:
     keep = [l for l in lines if not (l.split(None, 3)[2:3] and l.split(None, 3)[2] in stale)]
@@ -155,7 +245,7 @@ if UPDATE:
 for b in bad:
     print('  ' + b)
 for f in missing:
-    print('  %s: not read and not in %s' % (f, LIST))
+    print('  %s: %s and not in %s' % (f, 'read only next to other types' if f in weak else 'not shown', LIST))
 for f in stale:
     print('  %s: read now - delete its line in %s' % (f, LIST))
 count = collections.Counter(listed.values())

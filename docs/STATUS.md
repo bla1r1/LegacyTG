@@ -4,12 +4,12 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ### Overall Summary
 - **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `161 / 205` updates acted on (79%)
-- **Done:** 956
+- **Done:** 957
 - **Partial:** 2
 - **Missing:** 13
 - **Dev-only:** 13
 - **n/a:** 131
-- **Total tracked features:** 1115
+- **Total tracked features:** 1116
 
 ---
 
@@ -161,7 +161,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Protected content | `done` | ``Features/Chat/Selection/TGChatViewController+Selection.m`` | Copy/Forward disabled in a protected chat and the viewer checks `can_be_saved`. |
 | View-once and timer media | `done` | ``Features/Chat/Composer/TGChatViewController+MediaCells.m`` | Blurred veil, one open, `openMessageContent`, no save/share. |
 | Paid media preview | `done` | ``Features/BotsPayments/TGStarsCheckout.m`` | Tapping the veil asks getPaymentForm, then official's "Confirm Your Purchase" ("Do you want to unlock 2 photos in X for N Stars?", Confirm and Pay) and sendPaymentForm; too few Stars shows "N Stars Needed" with Get Stars to the Stars page. A card (non-Stars) invoice is refused with a sentence: its provider form needs TLS iOS 6-8 lacks. Host-tested; not paid on a device. |
-| Polls | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Vote, multi-answer, quiz, retract, voters, close, statistics. |
+| Polls | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Vote, multi-answer, quiz, retract, voters, close, statistics. The latest voters' pictures stand after "Public Poll" and beside each answer. |
 | Poll creation | `done` | ``Features/Chat/TGPollComposeViewController.m`` | Attach menu → Poll opens official's New Poll as a modal form: question and description, growing options with the count footer, Show Who Voted, Multiple Answers, Adding Options, Revoting, Shuffle, Set Correct Answer with an explanation, Limit Duration (Duration from 1 h, 3 h, 8 h, 1 day, 3 days or a Custom "Poll Ends" date; Hide Results until it closes); "Discard Poll?" on Cancel. Add Media on the question and on each option offers Gallery (photo or video), File (iOS 8+, otherwise the row says so) or Location (one fix through `TGOneShotLocation`), with Replace / Delete; in a channel, Restrict to Subscribers and Limit by Country with Allowed Countries. The right answer is picked in a row of checks, not a circle inside the option field. Sent a poll and a quiz from the iPod touch 4. |
 | Quiz explanation media | `done` | ``Core/Model/TGMessageContentInteractive.m``, ``Features/Chat/Rendering/TGChatViewController+ServiceCells.m`` | `pollTypeQuiz.explanation_media` is preserved and tappable from the quiz explanation. |
 | Poll option links | `done` | ``Core/Model/TGMessageContentInteractive.m`` | Option entities are preserved and rendered via `TGAttributedMessageText`. |
@@ -269,9 +269,9 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | messageGiftedPremium | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence naming giver, recipient and period. |
 | messagePremiumGiftCode | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the code and period. |
 | messageGiveawayCreated | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the prize and date. |
-| messageGiveaway | `done` | ``Core/Model/TGMessageCard.m`` | Bubble with centred prize, winners count and date as official; Learn More reads the giveaway. |
+| messageGiveaway | `done` | ``Core/Model/TGMessageCard.m`` | Bubble with centred prize, who takes part, the channels to join (each opens), countries, winners count and date as official; Learn More reads the giveaway. |
 | messageGiveawayCompleted | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with winner count. |
-| messageGiveawayWinners | `done` | ``Core/Model/TGMessageCard.m`` | Card with winner count and the winners' names. |
+| messageGiveawayWinners | `done` | ``Core/Model/TGMessageCard.m`` | Card with winner count and a button for each of the first ten winners, the rest counted. |
 | messageGiftedStars | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the star count. |
 | messageGiftedGrams | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the Gram amount. |
 | messageGiveawayPrizeStars | `done` | ``Core/Model/TGServiceMessageText.m`` | Sentence with the prize. |
@@ -390,6 +390,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Stealth mode | `done` | ``Core/Client/Stories/TGClient+StoriesDiscovery.m`` | `activateStoryStealthMode`; the server's answer is shown. |
 | Public stories search | `done` | ``Core/Client/Stories/TGClient+StoriesDiscovery.m`` | `searchPublicStoriesByTag`, `ByLocation`, `ByVenue` open in the same viewer. |
 | Reply to a story with a message | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Reply in the viewer sends a message that replies to the story. |
+| Reposted story | `done` | ``Features/Stories/TGStoryRepostPanel.m`` | Whose story it is and its first words over the caption; a tap opens the original. An edited story says so after its time. |
 | Share or repost a story | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Share in the viewer's menu sends the story to a chat. |
 | Story in a message bubble | `done` | ``Core/Model/TGMessageCard.m`` | Forwarded story card with the story's photo or thumbnail and "From: …"; a mention draws the round card with View Story. |
 | Live story screen | `done` | ``Features/Stories/TGLiveStoryViewController.m`` | Live video stage header, viewer/streamer status, SFU watch/broadcast controls, speaker/mute/camera switch, pinned paid comments, live comments, donors, Star reactions and RTMP settings. |

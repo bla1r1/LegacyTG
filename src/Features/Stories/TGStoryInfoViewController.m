@@ -138,9 +138,18 @@
 		[added addObject:line];
 	}
 	if (!interactions.count)
-		[added addObject:TGStoryInfoRowModel(TGLocalized(@"No views"), nil, nil)];
+		[added addObject:[self.story[@"hasExpiredViewers"] boolValue]
+				? [self wrappedRow:TGLocalized(@"List of viewers becomes unavailable **24 hours** after the story expires.")]
+				: TGStoryInfoRowModel(TGLocalized(@"No views"), nil, nil)];
 	[self.rows addObjectsFromArray:added];
 	[self publishRows];
+}
+
+- (NSDictionary *)wrappedRow:(NSString *)text {
+	NSMutableDictionary *row = [TGStoryInfoRowModel(TGLocalized(@"No views"),
+			[text stringByReplacingOccurrencesOfString:@"**" withString:@""], nil) mutableCopy];
+	row[TGRowDetailLines] = @3;
+	return row;
 }
 
 /// Official's menu on a viewer of your story: whether they go on seeing them.
