@@ -252,19 +252,6 @@ static NSDictionary *plainSL(NSDictionary *d) {
 	XCTAssertEqualObjects(got, (@[@"Telegraph", @"Telegram"]));
 }
 
-- (void)testLinkWebBrowserType_SaysExternalOrInApp {
-	TGClient *c = SL();
-	__block NSString *got = nil;
-	[c webBrowserTypeForURL:@"https://example.com" completion:^(NSString *kind){ got = kind; }];
-	answerSL(c, @{@"@type" : @"webBrowserTypeInApp"});
-	XCTAssertEqualObjects(got, @"inApp");
-
-	[c.outbox removeAllObjects];
-	[c webBrowserTypeForURL:@"https://example.com" completion:^(NSString *kind){ got = kind; }];
-	answerSL(c, @{@"@type" : @"webBrowserTypeExternal"});
-	XCTAssertEqualObjects(got, @"external");
-}
-
 - (void)testInstantView_CarriesBlocksAndTheFlags {
 	TGClient *c = SL();
 	__block NSDictionary *got = nil;

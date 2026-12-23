@@ -4,6 +4,7 @@
 // balance, live stories and the gift worn as a status.
 //
 #import "TGWebAppAccess.h"
+#import "TGBrowserViewController.h"
 #import "TGChatListStore.h"
 #import "TGWebAppLauncher.h"
 #import "TGProfileViewControllerInternal.h"
@@ -31,7 +32,6 @@
 #import "TGAlertSheet.h"
 #import "TGProfileViewController+Tier2.h"
 #import "TGPresent.h"
-#import "TGURLSafety.h"
 #import "TGLocalization.h"
 
 @implementation TGProfileViewController (TGProfileFields)
@@ -56,7 +56,7 @@
 				completion:^(NSDictionary *info, NSString *error){
 			NSString *url = [info[@"url"] length] ? info[@"url"] : @"https://fragment.com/numbers";
 			dispatch_async(dispatch_get_main_queue(), ^{
-				TGOpenSafeExternalURL([NSURL URLWithString:url]);
+				[TGBrowserViewController openURL:[NSURL URLWithString:url] from:self];
 			});
 		}];
 		return;

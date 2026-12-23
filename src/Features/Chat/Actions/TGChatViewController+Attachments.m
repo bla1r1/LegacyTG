@@ -22,7 +22,6 @@
 #import "TGJoinSheet.h"
 #import "TGStarsCheckout.h"
 #import "TGControls.h"
-#import "TGURLSafety.h"
 #import <CoreImage/CoreImage.h>
 #import <QuartzCore/QuartzCore.h>
 
@@ -948,24 +947,19 @@ static NSArray *TGOutgoingPhotoPaths(NSArray *images) {
 }
 
 /// An external link gets one sheet before it leaves the app. Telegram is
-/// asked twice: which browser the host needs, and whether the link signs in
-/// or asks for write access. A login link is not opened until the user has
+/// asked whether the link signs in or asks for write access; which browser is
+/// this device's own setting, as the account's may be Safari on a phone whose
+/// Safari still loads pages. A login link is not opened until the user has
 /// seen the domain and the permission, which is the whole reason TDLib
 /// exposes getExternalLinkInfo.
 - (void)presentExternalLink:(NSString *)link {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] webBrowserTypeForURL:link completion:^(NSString *browser){
-		[[TGMessageStore shared] externalLinkInfoForURL:link completion:^(NSDictionary *info){
-			TGChatViewController *me = weakSelf;
-			if (!me)
-				return;
-			[me showExternalLink:link browser:browser info:info];
-		}];
+	[[TGMessageStore shared] externalLinkInfoForURL:link completion:^(NSDictionary *info){
+		[weakSelf showExternalLink:link info:info];
 	}];
 }
 
 - (void)showExternalLink:(NSString *)link
-				 browser:(NSString *)browser
 					info:(NSDictionary *)info {
 	NSString *host = [NSURL URLWithString:link].host ?: link;
 	BOOL write = [info[@"requestWriteAccess"] boolValue];
@@ -985,16 +979,15 @@ static NSArray *TGOutgoingPhotoPaths(NSArray *images) {
 				[me openInstantViewForLink:link view:view];
 				return;
 			}
-			[me showLinkChoices:link host:host browser:browser message:message write:write];
+			[me showLinkChoices:link host:host message:message write:write];
 		}];
 		return;
 	}
-	[self showLinkChoices:link host:host browser:browser message:message write:write];
+	[self showLinkChoices:link host:host message:message write:write];
 }
 
 - (void)showLinkChoices:(NSString *)link
 				   host:(NSString *)host
-				browser:(NSString *)browser
 				message:(NSMutableString *)message
 				  write:(BOOL)write {
 	__weak typeof(self) weakSelf = self;
@@ -1012,13 +1005,7 @@ static NSArray *TGOutgoingPhotoPaths(NSArray *images) {
 								 allowWriteAccess:write
 									  completion:^(NSString *resolved){
 				NSString *target = resolved.length ? resolved : link;
-				NSURL *targetURL = [NSURL URLWithString:target];
-				if ([browser isEqualToString:@"inApp"])
-					[TGBrowserViewController openURLInApp:targetURL title:host from:me];
-				else if ([browser isEqualToString:@"external"])
-					TGOpenSafeExternalURL(targetURL);
-				else
-					[me openPlainLink:targetURL];
+				[me openPlainLink:[NSURL URLWithString:target]];
 			}];
 		} else if (index == 1){
 			[me openInstantViewForLink:link];

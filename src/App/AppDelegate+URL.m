@@ -367,7 +367,7 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 				screen = [[TGGiftViewController alloc] initWithGift:@{
 					@"starCount" : @50, @"date" : @((long long)time(NULL)),
 					@"canBeSaved" : @NO}];
-			} else if ([@[@"giftshop", @"instant", @"qr"] containsObject:name]){
+			} else if ([@[@"giftshop", @"instant", @"qr", @"storymusic"] containsObject:name]){
 				screen = [self tg_walkScreen:name value:value];
 			} else if ([name isEqualToString:@"fileinfo"]){
 				TGFileInfoViewController *info = [[TGFileInfoViewController alloc] init];
@@ -811,7 +811,7 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 			}
 			// Settings pages are reachable through itglegacy://settings/N, so
 			// anything else is left alone rather than guessed at.
-			NSLog(@"touch: nothing actionable at that point");
+			[self tg_walkTouchText:point inWindow:window];
 		});
 		return YES;
 	}

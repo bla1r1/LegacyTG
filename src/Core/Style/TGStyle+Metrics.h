@@ -279,6 +279,7 @@ static const CGFloat TGMetricSectionFooterRoot   = 38.0f;
 static const CGFloat TGMetricToastBottomOffset = 70.0f;
 static const CGFloat TGMetricStoryCaptionBottomOffset = 76.0f;
 static const CGFloat TGMetricStoryCaptionHeight       = 60.0f;
+static const CGFloat TGMetricStoryMusicPill           = 26.0f;
 
 #pragma mark - stories
 

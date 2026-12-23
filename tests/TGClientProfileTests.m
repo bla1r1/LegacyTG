@@ -623,6 +623,55 @@ static void P_assertColour(UIColor *colour, int rgb) {
 	XCTAssertEqualObjects([c titleForChat:-100500], @"Telegram News");
 }
 
+- (void)testUnfollowedChannel_IsKnownAndInNeitherList {
+	TGClient *c = P();
+	NSArray *listed = c.chats, *archived = c.archivedChats;
+	c.chatsById[@(-100500)] = [@{@"id" : @(-100500), @"isChannel" : @YES} mutableCopy];
+	c.chats = @[];
+	c.archivedChats = @[];
+	XCTAssertTrue([[TGMessageStore shared] isUnfollowedChannel:-100500]);
+	XCTAssertTrue(![[TGMessageStore shared] isUnfollowedChannel:-100501], @"a chat nobody named");
+	c.archivedChats = @[@{@"id" : @(-100500)}];
+	XCTAssertTrue(![[TGMessageStore shared] isUnfollowedChannel:-100500], @"followed, archived");
+	c.chats = listed;
+	c.archivedChats = archived;
+}
+
+- (void)testDirectMessagesTopic_AnOfferGoesInTheOptions {
+	TGClient *c = P();
+	NSDictionary *offer = @{@"@type" : @"inputSuggestedPostInfo", @"send_date" : @0};
+	[[TGMessageStore shared] sendText:@"Post" toDirectMessagesTopic:9 inChat:-77 offer:offer completion:nil];
+	NSDictionary *r = lastP(c, @"sendMessage");
+	XCTAssertEqualObjects(r[@"topic_id"][@"direct_messages_chat_topic_id"], @9);
+	XCTAssertEqualObjects(r[@"options"][@"suggested_post_info"], offer);
+	[[TGMessageStore shared] sendText:@"Hi" toDirectMessagesTopic:9 inChat:-77 offer:nil completion:nil];
+	XCTAssertTrue(lastP(c, @"sendMessage")[@"options"] == nil);
+}
+
+- (void)testStoryMusic_GoesByItsFileToTheProfileOrSavedMessages {
+	TGClient *c = P();
+	NSDictionary *music = @{@"title" : @"Song", @"performer" : @"Band", @"fileId" : @5, @"duration" : @30};
+	[[TGProfileStore shared] saveStoryMusic:music toProfile:YES completion:nil];
+	XCTAssertEqualObjects(lastP(c, @"addProfileAudio")[@"audio"][@"audio"][@"id"], @5);
+	[[TGProfileStore shared] saveStoryMusic:music toProfile:NO completion:nil];
+	NSDictionary *r = lastP(c, @"sendMessage");
+	XCTAssertEqualObjects(r[@"chat_id"], @1001);
+	XCTAssertEqualObjects(r[@"input_message_content"][@"audio"][@"title"], @"Song");
+}
+
+- (void)testMessageCounts_OneRequestForEveryTab {
+	TGClient *c = P();
+	__block NSArray *counts = nil;
+	[[TGProfileStore shared] messageCountsInChat:-77 topic:7
+			filters:@[@"searchMessagesFilterAudio", @"searchMessagesFilterUrl"]
+			completion:^(NSArray *got){ counts = got; }];
+	NSDictionary *r = lastP(c, @"getChatMessageCounts");
+	XCTAssertEqualObjects(r[@"topic_id"][@"forum_topic_id"], @7);
+	XCTAssertEqualObjects(r[@"filters"][1][@"@type"], @"searchMessagesFilterUrl");
+	answerP(c, plainP(@{@"@type" : @"chatMessageCounts", @"counts" : @[@4, @0]}));
+	XCTAssertEqualObjects(counts, (@[@4, @0]));
+}
+
 - (void)testShareTheme_DefaultIsANullTheme {
 	TGClient *c = P();
 	[[TGProfileStore shared] clearProfileShareThemeForChat:77 completion:nil];

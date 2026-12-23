@@ -920,6 +920,14 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (void)stopPoll:(int64_t)messageId inChat:(int64_t)chatId;
 
+/// A channel met through a link or a search: known to TDLib, in neither list,
+/// so not one you follow.
+- (BOOL)isUnfollowedChannel:(int64_t)chatId;
+
+/// `offer` (TGSuggestedOffer) suggests the text as a post; nil just sends it.
+- (void)sendText:(NSString *)text toDirectMessagesTopic:(int64_t)topicId inChat:(int64_t)chatId
+		   offer:(NSDictionary *)offer completion:(void (^)(NSString *error))completion;
+
 - (void)suggestedPostForMessage:(int64_t)messageId
                          inChat:(int64_t)chatId
                      completion:(void (^)(NSDictionary *post, NSString *error))completion;
@@ -984,8 +992,6 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (void)votePoll:(int64_t)messageId inChat:(int64_t)chatId options:(NSArray *)optionIds;
 
-- (void)webBrowserTypeForURL:(NSString *)url
-				  completion:(void (^)(NSString *kind))completion;
 
 - (void)setUpdatesHeld:(BOOL)held;
 

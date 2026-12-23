@@ -4,12 +4,12 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 ### Overall Summary
 - **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `161 / 205` updates acted on (79%)
-- **Done:** 955
+- **Done:** 956
 - **Partial:** 2
-- **Missing:** 14
+- **Missing:** 13
 - **Dev-only:** 13
-- **n/a:** 130
-- **Total tracked features:** 1114
+- **n/a:** 131
+- **Total tracked features:** 1115
 
 ---
 
@@ -150,7 +150,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Repeated scheduled message | `done` | ``Core/Stores/TGMessageStore.m`` | `scheduledAtDate:repeatPeriod:` and the composer's Repeat row carry the period. |
 | Silent send | `done` | ``Core/Stores/TGSendStore.mm`` | `sendText:...silent:` and the hold sheet's Send Without Sound build `messageSendOptions`. |
 | Drafts | `done` | ``src/Features/Chat/Core/TGChatViewLayout.m`` | Typed text is written with `setDraft:` and restored on reopen. |
-| Suggest a post | `partial` | ``src/Features/Chat/TGSuggestPostViewController.m`` | In a channel's direct messages: price in Stars and time, kept in the draft. An admin cannot suggest in a topic. Not checked on a device. |
+| Suggest a post | `partial` | ``src/Features/Chat/TGSuggestPostViewController.m`` | In a channel's direct messages: price in Stars and time, kept in the draft. An administrator suggests from the topic's page. Sending one is not checked on a device. |
 | Remote "draft stopped" | `done` | ``src/Features/Chat/Core/TGChatViewData.m`` | Shows a snackbar and clears the field when TDLib names the same text. |
 | Send typing action | `done` | ``Features/Chat/Composer/TGChatViewController+Input.m`` | One `sendChatAction` per 4 s. |
 | Show typing in header | `done` | ``src/Features/Chat/Core/TGChatViewLayout.m`` | `onChatAction` drives the subtitle and an animated dot cycle. |
@@ -368,6 +368,7 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 | Collapsed story beside the title | `done` | ``src/Features/ChatList/Core/TGChatListLifecycle.m`` | First active story appears once the strip scrolls off. |
 | Story viewer | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Viewer sends `openStory` / `closeStory` and scores progress per story. |
 | Pause on hold | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Hold pauses, release resumes. |
+| Story music | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | The track is named under the caption; a tap offers to save it to the profile or Saved Messages, as in official, and the story waits meanwhile. |
 | Story reactions | `done` | ``Features/Stories/TGStoryViewerViewController.m`` | Rail from `getStoryAvailableReactions`; `setStoryReaction` sends or clears. |
 | Story info | `done` | ``Features/Stories/TGStoryInfoViewController.m`` | Reads `getStoryInteractions`, `getStoryPublicForwards` and `getStoryStatistics`. |
 | Report a story | `done` | ``Core/Client/Stories/TGClient+StoriesInteractions.m`` | `reportStory` on the shared report page; the story waits while it is open. |
@@ -1094,13 +1095,12 @@ Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **11
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
 | `cleanFileName` | `missing` | `td_api.tl` | Removes potentially dangerous characters from the name of a file. Returns an empty string on failure. Can be called synchronously |
-| `editStoryMusic` | `missing` | `td_api.tl` | Changes the music attached to a story. Can be called only if story.can_be_edited == true and the story isn't being edited now |
+| `editStoryMusic` | `missing` | `td_api.tl` | Changes the music attached to a story. Can be called only if story.can_be_edited == true and the story isn't being edited now. The official iOS client has no place that sets it; the viewer shows and saves the track |
 | `getCallPacketRecoveryModel` | `missing` | `td_api.tl` | Returns a model for recovery of lost packets in calls |
 | `getChatFolderDefaultIconName` | `missing` | `td_api.tl` | Returns the default icon name for a folder. Can be called synchronously |
-| `getChatMessageCounts` | `missing` | `td_api.tl` | Returns approximate numbers of messages of the specified types in the chat or its topic |
 | `getFileExtension` | `missing` | `td_api.tl` | Returns the extension of a file, guessed by its MIME type. Returns an empty string on failure. Can be called synchronously |
 | `getFileMimeType` | `missing` | `td_api.tl` | Returns the MIME type of a file, guessed by its extension. Returns an empty string on failure. Can be called synchronously |
-| `getForumTopicPopularIcons` | `missing` | `td_api.tl` | Returns the list of custom emoji that are most often used as icons of recent topics in a forum supergroup chat |
+| `getForumTopicPopularIcons` | `missing` | `td_api.tl` | Returns the list of custom emoji that are most often used as icons of recent topics in a forum supergroup chat. The official iOS client does not ask for it |
 | `getSpeechRecognitionLanguages` | `missing` | `td_api.tl` | Returns the 1-3 most probable languages of speech in voice notes |
 | `getSpeechRecognitionModels` | `missing` | `td_api.tl` | Returns the newest models for on-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection. |
 | `getTextEmojiRanges` | `missing` | `td_api.tl` | Returns positions of all emoji found in the text in order of their appearance. Can be called synchronously |
@@ -1125,6 +1125,7 @@ Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **11
 | `viewNewsfeedSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user viewed a sponsored message from the newsfeed |
 | `viewSponsoredChat` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user fully viewed a sponsored chat |
 | `viewVideoMessageAdvertisement` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user viewed a video message advertisement |
+| `getLinkWebBrowserType` | `n/a` | `td_api.tl` | The browser is this device's setting (Web Browser), plus the account's exceptions; the account's own choice may be Safari on a newer phone. |
 | `deleteBusinessStory` | `n/a` | `td_api.tl` | A bot's call through a business connection; the account deletes its own business stories with `deleteStory`. |
 | `acceptGiftOnChainPurchaseOffer` | `n/a` | `td_api.tl` | StoreKit purchases and payment providers. Accepts an on-chain gift purchase offer received by the current user; can be used only if getOption("can_use_ton_wallet"). |
 | `answerTonConnectRequest` | `n/a` | `td_api.tl` | TON wallet, on-ramp and NFT withdrawal. Sends an answer for a request received through TON Connect |

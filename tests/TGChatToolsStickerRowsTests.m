@@ -98,12 +98,12 @@ static NSArray *SBSectionTitles(NSArray *model) {
 
 - (void)testDMTopic_ActionOrderFollowsTheUnreadMark {
 	XCTAssertEqualObjects(TGDMTopicActionTitles(NO), (@[
-		@"Mark as Unread", @"Send Message", @"Jump to Date",
+		@"Mark as Unread", @"Send Message", @"Suggest Post", @"Jump to Date",
 		@"Read All Reactions", @"Unpin All Messages", @"Delete Messages",
 		@"Delete All Messages",
 	]));
 	XCTAssertEqualObjects(TGDMTopicActionTitles(YES), (@[
-		@"Mark as Read", @"Send Message", @"Jump to Date",
+		@"Mark as Read", @"Send Message", @"Suggest Post", @"Jump to Date",
 		@"Read All Reactions", @"Unpin All Messages", @"Delete Messages",
 		@"Delete All Messages",
 	]));

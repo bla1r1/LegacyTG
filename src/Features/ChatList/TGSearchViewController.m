@@ -22,7 +22,6 @@
 #import "TGDateFormat.h"
 #import "TGUIFormat.h"
 #import "TGOptions.h"
-#import "TGURLSafety.h"
 #import "TGSearchScope.h"
 #import "TGEmptyView.h"
 #import "TGBarItem.h"
@@ -1309,9 +1308,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 			}];
 			return;
 		}
-		NSURL *url = [NSURL URLWithString:link];
-		if (url)
-			TGOpenSafeExternalURL(url);
+		[TGChatViewController openLink:link from:weakSelf];
 	}];
 }
 

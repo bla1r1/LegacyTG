@@ -5,6 +5,7 @@
 // stop below the active one; ending it is the one way down.
 //
 #import "TGAffiliateSetupViewController.h"
+#import "TGBrowserViewController.h"
 #import "TGAlertSheet.h"
 #import "TGChatViewController.h"
 #import "TGLocalization.h"
@@ -13,7 +14,6 @@
 #import "TGProfileLogic.h"
 #import "TGRows.h"
 #import "TGStarsStore.h"
-#import "TGURLSafety.h"
 
 static NSString *TGAffiliateTerms(NSString *text) {
 	return [text stringByReplacingOccurrencesOfString:@"(https://telegram.org/terms)" withString:@"()"];
@@ -78,7 +78,7 @@ static NSString *TGAffiliateSummary(NSInteger permille, NSInteger months) {
 		]),
 		TGSectionWithFooterLink(nil, TGAffiliateTerms(TGLocalized(@"By creating an affiliate program, you afree to the [terms and conditions](https://telegram.org/terms) of Affiliate Programs.")), @[
 			TGActionRow(TGLocalized(self.running ? @"Update Affiliate Program" : @"Start Affiliate Program"), ^{ [weakSelf apply]; }),
-		], ^{ TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/terms"]); }),
+		], ^{ [TGBrowserViewController openURL:[NSURL URLWithString:@"https://telegram.org/terms"] from:weakSelf]; }),
 	]];
 	if (self.running)
 		[sections addObject:TGSection(nil, nil, @[

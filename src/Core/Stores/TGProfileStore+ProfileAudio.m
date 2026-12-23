@@ -71,6 +71,32 @@ static NSString *TGProfileAudioError(NSDictionary *result) {
 	}];
 }
 
+/// A track Telegram already has, met in a story: nothing is uploaded.
+static NSDictionary *TGProfileKnownAudio(NSDictionary *music) {
+	return @{
+		@"@type" : @"inputAudio",
+		@"audio" : @{@"@type" : @"inputFileId", @"id" : music[@"fileId"] ?: @0},
+		@"album_cover_thumbnail" : [NSNull null],
+		@"duration" : music[@"duration"] ?: @0,
+		@"title" : music[@"title"] ?: @"",
+		@"performer" : music[@"performer"] ?: @"",
+	};
+}
+
+- (void)saveStoryMusic:(NSDictionary *)music toProfile:(BOOL)toProfile
+			completion:(void (^)(BOOL, NSString *))completion {
+	NSDictionary *audio = TGProfileKnownAudio(music);
+	NSDictionary *request = toProfile ? @{@"@type" : @"addProfileAudio", @"audio" : audio} : @{
+		@"@type" : @"sendMessage",
+		@"chat_id" : [TGClient shared].me[@"id"] ?: @0,
+		@"input_message_content" : @{@"@type" : @"inputMessageAudio", @"audio" : audio, @"caption" : [NSNull null]},
+	};
+	[[TGClient shared] request:request completion:^(NSDictionary *result){
+		if (completion)
+			completion(TGProfileAudioError(result) == nil, TGProfileAudioError(result));
+	}];
+}
+
 - (void)removeProfileAudioFileId:(NSInteger)fileId
                      completion:(void (^)(BOOL, NSString *))completion {
 	[[TGClient shared] request:@{

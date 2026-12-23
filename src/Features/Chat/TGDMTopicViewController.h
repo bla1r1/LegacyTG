@@ -21,6 +21,7 @@
 static inline NSArray *TGDMTopicActionTitles(BOOL markedUnread) {
 	NSMutableArray *titles = [NSMutableArray arrayWithObjects:
 			TGLocalized(@"Send Message"),
+			TGLocalized(@"Suggest Post"),
 			TGLocalized(@"Jump to Date"),
 			TGLocalized(@"Read All Reactions"),
 			TGLocalized(@"Unpin All Messages"),

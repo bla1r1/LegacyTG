@@ -236,6 +236,18 @@ static NSDictionary *albumAnswer(long long albumId) {
 	XCTAssertTrue([story[@"isPostedToChatPage"] boolValue]);
 }
 
+- (void)testStoryById_CarriesItsMusic {
+	TGClient *c = StoriesClient();
+	__block NSDictionary *story = nil;
+	[[TGStoryStore shared] story:5 fromChat:-71 completion:^(NSDictionary *got){ story = got; }];
+	NSMutableDictionary *answer = [storyPhotoAnswer(5, -71) mutableCopy];
+	answer[@"music"] = @{@"@type" : @"audio", @"title" : @"Song", @"performer" : @"Band",
+						 @"duration" : @30, @"audio" : @{@"id" : @44}};
+	replyStoryRequest(c, @"getStory", answer);
+	XCTAssertEqualObjects(story[@"music"], (@{@"title" : @"Song", @"performer" : @"Band",
+											  @"fileId" : @44, @"duration" : @30}));
+}
+
 - (void)testStoryById_FlattensCaptionEntities {
 	TGClient *c = StoriesClient();
 	__block NSDictionary *story = nil;

@@ -19,7 +19,6 @@
 #import "TGChatViewController.h"
 #import "TGMessageStore.h"
 #import "TGSendStore.h"
-#import "TGURLSafety.h"
 #import "TGPresent.h"
 #import "TGSnackbar.h"
 #import "TGForwardPicker.h"
@@ -70,6 +69,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 @property (nonatomic, strong) UIImageView *authorAvatar;
 @property (nonatomic, strong) UIButton *infoButton;
 @property (nonatomic, strong) UILabel *captionLabel;
+@property (nonatomic, strong) UIButton *musicPill;
 @property (nonatomic, strong) UILabel *infoLabel;
 /// Up to three faces of the latest viewers before the views line, as
 /// official's story footer draws them (recent_viewer_user_ids).
@@ -159,6 +159,17 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	_captionLabel.backgroundColor = [UIColor clearColor];
 	_captionLabel.numberOfLines = 4;
 	[self.view addSubview:_captionLabel];
+
+	_musicPill = [UIButton buttonWithType:UIButtonTypeCustom];
+	_musicPill.backgroundColor = [[TGTheme shared] scrimColour];
+	_musicPill.layer.cornerRadius = TGCornerCapsule(TGMetricStoryMusicPill);
+	_musicPill.contentEdgeInsets = UIEdgeInsetsMake(0, TGMetricPadMedium, 0, TGMetricPadMedium);
+	_musicPill.titleLabel.font = TGFontMeta();
+	_musicPill.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+	[_musicPill setTitleColor:[[TGTheme shared] onMediaColour] forState:UIControlStateNormal];
+	[_musicPill addTarget:self action:@selector(musicTapped) forControlEvents:UIControlEventTouchUpInside];
+	_musicPill.hidden = YES;
+	[self.view addSubview:_musicPill];
 
 	_infoLabel = [[UILabel alloc] initWithFrame:CGRectZero];
 	_infoLabel.font = TGFontMeta();
@@ -378,6 +389,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	_captionLabel.frame = CGRectMake(TGMetricPadLarge,
 			height - TGMetricStoryReactionRow - TGMetricStoryCaptionBottomOffset,
 			width - TGDoubled(TGMetricPadLarge), TGMetricStoryCaptionHeight);
+	[self layoutMusic];
 	_infoLabel.frame = CGRectMake(TGMetricPadLarge,
 			height - TGMetricStoryReactionRow - TGMetricPadLarge, width -
 			TGDoubled(TGMetricPadLarge), TGMetricLineCaption);
@@ -388,6 +400,48 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 			width - TGDoubled(TGMetricPadLarge), TGMetricStoryReactionRow);
 	[self layoutWidgets];
 	[self rebuildProgressBars];
+}
+
+/// The story's track sits under the caption, which moves up for it (official
+/// StoryContentCaptionComponent musicPanel).
+- (void)layoutMusic {
+	NSDictionary *music = self.currentStory[@"music"];
+	self.musicPill.hidden = !music;
+	if (!music)
+		return;
+	NSString *performer = [music[@"performer"] length]
+			? [NSString stringWithFormat:@" • %@", music[@"performer"]] : @"";
+	[self.musicPill setTitle:[NSString stringWithFormat:@"\u266a %@%@", music[@"title"], performer]
+					forState:UIControlStateNormal];
+	CGRect caption = CGRectMake(TGMetricPadLarge,
+			self.view.bounds.size.height - TGMetricStoryReactionRow - TGMetricStoryCaptionBottomOffset,
+			self.view.bounds.size.width - TGDoubled(TGMetricPadLarge), TGMetricStoryCaptionHeight);
+	CGFloat width = MIN([self.musicPill sizeThatFits:caption.size].width, caption.size.width);
+	self.musicPill.frame = CGRectMake(caption.origin.x, CGRectGetMaxY(caption) - TGMetricStoryMusicPill,
+			width, TGMetricStoryMusicPill);
+	caption.origin.y -= TGMetricStoryMusicPill + TGMetricPadSmall;
+	self.captionLabel.frame = caption;
+}
+
+- (void)musicTapped {
+	NSDictionary *music = self.currentStory[@"music"];
+	if (!music)
+		return;
+	__weak typeof(self) weakSelf = self;
+	[self pause];
+	[TGPopupMenu showItems:@[@{@"title" : TGLocalized(@"Profile"), @"icon" : @"contacts"},
+							 @{@"title" : TGLocalized(@"Saved Messages"), @"icon" : @"bookmark"}]
+				anchoredAt:self.musicPill.frame inView:self.view headerView:nil reactions:nil
+		  selectedReaction:nil onReaction:nil onDefaultReaction:nil onChoice:^(NSInteger index, NSString *title){
+		[[TGProfileStore shared] saveStoryMusic:music toProfile:index == 0 completion:^(BOOL ok, NSString *error){
+			UIView *view = weakSelf.view;
+			if (view)
+				[TGSnackbar showInView:view text:(!ok ? error : index == 0 ? TGLocalized(@"Audio added to your profile.")
+						: TGLocalized(@"Audio forwarded to Saved Messages.")) seconds:2 onCommit:nil];
+		}];
+	} onDismiss:^{
+		[weakSelf resume];
+	}];
 }
 
 - (void)layoutWidgets {
@@ -417,6 +471,10 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		[self.progressHost addSubview:track];
 		[self.progressFills addObject:fill];
 	}
+	// A layout pass comes in the middle of a story too (a menu over it).
+	[self markProgressComplete:[self.currentStory[@"isLive"] boolValue]];
+	if (self.duration > 0 && ![self.currentStory[@"isLive"] boolValue])
+		[self updateProgress:(CGFloat)(self.elapsed / self.duration)];
 }
 
 - (void)showCurrentStory {
@@ -424,13 +482,8 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	[self stopVideo];
 	[self removePlayerLayer];
 	_picture.image = nil;
+	self.elapsed = 0;
 	[self rebuildProgressBars];
-	for (NSInteger i = 0; i < self.index && i < (NSInteger)self.progressFills.count; i++){
-		UIView *fill = self.progressFills[i];
-		CGRect frame = fill.frame;
-		frame.size.width = fill.superview.bounds.size.width;
-		fill.frame = frame;
-	}
 	if (self.index < 0 || self.index >= (NSInteger)self.stories.count){
 		[self finish];
 		return;
@@ -515,6 +568,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	} else {
 		self.captionLabel.text = caption;
 	}
+	[self.view setNeedsLayout];
 	NSInteger viewers = [story[@"viewers"] integerValue];
 	NSInteger reactions = [story[@"reactions"] integerValue];
 	NSMutableArray *bits = [NSMutableArray array];
@@ -959,7 +1013,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		if (link) {
 			NSURL *url = [NSURL URLWithString:area[@"url"]];
 			if (url)
-				TGOpenSafeExternalURL(url);
+				[TGChatViewController openLink:url.absoluteString from:me];
 			[me resume];
 			return;
 		}
@@ -1072,7 +1126,6 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
 	[self pause];   // a sheet over the story, the report among them
-	[self.navigationController setNavigationBarHidden:NO animated:NO];
 	if ([[[UIDevice currentDevice] systemVersion] floatValue] < 7.0f) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -1080,6 +1133,9 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 												withAnimation:UIStatusBarAnimationNone];
 #pragma clang diagnostic pop
 	}
+	// After the status bar: iOS 6 puts a bar shown before it at the very top,
+	// under the clock.
+	[self.navigationController setNavigationBarHidden:NO animated:NO];
 }
 
 - (void)viewDidAppear:(BOOL)animated {

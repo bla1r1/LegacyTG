@@ -1,4 +1,5 @@
 #import "TGReportViewController.h"
+#import "TGBrowserViewController.h"
 #import "TGGiftShopViewController.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGMessageStore.h"
@@ -22,7 +23,6 @@
 #import "TGProfileBirthdaySuggestViewController.h"
 #import "TGProfileViewController+Tier2.h"
 #import "TGStoryComposerViewController.h"
-#import "TGURLSafety.h"
 #import "TGProfileLogic.h"
 #import "TGPeerStore.h"
 #import "TGGroupStore.h"
@@ -158,7 +158,7 @@
 			url = @"https://telegram.org/privacy";
 		NSURL *target = [NSURL URLWithString:url];
 		if (target)
-			TGOpenSafeExternalURL(target);
+			[TGBrowserViewController openURL:target from:self];
 	}];
 }
 

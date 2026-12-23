@@ -518,10 +518,10 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)classifyTelegramLink:(NSString *)clean
 			  isTelegramHost:(BOOL)isTelegramHost
 			isTelegramScheme:(BOOL)isTelegramScheme;
-- (void)showExternalLink:(NSString *)link browser:(NSString *)browser info:(NSDictionary *)info;
+- (void)showExternalLink:(NSString *)link info:(NSDictionary *)info;
 - (void)openInstantViewForLink:(NSString *)link;
 - (void)openInstantViewForLink:(NSString *)link view:(NSDictionary *)view;
-- (void)showLinkChoices:(NSString *)link host:(NSString *)host browser:(NSString *)browser
+- (void)showLinkChoices:(NSString *)link host:(NSString *)host
 				message:(NSMutableString *)message write:(BOOL)write;
 - (void)resolveInternalLinkKind:(NSString *)kind value:(NSString *)value
 					   original:(NSString *)original

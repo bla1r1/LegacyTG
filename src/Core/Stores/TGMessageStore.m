@@ -323,16 +323,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] deleteChatBackground:chatId restorePrevious:restore];
 }
 
-- (void)deleteDirectMessagesChatTopicHistory:(int64_t)topicId inChat:(int64_t)chatId completion:(void (^)(BOOL ok,
-                                                       NSString *error))completion {
-	[[TGClient shared] deleteDirectMessagesChatTopicHistory:topicId inChat:chatId completion:completion];
-}
-
-- (void)deleteDirectMessagesChatTopicMessages:(int64_t)topicId inChat:(int64_t)chatId minDate:(NSInteger)minDate maxDate:(NSInteger)maxDate completion:(void (^)(BOOL ok,
-                                                       NSString *error))completion {
-	[[TGClient shared] deleteDirectMessagesChatTopicMessages:topicId inChat:chatId minDate:minDate maxDate:maxDate completion:completion];
-}
-
 - (void)deleteEphemeralMessage:(NSInteger)ephemeralMessageId receiver:(int64_t)receiverUserId inChat:(int64_t)chatId completion:(void (^)(BOOL ok, NSString *error))completion {
 	[[TGClient shared] deleteEphemeralMessage:ephemeralMessageId receiver:receiverUserId inChat:chatId completion:completion];
 }
@@ -699,11 +689,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (void)linkToMessage:(int64_t)messageId inChat:(int64_t)chatId completion:(void (^)(NSString *link))completion {
 	[[TGClient shared] linkToMessage:messageId inChat:chatId completion:completion];
-}
-
-- (void)loadDirectMessagesChatTopicsInChat:(int64_t)chatId limit:(NSInteger)limit completion:(void (^)(BOOL ok,
-                                                     NSString *error))completion {
-	[[TGClient shared] loadDirectMessagesChatTopicsInChat:chatId limit:limit completion:completion];
 }
 
 - (void)loadQuickReplyMessagesForShortcut:(NSInteger)shortcutId completion:(void (^)(NSArray *messages))completion {
@@ -1100,11 +1085,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] readAllChatPollVotes:chatId];
 }
 
-- (void)readAllDirectMessagesChatTopicReactions:(int64_t)topicId inChat:(int64_t)chatId completion:(void (^)(BOOL ok,
-                                                          NSString *error))completion {
-	[[TGClient shared] readAllDirectMessagesChatTopicReactions:topicId inChat:chatId completion:completion];
-}
-
 - (void)readAllMentionsAndReactionsInChat:(int64_t)chatId {
 	[[TGClient shared] readAllMentionsAndReactionsInChat:chatId];
 }
@@ -1391,11 +1371,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] setDefaultReactionEmoji:emoji completion:completion];
 }
 
-- (void)setDirectMessagesChatTopic:(int64_t)topicId inChat:(int64_t)chatId markedAsUnread:(BOOL)markedAsUnread completion:(void (^)(BOOL ok,
-                                             NSString *error))completion {
-	[[TGClient shared] setDirectMessagesChatTopic:topicId inChat:chatId markedAsUnread:markedAsUnread completion:completion];
-}
-
 - (void)setDiscussionGroup:(int64_t)discussionChatId forChat:(int64_t)chatId completion:(void (^)(BOOL ok))completion {
 	[[TGClient shared] setDiscussionGroup:discussionChatId forChat:chatId completion:completion];
 }
@@ -1533,6 +1508,14 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	}];
 }
 
+- (BOOL)isUnfollowedChannel:(int64_t)chatId {
+	TGClient *client = [TGClient shared];
+	NSNumber *wanted = @(chatId);
+	return [client.chatsById[wanted][@"isChannel"] boolValue] &&
+			![[client.chats valueForKey:@"id"] containsObject:wanted] &&
+			![[client.archivedChats valueForKey:@"id"] containsObject:wanted];
+}
+
 - (void)suggestedPostForMessage:(int64_t)messageId inChat:(int64_t)chatId completion:(void (^)(NSDictionary *post, NSString *error))completion {
 	[[TGClient shared] suggestedPostForMessage:messageId inChat:chatId completion:completion];
 }
@@ -1624,11 +1607,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 }
 }
 
-- (void)unpinAllDirectMessagesChatTopicMessages:(int64_t)topicId inChat:(int64_t)chatId completion:(void (^)(BOOL ok,
-                                                          NSString *error))completion {
-	[[TGClient shared] unpinAllDirectMessagesChatTopicMessages:topicId inChat:chatId completion:completion];
-}
-
 - (void)unpinAllMessagesInChat:(int64_t)chatId thread:(int64_t)threadId {
 	if (threadId)
 		[[TGClient shared] send:@{@"@type" : @"unpinAllForumTopicMessages",
@@ -1676,10 +1654,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 		@"message_id" : @(messageId),
 		@"option_ids" : optionIds ?: @[],
 	}];
-}
-
-- (void)webBrowserTypeForURL:(NSString *)url completion:(void (^)(NSString *kind))completion {
-	[[TGClient shared] webBrowserTypeForURL:url completion:completion];
 }
 
 #pragma mark - properties

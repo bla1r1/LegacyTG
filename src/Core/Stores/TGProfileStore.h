@@ -49,6 +49,11 @@ extern NSString *const TGProfilePhotosChangedNotification;
 - (void)similarBotsForBot:(int64_t)botId completion:(void (^)(NSArray *users))completion;
 - (void)openSimilarBot:(int64_t)openedBotId fromBot:(int64_t)botId;
 
+/// A story's track ("fileId", "title", "performer", "duration") goes on the
+/// own profile, or to Saved Messages.
+- (void)saveStoryMusic:(NSDictionary *)music toProfile:(BOOL)toProfile
+			completion:(void (^)(BOOL ok, NSString *error))completion;
+
 - (void)addProfileAudioAtPath:(NSString *)path
                         title:(NSString *)title
                     performer:(NSString *)performer
@@ -198,6 +203,9 @@ extern NSString *const TGProfilePhotosChangedNotification;
 - (void)messageCountInChat:(int64_t)chatId
 					filter:(NSString *)filterType
 				completion:(void (^)(NSInteger count))completion;
+/// Several filters in one request, the numbers in the same order; nil when refused.
+- (void)messageCountsInChat:(int64_t)chatId topic:(int64_t)topicId filters:(NSArray *)filterTypes
+				 completion:(void (^)(NSArray *counts))completion;
 /// The same for one forum topic (Topic Info's shared media); 0 = whole chat.
 - (void)messageCountInChat:(int64_t)chatId topic:(int64_t)topicId
 					filter:(NSString *)filterType

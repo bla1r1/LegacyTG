@@ -32,7 +32,7 @@ Name: LegacyTG
 Version: $DEBVER
 Architecture: iphoneos-arm
 Section: Social
-Depends: firmware (>= 6.0)
+Depends: firmware (>= 6.0), org.legacy.itg.tweak | firmware (>= 7.0)
 Maintainer: bla1r1
 Author: bla1r1
 Description: LegacyTG: Telegram for iOS 6.0-12.5.7 on old iPhones and iPads.

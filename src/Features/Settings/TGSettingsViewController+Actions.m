@@ -1,4 +1,5 @@
 #import "TGProfileViewController.h"
+#import "TGBrowserViewController.h"
 #import "TGSettingsViewControllerInternal.h"
 #import "TGSettingsPageModels.h"
 #import "TGPrivacyRuleViewController.h"
@@ -23,7 +24,6 @@
 #import "TGAvatarPicker.h"
 #import "TGLabel.h"
 #import "TGControls.h"
-#import "TGURLSafety.h"
 
 #include <time.h>
 
@@ -185,7 +185,7 @@
 }
 
 - (void)openURL:(NSString *)url {
-	TGOpenSafeExternalURL([NSURL URLWithString:url]);
+	[TGBrowserViewController openURL:[NSURL URLWithString:url] from:self];
 }
 
 /// Saved Messages is a real chat - your own - so it opens as one rather than
@@ -615,7 +615,7 @@
 							   onlyLocal:NO
 							  completion:^(NSDictionary *view){
 		if (![view[@"blocks"] count]){
-			TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/faq"]);
+			[TGBrowserViewController openURL:[NSURL URLWithString:@"https://telegram.org/faq"] from:weakSelf];
 			return;
 		}
 		TGInstantViewController *page = [[TGInstantViewController alloc] init];

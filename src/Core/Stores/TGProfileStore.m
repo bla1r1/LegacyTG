@@ -493,6 +493,21 @@ return [[TGMessageStore shared] isChatMuted:chatId];
 [[TGMessageStore shared] messageCountInChat:chatId filter:filterType completion:completion];
 }
 
+- (void)messageCountsInChat:(int64_t)chatId topic:(int64_t)topicId filters:(NSArray *)filterTypes
+				 completion:(void (^)(NSArray *counts))completion {
+	NSMutableArray *filters = [NSMutableArray array];
+	for (NSString *type in filterTypes)
+		[filters addObject:@{@"@type" : type}];
+	NSMutableDictionary *ask = [@{@"@type" : @"getChatMessageCounts", @"chat_id" : @(chatId),
+			@"filters" : filters, @"return_local" : @NO} mutableCopy];
+	if (topicId)
+		ask[@"topic_id"] = TGForumMessageTopic(topicId);
+	[[TGClient shared] request:ask completion:^(NSDictionary *result){
+		if (completion)
+			completion([result[@"counts"] isKindOfClass:NSArray.class] ? result[@"counts"] : nil);
+	}];
+}
+
 - (void)messageCountInChat:(int64_t)chatId topic:(int64_t)topicId filter:(NSString *)filterType
 				completion:(void (^)(NSInteger count))completion {
 	[[TGClient shared] messageCountInChat:chatId topic:topicId filter:filterType completion:completion];

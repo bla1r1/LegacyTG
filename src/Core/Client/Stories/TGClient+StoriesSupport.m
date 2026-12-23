@@ -282,6 +282,11 @@ NSDictionary *TGStoryFlatten(NSDictionary *story) {
 		@"albumIds"      : TGStoryArray(story[@"album_ids"]),
 		@"areas"         : TGStoryAreasFromTD(story[@"areas"]),
 	} mutableCopy];
+	NSDictionary *music = TGStoryDict(story[@"music"]);
+	if ([music[@"title"] length])
+		out[@"music"] = @{@"title" : music[@"title"], @"performer" : music[@"performer"] ?: @"",
+						  @"fileId" : TGStoryDict(music[@"audio"])[@"id"] ?: @0,
+						  @"duration" : music[@"duration"] ?: @0};
 	if ([photoId isKindOfClass:NSNumber.class])
 		out[@"photoId"] = photoId;
 	if ([thumbPhotoId isKindOfClass:NSNumber.class])

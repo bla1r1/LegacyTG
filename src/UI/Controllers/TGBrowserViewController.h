@@ -24,7 +24,7 @@
 + (void)openURL:(NSURL *)url from:(UIViewController *)host;
 
 /// Always open `url` inside TGBrowserViewController (used for card payment
-/// forms and links whose TDLib webBrowserType is inApp).
+/// forms).
 + (void)openURLInApp:(NSURL *)url title:(NSString *)title from:(UIViewController *)host;
 
 /// Delete all in-app browser cookies, URL cache, and idle TLS connections.

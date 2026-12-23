@@ -66,10 +66,6 @@
 - (void)internalLinkForType:(NSDictionary *)type
 					   http:(BOOL)http
 				 completion:(void (^)(NSString *link))completion;
-/// "external" or "inApp": the browser Telegram requires for a link. An empty
-/// answer means Telegram did not recognise the host.
-- (void)webBrowserTypeForURL:(NSString *)url
-				  completion:(void (^)(NSString *kind))completion;
 
 /// The entries of `strings` whose words start with `query`, in the order
 /// Telegram ranked them. The search screen feeds it the chat titles it

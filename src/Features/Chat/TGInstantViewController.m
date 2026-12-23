@@ -1,4 +1,5 @@
 #import "TGInstantViewController.h"
+#import "TGChatViewController.h"
 #import "TGAlertSheet.h"
 #import "TGLocalization.h"
 #import "TGIcons.h"
@@ -771,7 +772,7 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 	} else if ([action hasPrefix:@"url:"]) {
 		NSURL *url = [NSURL URLWithString:[action substringFromIndex:4]];
 		if (url)
-			TGOpenSafeExternalURL(url);
+			[TGChatViewController openLink:url.absoluteString from:self];
 	} else if ([action hasPrefix:@"media:"]) {
 		[TGMediaViewer presentItems:self.media startAt:[[action substringFromIndex:6] integerValue] inChat:0];
 	} else if ([action hasPrefix:@"copy:"]) {
@@ -780,7 +781,7 @@ static void TGInstantAppendBlocks(NSMutableAttributedString *out,
 	} else if ([action isEqualToString:@"feedback"]) {
 		NSURL *url = [NSURL URLWithString:TGInstantFeedbackURL(self.feedbackLink) ?: @""];
 		if (url)
-			TGOpenSafeExternalURL(url);
+			[TGChatViewController openLink:url.absoluteString from:self];
 	}
 }
 

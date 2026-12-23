@@ -4,6 +4,7 @@
 // InternalLinkType through TGInternalLinkRoute.
 //
 #import "TGWebAppLauncher.h"
+#import "TGBrowserViewController.h"
 #import "TGGiftAuctionViewController.h"
 #import "TGTextStylePreviewViewController.h"
 #import "TGTextStylesStore.h"
@@ -43,7 +44,6 @@
 #import "TGStarsGiftsViewController.h"
 #import "TGStarsViewController.h"
 #import "TGBusinessViewController.h"
-#import "TGURLSafety.h"
 #import "TGForwardPicker.h"
 #import "TGSendStore.h"
 #import "TGAlertSheet.h"
@@ -772,7 +772,7 @@
 		return;
 	}
 	if ([page isEqualToString:@"privacyPolicy"]) {
-		TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/privacy"]);
+		[TGBrowserViewController openURL:[NSURL URLWithString:@"https://telegram.org/privacy"] from:self];
 		return;
 	}
 	if ([page isEqualToString:@"faq"]) {

@@ -4,6 +4,9 @@
 #import "TGMessageStore.h"
 #import "TGRows.h"
 #import "TGBarItem.h"
+#import "TGStyle.h"
+#import "TGSuggestPostViewController.h"
+#import "TGSuggestedOffer.h"
 
 @interface TGDMTopicViewController ()
 @property (nonatomic, strong) NSArray *history;
@@ -58,41 +61,45 @@
 }
 
 - (void)replyTapped {
+	[self askForTextWithOffer:nil];
+}
+
+/// An offer to publish what is typed next, in this person's topic.
+- (void)suggestPost {
+	TGSuggestPostViewController *page = [[TGSuggestPostViewController alloc] init];
+	page.offer = TGSuggestedOffer(0, 0);
+	page.channelTitle = self.chatTitle;
 	__weak typeof(self) weakSelf = self;
-	[TGAlertSheet showInput:@"Direct Messages"
-					message:nil
+	page.onOffer = ^(NSDictionary *offer){
+		// The terms page is still leaving when this comes.
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(TGAnimationDurationSlow * NSEC_PER_SEC)),
+				dispatch_get_main_queue(), ^{ [weakSelf askForTextWithOffer:offer]; });
+	};
+	[self.navigationController pushViewController:page animated:YES];
+}
+
+- (void)askForTextWithOffer:(NSDictionary *)offer {
+	__weak typeof(self) weakSelf = self;
+	[TGAlertSheet showInput:(offer ? TGLocalized(@"Suggest Post") : @"Direct Messages")
+					message:(offer ? TGSuggestedOfferLine(offer) : nil)
 				placeholder:@"Message"
 					   text:nil
 					 action:@"Send Message"
 					 inView:self.view
 				   onSubmit:^(NSString *text){
-		[weakSelf sendDirectMessage:text];
+		[weakSelf sendDirectMessage:text offer:offer];
 	}];
 }
 
-- (void)sendDirectMessage:(NSString *)text {
+- (void)sendDirectMessage:(NSString *)text offer:(NSDictionary *)offer {
 	if (!text.length)
 		return;
-	NSDictionary *topicIdObj = @{
-		@"@type" : @"messageTopicDirectMessages",
-		@"direct_messages_chat_topic_id" : @(self.topicId)
-	};
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] request:@{
-		@"@type" : @"sendMessage",
-		@"chat_id" : @(self.chatId),
-		@"topic_id" : topicIdObj,
-		@"input_message_content" : @{
-			@"@type" : @"inputMessageText",
-			@"text" : @{
-				@"@type" : @"formattedText",
-				@"text" : text ?: @""
-			}
-		}
-	} completion:^(NSDictionary *result){
-		dispatch_async(dispatch_get_main_queue(), ^{
-			[weakSelf loadHistory];
-		});
+	[[TGMessageStore shared] sendText:text toDirectMessagesTopic:self.topicId inChat:self.chatId offer:offer
+						   completion:^(NSString *error){
+		if (error.length)
+			[TGAlertSheet showMessage:error title:nil inView:weakSelf.view];
+		[weakSelf loadHistory];
 	}];
 }
 
@@ -127,6 +134,10 @@
 - (void)performAction:(NSString *)title {
 	if ([title isEqualToString:TGLocalized(@"Send Message")]){
 		[self replyTapped];
+		return;
+	}
+	if ([title isEqualToString:TGLocalized(@"Suggest Post")]){
+		[self suggestPost];
 		return;
 	}
 	if ([title isEqualToString:TGLocalized(@"Mark as Unread")] ||

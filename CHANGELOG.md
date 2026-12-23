@@ -4,7 +4,7 @@
 
 ### Calls
 - Jailbreak: the LegacyTG Calls package shows an incoming call full screen over the lock screen and other apps, wakes the screen and keeps the app connected. Turn it on in Settings > Notifications and Sounds > Full-Screen Calls. It replaces the background daemon.
-- The same package brings back banners and lock-screen notifications on iOS 6 when LegacyTG is installed from Cydia.
+- The same package brings back banners and lock-screen notifications on iOS 6 when LegacyTG is installed from Cydia. On iOS 6 Cydia now installs it together with LegacyTG.
 
 ### Gifts and Stars
 - Gift shop: send a gift, buy a collectible from the resale store, take part in an auction. A gift's page can upgrade, craft, transfer, sell and answer offers.
@@ -12,16 +12,19 @@
 - Star reactions keep the name you chose last.
 
 ### Chats
-- Reply to a message in another chat; suggest a post to a channel with a price and a time.
+- Reply to a message in another chat; suggest a post to a channel with a price and a time, also as its administrator from a person's topic.
+- A channel opened by link shows Join Channel at once instead of a message field first.
 - Inline bots' rows show pictures, durations and places. A chat with a theme shows its wallpaper.
 - Quotes open at the quoted line. Forum topics have their own unread and read marks.
 - Polls: a menu on each option with who added it and when.
 - Instant View shows tables, pictures in the text and embedded posts.
 
 ### Profile, stories and links
+- A story with music names the track; tap it to save the track to your profile or Saved Messages.
 - The QR code page shows the card's theme; choose a colour or a collectible for it there.
 - Stories: comments of a live story show their Stars, reactions and time; taps on links and places land where they are drawn.
 - More `tg://` and `t.me` links open their screen: settings pages, business chats, gifts, text styles, a moment in a video.
+- Links in a bio, a story, search and Instant View open in the browser chosen in Settings > Data and Storage > Web Browser. That choice now also wins over the one made on your other devices.
 - Privacy exceptions can hold groups. Quick replies show albums as one row.
 
 ## 3.1 (10) - 2026-12-20

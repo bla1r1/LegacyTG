@@ -1,4 +1,5 @@
 #import "TGGiftAuctionViewController.h"
+#import "TGBrowserViewController.h"
 #import "TGAlertSheet.h"
 #import "TGClientNotifications.h"
 #import "TGUIFormat.h"
@@ -9,7 +10,6 @@
 #import "TGObservers.h"
 #import "TGProfileStore.h"
 #import "TGRows.h"
-#import "TGURLSafety.h"
 #import "TGSnackbar.h"
 #import "TGStarsCheckout.h"
 #import "TGStarsStore.h"
@@ -303,7 +303,7 @@ static NSTimeInterval TGNow(void) {
 		})];
 	if ([a[@"onFragment"] integerValue] > 0 && [a[@"fragmentUrl"] length])
 		[more addObject:TGOpenRow([NSString stringWithFormat:@"%@ %@", a[@"onFragment"], TGLocalized(@"for sale on Fragment")], nil, ^{
-			TGOpenSafeExternalURL([NSURL URLWithString:weakSelf.auction[@"fragmentUrl"]]);
+			[TGBrowserViewController openURL:[NSURL URLWithString:weakSelf.auction[@"fragmentUrl"]] from:weakSelf];
 		})];
 	if (more.count)
 		[sections addObject:TGSection(nil, nil, more)];

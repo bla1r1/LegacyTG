@@ -70,25 +70,23 @@ static NSString *TGProfileJoin(NSString *left, NSString *right) {
 }
 
 - (void)fetchAllMediaCounts {
+	NSArray *kinds = TGProfileFilteredTabKinds();
 	__weak typeof(self) weakSelf = self;
-	for (NSString *kind in TGProfileFilteredTabKinds()){
-		// A contact nobody has written to has no chat and nothing shared in it.
-		if (!self.chatId){
-			self.mediaCounts[kind] = @0;
-			[self tabAnswered:kind];
-			continue;
-		}
-		[[TGProfileStore shared] messageCountInChat:self.chatId topic:self.topicId
-									   filter:TGProfileTabFilter(kind)
-								   completion:^(NSInteger count){
-			TGProfileViewController *me = weakSelf;
-			if (!me)
-				return;
-			if (count >= 0)
-				me.mediaCounts[kind] = @(count);
-			[me tabAnswered:kind];
+	void (^take)(NSArray *) = ^(NSArray *counts){
+		[kinds enumerateObjectsUsingBlock:^(NSString *kind, NSUInteger i, BOOL *stop){
+			weakSelf.mediaCounts[kind] = i < counts.count ? counts[i] : @0;
+			[weakSelf tabAnswered:kind];
 		}];
+	};
+	// A contact nobody has written to has no chat and nothing shared in it.
+	if (!self.chatId){
+		take(nil);
+		return;
 	}
+	NSMutableArray *filters = [NSMutableArray array];
+	for (NSString *kind in kinds)
+		[filters addObject:TGProfileTabFilter(kind)];
+	[[TGProfileStore shared] messageCountsInChat:self.chatId topic:self.topicId filters:filters completion:take];
 }
 
 /// Where a tab of shared messages keeps its list.

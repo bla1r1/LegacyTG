@@ -1,4 +1,5 @@
 #import "TGWebAppAccess.h"
+#import "TGBrowserViewController.h"
 #import "TGProfileViewControllerInternal.h"
 #import "TGProfileStore.h"
 #import "TGRows.h"
@@ -353,7 +354,7 @@ heightForHeaderInSection:(NSInteger)section {
 	} else if ([kind isEqualToString:@"managedBy"]){
 		[self openManagerBot];
 	} else if ([kind isEqualToString:@"appFooter"]){
-		TGOpenSafeExternalURL([NSURL URLWithString:@"https://telegram.org/privacy"]);
+		[TGBrowserViewController openURL:[NSURL URLWithString:@"https://telegram.org/privacy"] from:self];
 	} else if ([kind isEqualToString:@"deleteReaction"]){
 		[self deleteSourceReaction];
 	} else if ([kind isEqualToString:@"reportReaction"]){
@@ -400,11 +401,11 @@ heightForHeaderInSection:(NSInteger)section {
 	} else if ([kind isEqualToString:@"bio"]){
 		NSURL *url = TGProfileFirstURL(row[@"value"], self.bioEntities);
 		if (url)
-			TGOpenSafeExternalURL(url);
+			[TGChatViewController openLink:url.absoluteString from:self];
 	} else if ([kind isEqualToString:@"note"]){
 		NSURL *url = TGProfileFirstURL(row[@"value"], self.noteEntities);
 		if (url)
-			TGOpenSafeExternalURL(url);
+			[TGChatViewController openLink:url.absoluteString from:self];
 	} else if ([kind isEqualToString:@"openApp"]){
 		[self openMainWebApp];
 	} else if ([kind isEqualToString:@"encryptionKey"]){
@@ -451,7 +452,7 @@ heightForHeaderInSection:(NSInteger)section {
 				if (index == 0){
 					NSString *url = [info[@"url"] length] ? info[@"url"]
 							: [@"https://fragment.com/username/" stringByAppendingString:bare];
-					TGOpenSafeExternalURL([NSURL URLWithString:url]);
+					[TGBrowserViewController openURL:[NSURL URLWithString:url] from:me];
 				} else {
 					[weakSelf copyDetailValue:[@"https://t.me/" stringByAppendingString:bare]];
 				}
@@ -523,7 +524,7 @@ heightForHeaderInSection:(NSInteger)section {
 	} else if ([kind isEqualToString:@"links"]){
 		NSURL *url = TGProfileFirstURL(m[@"text"], m[@"entities"]);
 		if (url)
-			TGOpenSafeExternalURL(url);
+			[TGChatViewController openLink:url.absoluteString from:self];
 	} else if ([kind isEqualToString:@"groups"]){
 		[self openChat:[m[@"chatId"] longLongValue] title:m[@"title"] message:0];
 	} else if ([kind isEqualToString:@"similar"] && self.isBot){

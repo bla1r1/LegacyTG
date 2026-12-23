@@ -11,6 +11,7 @@
 // AppDelegate+Walk.m
 //
 #import "TGGiftShopViewController.h"
+#import "TGStoryViewerViewController.h"
 #import "TGInstantViewController.h"
 #import "TGAccountQRViewController.h"
 #import "TGGiftViewController.h"
@@ -56,6 +57,20 @@
 - (void)showMore;
 - (NSArray *)pageMediaVideos:(BOOL)videos;
 @end
+
+#if TG_DEV
+/// Stands in for a tap recogniser: all a handler asks one is where it was.
+@interface TGWalkTap : NSObject
+@property (nonatomic, assign) CGPoint point;
+@property (nonatomic, weak) UIWindow *window;
+@end
+
+@implementation TGWalkTap
+- (CGPoint)locationInView:(UIView *)view {
+	return [view convertPoint:self.point fromView:self.window];
+}
+@end
+#endif
 
 @implementation AppDelegate (Walk)
 
@@ -704,9 +719,30 @@ static UIViewController *TGWalkInstantPage(void) {
 	return page;
 }
 
+/// Instant View's text answers a tap recogniser, which touch/ cannot fire.
+- (void)tg_walkTouchText:(CGPoint)point inWindow:(UIWindow *)window {
+	UITabBarController *tabs = (UITabBarController *)window.rootViewController;
+	UINavigationController *nav = [tabs isKindOfClass:UITabBarController.class] ? (id)tabs.selectedViewController : nil;
+	UIViewController *top = [nav isKindOfClass:UINavigationController.class] ? nav.topViewController : nil;
+	if (![top isKindOfClass:TGInstantViewController.class]) {
+		NSLog(@"touch: nothing actionable at that point");
+		return;
+	}
+	TGWalkTap *tap = [[TGWalkTap alloc] init];
+	tap.point = point;
+	tap.window = window;
+	[(TGInstantViewController *)top performSelector:NSSelectorFromString(@"readerTapped:") withObject:tap];
+}
+
 - (UIViewController *)tg_walkScreen:(NSString *)name value:(NSString *)value {
 	if ([name isEqualToString:@"instant"])
 		return TGWalkInstantPage();
+	// screen/storymusic: a made-up story with a caption and a track under it.
+	if ([name isEqualToString:@"storymusic"])
+		return [[TGStoryViewerViewController alloc] initWithChatId:[[TGProfileStore shared].me[@"id"] longLongValue]
+				title:@"Story" stories:@[@{@"storyId" : @0, @"caption" : @"A caption over\nthe music line",
+					@"isVideo" : @YES, @"duration" : @60, @"date" : @((long long)time(NULL)),
+					@"music" : @{@"title" : @"Song", @"performer" : @"Band"}}] startIndex:0 canManage:NO];
 	if ([name isEqualToString:@"qr"]) {
 		TGAccountQRViewController *qr = [[TGAccountQRViewController alloc] init];
 		qr.userId = [[TGProfileStore shared].me[@"id"] longLongValue];

@@ -785,6 +785,9 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 			}
 		}
 	}
+	// A channel opened by link showed the composer until the answer came.
+	if (!known && [[TGMessageStore shared] isUnfollowedChannel:self.chatId])
+		known = @{@"isGroup" : @YES, @"isChannel" : @YES, @"isMember" : @NO};
 	if ([known[@"isGroup"] boolValue]){
 		BOOL isChannel = [known[@"isChannel"] boolValue];
 		BOOL isMember = [known[@"isMember"] boolValue];

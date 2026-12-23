@@ -1,4 +1,5 @@
 #import "TGCustomEmojiStore.h"
+#import "TGChatViewController.h"
 #import "TGGiftAuctionViewController.h"
 #import "TGNameWithStatus.h"
 #import "TGChatListViewControllerInternal.h"
@@ -22,7 +23,6 @@
 #import "TGStarsViewController.h"
 #import "TGiPadSplitViewController.h"
 #import "TGiPadSimulator.h"
-#import "TGURLSafety.h"
 
 
 // Height of the folder pill strip above the chat list (official-style tabs).
@@ -125,7 +125,7 @@
 	} else if ([notice[@"kind"] isEqualToString:@"auctions"]){
 		[TGPresent openController:[TGGiftAuctionViewController screenForAuctions:notice[@"auctions"]] from:self];
 	} else if ([notice[@"url"] length]){
-		TGOpenSafeExternalURL([NSURL URLWithString:notice[@"url"]]);
+		[TGChatViewController openLink:notice[@"url"] from:self];
 	}
 }
 

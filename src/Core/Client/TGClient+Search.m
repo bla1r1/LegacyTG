@@ -218,27 +218,6 @@ static NSArray *TGHashtagsFrom(NSDictionary *result) {
 	}];
 }
 
-- (void)webBrowserTypeForURL:(NSString *)url
-				  completion:(void (^)(NSString *))completion {
-	if (!url.length){
-		if (completion) completion(nil);
-		return;
-	}
-	[self request:@{@"@type" : @"getLinkWebBrowserType",
-					@"link" : url}
-	   completion:^(NSDictionary *result){
-		if (!completion)
-			return;
-		NSString *type = result[@"@type"] ?: @"";
-		if ([type isEqualToString:@"webBrowserTypeInApp"])
-			completion(@"inApp");
-		else if ([type isEqualToString:@"webBrowserTypeExternal"])
-			completion(@"external");
-		else
-			completion(nil);
-	}];
-}
-
 - (void)stringsMatchingPrefix:(NSArray *)strings
 						query:(NSString *)query
 						limit:(NSInteger)limit
