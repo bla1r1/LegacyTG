@@ -8,6 +8,7 @@
 #import "TGBarItem.h"
 #import "TGNavController.h"
 #import "TGPopupMenu.h"
+#import "TGChatActionMenuModel.h"
 #import "TGControls.h"
 #import "TGTheme.h"
 #import "TGCapabilities.h"
@@ -604,6 +605,9 @@ static void TGPresentFade(UIView *view) {
 	CGFloat peekH = (h <= 500.0f) ? 206.0f : 268.0f;
 	CGFloat statusH = [UIApplication sharedApplication].statusBarFrame.size.height;
 	CGFloat peekY = (h > 430.0f) ? (statusH + TGMetricPad) : TGMetricPad;
+	CGFloat menuH = 0;
+	[TGPopupMenu liftedRoomForItems:items headerView:nil reactions:nil above:NULL below:&menuH];
+	peekH = TGChatPeekHeight(peekH, TGMetricRow, menuH, peekY, h - TGMetricPad);
 	CGRect peekFrame = CGRectMake(TGMetricPad, peekY, peekW, peekH);
 
 	TGChatPeekCard *peekCard = [[TGChatPeekCard alloc] initWithFrame:peekFrame

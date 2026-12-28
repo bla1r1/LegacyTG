@@ -32,6 +32,7 @@
 #import "TGCallViewController.h"
 #import "TGPopupMenu.h"
 #import "TGSnackbar.h"
+#import "TGNewsfeed.h"
 #import "TGMediaViewer.h"
 #import "TGPollPresentation.h"
 #import "TGChatParityModel.h"
@@ -779,6 +780,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		BOOL isMember = [known[@"isMember"] boolValue];
 		self.isChannel = isChannel;
 		self.isChannelMember = isMember;
+		self.hiddenFromLists = [known[@"hiddenFromLists"] boolValue];
 		if (!isChannel)
 			[self refreshSlowModeWait];
 		if (!self.isGroup){
@@ -807,6 +809,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		BOOL isMember = [kind[@"isMember"] boolValue];
 		me.isChannel = isChannel;
 		me.isChannelMember = isMember;
+		me.hiddenFromLists = [kind[@"hiddenFromLists"] boolValue];
 		me.silentPosting = [kind[@"silent"] boolValue];
 		me.canBeAnonymous = [kind[@"canBeAnonymous"] boolValue];
 		me.canSuggestPost = [kind[@"isDirectMessages"] boolValue] && ![kind[@"isOwnDirectMessages"] boolValue];
@@ -1026,10 +1029,16 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	[centre setTitleColor:[theme composerGlyphColour] forState:UIControlStateHighlighted];
 	[centre setTitleShadowColor:[theme composerTextShadowColour] forState:UIControlStateNormal];
 	centre.titleLabel.shadowOffset = TGMetricShadowOffsetEtched;
-	if (!self.isChannelMember){
+	TGChannelBarAction action = TGChatChannelBarAction(self.isChannelMember, self.hiddenFromLists,
+			TGNewsfeedIsOffered());
+	if (action == TGChannelBarJoin){
 		centre.tag = kChatJoinChannelBarTag;
 		[centre setTitle:@"Join Channel" forState:UIControlStateNormal];
 		[centre addTarget:self action:@selector(joinFromChat:) forControlEvents:UIControlEventTouchUpInside];
+	} else if (action == TGChannelBarNews){
+		centre.tag = kChatMuteBarTag;
+		[centre setTitle:TGLocalizedKey(@"Channel.AddedToNews", @"Added to News") forState:UIControlStateNormal];
+		[centre addTarget:self action:@selector(newsFromChat:) forControlEvents:UIControlEventTouchUpInside];
 	} else {
 		centre.tag = kChatMuteBarTag;
 		BOOL muted = [[TGMessageStore shared] isChatMuted:self.chatId];
@@ -1174,6 +1183,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		}
 		me.isGroup = YES;
 		me.isChannelMember = YES;
+		me.hiddenFromLists = NO;
 		[me applyPostingRightsForGroup:YES channel:isChannel member:YES];
 	}];
 }

@@ -570,7 +570,6 @@ skip  -         stickerSets.total_count  a list is taken by its items; the count
 skip  -         storageStatistics.count  official has no row for it
 skip  -         storageStatisticsByChat.count  official has no row for it
 skip  -         storageStatisticsByFileType.count  official has no row for it
-skip  -         supergroup.is_hidden_from_chat_lists  official has no row for it
 skip  -         targetChatChosen.types  we fill it in when sending; TDLib never hands it to us
 skip  -         textCompositionParameters.*  we fill it in when sending; TDLib never hands it to us
 skip  -         tonConnectConnectItemProof.payload  the TON wallet and TON Connect have no screen here

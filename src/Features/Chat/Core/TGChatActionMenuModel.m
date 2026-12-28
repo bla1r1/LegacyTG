@@ -773,6 +773,10 @@ TGHoldScrollMetrics TGHoldScrollLayout(CGRect bubble, CGFloat above,
 	return out;
 }
 
+CGFloat TGChatPeekHeight(CGFloat wanted, CGFloat least, CGFloat below, CGFloat top, CGFloat bottom) {
+	return MAX(least, MIN(wanted, bottom - top - below));
+}
+
 CGFloat TGHoldStickyReactionY(CGFloat baseY, CGFloat bubbleMaxY,
 		CGFloat reactionH, CGFloat gap, CGFloat offsetY, CGFloat topInset) {
 	CGFloat maxY = MAX(baseY, bubbleMaxY - reactionH - gap);

@@ -85,6 +85,17 @@ NSString *TGChatMembersLine(BOOL isChannel, NSInteger count);
 /// The channel bar's centre word for the current mute state.
 NSString *TGChatChannelMuteTitle(BOOL muted);
 
+typedef NS_ENUM(NSInteger, TGChannelBarAction) {
+	TGChannelBarJoin,
+	TGChannelBarMute,
+	TGChannelBarNews,   // "Added to News", with the menu that brings it back
+};
+
+/// What the channel bar's middle button is. TDLib calls a channel hidden from
+/// the chat lists joined; official shows it as Added to News, and as not
+/// joined once the account has no News.
+TGChannelBarAction TGChatChannelBarAction(BOOL member, BOOL hiddenFromLists, BOOL newsOffered);
+
 /// Official's paid-message confirmation (Chat.PaidMessage.Confirm.Single.Text)
 /// for one message at `stars`, with the pack's bold marks taken out: an
 /// alert draws plain text.

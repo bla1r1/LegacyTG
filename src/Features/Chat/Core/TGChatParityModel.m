@@ -207,6 +207,12 @@ NSString *TGChatChannelMuteTitle(BOOL muted) {
 				 : TGLocalizedKey(@"Conversation.Mute", @"Mute");
 }
 
+TGChannelBarAction TGChatChannelBarAction(BOOL member, BOOL hiddenFromLists, BOOL newsOffered) {
+	if (!member || (hiddenFromLists && !newsOffered))
+		return TGChannelBarJoin;
+	return hiddenFromLists ? TGChannelBarNews : TGChannelBarMute;
+}
+
 CGFloat TGBotKeyboardPanelHeight(NSInteger rows, BOOL resize, CGFloat standard,
 		CGFloat gap, CGFloat *keyPitch) {
 	CGFloat pitch = *keyPitch;

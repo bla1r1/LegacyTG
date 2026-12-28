@@ -22,6 +22,8 @@
 - Instant View shows tables, pictures in the text and embedded posts.
 - News has settings: topics for For You, the folders Added reads, translation, hidden channels, and compact or expanded posts. For You no longer stays empty.
 - The News tab shows only to accounts that can use it: while Telegram asks for Premium, a free account has neither the tab nor Channels Feed and Hide from Chat Lists in a channel's menu. It comes and goes with Premium, without a restart.
+- A channel hidden from the chat lists says Added to News at the bottom. Tap it for Add to Chats, which brings the channel back muted, or Remove from News.
+- The preview over a held chat keeps its title when the menu is long.
 - Premium subscribers are recognised: Settings shows Emoji Status and Telegram Business, and custom emoji, stealth mode and story durations are no longer refused by the app.
 - Menus put a tick beside the chosen line, also in the options of Forward.
 - Night Mode switched on over an open chat repaints all of it: the pinned message, the message field, Join and Mute, and the text in the bubbles.

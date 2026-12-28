@@ -24,6 +24,7 @@
 #import "TGDevShowcase.h"
 #import "TGStatisticsViewController.h"
 #import "TGChatListStore.h"
+#import "TGGroupStore.h"
 #import "TGRows.h"
 #import "TGPresent.h"
 
@@ -1502,6 +1503,46 @@ static UIImage *TGChatLockImage(CGFloat side, UIColor *colour) {
 				side, side);
 		self.titleStatusIcon.hidden = NO;
 	}
+}
+
+/// The menu of "Added to News", official's two lines. The channel stands in no
+/// chat list, so this is where it comes back from.
+- (void)newsFromChat:(UIButton *)button {
+	__weak typeof(self) weakSelf = self;
+	void (^done)(BOOL, NSString *, NSString *) = ^(BOOL member, NSString *key, NSString *english){
+		TGChatViewController *me = weakSelf;
+		me.hiddenFromLists = NO;
+		[me applyPostingRightsForGroup:YES channel:YES member:member];
+		NSString *text = [TGLocalizedKey(key, english) stringByReplacingOccurrencesOfString:@"**" withString:@""];
+		// Over the whole screen: the bar is drawn again once the rights answer,
+		// and would cover a plate that lies in the chat's own view.
+		[TGSnackbar showInView:me.navigationController.view ?: me.view
+						  text:[NSString stringWithFormat:text, me.chatTitle ?: @""] seconds:2 onCommit:nil];
+	};
+	[TGPresent showMenuTitles:@[TGLocalizedKey(@"Channel.AddToChats", @"Add to Chats"),
+								TGLocalizedKey(@"Channel.RemoveFromNews", @"Remove from News")]
+			 destructiveIndex:1 fromView:button onController:self onChoice:^(NSInteger index){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (index == 1){
+			[[TGGroupStore shared] setChat:me.chatId joined:NO];
+			done(NO, @"Channel.Toast.RemovedFromNews", @"%@ removed from News.");
+			return;
+		}
+		[[TGChatListStore shared] setChat:me.chatId hiddenFromChatLists:NO completion:^(BOOL ok, NSString *error){
+			if (!weakSelf)
+				return;
+			if (!ok){
+				[TGSnackbar showInView:weakSelf.view text:error ?: @"An error occurred." seconds:2 onCommit:nil];
+				return;
+			}
+			// Official's Add to Chats leaves the channel muted.
+			if (![[TGMessageStore shared] isChatMuted:weakSelf.chatId])
+				[[TGMessageStore shared] setChat:weakSelf.chatId muted:YES];
+			done(YES, @"Channel.Toast.AddedToChats", @"%@ added to Chats.");
+		}];
+	}];
 }
 
 - (void)chromeCustomEmojiLoaded:(NSNotification *)note {

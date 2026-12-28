@@ -300,6 +300,7 @@ static BOOL TGGroupStatusIsMember(NSDictionary *status) {
 				answer[@"isOwnDirectMessages"] = @([group[@"is_administered_direct_messages_group"] boolValue]);
 			}
 			answer[@"isMember"] = @(member);
+			answer[@"hiddenFromLists"] = @([group[@"is_hidden_from_chat_lists"] boolValue]);
 			answer[@"status"] = status[@"@type"] ?: @"";
 			// An anonymous owner or admin posts as the group; the composer
 			// says so ("Send anonymously").

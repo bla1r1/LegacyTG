@@ -369,6 +369,14 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 	XCTAssertEqualObjects(russian, @"Выкл. звук");
 }
 
+- (void)testChannelBar_AHiddenChannelHasAWayBack {
+	XCTAssertEqual(TGChatChannelBarAction(YES, NO, YES), TGChannelBarMute);
+	XCTAssertEqual(TGChatChannelBarAction(NO, NO, YES), TGChannelBarJoin);
+	XCTAssertEqual(TGChatChannelBarAction(YES, YES, YES), TGChannelBarNews, @"Added to News, not Mute");
+	XCTAssertEqual(TGChatChannelBarAction(YES, YES, NO), TGChannelBarJoin,
+			@"News is gone, and joining is what brings it back");
+}
+
 - (void)testDateSeparatorToday {
 	NSTimeInterval now = 1700000000;
 	XCTAssertEqualObjects(TGChatDateSeparatorTitle(now, now), @"Today");
@@ -544,6 +552,18 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 	XCTAssertEqual(scroll.cardY, (CGFloat)(52 + 420 + 8));
 	XCTAssertGreaterThanOrEqual(scroll.contentH, scroll.cardY + 360 + 8);
 	XCTAssertEqual(scroll.initialOffsetY, scroll.contentH - (CGFloat)416);
+}
+
+- (void)testChatPeek_KeepsItsTitleOverATallMenu {
+	// 320 x 480, a card of 206 pt, and rows of 36 pt with 12 round them.
+	CGFloat top = 28, bottom = 472, gap = 8;
+	CGFloat five = 5 * 36 + 12, seven = 7 * 36 + 12;
+	XCTAssertEqual(TGChatPeekHeight(206, 44, gap + five, top, bottom), (CGFloat)206);
+	CGFloat height = TGChatPeekHeight(206, 44, gap + seven, top, bottom);
+	TGHoldScrollMetrics m = TGHoldScrollLayout(CGRectMake(8, top, 304, height), 0, gap, seven, top, bottom, 480, 8);
+	XCTAssertEqual(m.initialOffsetY, (CGFloat)0, @"nothing is scrolled off the top");
+	XCTAssertEqual(m.bubbleY, top);
+	XCTAssertEqual(TGChatPeekHeight(206, 44, 600, top, bottom), (CGFloat)44, @"the title row always stays");
 }
 
 - (void)testHoldStickyReactionY_PinsWithinBubbleBounds {

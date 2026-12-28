@@ -265,6 +265,12 @@ TGHoldScrollMetrics TGHoldScrollLayout(CGRect bubble, CGFloat above,
 		CGFloat cardGap, CGFloat cardH, CGFloat top, CGFloat bottom,
 		CGFloat hostH, CGFloat bottomPad);
 
+/// How tall a chat's preview card may be over a menu that takes `below`: all of
+/// `wanted` when both fit in `[top, bottom]`, else what is left, down to
+/// `least`. TGHoldScrollLayout opens scrolled to the menu's end, so a card
+/// that did not fit lost its title off the top.
+CGFloat TGChatPeekHeight(CGFloat wanted, CGFloat least, CGFloat below, CGFloat top, CGFloat bottom);
+
 /// Sticky Y for the reaction capsule while scrolling a tall lifted bubble:
 /// stays pinned at `offsetY + topInset` over the bubble without colliding
 /// with the action card below.

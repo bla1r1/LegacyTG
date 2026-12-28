@@ -362,6 +362,9 @@ FOUNDATION_EXPORT NSDictionary *TGForumTopicsNextOffset(NSDictionary *result, NS
 											 on:(BOOL)on
 									 completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)deleteChat:(int64_t)chatId;
+
+/// Joins or leaves, and nothing else: the history stays.
+- (void)setChat:(int64_t)chatId joined:(BOOL)joined;
 - (void)deleteChatForEveryone:(int64_t)chatId completion:(void (^)(NSString *error))completion;
 - (void)setSupergroupUsername:(NSString *)username
 					   inChat:(int64_t)chatId

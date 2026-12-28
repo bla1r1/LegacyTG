@@ -991,6 +991,24 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 	XCTAssertTrue([kind[@"canBeAnonymous"] boolValue]);
 }
 
+/// TDLib calls a channel kept in News only a joined one; the bar has to know
+/// the difference to offer the way back.
+- (void)testChatKind_SaysTheChannelIsHiddenFromTheLists {
+	TGClient *c = T();
+	__block NSDictionary *kind = nil;
+	[c chatKindForChat:904 completion:^(NSDictionary *answer){ kind = answer; }];
+	joinTestReply(c, joinTestRequest(c, @"getChat"), @{
+		@"@type" : @"chat", @"id" : @(904), @"title" : @"Morning Paper",
+		@"type"  : @{@"@type" : @"chatTypeSupergroup", @"supergroup_id" : @(15), @"is_channel" : @YES},
+	});
+	joinTestReply(c, joinTestRequest(c, @"getSupergroup"), @{
+		@"@type" : @"supergroup", @"id" : @(15), @"is_hidden_from_chat_lists" : @YES,
+		@"status" : @{@"@type" : @"chatMemberStatusMember"},
+	});
+	XCTAssertTrue([kind[@"isMember"] boolValue]);
+	XCTAssertTrue([kind[@"hiddenFromLists"] boolValue]);
+}
+
 /// The Join bar's tap is the only thing that sends joinChat, and success is
 /// TDLib's chatJoinResultSuccess, not merely an answer.
 - (void)testJoinChat_SendsJoinChatAndReportsSuccess {

@@ -94,6 +94,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, assign) BOOL anchorToBottom;
 @property (nonatomic, assign) BOOL isChannel;
 @property (nonatomic, assign) BOOL isChannelMember;
+@property (nonatomic, assign) BOOL hiddenFromLists;   // the channel is in News only
+- (void)newsFromChat:(UIButton *)button;
+- (void)applyPostingRightsForGroup:(BOOL)isGroup channel:(BOOL)isChannel member:(BOOL)isMember;
 /// The composer's placeholder follows what the next send would do. Silent
 /// posting and anonymous admin posting are both allowed states; the field
 /// says which one the message will use.
