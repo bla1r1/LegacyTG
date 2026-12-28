@@ -183,6 +183,10 @@ extern NSString *const TGCommunitiesChangedNotification;
 /// "pending" is YES while the server has not taken a change made here yet.
 extern NSString *const TGNewsfeedChangedNotification;
 
+/// TGNewsfeedIsOffered answers differently now: the server's options have
+/// arrived, or Premium was bought or ran out.
+extern NSString *const TGNewsfeedOfferedChangedNotification;
+
 /// updateChatActiveStories, updateStory or updateStoryDeleted: one chat's
 /// strip row changed, or a story in it did. userInfo carries "chatId" and a
 /// rebuilt "row", "remove", a flattened "story" or a "deletedStoryId"; the

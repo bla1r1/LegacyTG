@@ -7,6 +7,9 @@
 // accounts category owns — TGAccountSlots and TGActiveAccountSlot — and puts
 // whatever was there back afterwards, so the host's own preferences survive.
 #import "TGTestRunner.h"
+#import "TGSettingsPageModels.h"
+#import "TGProfileStore.h"
+#import "TGStickerStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGStoreTestSupport.h"
@@ -389,6 +392,38 @@ static TGClient *SlotsClient(void) {
 			@"phone_number" : @"15550005"}];
 	XCTAssertEqualObjects([TGAccountStore accountSlots].firstObject[@"photo"], @"/tmp/ann.jpg");
 	[[NSUserDefaults standardUserDefaults] removeObjectForKey:@"TGAccountUnread-1"];
+}
+
+/// The own record had no is_premium, so a subscriber was a free account to
+/// every screen: no Emoji Status, no Telegram Business, custom emoji refused.
+- (void)testOwnPremium_ReachesTheScreensAndFollowsAChange {
+	TGClient *c = SlotsClient();
+	[[NSUserDefaults standardUserDefaults] setInteger:1 forKey:@"TGActiveAccountSlot"];
+	NSMutableDictionary *user = [@{@"@type" : @"user", @"id" : @556, @"first_name" : @"Ann",
+			@"phone_number" : @"15550006", @"is_premium" : @YES} mutableCopy];
+	[c handleUpdate:user];
+	XCTAssertTrue([[TGStickerStore shared] accountHasPremium]);
+	XCTAssertTrue(TGSettingsShowsEmojiStatusRow([TGProfileStore shared].me));
+
+	// The cached record stands in until getMe answers at the next launch.
+	c.me = nil;
+	[c restoreCachedMe];
+	XCTAssertTrue([[TGStickerStore shared] accountHasPremium]);
+
+	// It ran out, then was bought again: nothing else about the user differs.
+	[c handleUpdate:@{@"@type" : @"updateUser", @"user" : [user copy]}];
+	__block int posted = 0;
+	id token = [[NSNotificationCenter defaultCenter]
+			addObserverForName:TGAccountMeChangedNotification object:c queue:nil
+					usingBlock:^(NSNotification *note){ posted++; }];
+	for (NSNumber *premium in @[@NO, @YES]){
+		user[@"is_premium"] = premium;
+		[c handleUpdate:@{@"@type" : @"updateUser", @"user" : [user copy]}];
+		XCTAssertEqual([[TGStickerStore shared] accountHasPremium], premium.boolValue);
+	}
+	XCTAssertEqual(posted, 2);
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	[c clearCachedMe];
 }
 
 /// After logOut closes the client, the slot leaves the list and the next

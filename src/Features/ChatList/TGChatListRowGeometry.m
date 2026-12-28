@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "TGChatListRowGeometry.h"
 #import "TGGiftAuction.h"
+#import "TGNewsfeed.h"
 #import "TGLocalization.h"
 
 NSDictionary *TGSuggestedAction(NSArray *suggestedRows, NSString *type) {
@@ -421,6 +422,13 @@ NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
 	[items addObject:@{@"title" : @"Select", @"icon" : @"select"}];
 	[items addObject:@{@"title" : (isGroup ? @"Delete and Leave" : @"Delete Chat"),
 			@"icon" : @"delete", @"destructive" : @YES, @"separatorBefore" : @YES}];
+
+	// A channel hidden from the lists is left in News only, so without News
+	// it would be lost.
+	if ([chat[@"isChannel"] boolValue] && TGNewsfeedIsOffered()){
+		[items addObject:@{@"title" : TGLocalized(@"Hide from Chat Lists"), @"action" : @"Hide from Chat Lists", @"icon" : @"archive"}];
+		[items addObject:@{@"title" : TGLocalized(@"Channels Feed"), @"action" : @"Channels Feed", @"icon" : @"chats"}];
+	}
 	return items;
 }
 

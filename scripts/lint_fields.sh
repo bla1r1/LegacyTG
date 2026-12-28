@@ -134,6 +134,8 @@ src = '\n'.join(files.values())
 
 def reads_in(text):
     text = re.sub(r'(?m)^\s*\(void\)[^;]*;', '', text)
+    # An option of the server's, not a field: "is_premium" is both.
+    text = re.sub(r'\bTGOption\w+\(\s*"\w+"', '', text)
     text = re.sub(r'([{,]\s*)@"[a-z][a-z0-9_]*"(\s*:)', r'\1\2', text)
     return set(re.findall(r'"([a-z][a-z0-9_]*)"', text)) | set(re.findall(r'->([a-z][a-z0-9_]*)\b', text))
 

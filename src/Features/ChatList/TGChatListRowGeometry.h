@@ -133,7 +133,8 @@ BOOL TGStoryTileShowsRing(NSDictionary *ownStory);
 /// Official hold menu items for a chat row: optional Add to Contacts, Pin /
 /// Unpin (with Move Up / Move Down when pinned), Mute / Unmute, Mark as Read
 /// / Unread, optional Add to Folder / Remove from Folder, Select, Archive /
-/// Unarchive, and destructive Delete Chat / Delete and Leave.
+/// Unarchive, and destructive Delete Chat / Delete and Leave. A channel also
+/// has Hide from Chat Lists and Channels Feed while the account gets News.
 NSArray *TGChatListHoldMenuItems(NSDictionary *chat, BOOL showsArchive,
 		BOOL isContact, BOOL hasFolders, NSInteger currentFolderId,
 		NSArray *pinnedIds);

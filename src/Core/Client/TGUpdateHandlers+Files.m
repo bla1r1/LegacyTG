@@ -10,6 +10,7 @@
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
 #import "TGOptions.h"
+#import "TGNewsfeed.h"
 #import "TGBase64.h"
 #import "TGCall.h"
 #include "TGUpdateType.h"
@@ -19,6 +20,12 @@
 @end
 
 @implementation TGUpdateHandlers (Files)
+
+- (void)noteOptionChangedFromOffered:(BOOL)wasOffered {
+	if (TGNewsfeedIsOffered() != wasOffered)
+		[[NSNotificationCenter defaultCenter]
+				postNotificationName:TGNewsfeedOfferedChangedNotification object:nil];
+}
 
 - (void)applyConnectionState:(TGConnectionState)state text:(NSString *)text {
 	self.client.connectionState = state;
@@ -90,6 +97,7 @@
 			return YES;
 		NSString *kind = value[@"@type"];
 		const char *key = name.UTF8String;
+		BOOL offered = TGNewsfeedIsOffered();
 		if ([kind isEqualToString:@"optionValueBoolean"]){
 			TGOptionSetBoolean(key, [value[@"value"] boolValue]);
 		} else if ([kind isEqualToString:@"optionValueInteger"]){
@@ -100,6 +108,7 @@
 		} else {
 			TGOptionClear(key);
 		}
+		[self noteOptionChangedFromOffered:offered];
 		return YES;
 	}
 	case TGUpdateConnectionState: {

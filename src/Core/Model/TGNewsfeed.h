@@ -6,6 +6,11 @@
 //
 #import <Foundation/Foundation.h>
 
+/// Whether this account gets News at all: Telegram has switched it on and,
+/// while it asks for Premium, the account has it. Read from the server's
+/// options; TGNewsfeedOfferedChangedNotification says when to ask again.
+FOUNDATION_EXPORT BOOL TGNewsfeedIsOffered(void);
+
 /// newsfeedSettings as the News pages read it: "excludeArchived", "folderIds"
 /// (empty: every channel), "forYou" (the tab left open), "expanded",
 /// "translateTo" (empty: off) and "doNotTranslate". Nil for anything else.

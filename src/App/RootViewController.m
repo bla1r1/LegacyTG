@@ -20,7 +20,8 @@
 #import "TGProfileStore.h"
 #import "TGBrowserViewController.h"
 #import "TGNewsfeedViewController.h"
-#import "TGSettingsStore.h"
+#import "TGNewsfeed.h"
+#import "TGClientNotifications.h"
 #if TG_DEV
 #import "TGDevModeViewController.h"
 #endif
@@ -39,7 +40,6 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 @property (nonatomic, strong) UINavigationController *newsNC;
 @property (nonatomic, strong) UINavigationController *browserNC;
 @property (nonatomic, strong) UINavigationController *settingsNC;
-@property (nonatomic, assign) BOOL newsfeedAvailable;
 @end
 
 @implementation RootViewController
@@ -89,6 +89,7 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 - (void)applyTabs {
 	BOOL calls = [RootViewController showsCallsTab];
 	BOOL browser = [RootViewController showsBrowserTab];
+	BOOL news = TGNewsfeedIsOffered();
 	if (calls && !self.callsNC){
 		TGSettingsViewController *list = [[TGSettingsViewController alloc] init];
 		list.page = TGSettingsPageRecentCalls;
@@ -106,7 +107,7 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 		                                                          image:[TGIcons browser] tag:4];
 		[[TGTheme shared] styleNavigationBar:self.browserNC.navigationBar];
 	}
-	if (self.newsfeedAvailable && !self.newsNC){
+	if (news && !self.newsNC){
 		TGNewsfeedViewController *vc = [[TGNewsfeedViewController alloc] init];
 		self.newsNC = [[TGNavController alloc] initWithRootViewController:vc];
 		self.newsNC.delegate = self;
@@ -118,7 +119,7 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 	NSMutableArray *tabs = [NSMutableArray arrayWithObject:self.contactsNC];
 	if (calls)   [tabs addObject:self.callsNC];
 	[tabs addObject:self.chatsNC];
-	if (self.newsfeedAvailable && self.newsNC) [tabs addObject:self.newsNC];
+	if (news)    [tabs addObject:self.newsNC];
 	if (browser) [tabs addObject:self.browserNC];
 	[tabs addObject:self.settingsNC];
 	[self setViewControllers:tabs animated:NO];
@@ -126,8 +127,12 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 	// system's grey glyph unless the bar is painted again.
 	[[TGTheme shared] styleTabBar:self.tabBar];
 	// The switch lives on the Calls list itself, so turning it off from there
-	// lands on Settings, where the Recent Calls row still leads back.
-	self.selectedViewController = [tabs containsObject:selected] ? selected : self.settingsNC;
+	// lands on Settings, where the Recent Calls row still leads back. News goes
+	// without a tap, when Premium runs out, and nothing in Settings leads to it.
+	if (![tabs containsObject:selected])
+		selected = selected == self.newsNC ? self.chatsNC : self.settingsNC;
+	self.selectedViewController = selected;
+	if (!news) self.newsNC = nil;
 }
 
 + (instancetype)standardTabBarController {
@@ -254,11 +259,11 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 	}];
 
 	[self updateMiniPlayerLayoutAnimated:NO];
-	[[TGSettingsStore shared] optionValue:@"is_newsfeed_available" completion:^(id val){
-		if ([val boolValue] && !weakSelf.newsfeedAvailable){
-			weakSelf.newsfeedAvailable = YES;
-			[weakSelf applyTabs];
-		}
+	[[NSNotificationCenter defaultCenter] addObserverForName:TGNewsfeedOfferedChangedNotification
+													  object:nil
+													   queue:[NSOperationQueue mainQueue]
+												  usingBlock:^(NSNotification *note) {
+		[weakSelf applyTabs];
 	}];
 }
 

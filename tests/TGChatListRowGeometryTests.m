@@ -9,6 +9,7 @@
 //
 #import "TGTestRunner.h"
 #import "TGChatListRowGeometry.h"
+#import "TGOptions.h"
 #import "TGStyle.h"
 #include <math.h>
 
@@ -352,6 +353,23 @@ static const CGFloat kGap = 8.0f;
 	XCTAssertTrue([folderTitles containsObject:@"Remove from Folder"]);
 	XCTAssertTrue([folderTitles containsObject:@"Select"]);
 	XCTAssertTrue([folderTitles containsObject:@"Delete and Leave"]);
+}
+
+/// B127: a free account lost News and kept the item that moves a channel there.
+- (void)testHoldMenu_OffersNewsActionsOnlyWithNews {
+	NSDictionary *channel = @{@"id" : @-100, @"isGroup" : @YES, @"isChannel" : @YES};
+	TGOptionReset();
+	TGOptionSetBoolean("is_newsfeed_available", 1);
+	TGOptionSetBoolean("need_premium_for_newsfeed", 1);
+	NSArray *actions = [TGChatListHoldMenuItems(channel, NO, NO, NO, 0, @[]) valueForKey:@"action"];
+	XCTAssertFalse([actions containsObject:@"Hide from Chat Lists"]);
+	XCTAssertFalse([actions containsObject:@"Channels Feed"]);
+
+	TGOptionSetBoolean("is_premium", 1);
+	actions = [TGChatListHoldMenuItems(channel, NO, NO, NO, 0, @[]) valueForKey:@"action"];
+	XCTAssertTrue([actions containsObject:@"Hide from Chat Lists"]);
+	XCTAssertTrue([actions containsObject:@"Channels Feed"]);
+	TGOptionReset();
 }
 
 - (void)testNetworkSpinnerAndProxyMarkHelpers {

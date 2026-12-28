@@ -75,6 +75,7 @@ NSString *const TGAutosaveSettingsChangedNotification = @"TGAutosaveSettingsChan
 NSString *const TGLanguagePackStringsChangedNotification = @"TGLanguagePackStringsChangedNotification";
 NSString *const TGCommunitiesChangedNotification = @"TGCommunitiesChangedNotification";
 NSString *const TGNewsfeedChangedNotification = @"TGNewsfeedChangedNotification";
+NSString *const TGNewsfeedOfferedChangedNotification = @"TGNewsfeedOfferedChangedNotification";
 NSString *const TGStoriesChangedNotification = @"TGStoriesChangedNotification";
 NSString *const TGStoryPostFinishedNotification = @"TGStoryPostFinishedNotification";
 NSString *const TGChatRevenueChangedNotification = @"TGChatRevenueChangedNotification";

@@ -8,6 +8,8 @@
 #import "TGClientNotifications.h"
 #import "TGChatListStore.h"
 #import "TGNewsfeed.h"
+#import "TGOptions.h"
+#import "TGUpdateHandlers.h"
 
 @interface TGNewsfeedTests : XCTestCase
 @end
@@ -34,6 +36,14 @@ static void TGNFAnswer(NSString *type, NSDictionary *answer) {
 static NSDictionary *TGNFPost(int64_t chatId, int64_t messageId, NSString *text) {
 	return @{@"@type" : @"message", @"id" : @(messageId), @"chat_id" : @(chatId), @"content" : @{
 			@"@type" : @"messageText", @"text" : @{@"@type" : @"formattedText", @"text" : text}}};
+}
+
+static void TGNFOption(NSString *name, NSDictionary *value) {
+	[TGClient.shared handleUpdate:@{@"@type" : @"updateOption", @"name" : name, @"value" : value}];
+}
+
+static NSDictionary *TGNFBool(BOOL value) {
+	return @{@"@type" : @"optionValueBoolean", @"value" : @(value)};
 }
 
 static NSDictionary *TGNFRefusal(void) {
@@ -280,6 +290,54 @@ static NSArray *TGNFSizes(NSArray *batches) {
 	NSArray *rows = TGNewsfeedSourceFolders(folders, chats, @[@4]);
 	XCTAssertEqualObjects([rows valueForKey:@"id"], (@[@2, @4]));
 	XCTAssertEqualObjects([rows valueForKey:@"count"], (@[@2, @0]));
+}
+
+// Official shows News to a free account only while the server asks for no Premium.
+- (void)testOffered_NotToAFreeAccountWhenPremiumIsNeeded {
+	TGOptionReset();
+	XCTAssertFalse(TGNewsfeedIsOffered());
+
+	// The options come one by one. A tab that shows after the first and goes
+	// after the second would blink at every launch.
+	TGNFOption(@"is_newsfeed_available", TGNFBool(YES));
+	XCTAssertFalse(TGNewsfeedIsOffered());
+	TGNFOption(@"need_premium_for_newsfeed", TGNFBool(YES));
+	XCTAssertFalse(TGNewsfeedIsOffered());
+
+	TGNFOption(@"is_premium", TGNFBool(YES));
+	XCTAssertTrue(TGNewsfeedIsOffered());
+	TGNFOption(@"is_premium", @{@"@type" : @"optionValueEmpty"});
+	XCTAssertFalse(TGNewsfeedIsOffered());
+
+	TGNFOption(@"need_premium_for_newsfeed", TGNFBool(NO));
+	XCTAssertTrue(TGNewsfeedIsOffered());
+	TGNFOption(@"is_newsfeed_available", TGNFBool(NO));
+	XCTAssertFalse(TGNewsfeedIsOffered());
+	TGOptionReset();
+}
+
+- (void)testOffered_OnlyAChangeIsAnnounced {
+	TGOptionReset();
+	__block int posted = 0;
+	id token = [[NSNotificationCenter defaultCenter]
+			addObserverForName:TGNewsfeedOfferedChangedNotification object:nil queue:nil
+					usingBlock:^(NSNotification *note){ posted++; }];
+	for (NSString *name in @[@"is_newsfeed_available", @"need_premium_for_newsfeed"])
+		TGNFOption(name, TGNFBool(YES));
+	XCTAssertEqual(posted, 0);
+	TGNFOption(@"is_premium", TGNFBool(YES));
+	TGNFOption(@"is_premium", TGNFBool(YES));
+	XCTAssertEqual(posted, 1);
+
+	// The same over the bridge, which is how the app gets its options.
+	TGNative_updateOption option = {0};
+	option.name = "is_premium";
+	option.value.type_id = TG_TYPE_optionValueBoolean;
+	[[TGUpdateHandlers shared] handleNativeEvent:TG_TYPE_updateOption requestId:0 data:&option];
+	XCTAssertFalse(TGNewsfeedIsOffered());
+	XCTAssertEqual(posted, 2);
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	TGOptionReset();
 }
 
 @end

@@ -4,10 +4,18 @@
 #import "TGNewsfeed.h"
 #import "TGErrorText.h"
 #import "TGLocalization.h"
+#import "TGOptions.h"
 
 // The limits of translateNewsfeedMessages.
 static const NSUInteger kTranslateMessages = 20;
 static const NSUInteger kTranslateCharacters = 32000;
+
+BOOL TGNewsfeedIsOffered(void) {
+	// Until the server has said that Premium is not needed it counts as needed:
+	// the options come one by one, and the tab must not blink between them.
+	return TGOptionBoolean("is_newsfeed_available", 0) &&
+			(!TGOptionBoolean("need_premium_for_newsfeed", 1) || TGOptionBoolean("is_premium", 0));
+}
 
 static NSArray *TGNewsfeedArray(id value) {
 	return [value isKindOfClass:NSArray.class] ? value : @[];

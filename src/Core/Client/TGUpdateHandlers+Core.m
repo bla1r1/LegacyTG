@@ -33,12 +33,9 @@
 						userInfo:@{@"kind" : @"user", @"id" : userId}];
 	NSDictionary *me = self.client.me;
 	if (me && [me[@"id"] isEqual:userId]){
-		NSMutableDictionary *now = [me mutableCopy];
-		now[@"first_name"] = u[@"first_name"] ?: @"";
-		now[@"last_name"] = u[@"last_name"] ?: @"";
-		now[@"username"] = TGUFirstActiveUsername(u) ?: @"";
-		if ([u[@"phone_number"] length])
-			now[@"phone"] = u[@"phone_number"];
+		NSMutableDictionary *now = [TGUOwnRecord(u) mutableCopy];
+		if (![now[@"phone"] length])
+			now[@"phone"] = me[@"phone"] ?: @"";
 		self.client.me = now;
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGAccountMeChangedNotification object:self.client];

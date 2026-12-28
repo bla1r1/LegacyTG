@@ -29,6 +29,8 @@
 @end
 
 @interface TGUpdateHandlers (NativeHelpers)
+/// Says so when an option has just given News to this account or taken it away.
+- (void)noteOptionChangedFromOffered:(BOOL)wasOffered;
 - (void)applyConnectionState:(TGConnectionState)state text:(NSString *)text;
 - (void)applyUnreadMessageCount:(NSInteger)count isMainList:(BOOL)mainList;
 - (void)applyFileUpdateId:(NSInteger)fid

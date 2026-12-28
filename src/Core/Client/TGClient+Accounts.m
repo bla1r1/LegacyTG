@@ -259,6 +259,7 @@ NSInteger TGAccountSlotLimit(void) {
 			@"last_name"  : lastName,
 			@"username"   : username,
 			@"phone"      : phone,
+			@"is_premium" : @(premium),
 		};
 		[[NSUserDefaults standardUserDefaults] setObject:cached
 												  forKey:TGAccountDefaultsKey(@"TGCachedMe")];

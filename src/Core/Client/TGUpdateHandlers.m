@@ -12,7 +12,7 @@
 #import "TGUpdateRouter.h"
 #import "TGAccountSession.h"
 #include "TGUpdateType.h"
-#import "TGOptions.h"
+#import "TGNewsfeed.h"
 #import "TGBase64.h"
 #import "TGCall.h"
 #import "TGUpdateHandlersSupport.h"
@@ -68,18 +68,10 @@
 	// Answer to getMe. updateUser also carries our own record, but the direct
 	// reply is the one that always has the phone number.
 	if ([type isEqualToString:@"user"] && obj[@"phone_number"]){
-		self.client.me = @{
-			@"id"         : obj[@"id"] ?: @(0),
-			@"first_name" : obj[@"first_name"] ?: @"",
-			@"last_name"  : obj[@"last_name"] ?: @"",
-			@"username"   : TGUFirstActiveUsername(obj) ?: (obj[@"username"] ?: @""),
-			@"phone"      : obj[@"phone_number"] ?: @"",
-		};
-		// The switcher draws every account with its avatar and caps the list
-		// by Premium; me itself keeps its old shape.
+		self.client.me = TGUOwnRecord(obj);
+		// The switcher draws every account with its avatar; me has no use for it.
 		NSDictionary *small = obj[@"profile_photo"][@"small"][@"local"];
 		NSMutableDictionary *record = [self.client.me mutableCopy];
-		record[@"is_premium"] = obj[@"is_premium"] ?: @NO;
 		if ([small[@"is_downloading_completed"] boolValue] && [small[@"path"] length])
 			record[@"photo_path"] = small[@"path"];
 		// getMe is the first moment the active account's title and phone are
@@ -174,6 +166,7 @@
 		const TGNative_updateOption *u = (const TGNative_updateOption *)data;
 		if (!u->name || !u->name[0])
 			break;
+		BOOL offered = TGNewsfeedIsOffered();
 		switch (u->value.type_id) {
 		case TG_TYPE_optionValueBoolean:
 			TGOptionSetBoolean(u->name, u->value.as.optionValueBoolean.value != 0);
@@ -188,6 +181,7 @@
 			TGOptionClear(u->name);
 			break;
 		}
+		[self noteOptionChangedFromOffered:offered];
 		break;
 	}
 	case TG_TYPE_updateFile: {

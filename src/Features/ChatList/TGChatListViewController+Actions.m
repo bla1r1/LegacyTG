@@ -120,12 +120,6 @@ static const CGFloat kSwipeFlickVelocity = 500.0f;
 		[m insertObject:@{@"title" : TGLocalized(@"Not Spam"), @"action" : @"Not Spam", @"icon" : @"check"} atIndex:0];
 		items = m;
 	}
-	if ([self.actionChat[@"isChannel"] boolValue]){
-		NSMutableArray *m = [items mutableCopy];
-		[m addObject:@{@"title" : TGLocalized(@"Hide from Chat Lists"), @"action" : @"Hide from Chat Lists", @"icon" : @"archive"}];
-		[m addObject:@{@"title" : TGLocalized(@"Channels Feed"), @"action" : @"Channels Feed", @"icon" : @"chats"}];
-		items = m;
-	}
 
 	// Official Telegram iOS chat-list long-press: full-screen dim, floating
 	// chat preview card (avatar, title, live recent messages) and context menu
