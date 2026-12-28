@@ -33,10 +33,10 @@ NSString *const TGMessagesChangedNotification = @"TGMessagesChangedNotification"
 		}];
 		[router.coalescer setMessagesHandler:^(NSDictionary *messageIdsByChat) {
 			TGUpdateRouter *me = weakSelf;
-			if (!me || !me.onMessageNudged)
+			if (!me || !me.onMessagesChanged)
 				return;
 			for (NSNumber *chatId in messageIdsByChat)
-				me.onMessageNudged([chatId longLongValue]);
+				me.onMessagesChanged([chatId longLongValue], messageIdsByChat[chatId]);
 		}];
 	});
 	return router;

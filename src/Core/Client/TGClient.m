@@ -293,9 +293,8 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 		[TGUpdateRouter shared].onChatsRebuilt = ^{
 			[weakClient rebuildChats];
 		};
-		[TGUpdateRouter shared].onMessageNudged = ^(int64_t chatId){
-			TGClient *client = weakClient;
-			[client tellChat:chatId message:nil deletedId:0];
+		[TGUpdateRouter shared].onMessagesChanged = ^(int64_t chatId, NSSet *messageIds){
+			[weakClient tellChat:chatId changed:messageIds];
 		};
 		[TGAccountSession shared].isRunning = ^BOOL{
 			return weakClient.running;
@@ -442,8 +441,22 @@ static NSMutableArray *sChatListeners;
 		return;
 	// A copy: a listener may take itself off the list from inside its block.
 	for (TGChatListener *listener in [sChatListeners copy])
-		if (listener.chatId == chatId && listener.onMessage)
+		if (listener.chatId == chatId && listener.onMessage &&
+				(!message || !listener.topicId || listener.topicId == [message[@"topicId"] longLongValue]))
 			listener.onMessage(message, deletedId);
+}
+
+- (void)tellChat:(int64_t)chatId changed:(NSSet *)messageIds {
+	if (self.onMessage)
+		self.onMessage(chatId, nil, 0);
+	for (TGChatListener *listener in [sChatListeners copy])
+		if (listener.chatId == chatId && listener.onChanged)
+			listener.onChanged(messageIds);
+}
+
+- (void)tellChat:(int64_t)chatId changedMessage:(int64_t)messageId {
+	if (self.onMessage || [self hasListenerForChat:chatId])
+		[self tellChat:chatId changed:[NSSet setWithObject:@(messageId)]];
 }
 
 - (void)tellChat:(int64_t)chatId action:(NSString *)action topic:(int64_t)topicId {

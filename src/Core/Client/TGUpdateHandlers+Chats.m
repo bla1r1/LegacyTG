@@ -132,7 +132,7 @@
 		// own chat, the same shape a content change arrives in.
 		for (NSDictionary *m in obj[@"messages"]){
 			if (self.client.updateCoalescer)
-				[self.client.updateCoalescer markMessageDirty:[m[@"message_id"] longLongValue]
+				[self.client.updateCoalescer markMessageDirty:[m[@"id"] longLongValue]
 												inChat:[m[@"chat_id"] longLongValue]];
 		}
 		return YES;

@@ -6,6 +6,7 @@
 // that own request shaping are moved here method by method.
 //
 #import "TGMessageStore.h"
+#import "TGGroupStore.h"
 #import "TGClient.h"
 #import "TGClientInternal.h"
 #import "TGBase64.h"
@@ -802,8 +803,18 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 }
 
 - (void)unreadJumpCountsForChat:(int64_t)chatId
+						 thread:(int64_t)threadId
 					   completion:(void (^)(NSInteger mentions, NSInteger reactions,
 											NSInteger pollVotes))completion {
+	if (threadId){
+		[[TGGroupStore shared] forumTopic:threadId inChat:chatId completion:^(NSDictionary *topic){
+			if (completion)
+				completion([topic[@"unreadMentions"] integerValue],
+						   [topic[@"unreadReactions"] integerValue],
+						   [topic[@"unreadPollVotes"] integerValue]);
+		}];
+		return;
+	}
 	[[TGClient shared] chatRecordForChat:chatId completion:^(NSDictionary *chat){
 		if (completion)
 			completion([chat[@"unread_mention_count"] integerValue],
@@ -813,6 +824,7 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 }
 
 - (void)oldestUnreadMessageInChat:(int64_t)chatId
+						   thread:(int64_t)threadId
 						   filter:(NSString *)filter
 					   completion:(void (^)(int64_t messageId))completion {
 	// ponytail: newest 100 and take the last; a chat with more unread
@@ -820,6 +832,7 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 	[[TGClient shared] request:@{
 		@"@type"           : @"searchChatMessages",
 		@"chat_id"         : @(chatId),
+		@"topic_id"        : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"query"           : @"",
 		@"from_message_id" : @0,
 		@"offset"          : @0,
@@ -850,10 +863,6 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 
 - (NSDictionary *)markdownParsed:(NSDictionary *)formattedText {
 	return [[TGClient shared] markdownParsed:formattedText];
-}
-
-- (void)messageAtDate:(NSTimeInterval)date inChat:(int64_t)chatId completion:(void (^)(NSDictionary *message))completion {
-	[[TGClient shared] messageAtDate:date inChat:chatId completion:completion];
 }
 
 - (void)messageCountInChat:(int64_t)chatId filter:(NSString *)filterType completion:(void (^)(NSInteger count))completion {
@@ -1707,12 +1716,14 @@ NSArray *TGBotCommandRows(NSArray *sets) {
 - (id)addListenerForChat:(int64_t)chatId
 				  thread:(int64_t)threadId
 			   onMessage:(void (^)(NSDictionary *message, int64_t deletedId))onMessage
+			   onChanged:(void (^)(NSSet *messageIds))onChanged
 			onChatAction:(void (^)(NSString *action))onChatAction
 			onSecretChat:(void (^)(NSInteger secretChatId, NSString *state))onSecretChat {
 	TGChatListener *listener = [[TGChatListener alloc] init];
 	listener.chatId = chatId;
 	listener.topicId = threadId;
 	listener.onMessage = onMessage;
+	listener.onChanged = onChanged;
 	listener.onChatAction = onChatAction;
 	listener.onSecretChat = onSecretChat;
 	[[TGClient shared] addChatListener:listener];

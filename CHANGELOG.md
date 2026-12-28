@@ -23,6 +23,9 @@
 - News has settings: topics for For You, the folders Added reads, translation, hidden channels, and compact or expanded posts. For You no longer stays empty.
 - Menus put a tick beside the chosen line, also in the options of Forward.
 - Night Mode switched on over an open chat repaints all of it: the pinned message, the message field, Join and Mute, and the text in the bubbles.
+- A channel scrolled up to old posts stays there: new view counts, reactions and edits no longer throw it down to the newest post. The same in groups, and after a vote, a reaction or a delete.
+- The down button goes to the newest post also from far up or from an old post opened by link, and no posts are skipped after the connection was lost.
+- A forum topic, a post's comments and a chat in Saved Messages show only their own messages, however far you scroll and whatever is written elsewhere in the group. The pinned messages and the unread mention and reaction buttons are the topic's own too.
 
 ### Profile, stories and links
 - A reposted story says whose it is and opens the original; an edited one is marked.

@@ -18,9 +18,11 @@ static const NSUInteger TGPagedListCap = 500;
 
 @interface TGChatListener : NSObject
 @property (nonatomic, assign) int64_t chatId;
-/// `message` is the flattened form; nil with a `deletedId` is a deletion, nil
-/// with 0 means "something changed, re-read".
+/// `message` is the flattened form; nil with a `deletedId` is a deletion.
 @property (nonatomic, copy) void (^onMessage)(NSDictionary *message, int64_t deletedId);
+/// These messages changed: an edit, a view count, reactions, a pin. The ids
+/// are NSNumbers; the screen reads those messages again and no others.
+@property (nonatomic, copy) void (^onChanged)(NSSet *messageIds);
 /// The topic or thread the screen shows; 0 hears the whole chat.
 @property (nonatomic, assign) int64_t topicId;
 /// A phrase to show, or nil when they stopped.
@@ -200,6 +202,9 @@ static const NSUInteger TGPagedListCap = 500;
 - (BOOL)hasListenerForChat:(int64_t)chatId;
 /// The update handlers' one way out: the slot first, then the listeners.
 - (void)tellChat:(int64_t)chatId message:(NSDictionary *)message deletedId:(int64_t)deletedId;
+/// The slot hears a change as nil and 0.
+- (void)tellChat:(int64_t)chatId changed:(NSSet *)messageIds;
+- (void)tellChat:(int64_t)chatId changedMessage:(int64_t)messageId;
 - (void)tellChat:(int64_t)chatId action:(NSString *)action topic:(int64_t)topicId;
 - (void)tellSecretChat:(NSInteger)secretChatId state:(NSString *)state;
 @end

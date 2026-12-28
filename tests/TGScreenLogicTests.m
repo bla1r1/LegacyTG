@@ -119,10 +119,26 @@
 #pragma mark - custom emoji still or animated
 
 - (void)testStillCheck_ALateSecondLookDoesNotConfirm {
-	XCTAssertTrue(TGChatStillConfirmed(10.12, 10.0));
-	XCTAssertFalse(TGChatStillConfirmed(10.05, 10.0));
+	XCTAssertEqual(TGChatStillWait(10.12, 10.0), 0.0);
+	XCTAssertTrue(fabs(TGChatStillWait(10.05, 10.0) - 0.05) < 0.001);
 	// Held up by a 0.4 s frame: the bench's next scroll step may not have run.
-	XCTAssertFalse(TGChatStillConfirmed(10.5, 10.0));
+	XCTAssertEqual(TGChatStillWait(10.5, 10.0), TGChatStillRecheckSeconds);
+}
+
+/// B129: TDLib's page and a held redraw look at the table in turn, 50 ms
+/// apart. Each look began the wait anew, so neither ever ran.
+- (void)testStillCheck_TwoActionsDoNotPutEachOtherOff {
+	double next[2] = {10.0, 10.05}, firstLook = 0;
+	BOOL ran[2] = {NO, NO};
+	for (int looks = 0; looks < 20 && !(ran[0] && ran[1]); looks++) {
+		int who = ran[0] || (!ran[1] && next[1] < next[0]) ? 1 : 0;
+		double now = next[who], wait = TGChatStillWait(now, firstLook);
+		if (wait == TGChatStillRecheckSeconds)
+			firstLook = now;
+		ran[who] = wait == 0;
+		next[who] = now + wait + 0.001;
+	}
+	XCTAssertTrue(ran[0] && ran[1]);
 }
 
 - (void)testEmojiRedraw_WaitsForTheTableToStandStill {

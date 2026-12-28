@@ -133,6 +133,126 @@
 	XCTAssertFalse(store.reachedStart);
 }
 
+static NSDictionary *streamPost(int64_t messageId, NSInteger views) {
+	return @{@"id": @(messageId), @"chatId": @(-1007), @"date": @(1000 + messageId), @"views": @(views)};
+}
+
+static NSArray *streamIds(TGMessageStreamStore *store) {
+	return [[store messages] valueForKey:@"id"];
+}
+
+/// B128: a new view count replaced the whole chat with its newest page.
+- (void)testChangedMessage_IsReplacedWhereItIs {
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	[store resetWithMessages:@[streamPost(30, 1), streamPost(40, 1)]];
+	[store prependOlderMessages:@[streamPost(10, 1), streamPost(20, 1)]];
+
+	NSSet *changed = [store replaceMessages:@[streamPost(20, 5), streamPost(40, 1), streamPost(99, 1)]
+									 forIds:@[@20, @40, @99]];
+	XCTAssertEqualObjects(changed, [NSSet setWithObject:@20], @"40 is as it was, 99 is not loaded");
+	XCTAssertEqualObjects(streamIds(store), (@[@10, @20, @30, @40]), @"the older page stays");
+	XCTAssertEqualObjects([store messages][1][@"views"], @5);
+	XCTAssertEqual([store dateAtIndex:1], (int32_t)1020);
+}
+
+- (void)testChangedMessage_GoneFromTheServerLeaves {
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	[store resetWithMessages:@[streamPost(10, 1), streamPost(20, 1), streamPost(30, 1)]];
+	XCTAssertEqual(([store replaceMessages:@[] forIds:@[@10, @20]].count), (NSUInteger)0,
+			@"an error is not a deletion");
+	XCTAssertEqualObjects([store replaceMessages:@[[NSNull null]] forIds:@[@20]], [NSSet setWithObject:@20]);
+	XCTAssertEqualObjects(streamIds(store), (@[@10, @30]));
+}
+
+/// The rows trimmed off the bottom are not there: a post that arrives then
+/// would stand right under an old one.
+- (void)testArrival_IsNotPutUnderAGap {
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	[store resetWithMessages:@[streamPost(10, 1), streamPost(20, 1), streamPost(30, 1)]];
+	XCTAssertTrue([store appendArrived:streamPost(40, 1)]);
+	[store trimNewerToLimit:2];
+	XCTAssertTrue(store.missingNewer);
+	XCTAssertFalse([store appendArrived:streamPost(50, 1)]);
+	XCTAssertEqualObjects(streamIds(store), (@[@10, @20]));
+
+	[store resetWithMessages:@[streamPost(40, 1), streamPost(50, 1)]];
+	XCTAssertFalse(store.missingNewer);
+	XCTAssertTrue([store appendArrived:streamPost(60, 1)]);
+}
+
+/// One page of loadNewerInChat, answered with `ids` (TDLib: newest first).
+/// `during` runs between the question and the answer.
+static BOOL streamLoadsNewer(TGMessageStreamStore *store, NSArray *ids, void (^during)(void)) {
+	TGClient *c = B();
+	__block NSNumber *added = nil;
+	[store loadNewerInChat:-1007 thread:0 limit:20 completion:^(BOOL any){ added = @(any); }];
+	if (during)
+		during();
+	NSMutableArray *messages = [NSMutableArray array];
+	for (NSNumber *messageId in ids)
+		[messages addObject:@{@"@type": @"message", @"id": messageId, @"chat_id": @(-1007), @"date": @1}];
+	answerB(c, @{@"@type": @"messages", @"messages": messages});
+	NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+	while (!added && [deadline timeIntervalSinceNow] > 0)
+		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+	return added.boolValue;
+}
+
+/// The gap closes by loading: a short page is not its end, the page with the
+/// post that arrived is, and so is an empty one unless a post came meanwhile.
+- (void)testGap_ClosesOnceTheArrivedPostIsLoaded {
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	[store resetWithMessages:@[streamPost(10, 1), streamPost(20, 1)]];
+	store.missingNewer = YES;
+	XCTAssertFalse([store appendArrived:streamPost(50, 1)]);
+	XCTAssertTrue(streamLoadsNewer(store, @[@30, @20], nil));
+	XCTAssertTrue(store.missingNewer, @"50 is still to come");
+	XCTAssertTrue(streamLoadsNewer(store, @[@50, @40, @30], nil));
+	XCTAssertFalse(store.missingNewer);
+	XCTAssertEqualObjects(streamIds(store), (@[@10, @20, @30, @40, @50]));
+
+	store.missingNewer = YES;
+	XCTAssertFalse(streamLoadsNewer(store, @[@50], ^{ [store appendArrived:streamPost(60, 1)]; }));
+	XCTAssertTrue(store.missingNewer, @"60 came after the page was put together");
+	XCTAssertFalse(streamLoadsNewer(store, @[@50], nil));
+	XCTAssertFalse(store.missingNewer, @"60 was deleted before it was read");
+}
+
+/// A page asked for before the chat jumped elsewhere is not for these rows.
+- (void)testPage_AskedForBeforeAResetIsDropped {
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	[store resetWithMessages:@[streamPost(10, 1)]];
+	XCTAssertFalse(streamLoadsNewer(store, @[@20], ^{ [store resetWithMessages:@[streamPost(90, 1)]]; }));
+	XCTAssertEqualObjects(streamIds(store), (@[@90]));
+	XCTAssertFalse(store.loadingNewer);
+}
+
+/// B130: scrolled either way, an open topic filled with the rest of the group.
+- (void)testTopic_IsPagedByItsOwnMessages {
+	TGClient *c = B();
+	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
+	store.upgradedFromBasicGroupId = -55;
+	store.upgradedFromMaxMessageId = 500;
+	[store resetWithMessages:@[streamPost(10, 1), streamPost(20, 1)]];
+	[store loadNewerInChat:-1007 thread:77 limit:30 completion:nil];
+	NSDictionary *newer = lastB(c, @"getForumTopicHistory");
+	XCTAssertEqualObjects(newer[@"forum_topic_id"], @77);
+	XCTAssertEqualObjects(newer[@"from_message_id"], @20);
+	XCTAssertEqualObjects(newer[@"offset"], @(-30));
+
+	__block BOOL answered = NO;
+	[store loadOlderInChat:-1007 thread:77 limit:30 completion:^(BOOL any){ answered = YES; }];
+	NSDictionary *older = lastB(c, @"getForumTopicHistory");
+	XCTAssertEqualObjects(older[@"from_message_id"], @10);
+	XCTAssertEqualObjects(older[@"offset"], @0);
+	answerB(c, @{@"@type": @"messages", @"messages": @[]});
+	NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+	while (!answered && [deadline timeIntervalSinceNow] > 0)
+		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+	XCTAssertTrue(store.reachedStart, @"the basic group before the upgrade had no topics");
+	XCTAssertNil(lastB(c, @"getChatHistory"));
+}
+
 - (void)testUpgradedFromBasicGroupMetadataStored {
 	TGMessageStreamStore *store = [[TGMessageStreamStore alloc] init];
 	store.upgradedFromBasicGroupId = -100123;

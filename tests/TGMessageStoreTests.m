@@ -65,11 +65,11 @@ FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 	TGClient *c = [TGClient shared];
 	__block NSInteger outer = 0, inner = 0, typing = 0;
 	id outerToken = [store addListenerForChat:10 thread:0
-			onMessage:^(NSDictionary *message, int64_t deletedId){ outer++; }
+			onMessage:nil onChanged:^(NSSet *ids){ outer++; }
 			onChatAction:^(NSString *action){ typing++; }
 			onSecretChat:nil];
 	id innerToken = [store addListenerForChat:20 thread:0
-			onMessage:^(NSDictionary *message, int64_t deletedId){ inner++; }
+			onMessage:nil onChanged:^(NSSet *ids){ inner++; }
 			onChatAction:nil onSecretChat:nil];
 
 	[c handleUpdate:@{@"@type" : @"updateMessageContent", @"chat_id" : @(10), @"message_id" : @(1)}];
@@ -99,11 +99,11 @@ FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 	TGMessageStore *store = [TGMessageStore shared];
 	TGClient *c = [TGClient shared];
 	__block NSInteger five = 0, seven = 0, whole = 0;
-	id a = [store addListenerForChat:30 thread:5 onMessage:nil
+	id a = [store addListenerForChat:30 thread:5 onMessage:nil onChanged:nil
 			onChatAction:^(NSString *action){ five++; } onSecretChat:nil];
-	id b = [store addListenerForChat:30 thread:7 onMessage:nil
+	id b = [store addListenerForChat:30 thread:7 onMessage:nil onChanged:nil
 			onChatAction:^(NSString *action){ seven++; } onSecretChat:nil];
-	id w = [store addListenerForChat:30 thread:0 onMessage:nil
+	id w = [store addListenerForChat:30 thread:0 onMessage:nil onChanged:nil
 			onChatAction:^(NSString *action){ whole++; } onSecretChat:nil];
 	[c handleUpdate:@{@"@type" : @"updateChatAction", @"chat_id" : @(30),
 					  @"topic_id" : @{@"@type" : @"messageTopicForum", @"forum_topic_id" : @(5)},
@@ -114,6 +114,44 @@ FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 	XCTAssertEqual(whole, (NSInteger)1);
 	[store removeChatListener:a];
 	[store removeChatListener:b];
+	[store removeChatListener:w];
+}
+
+/// B130: whatever was written in the group landed in the topic on screen.
+- (void)testNewMessageReachesOnlyTheTopicItIsIn {
+	TGMessageStore *store = [TGMessageStore shared];
+	TGClient *c = [TGClient shared];
+	NSMutableArray *five = [NSMutableArray array], *whole = [NSMutableArray array];
+	__block int64_t deleted = 0;
+	id a = [store addListenerForChat:31 thread:5 onMessage:^(NSDictionary *message, int64_t deletedId){
+		if (message) [five addObject:message[@"id"]]; else deleted = deletedId;
+	} onChanged:nil onChatAction:nil onSecretChat:nil];
+	id w = [store addListenerForChat:31 thread:0 onMessage:^(NSDictionary *message, int64_t deletedId){
+		if (message) [whole addObject:message[@"id"]];
+	} onChanged:nil onChatAction:nil onSecretChat:nil];
+	NSArray *topics = @[
+		@{@"@type" : @"messageTopicForum", @"forum_topic_id" : @5},
+		@{@"@type" : @"messageTopicForum", @"forum_topic_id" : @7},
+		@{@"@type" : @"messageTopicThread", @"message_thread_id" : @5},
+		@{@"@type" : @"messageTopicThread", @"message_thread_id" : @7},
+		@{@"@type" : @"messageTopicSavedMessages", @"saved_messages_topic_id" : @5},
+		@{@"@type" : @"messageTopicSavedMessages", @"saved_messages_topic_id" : @7},
+		[NSNull null],
+	];
+	for (NSUInteger i = 0; i < topics.count; i++)
+		[c handleUpdate:@{@"@type" : @"updateNewMessage", @"message" : @{
+			@"@type" : @"message", @"id" : @(i + 1), @"chat_id" : @31, @"topic_id" : topics[i],
+			@"content" : @{@"@type" : @"messageText"}}}];
+	XCTAssertEqualObjects(five, (@[@1, @3, @5]));
+	XCTAssertEqual(whole.count, topics.count);
+
+	// Your own, once the server has it, and a deletion, which names no topic.
+	[c handleUpdate:@{@"@type" : @"updateMessageSendSucceeded", @"old_message_id" : @90, @"message" : @{
+		@"@type" : @"message", @"id" : @91, @"chat_id" : @31, @"topic_id" : topics[1],
+		@"content" : @{@"@type" : @"messageText"}}}];
+	XCTAssertEqualObjects(five, (@[@1, @3, @5]));
+	XCTAssertEqual(deleted, (int64_t)90);
+	[store removeChatListener:a];
 	[store removeChatListener:w];
 }
 
@@ -148,7 +186,7 @@ FOUNDATION_EXPORT NSDictionary *TGInlineBotEntryFromUser(NSDictionary *user);
 }
 
 - (void)testPinnedMessagesBuildsSearchFilter {
-	[[TGMessageStore shared] pinnedMessagesForChat:555 completion:nil];
+	[[TGMessageStore shared] pinnedMessagesForChat:555 thread:0 completion:nil];
 	NSDictionary *request = nil;
 	for (NSData *data in [TGClient shared].outbox){
 		NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];

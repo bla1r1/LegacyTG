@@ -15,29 +15,44 @@
                 thread:(int64_t)threadId
                  limit:(NSInteger)limit
             completion:(void (^)(NSArray *))completion {
-	if (threadId == 0){
+	if (threadId == 0)
 		[self historyForChat:chatId limit:limit completion:completion];
+	else
+		[self historyForChat:chatId thread:threadId fromMessageId:0 offset:0
+					   limit:limit completion:completion];
+}
+
+- (void)historyForChat:(int64_t)chatId
+                thread:(int64_t)threadId
+         fromMessageId:(int64_t)fromMessageId
+                offset:(NSInteger)offset
+                 limit:(NSInteger)limit
+            completion:(void (^)(NSArray *))completion {
+	if (threadId == 0){
+		[self historyForChat:chatId fromMessageId:fromMessageId offset:offset
+					   limit:limit completion:completion];
 		return;
 	}
 
 	// A Saved Messages topic is not a message thread; TDLib keeps its own
 	// history call for it, and the thread call answers nothing there.
 	if ([[TGClient shared] chatIsSavedMessages:chatId]){
-		[[TGClient shared] historyForSavedTopic:threadId fromMessageId:0
-										  limit:limit completion:completion];
+		[[TGClient shared] historyForSavedTopic:threadId fromMessageId:fromMessageId
+										 offset:offset limit:limit completion:completion];
 		return;
 	}
 
 	// A forum topic has a topic call of its own. A plain supergroup thread
 	// has no forum id, so an error falls back to the message-thread call.
-	[[TGClient shared] request:@{
+	NSMutableDictionary *ask = [@{
 		@"@type"           : @"getForumTopicHistory",
 		@"chat_id"         : @(chatId),
 		@"forum_topic_id"  : @(threadId),
-		@"from_message_id" : @(0),
-		@"offset"          : @(0),
+		@"from_message_id" : @(fromMessageId),
+		@"offset"          : @(offset),
 		@"limit"           : @(limit),
-	} completion:^(NSDictionary *result){
+	} mutableCopy];
+	[[TGClient shared] request:ask completion:^(NSDictionary *result){
 		NSArray *msgs = result[@"messages"];
 		if ([msgs isKindOfClass:NSArray.class]){
 			NSMutableArray *out = [NSMutableArray arrayWithCapacity:msgs.count];
@@ -46,14 +61,10 @@
 			if (completion) completion(out);
 			return;
 		}
-		[[TGClient shared] request:@{
-			@"@type"           : @"getMessageThreadHistory",
-			@"chat_id"         : @(chatId),
-			@"message_id"      : @(threadId),
-			@"from_message_id" : @(0),
-			@"offset"          : @(0),
-			@"limit"           : @(limit),
-		} completion:^(NSDictionary *threadResult){
+		ask[@"@type"] = @"getMessageThreadHistory";
+		ask[@"message_id"] = @(threadId);
+		[ask removeObjectForKey:@"forum_topic_id"];
+		[[TGClient shared] request:ask completion:^(NSDictionary *threadResult){
 			NSArray *threadMsgs = threadResult[@"messages"];
 			if (![threadMsgs isKindOfClass:NSArray.class]){
 				NSLog(@"TGMessageStore: thread history -> %@", threadResult[@"@type"]);
@@ -100,21 +111,33 @@ static const NSInteger kTGHistoryFromLastOffset = -1;
 }
 
 - (void)historyForChat:(int64_t)chatId
+                thread:(int64_t)threadId
        aroundMessageId:(int64_t)messageId
                  limit:(NSInteger)limit
             completion:(void (^)(NSArray *))completion {
 	// Offset 0 starts just before from_message_id and leaves it out, so a jump
 	// fetched the page next to its target and then could not find it (B28).
-	[self historyForChat:chatId fromMessageId:messageId offset:-(limit / 2)
+	[self historyForChat:chatId thread:threadId fromMessageId:messageId offset:-(limit / 2)
 				   limit:limit completion:completion];
 }
 
-- (void)newerHistoryForChat:(int64_t)chatId
-              fromMessageId:(int64_t)fromMessageId
-                      limit:(NSInteger)limit
-                 completion:(void (^)(NSArray *))completion {
-	[self historyForChat:chatId fromMessageId:fromMessageId offset:-limit
-				   limit:limit completion:completion];
+- (void)messageAtDate:(NSTimeInterval)date
+			   inChat:(int64_t)chatId
+			   thread:(int64_t)threadId
+		   completion:(void (^)(NSDictionary *message))completion {
+	[[TGClient shared] messageAtDate:date inChat:chatId completion:^(NSDictionary *found){
+		int64_t foundId = [found[@"id"] longLongValue];
+		if (!threadId || !foundId){
+			if (completion) completion(found);
+			return;
+		}
+		// TDLib looks a day up in the whole chat only: the topic's last
+		// message up to that one is the topic's answer.
+		[self historyForChat:chatId thread:threadId fromMessageId:foundId + 1 offset:0
+					   limit:1 completion:^(NSArray *messages){
+			if (completion) completion(messages.lastObject);
+		}];
+	}];
 }
 
 - (void)historyForChat:(int64_t)chatId
@@ -185,10 +208,12 @@ static const NSInteger kTGHistoryFromLastOffset = -1;
 	}];
 }
 
-- (void)pinnedMessagesForChat:(int64_t)chatId completion:(void (^)(NSArray *messages))completion {
+- (void)pinnedMessagesForChat:(int64_t)chatId thread:(int64_t)threadId
+				   completion:(void (^)(NSArray *messages))completion {
 	[[TGClient shared] request:@{
 		@"@type"           : @"searchChatMessages",
 		@"chat_id"         : @(chatId),
+		@"topic_id"        : TGMessageTopicForThread([TGClient shared], chatId, threadId),
 		@"query"           : @"",
 		@"from_message_id" : @0,
 		@"offset"          : @0,

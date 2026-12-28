@@ -194,6 +194,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, assign) NSTimeInterval slowModeUntil;
 - (void)refreshSlowModeWait;
 /// Following a reply: the quote header is the button; this is where it lands.
+- (BOOL)scrollToMessageId:(int64_t)messageId;
 - (void)jumpToReplyById:(int64_t)replyId;
 - (void)jumpToReplyById:(int64_t)replyId shown:(void (^)(void))shown;
 /// The same for reply `m`: when it quotes a part of a long message, the line quoted.
@@ -305,6 +306,11 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, assign) BOOL pageFromCache;
 /// TDLib answered the first history request (a saved page measured later is dropped).
 @property (nonatomic, assign) BOOL historyArrived;
+/// TDLib's page is asked for and not on screen yet.
+@property (nonatomic, assign) BOOL pageLoading;
+/// Ids TDLib says changed, not read again yet; then those read and not drawn.
+@property (nonatomic, strong) NSMutableSet *changedIds;
+@property (nonatomic, strong) NSMutableSet *staleRowIds;
 /// TDLib's first page, waiting for the table to stand still over a saved one.
 @property (nonatomic, strong) NSArray *pendingHistoryPage;
 @property (nonatomic, assign) BOOL pendingHistoryMeasured;
@@ -333,6 +339,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// Ids already reported seen for their reactions or votes this visit.
 @property (nonatomic, strong) NSMutableSet *unreadMarksSeen;
 - (void)refreshUnreadJumps;
+- (void)forumTopicChanged:(NSNotification *)note;
 - (void)retryFailedMessage:(NSDictionary *)m;
 - (void)openMediaOfMessage:(NSDictionary *)m atSeconds:(int32_t)seconds;
 - (void)openBankCard:(NSString *)number;
@@ -566,6 +573,7 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)reloadTableDebounced;
 - (void)reloadSpecificMessageId:(int64_t)msgId orFallback:(int64_t)oldId;
 - (void)applyPendingHistoryPage;
+- (void)applyHistoryPage:(NSArray *)messages cached:(BOOL)cached;
 - (void)playOnce:(TGLottieView *)view path:(NSString *)path settled:(BOOL)settled;
 - (void)showChannelBottomBar;
 - (void)showComposerStandIn:(NSString *)title action:(SEL)action tag:(NSInteger)tag;
@@ -788,8 +796,25 @@ UIImage *TGImageFromMinithumbnail(id mini);
 /// YES when the table has stood still long enough to rebuild rows or start
 /// held work; otherwise `action` is scheduled to ask again.
 - (BOOL)tableStillOrRetry:(SEL)action;
-/// -reload once the table stands still; for changes that arrive on their own.
-- (void)reloadWhenStill;
+/// The newest page of the chat, shown at its bottom; what was loaded goes.
+- (void)loadNewestPage;
+/// The page around a message in place of the loaded rows, scrolled to it. A
+/// topic answers NO to a message of another one and keeps its rows.
+- (void)loadPageAround:(int64_t)messageId then:(void (^)(BOOL found))then;
+/// A reply, a pin or a mention can point out of the topic on screen: the whole
+/// chat is opened at it. `gone` runs when there is no such message, and at once
+/// when the whole chat is what is on screen.
+- (void)openWholeChatAt:(int64_t)messageId gone:(dispatch_block_t)gone;
+/// Reads these messages again and puts them where they are, the reader's place
+/// kept, once the table stands still. For everything that changes a message.
+- (void)messagesChanged:(NSSet *)messageIds;
+/// The same for what is on screen, for an answer that names no message.
+- (void)refreshRowsOnScreen;
+/// `change` swaps self.messages; the table is reloaded with the reader's rows
+/// where they were on screen.
+- (void)reloadKeepingPlace:(dispatch_block_t)change;
+/// A message below the loaded rows: loads up to it for a reader at the bottom.
+- (void)arrivedPastTheRows:(NSDictionary *)message;
 /// The cache key of a message body's picture (TGRenderedLabel, iOS 6).
 - (NSString *)bodyRenderKeyFor:(NSDictionary *)m layout:(TGMessageLayout *)layout
 						  mine:(BOOL)mine revealed:(BOOL)revealed;

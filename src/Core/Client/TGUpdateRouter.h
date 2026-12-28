@@ -17,7 +17,7 @@
 /// The list order changed: at most one call per 100 ms.
 @property (nonatomic, copy) void (^onChatsRebuilt)(void);
 /// Message-level churn from the coalescer: (chatId, nil, 0).
-@property (nonatomic, copy) void (^onMessageNudged)(int64_t chatId);
+@property (nonatomic, copy) void (^onMessagesChanged)(int64_t chatId, NSSet *messageIds);
 
 /// Main queue: routes request replies and batches the rest.
 - (void)routeBatch:(NSArray *)batch;

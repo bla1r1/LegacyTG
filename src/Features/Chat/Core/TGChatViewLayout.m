@@ -205,6 +205,8 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 			name:TGPendingAnswerNotification object:nil];
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(videoPublished:)
 			name:TGChatVideoPublishedNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(forumTopicChanged:)
+			name:TGForumTopicsChangedNotification object:nil];
 	// A custom emoji's picture arrived: the bubbles on screen swap the clear
 	// stand-in for it. Their size does not change, only what is drawn.
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(customEmojiLoaded:)
@@ -393,6 +395,8 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 			name:TGConnectionStateChangedNotification object:nil];
 	[nc addObserver:self selector:@selector(titleSubtitleOwnerChanged:)
 			name:TGUserStatusChangedNotification object:nil];
+	[nc addObserver:self selector:@selector(connectionChanged:)
+			name:TGConnectionStateChangedNotification object:nil];
 
 	// An imported theme can arrive while a chat is open - repaint rather than
 	// wait for the screen to be pushed again.
@@ -663,16 +667,19 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 				// Any incoming message ends the answer being written.
 				if (![message[@"outgoing"] boolValue])
 					[me dropPendingAnswer];
-				[me.streamStore appendNewerMessages:@[message]];
-				me.rawMessages = [me.streamStore messages];
-				me.messages = [me groupedMessagesFromMessages:me.rawMessages];
-				[me.table reloadData];
-				if (follow) {
-					[me scrollToBottomAnimated:YES];
+				if (![me.streamStore appendArrived:message]) {
+					[me arrivedPastTheRows:message];
 				} else {
-					[me noteArrivedWhileAway];
+					me.rawMessages = [me.streamStore messages];
+					me.messages = [me groupedMessagesFromMessages:me.rawMessages];
+					[me.table reloadData];
+					if (follow) {
+						[me scrollToBottomAnimated:YES];
+					} else {
+						[me noteArrivedWhileAway];
+					}
+					[me fetchMissingImages];
 				}
-				[me fetchMissingImages];
 				// Read means seen. Under a profile or another chat this
 				// screen still hears its messages; they are marked when it
 				// is back on top (viewWillAppear).
@@ -685,19 +692,14 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 				}
 				return;
 			}
-			if (deletedId > 0 && [me.streamStore removeMessageId:deletedId]){
-				me.rawMessages = [me.streamStore messages];
-				me.messages = [me groupedMessagesFromMessages:me.rawMessages];
-				[me.table reloadData];
-				return;
-			}
-			// Edited or unknown deletion: re-read, once the table stands
-			// still. Reactions and views in a busy channel arrive every few
-			// hundred ms, and each re-read rebuilt the whole table (1.5 s of
-			// main thread on the iPod touch 4) in the middle of a scroll.
-			[NSObject cancelPreviousPerformRequestsWithTarget:me
-					selector:@selector(reloadWhenStill) object:nil];
-			[me performSelector:@selector(reloadWhenStill) withObject:nil afterDelay:0.1];
+			if (deletedId > 0 && [me.streamStore removeMessageId:deletedId])
+				[me reloadKeepingPlace:^{
+					me.rawMessages = [me.streamStore messages];
+					me.messages = [me groupedMessagesFromMessages:me.rawMessages];
+				}];
+		}
+		onChanged:^(NSSet *messageIds){
+			[weakSelf messagesChanged:messageIds];
 		}
 		onChatAction:^(NSString *action){
 			[weakSelf showChatAction:action resting:weakSelf.restingSubtitle];

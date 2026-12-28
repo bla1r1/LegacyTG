@@ -214,7 +214,7 @@ static const double kTGHoldBottomSeconds = 6.0;
 - (void)videoPublished:(NSNotification *)note {
 	if ([note.userInfo[@"chat_id"] longLongValue] != self.chatId)
 		return;
-	[self reload];
+	[self messagesChanged:[NSSet setWithObject:note.userInfo[@"message_id"]]];
 	[TGSnackbar showInView:self.view text:@"Video published" seconds:2 onCommit:nil];
 }
 
@@ -225,11 +225,6 @@ static const double kTGHoldBottomSeconds = 6.0;
 /// ~90% dropped frames on the iPod touch 4.
 - (void)reloadTableDebounced {
 	TGPerformLater(self, @selector(reloadTableWhenStill), MAX(0.05, TGChatRedrawDelay(CACurrentMediaTime(), self.lastScrollTime)), nil);
-}
-
-- (void)reloadWhenStill {
-	if ([self tableStillOrRetry:@selector(reloadWhenStill)])
-		[self reload];
 }
 
 - (void)reloadTableWhenStill {
@@ -250,11 +245,13 @@ static const double kTGHoldBottomSeconds = 6.0;
 		wait = MAX(wait, self.pushAnimatingUntil - now);
 	if (self.table.isDragging || self.table.isDecelerating)
 		wait = MAX(wait, TGChatRedrawSettleSeconds);
-	if (wait == 0 && (self.stillCheckedAt != self.lastScrollTime ||
-			!TGChatStillConfirmed(now, self.stillCheckedWhen))) {
-		self.stillCheckedAt = self.lastScrollTime;
-		self.stillCheckedWhen = now;
-		wait = TGChatStillRecheckSeconds;
+	if (wait == 0) {
+		wait = self.stillCheckedAt == self.lastScrollTime
+				? TGChatStillWait(now, self.stillCheckedWhen) : TGChatStillRecheckSeconds;
+		if (wait == TGChatStillRecheckSeconds) {
+			self.stillCheckedAt = self.lastScrollTime;
+			self.stillCheckedWhen = now;
+		}
 	}
 	if (wait == 0)
 		return YES;
@@ -395,12 +392,18 @@ static inline NSString *TGAlbumIdString(id raw) {
 	}
 #endif
 
+	// Already open: re-reading the newest page here threw away the older ones
+	// and the reader's place with them.
+	if (!self.pageLoading && self.streamStore.count) {
+		[self refreshRowsOnScreen];
+		return;
+	}
+
 	// The page this chat showed last, at once, while TDLib reads its database
 	// (2.3-2.5 s on the iPod touch 4). Only on a first open of a plain chat
 	// and only if no message came since: the unread separator, a link's target
 	// and new messages are the real answer's.
 	int64_t account = [[TGMessageStore shared].me[@"id"] longLongValue];
-	self.historyArrived = NO;
 	BOOL cacheOff = NO;
 #if TG_DEV
 	// A/B the saved page on one binary: bench/pref/TGChatPageCacheOff/1
@@ -420,28 +423,7 @@ static inline NSString *TGAlbumIdString(id raw) {
 		}
 		TGPerfReport("chat load", "saved page", cacheStart, 50.0);
 	}
-
-	__weak typeof(self) weakSelf = self;
-	double chatStart = TGPerfNow();
-	int64_t threadId = self.threadId;
-	NSInteger pageLimit = [TGCapabilities chatHistoryPageLimit];
-	[[TGMessageStore shared] historyForChat:self.chatId thread:self.threadId limit:pageLimit completion:^(NSArray *loaded){
-		TGPerfReport("chat load", "history wait", chatStart, 300.0);
-		TGChatViewController *me = weakSelf;
-		if (!me)
-			return;
-		me.historyArrived = YES;
-		if (!threadId && loaded.count)
-			[TGChatPageCache savePage:loaded chat:me.chatId account:account];
-		if (!me.pageFromCache && CACurrentMediaTime() >= me.pushAnimatingUntil) {
-			[me applyHistoryPage:loaded cached:NO];
-			return;
-		}
-		// The saved page is up: a reader may already be scrolling it, and a
-		// reload under a moving table cost a 500 ms frame on the iPod.
-		me.pendingHistoryPage = loaded;
-		[me applyPendingHistoryPage];
-	}];
+	[self loadNewestPage];
 }
 
 /// Both of its main-thread steps wait for a still table: gathering the
@@ -514,6 +496,10 @@ static NSString *TGChatRowKey(NSDictionary *row) {
 		CGFloat anchorShift = anchorKey
 				? [me.table rectForRowAtIndexPath:anchorPath].origin.y - me.table.contentOffset.y : 0;
 		me.pageFromCache = cached;
+		if (!cached) {
+			me.pageLoading = NO;
+			[me messagesChanged:nil];   // what changed while the page was read
+		}
 		BOOL firstLoad = !me.unreadChecked;
 		if (cached && me.unreadLeftToTDLib)
 			firstLoad = NO;   // the unread line is the real page's to find
@@ -1249,21 +1235,14 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		return;
 	}
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] historyForChat:self.chatId
-					   aroundMessageId:messageId
-								 limit:(NSInteger)TGMetricHistoryPageAroundPinned
-							completion:^(NSArray *messages){
-		TGChatViewController *me = weakSelf;
-		if (!me || !messages.count)
+	[self loadPageAround:messageId then:^(BOOL found){
+		if (found) {
+			[weakSelf playLinkedMessage:messageId];
 			return;
-		[me.streamStore resetWithMessages:messages];
-		me.rawMessages = [me.streamStore messages];
-		me.messages = [me groupedMessagesFromMessages:me.rawMessages];
-		[me.table reloadData];
-		if (![me scrollToMessageId:messageId])
-			[TGSnackbar showInView:me.view text:gone seconds:2 onCommit:nil];
-		else
-			[me playLinkedMessage:messageId];
+		}
+		[weakSelf openWholeChatAt:messageId gone:^{
+			[TGSnackbar showInView:weakSelf.view text:gone seconds:2 onCommit:nil];
+		}];
 	}];
 }
 
@@ -1381,7 +1360,7 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 		// The calendar query is a search and can answer nothing while the
 		// day still holds a message; getChatMessageByDate is the direct
 		// lookup for exactly that day.
-		[[TGMessageStore shared] messageAtDate:end inChat:me.chatId
+		[[TGMessageStore shared] messageAtDate:end inChat:me.chatId thread:me.threadId
 							  completion:^(NSDictionary *found){
 			int64_t foundId = [found[@"id"] longLongValue];
 			if (!foundId){
@@ -1459,43 +1438,38 @@ static NSMutableDictionary *TGChatProfileMemo(void) {
 	}
 
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] historyForChat:self.chatId
-					  aroundMessageId:replyId
-								limit:(NSInteger)TGMetricHistoryPageAroundPinned
-						   completion:^(NSArray *messages){
+	[self loadPageAround:replyId then:^(BOOL found){
+		if (found) {
+			if (shown) shown();
+			return;
+		}
+		[weakSelf openWholeChatAt:replyId gone:^{
+			[weakSelf openRepliedMessage:replyId];
+		}];
+	}];
+}
+
+/// Not in this chat's history: ask TDLib what the reply names.
+- (void)openRepliedMessage:(int64_t)replyId {
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] repliedMessageTo:replyId inChat:self.chatId
+							 completion:^(NSDictionary *reply){
 		TGChatViewController *me = weakSelf;
 		if (!me)
 			return;
-		if (messages.count){
-			[me.streamStore resetWithMessages:messages];
-			me.rawMessages = [me.streamStore messages];
-			me.messages = [me groupedMessagesFromMessages:me.rawMessages];
-			[me.table reloadData];
-			if ([me scrollToMessageId:replyId]) {
-				if (shown) shown();
-				return;
-			}
+		int64_t otherChat = reply ? [reply[@"chatId"] longLongValue] : 0;
+		if (otherChat && otherChat != me.chatId){
+			NSString *title = [[TGMessageStore shared] titleForChat:otherChat] ?: @"Chat";
+			TGChatViewController *other = [[TGChatViewController alloc] init];
+			other.chatId = otherChat;
+			other.chatTitle = title;
+			other.hidesBottomBarWhenPushed = YES;
+			[me.navigationController pushViewController:other animated:YES];
+			return;
 		}
-		// Not in this chat's history: ask TDLib what the reply names.
-		[[TGMessageStore shared] repliedMessageTo:replyId inChat:me.chatId
-								 completion:^(NSDictionary *reply){
-			TGChatViewController *inner = weakSelf;
-			if (!inner)
-				return;
-			int64_t otherChat = reply ? [reply[@"chatId"] longLongValue] : 0;
-			if (otherChat && otherChat != inner.chatId){
-				NSString *title = [[TGMessageStore shared] titleForChat:otherChat] ?: @"Chat";
-				TGChatViewController *other = [[TGChatViewController alloc] init];
-				other.chatId = otherChat;
-				other.chatTitle = title;
-				other.hidesBottomBarWhenPushed = YES;
-				[inner.navigationController pushViewController:other animated:YES];
-				return;
-			}
-			[TGSnackbar showInView:inner.view
-							  text:@"Message Deleted."
-						   seconds:2 onCommit:nil];
-		}];
+		[TGSnackbar showInView:me.view
+						  text:@"Message Deleted."
+					   seconds:2 onCommit:nil];
 	}];
 }
 

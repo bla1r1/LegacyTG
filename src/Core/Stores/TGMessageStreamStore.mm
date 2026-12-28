@@ -41,6 +41,9 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 	BOOL _reachedStart;
 	BOOL _loadingNewer;
 	BOOL _reachedEnd;
+	BOOL _missingNewer;
+	int64_t _arrivedId;      // the newest message turned away by appendArrived:
+	NSUInteger _generation;  // a page asked for before a reset is not for this stream
 	BOOL _migratingToBasicGroup;
 	int64_t _oldestMigratedMessageId;
 }
@@ -74,6 +77,54 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 	_reachedStart = NO;
 	_loadingNewer = NO;
 	_reachedEnd = NO;
+	_missingNewer = NO;
+	_arrivedId = 0;
+	_generation++;
+}
+
+- (BOOL)missingNewer { return _missingNewer; }
+- (void)setMissingNewer:(BOOL)missing {
+	_missingNewer = missing;
+	if (missing)
+		_reachedEnd = NO;
+}
+
+- (BOOL)appendArrived:(NSDictionary *)message {
+	if (_missingNewer) {
+		_arrivedId = MAX(_arrivedId, (int64_t)[message[@"id"] longLongValue]);
+		return NO;
+	}
+	[self appendNewerMessages:message ? @[message] : @[]];
+	return YES;
+}
+
+- (NSSet *)replaceMessages:(NSArray *)fresh forIds:(NSArray *)ids {
+	NSMutableSet *changed = [NSMutableSet set];
+	if (fresh.count != ids.count)
+		return changed;   // an error answers with nothing
+	for (NSUInteger i = 0; i < ids.count; i++) {
+		int64_t messageId = [ids[i] longLongValue];
+		NSUInteger at = [self indexOfMessageId:messageId];
+		if (at == NSNotFound)
+			continue;
+		NSDictionary *now = fresh[i];
+		if (![now isKindOfClass:NSDictionary.class]) {
+			// The rows of the basic group this one grew from have ids of
+			// their own, which this chat does not know.
+			if (!_migratingToBasicGroup && [self removeMessageId:messageId])
+				[changed addObject:ids[i]];
+			continue;
+		}
+		NSDictionary *was = _messagesVector[at];
+		// The same id in the old basic group is another message.
+		if ([was isEqualToDictionary:now] ||
+				(_migratingToBasicGroup && [was[@"date"] longLongValue] != [now[@"date"] longLongValue]))
+			continue;
+		_messagesVector[at] = now;
+		_index[at] = TGIndexFromDictionary(now);
+		[changed addObject:ids[i]];
+	}
+	return changed;
 }
 
 - (NSUInteger)count {
@@ -200,7 +251,7 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 	}
 	_messagesVector.resize(limit);
 	_index.resize(limit);
-	_reachedEnd = NO;
+	self.missingNewer = YES;
 	return removed;
 }
 
@@ -256,7 +307,7 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 }
 
 
-- (void)loadOlderInChat:(int64_t)chatId limit:(NSInteger)limit
+- (void)loadOlderInChat:(int64_t)chatId thread:(int64_t)threadId limit:(NSInteger)limit
 			 completion:(void (^)(BOOL added))completion {
 	if (_loadingOlder || _reachedStart){
 		if (completion) completion(NO);
@@ -270,16 +321,23 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 		return;
 	}
 	_loadingOlder = YES;
-	[[TGMessageStore shared] historyForChat:targetChat fromMessageId:from limit:limit
+	NSUInteger generation = _generation;
+	[[TGMessageStore shared] historyForChat:targetChat thread:threadId fromMessageId:from offset:0 limit:limit
 								 completion:^(NSArray *older){
 		dispatch_async(dispatch_get_main_queue(), ^{
+			if (generation != _generation) {
+				if (completion) completion(NO);
+				return;
+			}
 			_loadingOlder = NO;
+			// Known only once the chat's full info is here, which can be after
+			// the page was asked for. A topic has nothing before the upgrade.
+			BOOL hasBasicGroup = !threadId && self.upgradedFromBasicGroupId != 0 && self.upgradedFromMaxMessageId > 0;
 			if (!older.count){
-				if (!_migratingToBasicGroup && self.upgradedFromBasicGroupId != 0 &&
-					self.upgradedFromMaxMessageId > 0) {
+				if (!_migratingToBasicGroup && hasBasicGroup) {
 					_migratingToBasicGroup = YES;
 					_oldestMigratedMessageId = self.upgradedFromMaxMessageId + 1;
-					[self loadOlderInChat:chatId limit:limit completion:completion];
+					[self loadOlderInChat:chatId thread:threadId limit:limit completion:completion];
 					return;
 				}
 				_reachedStart = YES;
@@ -292,10 +350,10 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 			}
 			NSUInteger added = [self prependOlderMessages:older];
 			if (!added && !_migratingToBasicGroup) {
-				if (self.upgradedFromBasicGroupId != 0 && self.upgradedFromMaxMessageId > 0) {
+				if (hasBasicGroup) {
 					_migratingToBasicGroup = YES;
 					_oldestMigratedMessageId = self.upgradedFromMaxMessageId + 1;
-					[self loadOlderInChat:chatId limit:limit completion:completion];
+					[self loadOlderInChat:chatId thread:threadId limit:limit completion:completion];
 					return;
 				}
 				_reachedStart = YES;
@@ -307,7 +365,7 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 	}];
 }
 
-- (void)loadNewerInChat:(int64_t)chatId limit:(NSInteger)limit
+- (void)loadNewerInChat:(int64_t)chatId thread:(int64_t)threadId limit:(NSInteger)limit
 			 completion:(void (^)(BOOL added))completion {
 	if (_loadingNewer || _reachedEnd){
 		if (completion) completion(NO);
@@ -320,17 +378,24 @@ static TGFlattenedMessage TGIndexFromDictionary(NSDictionary *m) {
 		return;
 	}
 	_loadingNewer = YES;
-	[[TGMessageStore shared] newerHistoryForChat:chatId fromMessageId:from limit:limit
-									  completion:^(NSArray *newer){
+	NSUInteger generation = _generation;
+	int64_t arrivedBefore = _arrivedId;
+	[[TGMessageStore shared] historyForChat:chatId thread:threadId fromMessageId:from offset:-limit limit:limit
+								 completion:^(NSArray *newer){
 		dispatch_async(dispatch_get_main_queue(), ^{
-			_loadingNewer = NO;
-			if (!newer.count){
-				_reachedEnd = YES;
+			if (generation != _generation) {
 				if (completion) completion(NO);
 				return;
 			}
+			_loadingNewer = NO;
 			NSUInteger added = [self appendNewerMessages:newer];
-			if (!added || newer.count < (NSUInteger)limit) _reachedEnd = YES;
+			// A short page is not the end: TDLib picks the batch size itself.
+			// Nothing new is, unless a message arrived while it was asked.
+			if ([self containsMessageId:_arrivedId] || (!added && _arrivedId == arrivedBefore)) {
+				_reachedEnd = YES;
+				_missingNewer = NO;
+				_arrivedId = 0;
+			}
 			if (completion) completion(added > 0);
 		});
 	}];

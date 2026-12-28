@@ -45,6 +45,7 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 - (id)addListenerForChat:(int64_t)chatId
 				  thread:(int64_t)threadId
 			   onMessage:(void (^)(NSDictionary *message, int64_t deletedId))onMessage
+			   onChanged:(void (^)(NSSet *messageIds))onChanged
 			onChatAction:(void (^)(NSString *action))onChatAction
 			onSecretChat:(void (^)(NSInteger secretChatId, NSString *state))onSecretChat;
 - (void)removeChatListener:(id)token;
@@ -384,7 +385,11 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 /// The id of the chat's newest message as the client knows it, 0 if unknown.
 - (int64_t)lastMessageIdInChat:(int64_t)chatId;
 
+/// The page a message is in the middle of. `threadId` here and below is a chat
+/// screen's: a forum topic, a comments thread, a Saved Messages topic, or 0
+/// for the whole chat.
 - (void)historyForChat:(int64_t)chatId
+                thread:(int64_t)threadId
        aroundMessageId:(int64_t)messageId
                  limit:(NSInteger)limit
             completion:(void (^)(NSArray *messages))completion;
@@ -396,6 +401,14 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (void)historyForChat:(int64_t)chatId
                 thread:(int64_t)threadId
+                 limit:(NSInteger)limit
+            completion:(void (^)(NSArray *messages))completion;
+
+/// Offset 0 is the page before `fromMessageId`, -limit the one after it.
+- (void)historyForChat:(int64_t)chatId
+                thread:(int64_t)threadId
+         fromMessageId:(int64_t)fromMessageId
+                offset:(NSInteger)offset
                  limit:(NSInteger)limit
             completion:(void (^)(NSArray *messages))completion;
 
@@ -516,14 +529,18 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 - (void)setBusinessBotPaused:(BOOL)paused inChat:(int64_t)chatId;
 - (void)removeBusinessBotFromChat:(int64_t)chatId;
 
-/// The chat's unread reaction and poll vote counters, for the jump buttons.
+/// The unread mention, reaction and poll vote counters, for the jump buttons:
+/// the chat's, or a forum topic's own. A comments thread and a Saved Messages
+/// topic have none and answer zeros.
 - (void)unreadJumpCountsForChat:(int64_t)chatId
+						 thread:(int64_t)threadId
 					   completion:(void (^)(NSInteger mentions, NSInteger reactions,
 											NSInteger pollVotes))completion;
 
 /// The oldest message matching a search filter such as
 /// searchMessagesFilterUnreadReaction; 0 when none.
 - (void)oldestUnreadMessageInChat:(int64_t)chatId
+						   thread:(int64_t)threadId
 						   filter:(NSString *)filter
 					   completion:(void (^)(int64_t messageId))completion;
 
@@ -533,7 +550,8 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (NSDictionary *)markdownParsed:(NSDictionary *)formattedText;
 
-- (void)messageAtDate:(NSTimeInterval)date inChat:(int64_t)chatId
+/// The last message sent by then, of the topic when there is one.
+- (void)messageAtDate:(NSTimeInterval)date inChat:(int64_t)chatId thread:(int64_t)threadId
 		   completion:(void (^)(NSDictionary *message))completion;
 
 - (void)messageCountInChat:(int64_t)chatId
@@ -561,11 +579,6 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
 
 - (NSString *)nameForUserId:(int64_t)userId;
 
-- (void)newerHistoryForChat:(int64_t)chatId
-              fromMessageId:(int64_t)fromMessageId
-                      limit:(NSInteger)limit
-                 completion:(void (^)(NSArray *messages))completion;
-
 - (void)openChat:(int64_t)chatId;
 
 - (void)openContentOfMessage:(int64_t)messageId inChat:(int64_t)chatId;
@@ -582,6 +595,7 @@ FOUNDATION_EXPORT NSArray *TGBotCommandRows(NSArray *sets);
                   completion:(void (^)(NSDictionary *message))completion;
 
 - (void)pinnedMessagesForChat:(int64_t)chatId
+                       thread:(int64_t)threadId
                    completion:(void (^)(NSArray *messages))completion;
 
 - (void)queryInlineBot:(NSString *)botUsername

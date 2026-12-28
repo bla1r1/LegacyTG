@@ -75,13 +75,19 @@ static const NSInteger kCallSubtitleTag = 0x9031;
 /// A strip under the navigation bar, the way clients surface what is pinned.
 - (void)loadPinnedMessage {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] pinnedMessagesForChat:self.chatId completion:^(NSArray *messages){
+	[[TGMessageStore shared] pinnedMessagesForChat:self.chatId thread:self.threadId completion:^(NSArray *messages){
 		TGChatViewController *me = weakSelf;
 		if (!me) return;
 		if (messages.count > 0) {
 			me.pinnedMessages = messages;
 			if (me.pinnedIndex < 0 || me.pinnedIndex >= (NSInteger)messages.count)
 				me.pinnedIndex = 0;
+			[me updatePinnedBannerToCurrentIndex];
+			return;
+		}
+		// The call below answers for the whole chat only.
+		if (me.threadId) {
+			me.pinnedMessages = nil;
 			[me updatePinnedBannerToCurrentIndex];
 			return;
 		}

@@ -396,6 +396,62 @@ static NSDictionary *topicNF(int64_t chatId, int32_t topicId, NSString *name) {
 	XCTAssertEqualObjects(got[@"notificationSettings"][@"mute_for"], @(3600));
 }
 
+/// B131: the pinned strip and the mention button of a topic were the group's.
+- (void)testTopicPinsAndUnread_AreTheTopicsOwn {
+	TGClient *c = NF();
+	TGMessageStore *store = [TGMessageStore shared];
+	c.chatsById[@77] = [@{@"id" : @77, @"isForum" : @YES} mutableCopy];
+	[store pinnedMessagesForChat:77 thread:12 completion:nil];
+	NSDictionary *asked = lastNF(c, @"searchChatMessages");
+	XCTAssertEqualObjects(asked[@"topic_id"][@"forum_topic_id"], @12);
+	XCTAssertEqualObjects(asked[@"filter"][@"@type"], @"searchMessagesFilterPinned");
+
+	[store oldestUnreadMessageInChat:77 thread:12 filter:@"searchMessagesFilterUnreadMention" completion:nil];
+	asked = lastNF(c, @"searchChatMessages");
+	XCTAssertEqualObjects(asked[@"topic_id"][@"forum_topic_id"], @12);
+	XCTAssertEqualObjects(asked[@"filter"][@"@type"], @"searchMessagesFilterUnreadMention");
+
+	__block NSArray *counts = nil;
+	void (^take)(NSInteger, NSInteger, NSInteger) = ^(NSInteger mentions, NSInteger reactions, NSInteger pollVotes){
+		counts = @[@(mentions), @(reactions), @(pollVotes)];
+	};
+	[store unreadJumpCountsForChat:77 thread:12 completion:take];
+	XCTAssertEqualObjects(lastNF(c, @"getForumTopic")[@"forum_topic_id"], @12);
+	NSMutableDictionary *topic = [topicNF(77, 12, @"News") mutableCopy];
+	topic[@"unread_reaction_count"] = @5;
+	answerNF(c, plainNF(topic));
+	XCTAssertEqualObjects(counts, (@[@2, @5, @3]));
+
+	// Comments are no forum topic, and have no counters.
+	[store unreadJumpCountsForChat:78 thread:9 completion:take];
+	answerNF(c, @{@"@type" : @"error", @"code" : @400, @"message" : @"The chat is not a forum"});
+	XCTAssertEqualObjects(counts, (@[@0, @0, @0]));
+	[c.chatsById removeObjectForKey:@77];
+}
+
+/// What is read in an open topic is counted down by the topic's own update.
+- (void)testTopicUpdate_CarriesItsCounters {
+	TGClient *c = NF();
+	NSMutableArray *heard = [NSMutableArray array];
+	id token = [[NSNotificationCenter defaultCenter] addObserverForName:TGForumTopicsChangedNotification object:nil
+			queue:nil usingBlock:^(NSNotification *n){ [heard addObject:n.userInfo ?: @{}]; }];
+	[c handleUpdate:@{@"@type" : @"updateForumTopic", @"chat_id" : @77, @"forum_topic_id" : @12,
+			@"unread_mention_count" : @1, @"unread_reaction_count" : @2, @"unread_poll_vote_count" : @3}];
+	TGNative_updateForumTopic u = {};
+	u.chat_id = 77;
+	u.forum_topic_id = 12;
+	u.unread_mention_count = 1;
+	u.unread_reaction_count = 2;
+	u.unread_poll_vote_count = 3;
+	[c handleNativeEvent:TG_TYPE_updateForumTopic requestId:0 data:&u];
+	[[NSNotificationCenter defaultCenter] removeObserver:token];
+	NSDictionary *expected = @{@"chatId" : @77, @"threadId" : @12, @"unreadMentions" : @1,
+			@"unreadReactions" : @2, @"unreadPollVotes" : @3};
+	XCTAssertEqual(heard.count, (NSUInteger)2);
+	XCTAssertEqualObjects(heard[0], expected);
+	XCTAssertEqualObjects(heard[1], expected);
+}
+
 - (void)testForumTopic_RefusalIsNil {
 	TGClient *c = NF();
 	__block NSDictionary *got = @{};

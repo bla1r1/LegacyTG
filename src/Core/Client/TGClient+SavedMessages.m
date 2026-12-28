@@ -122,12 +122,13 @@
 /// thread id does not know what a saved topic is.
 - (void)historyForSavedTopic:(int64_t)topicId
 			   fromMessageId:(int64_t)fromMessageId
+					  offset:(NSInteger)offset
 					   limit:(NSInteger)limit
 				  completion:(void (^)(NSArray *messages))completion {
 	[self request:@{@"@type" : @"getSavedMessagesTopicHistory",
 					@"saved_messages_topic_id" : @(topicId),
 					@"from_message_id" : @(fromMessageId),
-					@"offset" : @(0),
+					@"offset" : @(offset),
 					@"limit" : @(limit)}
 	   completion:^(NSDictionary *result){
 		NSArray *msgs = result[@"messages"];

@@ -111,7 +111,8 @@ extern NSString *const TGNotificationSettingsChangedNotification;
 extern NSString *const TGActiveNotificationsChangedNotification;
 
 /// A forum topic was created, renamed, pinned, closed or read. userInfo
-/// carries "chatId" when the update names one.
+/// carries "chatId" when the update names one, and for a topic's own counters
+/// "threadId", "unreadMentions", "unreadReactions" and "unreadPollVotes".
 extern NSString *const TGForumTopicsChangedNotification;
 
 /// The used text composition styles changed. No payload: the manager reads

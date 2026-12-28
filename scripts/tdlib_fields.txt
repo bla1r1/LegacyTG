@@ -386,7 +386,6 @@ skip  -         messageReplyInfo.last_read_outbox_message_id  read and unread co
 skip  -         messageSticker.is_premium  the full-screen effect plays on a tap, from full_type; nothing plays by itself
 read  TGMessageFlatten.m messageThreadInfo.reply_info
 skip  -         messageTopicDirectMessages.direct_messages_chat_topic_id  an identifier; nothing on the screen names it
-skip  -         messageTopicSavedMessages.saved_messages_topic_id  an identifier; nothing on the screen names it
 skip  -         messageUpgradedGift.received_gift_id  an identifier; nothing on the screen names it
 skip  -         networkStatisticsEntryCall.duration  Data Usage counts bytes, not minutes
 skip  -         pageBlockChatLink.accent_color_id  the channel link in an article takes the theme colour

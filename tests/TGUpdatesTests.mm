@@ -348,6 +348,29 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	XCTAssertTrue([nudged containsObject:@(4)] && [nudged containsObject:@(5)]);
 }
 
+/// B128: the open chat was told that something had changed and not what, so it
+/// read its newest page again and lost the place the reader had scrolled to.
+- (void)testChangedMessages_ReachTheOpenChatByTheirIds {
+	TGClient *c = U();
+	NSMutableSet *heard = [NSMutableSet set];
+	id listener = [[TGMessageStore shared] addListenerForChat:4 thread:0 onMessage:nil
+			onChanged:^(NSSet *ids){ [heard unionSet:ids]; } onChatAction:nil onSecretChat:nil];
+	for (NSNumber *messageId in @[@100, @200])
+		[c handleUpdate:@{@"@type" : @"updateMessageInteractionInfo", @"chat_id" : @4, @"message_id" : messageId,
+						  @"interaction_info" : @{@"@type" : @"messageInteractionInfo", @"view_count" : @7}}];
+	[c handleUpdate:@{@"@type" : @"updateMessageInteractionInfo", @"chat_id" : @5, @"message_id" : @300,
+					  @"interaction_info" : @{@"@type" : @"messageInteractionInfo"}}];
+	[c.updateCoalescer flushNow];
+	XCTAssertEqualObjects(heard, ([NSSet setWithObjects:@100, @200, nil]));
+
+	[heard removeAllObjects];
+	[c handleUpdate:@{@"@type" : @"updateMessageEdited", @"chat_id" : @4, @"message_id" : @101, @"edit_date" : @9}];
+	[c handleUpdate:@{@"@type" : @"updateMessageIsPinned", @"chat_id" : @4, @"message_id" : @102, @"is_pinned" : @YES}];
+	[c.updateCoalescer flushNow];
+	XCTAssertEqualObjects(heard, ([NSSet setWithObjects:@101, @102, nil]));
+	[[TGMessageStore shared] removeChatListener:listener];
+}
+
 - (void)testStickerLists_EveryListPostsTheSameNotification {
 	TGClient *c = U();
 	__block int posts = 0;
@@ -943,7 +966,7 @@ static NSMutableDictionary *info(TGClient *c, int64_t chatId) {
 	};
 	piece(@"nobody listens");
 	XCTAssertEqual(pieces.count, (NSUInteger)0);
-	id listener = [[TGMessageStore shared] addListenerForChat:5 thread:0 onMessage:nil onChatAction:nil onSecretChat:nil];
+	id listener = [[TGMessageStore shared] addListenerForChat:5 thread:0 onMessage:nil onChanged:nil onChatAction:nil onSecretChat:nil];
 	piece(@"Hel");
 	piece(@"Hello");
 	[[TGMessageStore shared] removeChatListener:listener];

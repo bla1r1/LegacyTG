@@ -43,6 +43,7 @@
 #import "TGBubbleCell.h"
 #import "TGChatViewControllerInternal.h"
 #import "TGMessageStreamStore.h"
+#import "TGChatPageCache.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGDMTopicsViewController.h"
@@ -55,48 +56,6 @@
 
 #pragma mark - controller
 
-
-static NSInteger TGChatFindMessageRow(NSArray *messages, int64_t msgId) {
-	if (msgId <= 0)
-		return NSNotFound;
-	for (NSUInteger i = 0; i < messages.count; i++) {
-		if (TGMsgId(messages[i]) == msgId)
-			return (NSInteger)i;
-	}
-	return NSNotFound;
-}
-
-static int64_t TGChatVisibleAnchor(UITableView *table, NSArray *messages, CGFloat offset, CGFloat *outDelta) {
-	for (NSIndexPath *ip in [table indexPathsForVisibleRows]) {
-		if (ip.row >= (NSInteger)messages.count)
-			continue;
-		int64_t mid = TGMsgId(messages[(NSUInteger)ip.row]);
-		if (mid > 0) {
-			if (outDelta)
-				*outDelta = offset - [table rectForRowAtIndexPath:ip].origin.y;
-			return mid;
-		}
-	}
-	if (outDelta)
-		*outDelta = 0.0f;
-	return 0;
-}
-
-static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t anchorMsgId,
-		CGFloat anchorDelta, CGFloat fallbackOffset) {
-	[table layoutIfNeeded];
-	UIEdgeInsets inset = table.contentInset;
-	CGFloat minY = -inset.top;
-	CGFloat maxY = MAX(minY, table.contentSize.height + inset.bottom - table.bounds.size.height);
-	NSInteger newRow = TGChatFindMessageRow(messages, anchorMsgId);
-	CGFloat targetY = fallbackOffset;
-	if (newRow != NSNotFound) {
-		CGFloat newRowY = [table rectForRowAtIndexPath:
-				[NSIndexPath indexPathForRow:newRow inSection:0]].origin.y;
-		targetY = newRowY + anchorDelta;
-	}
-	table.contentOffset = CGPointMake(0, MIN(MAX(minY, targetY), maxY));
-}
 
 @implementation TGChatViewController (TGChatViewPagination)
 
@@ -253,7 +212,7 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 		!self.streamStore.loadingOlder && !self.streamStore.reachedStart){
 		__weak typeof(self) weakScroll = self;
 		NSInteger pageLimit = [TGCapabilities chatHistoryPageLimit];
-		[self.streamStore loadOlderInChat:self.chatId limit:pageLimit completion:^(BOOL added){
+		[self.streamStore loadOlderInChat:self.chatId thread:self.threadId limit:pageLimit completion:^(BOOL added){
 			TGChatViewController *me = weakScroll;
 			if (!me || !added)
 				return;
@@ -264,23 +223,10 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 				TGChatViewController *again = weakScroll;
 				if (!again)
 					return;
-				// Anchor to the top visible message rather than contentSize
-				// delta: trimNewerToLimit removes rows from the bottom at the
-				// same time as older rows are prepended at the top, so
-				// contentSize.height - oldHeight under-shifts by the trimmed
-				// height and sends the reader's messages flying down.
-				CGFloat oldHeight = again.table.contentSize.height;
-				CGFloat oldOffset = again.table.contentOffset.y;
-				CGFloat anchorDelta = 0.0f;
-				int64_t anchorMsgId = TGChatVisibleAnchor(again.table, again.messages,
-						oldOffset, &anchorDelta);
-				again.rawMessages = [again.streamStore messages];
-				again.messages = [again groupedMessagesFromMessages:again.rawMessages];
-				[UIView setAnimationsEnabled:NO];
-				[again.table reloadData];
-				TGChatRestoreAnchor(again.table, again.messages, anchorMsgId, anchorDelta,
-						oldOffset + (again.table.contentSize.height - oldHeight));
-				[UIView setAnimationsEnabled:YES];
+				[again reloadKeepingPlace:^{
+					again.rawMessages = [again.streamStore messages];
+					again.messages = [again groupedMessagesFromMessages:again.rawMessages];
+				}];
 				[again fetchMissingImages];
 			}];
 		}];
@@ -290,40 +236,277 @@ static void TGChatRestoreAnchor(UITableView *table, NSArray *messages, int64_t a
 	CGFloat distanceFromBottom = scrollView.contentSize.height -
 			(scrollView.contentOffset.y + scrollView.bounds.size.height);
 	if (distanceFromBottom < (CGFloat)TGMetricHistoryTopGate &&
-		!self.streamStore.loadingNewer && !self.streamStore.reachedEnd){
-		__weak typeof(self) weakScroll = self;
-		NSInteger pageLimit = [TGCapabilities chatHistoryPageLimit];
-		[self.streamStore loadNewerInChat:self.chatId limit:pageLimit completion:^(BOOL added){
-			TGChatViewController *me = weakScroll;
-			if (!me || !added)
-				return;
-			NSUInteger windowLimit = [TGCapabilities chatMessageWindowLimit];
-			BOOL trimmedOlder = [me.streamStore trimOlderToLimit:windowLimit] > 0;
-			[me measureTextsOf:[me.streamStore messages] then:^{
-				TGChatViewController *again = weakScroll;
-				if (!again)
-					return;
-				CGFloat preTrimHeight = again.table.contentSize.height;
-				CGFloat preTrimOffset = again.table.contentOffset.y;
-				CGFloat anchorDelta = 0.0f;
-				int64_t anchorMsgId = trimmedOlder
-						? TGChatVisibleAnchor(again.table, again.messages, preTrimOffset, &anchorDelta)
-						: 0;
-				again.rawMessages = [again.streamStore messages];
-				again.messages = [again groupedMessagesFromMessages:again.rawMessages];
-				[UIView setAnimationsEnabled:NO];
-				[again.table reloadData];
-				if (trimmedOlder) {
-					TGChatRestoreAnchor(again.table, again.messages, anchorMsgId, anchorDelta,
-							preTrimOffset + (again.table.contentSize.height - preTrimHeight));
-				}
-				[UIView setAnimationsEnabled:YES];
-				[again fetchMissingImages];
-			}];
-		}];
-	}
+		!self.streamStore.loadingNewer && !self.streamStore.reachedEnd)
+		[self loadNewerThen:nil];
 }
 
+- (void)loadNewestPage {
+	__weak typeof(self) weakSelf = self;
+	double chatStart = TGPerfNow();
+	int64_t threadId = self.threadId;
+	int64_t account = [[TGMessageStore shared].me[@"id"] longLongValue];
+	self.historyArrived = NO;
+	self.pageLoading = YES;
+	NSInteger pageLimit = [TGCapabilities chatHistoryPageLimit];
+	[[TGMessageStore shared] historyForChat:self.chatId thread:self.threadId limit:pageLimit completion:^(NSArray *loaded){
+		TGPerfReport("chat load", "history wait", chatStart, 300.0);
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		me.historyArrived = YES;
+		if (!threadId && loaded.count)
+			[TGChatPageCache savePage:loaded chat:me.chatId account:account];
+		if (!me.pageFromCache && CACurrentMediaTime() >= me.pushAnimatingUntil) {
+			[me applyHistoryPage:loaded cached:NO];
+			return;
+		}
+		// The saved page is up: a reader may already be scrolling it, and a
+		// reload under a moving table cost a 500 ms frame on the iPod.
+		me.pendingHistoryPage = loaded;
+		[me applyPendingHistoryPage];
+	}];
+}
+
+/// `then` runs once newer rows are on screen, and not at all if there are none.
+- (void)loadNewerThen:(dispatch_block_t)then {
+	if (self.streamStore.loadingNewer || self.streamStore.reachedEnd)
+		return;
+	__weak typeof(self) weakSelf = self;
+	NSInteger pageLimit = [TGCapabilities chatHistoryPageLimit];
+	[self.streamStore loadNewerInChat:self.chatId thread:self.threadId limit:pageLimit completion:^(BOOL added){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!added) {
+			// One arrived while the page was asked for: it is in the next.
+			if (me.streamStore.missingNewer)
+				[me loadNewerThen:then];
+			return;
+		}
+		NSUInteger windowLimit = [TGCapabilities chatMessageWindowLimit];
+		BOOL trimmedOlder = [me.streamStore trimOlderToLimit:windowLimit] > 0;
+		[me measureTextsOf:[me.streamStore messages] then:^{
+			TGChatViewController *again = weakSelf;
+			if (!again)
+				return;
+			dispatch_block_t change = ^{
+				again.rawMessages = [again.streamStore messages];
+				again.messages = [again groupedMessagesFromMessages:again.rawMessages];
+			};
+			if (trimmedOlder) {
+				[again reloadKeepingPlace:change];
+			} else {
+				change();
+				[again.table reloadData];
+			}
+			[again fetchMissingImages];
+			if (then)
+				then();
+		}];
+	}];
+}
+
+- (void)loadPageAround:(int64_t)messageId then:(void (^)(BOOL found))then {
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] historyForChat:self.chatId
+									 thread:self.threadId
+							aroundMessageId:messageId
+									  limit:(NSInteger)TGMetricHistoryPageAroundPinned
+								 completion:^(NSArray *messages){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!messages.count ||
+				(me.threadId && ![[messages valueForKey:@"id"] containsObject:@(messageId)])) {
+			then(NO);
+			return;
+		}
+		[me.streamStore resetWithMessages:messages];
+		me.streamStore.missingNewer = YES;
+		me.rawMessages = [me.streamStore messages];
+		me.messages = [me groupedMessagesFromMessages:me.rawMessages];
+		[me.table reloadData];
+		then([me scrollToMessageId:messageId]);
+	}];
+}
+
+- (void)openWholeChatAt:(int64_t)messageId gone:(dispatch_block_t)gone {
+	if (!self.threadId) {
+		gone();
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] messagesInChat:self.chatId messageIds:@[@(messageId)] completion:^(NSArray *found){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (![found.firstObject isKindOfClass:NSDictionary.class]) {
+			gone();
+			return;
+		}
+		TGChatViewController *chat = [[TGChatViewController alloc] init];
+		chat.chatId = me.chatId;
+		chat.chatTitle = [[TGMessageStore shared] titleForChat:me.chatId];
+		chat.isGroup = me.isGroup;
+		chat.initialMessageId = messageId;
+		chat.hidesBottomBarWhenPushed = YES;
+		[me.navigationController pushViewController:chat animated:YES];
+	}];
+}
+
+#pragma mark - what changes under the reader
+
+- (void)reloadKeepingPlace:(dispatch_block_t)change {
+	UITableView *table = self.table;
+	CGFloat offset = table.contentOffset.y, height = table.contentSize.height;
+	// By the rows on screen and not by the change of contentSize: rows join at
+	// the top as others are trimmed off the bottom. Every one on screen is
+	// noted, because the first may be the one that goes.
+	NSMutableArray *anchors = [NSMutableArray array];
+	for (NSIndexPath *path in table.indexPathsForVisibleRows) {
+		int64_t messageId = path.row < (NSInteger)self.messages.count
+				? TGMsgId(self.messages[(NSUInteger)path.row]) : 0;
+		if (messageId > 0)
+			[anchors addObject:@[@(messageId), @(offset - [table rectForRowAtIndexPath:path].origin.y)]];
+	}
+	change();
+	[UIView setAnimationsEnabled:NO];
+	[table reloadData];
+	[table layoutIfNeeded];
+	NSMutableDictionary *rowsById = [NSMutableDictionary dictionaryWithCapacity:self.messages.count];
+	for (NSUInteger row = 0; row < self.messages.count; row++)
+		if (self.messages[row][@"id"])
+			rowsById[self.messages[row][@"id"]] = @(row);
+	CGFloat target = offset + table.contentSize.height - height;
+	for (NSArray *anchor in anchors) {
+		NSNumber *row = rowsById[anchor[0]];
+		if (!row)
+			continue;
+		target = [table rectForRowAtIndexPath:[NSIndexPath indexPathForRow:row.integerValue inSection:0]].origin.y +
+				[anchor[1] floatValue];
+		break;
+	}
+	UIEdgeInsets inset = table.contentInset;
+	CGFloat top = -inset.top;
+	CGFloat bottom = MAX(top, table.contentSize.height + inset.bottom - table.bounds.size.height);
+	table.contentOffset = CGPointMake(0, MIN(MAX(top, target), bottom));
+	[UIView setAnimationsEnabled:YES];
+}
+
+- (BOOL)isAtBottom {
+	UITableView *table = self.table;
+	return table.contentOffset.y >= table.contentSize.height + table.contentInset.bottom - table.bounds.size.height - 1;
+}
+
+- (void)messagesChanged:(NSSet *)messageIds {
+	if (!self.changedIds)
+		self.changedIds = [NSMutableSet set];
+	[self.changedIds unionSet:messageIds ?: [NSSet set]];
+	if (self.changedIds.count)
+		TGPerformLater(self, @selector(readChangedWhenStill), 0.1, nil);
+}
+
+- (void)readChangedWhenStill {
+	// A page is on its way and may be older than the change: asked again
+	// once that page is on screen (applyHistoryPage:cached:).
+	if (self.pageLoading || ![self tableStillOrRetry:@selector(readChangedWhenStill)])
+		return;
+	// A mention read here is such a change. A topic's counters come with an
+	// update of its own (forumTopicChanged:).
+	if (!self.threadId)
+		[self refreshUnreadJumps];
+	NSMutableArray *ids = [NSMutableArray array];
+	for (NSNumber *messageId in self.changedIds)
+		if ([self.streamStore containsMessageId:messageId.longLongValue])
+			[ids addObject:messageId];
+	[self.changedIds removeAllObjects];
+	if (!ids.count)
+		return;
+	__weak typeof(self) weakSelf = self;
+	[[TGMessageStore shared] messagesInChat:self.chatId messageIds:ids completion:^(NSArray *fresh){
+		TGChatViewController *me = weakSelf;
+		if (!me)
+			return;
+		if (!me.staleRowIds)
+			me.staleRowIds = [NSMutableSet set];
+		[me.staleRowIds unionSet:[me.streamStore replaceMessages:fresh forIds:ids]];
+		if (me.staleRowIds.count)
+			[me showStreamWhenStill];
+	}];
+}
+
+/// The stream's messages as the table's rows, with new layouts for those read
+/// again. Only they are measured, so this stays on the main thread.
+- (void)showStreamWhenStill {
+	if (![self tableStillOrRetry:@selector(showStreamWhenStill)])
+		return;
+	NSArray *raw = [self.streamStore messages];
+	NSArray *rows = [self groupedMessagesFromMessages:raw];
+	if (!self.staleRowIds.count && [rows isEqualToArray:self.messages])
+		return;
+	for (NSDictionary *row in rows)
+		for (NSDictionary *part in row[@"albumMessages"] ?: @[row])
+			if (part[@"id"] && [self.staleRowIds containsObject:part[@"id"]])
+				[self.layoutCache removeLayoutForMessageId:TGMsgId(row)];
+	[self.staleRowIds removeAllObjects];
+	BOOL atBottom = [self isAtBottom];
+	[self reloadKeepingPlace:^{
+		self.rawMessages = raw;
+		self.messages = rows;
+	}];
+	if (atBottom)
+		[self scrollToBottomAnimated:NO];
+	[self fetchMissingImages];
+}
+
+- (void)refreshRowsOnScreen {
+	NSMutableSet *ids = [NSMutableSet set];
+	for (NSIndexPath *path in self.table.indexPathsForVisibleRows) {
+		if (path.row >= (NSInteger)self.messages.count)
+			continue;
+		NSDictionary *row = self.messages[(NSUInteger)path.row];
+		// A note still uploading is this screen's own row; TDLib has no such id.
+		for (NSDictionary *part in row[@"albumMessages"] ?: @[row])
+			if (TGMsgId(part) > 0 && ![part[@"localNote"] boolValue])
+				[ids addObject:part[@"id"]];
+	}
+	// Rows taken off the screen alone come back: a delete that was undone.
+	[self showStreamWhenStill];
+	[self messagesChanged:ids];
+}
+
+/// After a lost connection TDLib may pass on only the last of many messages.
+/// Put under the rows that were there it would hide the ones between.
+- (void)connectionChanged:(NSNotification *)note {
+	if (self.pageLoading)
+		return;
+	self.streamStore.missingNewer = YES;
+	if ([TGMessageStore shared].connectionState != TGConnectionStateReady)
+		return;
+	if (!self.streamStore.count)
+		[self loadNewestPage];
+	else if ([self isNearBottom])
+		[self loadNewerThen:nil];
+}
+
+- (void)arrivedPastTheRows:(NSDictionary *)message {
+	BOOL mine = [message[@"outgoing"] boolValue];
+	if (![self isNearBottom] || self.streamStore.loadingNewer) {
+		if (mine)
+			[self loadNewestPage];
+		else
+			[self noteArrivedWhileAway];
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	[self loadNewerThen:^{
+		// More than a page came: the reader stays at the first of them.
+		if (!weakSelf.streamStore.missingNewer)
+			[weakSelf scrollToBottomAnimated:YES];
+		else if (mine)
+			[weakSelf loadNewestPage];
+	}];
+}
 
 + (void)openCommunity:(int64_t)communityId
 		 navigation:(UINavigationController *)navigation

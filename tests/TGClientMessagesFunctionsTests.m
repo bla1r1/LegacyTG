@@ -406,7 +406,7 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 - (void)testHistoryAroundMessage_PutsTheTargetInsideThePage {
 	TGClient *c = M();
 	__block NSArray *got = nil;
-	[[TGMessageStore shared] historyForChat:32 aroundMessageId:500 limit:40 completion:^(NSArray *rows){ got = rows; }];
+	[[TGMessageStore shared] historyForChat:32 thread:0 aroundMessageId:500 limit:40 completion:^(NSArray *rows){ got = rows; }];
 	NSDictionary *r = lastM(c, @"getChatHistory");
 	XCTAssertEqual([r[@"from_message_id"] longLongValue], 500LL);
 	// Offset 0 would leave message 500 out of its own page (B28).
@@ -1217,6 +1217,55 @@ static NSDictionary *altV(int side, NSString *codec, int fileId) {
 	[c deleteSavedTopicHistory:12];
 	XCTAssertEqualObjects(lastM(c, @"deleteSavedMessagesTopicHistory")[@"saved_messages_topic_id"],
 						  @(12));
+}
+
+/// B130: only a topic's first page was asked of the topic; the ones before and
+/// after it, and the one around a reply, were the whole group's.
+- (void)testTopicHistory_EveryPageIsTheTopics {
+	TGClient *c = M();
+	TGMessageStore *store = [TGMessageStore shared];
+	[store historyForChat:41 thread:77 fromMessageId:900 offset:-20 limit:20 completion:nil];
+	NSDictionary *r = lastM(c, @"getForumTopicHistory");
+	XCTAssertEqualObjects(r[@"forum_topic_id"], @(77));
+	XCTAssertEqualObjects(r[@"from_message_id"], @(900));
+	XCTAssertEqualObjects(r[@"offset"], @(-20));
+
+	[store historyForChat:41 thread:77 aroundMessageId:500 limit:40 completion:nil];
+	r = lastM(c, @"getForumTopicHistory");
+	XCTAssertEqualObjects(r[@"from_message_id"], @(500));
+	XCTAssertEqualObjects(r[@"offset"], @(-20));
+
+	// A comments thread: the same page of the thread call.
+	[store historyForChat:41 thread:88 fromMessageId:900 offset:-20 limit:20 completion:nil];
+	answerM(c, @{@"@type" : @"error", @"code" : @(400), @"message" : @"TOPIC_ID_INVALID"});
+	r = lastM(c, @"getMessageThreadHistory");
+	XCTAssertEqualObjects(r[@"message_id"], @(88));
+	XCTAssertEqualObjects(r[@"from_message_id"], @(900));
+	XCTAssertEqualObjects(r[@"offset"], @(-20));
+
+	c.chatsById[@(41)] = [@{@"id" : @(41), @"isSaved" : @YES} mutableCopy];
+	[store historyForChat:41 thread:12 fromMessageId:900 offset:-20 limit:20 completion:nil];
+	r = lastM(c, @"getSavedMessagesTopicHistory");
+	XCTAssertEqualObjects(r[@"saved_messages_topic_id"], @(12));
+	XCTAssertEqualObjects(r[@"from_message_id"], @(900));
+	XCTAssertEqualObjects(r[@"offset"], @(-20));
+	XCTAssertNil(lastM(c, @"getChatHistory"));
+	[c.chatsById removeObjectForKey:@(41)];
+}
+
+/// A day is looked up in the whole chat, and its message may be another topic's.
+- (void)testMessageAtDate_InATopicIsTheTopics {
+	TGClient *c = M();
+	__block NSDictionary *got = nil;
+	[[TGMessageStore shared] messageAtDate:1700000000 inChat:41 thread:77 completion:^(NSDictionary *m){ got = m; }];
+	answerM(c, @{@"@type" : @"message", @"id" : @(600), @"content" : @{@"@type" : @"messageText"}});
+	XCTAssertNil(got);
+	NSDictionary *r = lastM(c, @"getForumTopicHistory");
+	XCTAssertEqualObjects(r[@"from_message_id"], @(601), @"600 itself may be the topic's");
+	XCTAssertEqualObjects(r[@"limit"], @(1));
+	answerM(c, @{@"@type" : @"messages", @"messages" : @[
+		@{@"@type" : @"message", @"id" : @(580), @"content" : @{@"@type" : @"messageText"}}]});
+	XCTAssertEqualObjects(got[@"id"], @(580));
 }
 
 - (void)testPersonalChatHistory_ClampsTheLimit {

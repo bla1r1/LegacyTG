@@ -30,6 +30,21 @@
 /// Remove a message by ID.
 - (BOOL)removeMessageId:(int64_t)msgId;
 
+/// Messages read again by id (TGMessageStore messagesInChat:), put where the
+/// ones they replace are; an NSNull takes its message out. Nothing else moves,
+/// so older pages and the reader's place outlive a changed view count.
+/// Returns the ids that did change.
+- (NSSet *)replaceMessages:(NSArray *)fresh forIds:(NSArray *)ids;
+
+/// YES while the chat may hold messages after the stream's last one: rows were
+/// trimmed off the bottom, the chat was opened around an old message, or the
+/// network was away. loadNewerInChat clears it when it reaches the end.
+@property (nonatomic, assign) BOOL missingNewer;
+
+/// Appends a message that has just arrived. NO when newer ones are missing:
+/// put after the last row it would hide the messages between the two.
+- (BOOL)appendArrived:(NSDictionary *)message;
+
 /// Trims messages from the newer (bottom) end so count <= limit.
 - (NSUInteger)trimNewerToLimit:(NSUInteger)limit;
 
@@ -53,12 +68,13 @@
 @property (nonatomic, assign) int64_t upgradedFromMaxMessageId;
 
 /// Fetches the page before `oldestMessageId`, prepends it and answers whether
-/// the stream grew. Runs the completion on the main queue.
-- (void)loadOlderInChat:(int64_t)chatId limit:(NSInteger)limit
+/// the stream grew. Runs the completion on the main queue. `threadId` is the
+/// chat screen's; a topic is paged by its own messages, 0 is the whole chat.
+- (void)loadOlderInChat:(int64_t)chatId thread:(int64_t)threadId limit:(NSInteger)limit
 			 completion:(void (^)(BOOL added))completion;
 
 /// The same at the other end, after `newestMessageId`.
-- (void)loadNewerInChat:(int64_t)chatId limit:(NSInteger)limit
+- (void)loadNewerInChat:(int64_t)chatId thread:(int64_t)threadId limit:(NSInteger)limit
 			 completion:(void (^)(BOOL added))completion;
 
 /// Forgets the boundary flags, e.g. when the chat is opened again.

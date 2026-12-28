@@ -37,7 +37,7 @@
 
 - (void)reload {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] pinnedMessagesForChat:self.chatId completion:^(NSArray *messages){
+	[[TGMessageStore shared] pinnedMessagesForChat:self.chatId thread:self.threadId completion:^(NSArray *messages){
 		TGPinnedMessagesViewController *me = weakSelf;
 		if (!me)
 			return;

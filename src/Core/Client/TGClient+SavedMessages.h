@@ -36,6 +36,7 @@
 /// threadId through this rather than the message-thread call.
 - (void)historyForSavedTopic:(int64_t)topicId
 			   fromMessageId:(int64_t)fromMessageId
+					  offset:(NSInteger)offset
 					   limit:(NSInteger)limit
 				  completion:(void (^)(NSArray *messages))completion;
 

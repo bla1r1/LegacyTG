@@ -725,6 +725,12 @@ static NSDictionary *TGRestrictedMessage(NSDictionary *m) {
 	return copy;
 }
 
+/// What a chat screen opened on the message's topic has as its threadId.
+static NSNumber *TGTopicIdOfMessage(NSDictionary *m) {
+	NSDictionary *topic = [m[@"topic_id"] isKindOfClass:NSDictionary.class] ? m[@"topic_id"] : nil;
+	return topic[@"forum_topic_id"] ?: topic[@"message_thread_id"] ?: topic[@"saved_messages_topic_id"] ?: @0;
+}
+
 NSDictionary *TGFlattenMessage(NSDictionary *m) {
 	NSDictionary *restricted = TGRestrictedMessage(m);
 	if (restricted)
@@ -1454,6 +1460,7 @@ NSDictionary *TGFlattenMessage(NSDictionary *m) {
 				: ([m[@"media_album_id"] respondsToSelector:@selector(longLongValue)] &&
 				   [m[@"media_album_id"] longLongValue] != 0
 				   ? [m[@"media_album_id"] stringValue] : @"")),
+		@"topicId"   : TGTopicIdOfMessage(m),
 		// The effect the sender attached; its id is what getMessageEffect
 		// answers for. 0 is most messages.
 		@"effectId"  : m[@"effect_id"] ?: @(0),

@@ -7,6 +7,7 @@
 #import "TGPerformLater.h"
 #import "TGTextDraw.h"
 #import "TGChatViewControllerInternal.h"
+#import "TGMessageStreamStore.h"
 #import "TGNameWithStatus.h"
 #import <QuartzCore/QuartzCore.h>
 #import "TGAlertSheet.h"
@@ -669,22 +670,33 @@ static const NSInteger kUnreadJumpBadgeTag = 0x9101;
 - (void)refreshUnreadJumps {
 #if TG_DEV
 	if (TGIsDevChat(self.chatId)){
-		self.unreadMentionJumps = 3;
-		self.unreadReactionJumps = 2;
-		self.unreadPollVoteJumps = 1;
-		[self layoutUnreadJumps];
+		[self showUnreadMentions:3 reactions:2 pollVotes:1];
 		return;
 	}
 #endif
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] unreadJumpCountsForChat:self.chatId
+	[[TGMessageStore shared] unreadJumpCountsForChat:self.chatId thread:self.threadId
 										  completion:^(NSInteger mentions, NSInteger reactions, NSInteger pollVotes){
-		TGChatViewController *me = weakSelf;
-		me.unreadMentionJumps = mentions;
-		me.unreadReactionJumps = reactions;
-		me.unreadPollVoteJumps = pollVotes;
-		[me layoutUnreadJumps];
+		[weakSelf showUnreadMentions:mentions reactions:reactions pollVotes:pollVotes];
 	}];
+}
+
+- (void)showUnreadMentions:(NSInteger)mentions reactions:(NSInteger)reactions pollVotes:(NSInteger)pollVotes {
+	self.unreadMentionJumps = mentions;
+	self.unreadReactionJumps = reactions;
+	self.unreadPollVoteJumps = pollVotes;
+	[self layoutUnreadJumps];
+}
+
+/// The open topic's counters come with its update; asking for the topic again
+/// goes to the server, which may not know yet what was just read here.
+- (void)forumTopicChanged:(NSNotification *)note {
+	NSDictionary *topic = note.userInfo;
+	if (self.threadId && [topic[@"threadId"] longLongValue] == self.threadId &&
+			[topic[@"chatId"] longLongValue] == self.chatId)
+		[self showUnreadMentions:[topic[@"unreadMentions"] integerValue]
+					   reactions:[topic[@"unreadReactions"] integerValue]
+					   pollVotes:[topic[@"unreadPollVotes"] integerValue]];
 }
 
 /// Stacked over the down arrow, which takes the lowest place while it
@@ -725,7 +737,7 @@ static const NSInteger kUnreadJumpBadgeTag = 0x9101;
 /// Official goes to the oldest unread one and lets the list report it seen.
 - (void)jumpToOldestUnread:(NSString *)filter {
 	__weak typeof(self) weakSelf = self;
-	[[TGMessageStore shared] oldestUnreadMessageInChat:self.chatId filter:filter
+	[[TGMessageStore shared] oldestUnreadMessageInChat:self.chatId thread:self.threadId filter:filter
 											completion:^(int64_t messageId){
 		if (messageId)
 			[weakSelf jumpToReplyById:messageId];
@@ -961,7 +973,12 @@ static UIImage *TGJumpChevron(UIColor *colour) {
 - (void)jumpTapped {
 	self.newWhileAway = 0;
 	self.jumpBadge.hidden = YES;
-	[self scrollToBottomAnimated:YES];
+	// The last row loaded is not the chat's last after a long way up.
+	if (self.streamStore.missingNewer && [[TGMessageStore shared] lastMessageIdInChat:self.chatId] !=
+			self.streamStore.newestMessageId)
+		[self loadNewestPage];
+	else
+		[self scrollToBottomAnimated:YES];
 }
 
 - (void)updateFloatingDate {

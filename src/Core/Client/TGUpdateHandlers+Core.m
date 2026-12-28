@@ -209,7 +209,7 @@
 	}
 	case TGUpdateMessageContent: {
 		// Content changed in place (a photo finished uploading, a text edited).
-		[self.client tellChat:[obj[@"chat_id"] longLongValue] message:nil deletedId:0];
+		[self.client tellChat:[obj[@"chat_id"] longLongValue] changedMessage:[obj[@"message_id"] longLongValue]];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:[obj[@"chat_id"] longLongValue]];
 		return YES;
 	}
@@ -242,7 +242,7 @@
 	}
 	case TG_TYPE_updateMessageContent: {
 		const TGNative_updateMessageContent *u = (const TGNative_updateMessageContent *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}

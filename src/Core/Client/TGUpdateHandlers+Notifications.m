@@ -91,9 +91,17 @@
 		if (obj[@"last_read_outbox_message_id"])
 			[self topic:[obj[@"forum_topic_id"] longLongValue] inChat:chatId.longLongValue
 				readIn:[obj[@"last_read_inbox_message_id"] longLongValue] out:[obj[@"last_read_outbox_message_id"] longLongValue]];
+		NSDictionary *info = chatId ? @{@"chatId" : chatId} : nil;
+		if (chatId && kind == TGUpdateForumTopic)
+			info = @{
+				@"chatId"          : chatId,
+				@"threadId"        : obj[@"forum_topic_id"] ?: @0,
+				@"unreadMentions"  : obj[@"unread_mention_count"] ?: @0,
+				@"unreadReactions" : obj[@"unread_reaction_count"] ?: @0,
+				@"unreadPollVotes" : obj[@"unread_poll_vote_count"] ?: @0,
+			};
 		[[NSNotificationCenter defaultCenter]
-				postNotificationName:TGForumTopicsChangedNotification object:self
-							userInfo:chatId ? @{@"chatId" : chatId} : nil];
+				postNotificationName:TGForumTopicsChangedNotification object:self userInfo:info];
 		return YES;
 	}
 	case TGUpdateMessageMentionRead:
@@ -102,7 +110,7 @@
 		// the row's badge comes from the counter, the open chat has to drop
 		// the mark on that one message.
 		[self.client applyChatUpdate:obj];
-		[self.client tellChat:[obj[@"chat_id"] longLongValue] message:nil deletedId:0];
+		[self.client tellChat:[obj[@"chat_id"] longLongValue] changedMessage:[obj[@"message_id"] longLongValue]];
 		return YES;
 	}
 	case TGUpdateMessageEdited:
@@ -111,7 +119,7 @@
 		// An edit date, a pin flag, a played voice note: the fields are on
 		// the message, so the open chat re-reads it the way a content change
 		// already does. Nothing to merge into the chat row.
-		[self.client tellChat:[obj[@"chat_id"] longLongValue] message:nil deletedId:0];
+		[self.client tellChat:[obj[@"chat_id"] longLongValue] changedMessage:[obj[@"message_id"] longLongValue]];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:[obj[@"chat_id"] longLongValue]];
 		return YES;
 	}
@@ -121,7 +129,7 @@
 		// A fact check, a bot's ephemeral half or a suggested-post offer is
 		// another field on the message. The open chat re-reads that message;
 		// the tools sheet then sees the same flags the server just changed.
-		[self.client tellChat:[obj[@"chat_id"] longLongValue] message:nil deletedId:0];
+		[self.client tellChat:[obj[@"chat_id"] longLongValue] changedMessage:[obj[@"message_id"] longLongValue]];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:[obj[@"chat_id"] longLongValue]];
 		return YES;
 	}
@@ -298,7 +306,7 @@
 		if (info)
 			info[@"unreadMentions"] = @(u->unread_mention_count);
 		[self finishChatRowUpdate:u->chat_id];
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		return YES;
 	}
 	case TG_TYPE_updateMessageUnreadReactions: {
@@ -308,15 +316,20 @@
 		if (info)
 			info[@"unreadReactions"] = @(u->unread_reaction_count);
 		[self finishChatRowUpdate:u->chat_id];
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		return YES;
 	}
 	case TG_TYPE_updateForumTopic: {
 		const TGNative_updateForumTopic *u = (const TGNative_updateForumTopic *)data;
 		[self topic:u->forum_topic_id inChat:u->chat_id readIn:u->last_read_inbox_message_id out:u->last_read_outbox_message_id];
 		[[NSNotificationCenter defaultCenter]
-				postNotificationName:TGForumTopicsChangedNotification object:self
-							userInfo:@{@"chatId" : @(u->chat_id)}];
+				postNotificationName:TGForumTopicsChangedNotification object:self userInfo:@{
+			@"chatId"          : @(u->chat_id),
+			@"threadId"        : @(u->forum_topic_id),
+			@"unreadMentions"  : @(u->unread_mention_count),
+			@"unreadReactions" : @(u->unread_reaction_count),
+			@"unreadPollVotes" : @(u->unread_poll_vote_count),
+		}];
 		return YES;
 	}
 	case TG_TYPE_updateForumTopicInfo: {
@@ -335,37 +348,37 @@
 	}
 	case TG_TYPE_updateMessageEdited: {
 		const TGNative_updateMessageEdited *u = (const TGNative_updateMessageEdited *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}
 	case TG_TYPE_updateMessageIsPinned: {
 		const TGNative_updateMessageIsPinned *u = (const TGNative_updateMessageIsPinned *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}
 	case TG_TYPE_updateMessageContentOpened: {
 		const TGNative_updateMessageContentOpened *u = (const TGNative_updateMessageContentOpened *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}
 	case TG_TYPE_updateMessageFactCheck: {
 		const TGNative_updateMessageFactCheck *u = (const TGNative_updateMessageFactCheck *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}
 	case TG_TYPE_updateMessageSuggestedPostInfo: {
 		const TGNative_updateMessageSuggestedPostInfo *u = (const TGNative_updateMessageSuggestedPostInfo *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}
 	case TG_TYPE_updateMessageEphemeralContent: {
 		const TGNative_updateMessageEphemeralContent *u = (const TGNative_updateMessageEphemeralContent *)data;
-		[self.client tellChat:u->chat_id message:nil deletedId:0];
+		[self.client tellChat:u->chat_id changedMessage:u->message_id];
 		[[TGUpdateRouter shared] noteMessagesChangedInChat:u->chat_id];
 		return YES;
 	}

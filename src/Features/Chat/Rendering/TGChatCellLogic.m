@@ -12,9 +12,11 @@ double TGChatRedrawDelay(double now, double lastScroll) {
 	return still >= TGChatRedrawSettleSeconds ? 0 : TGChatRedrawSettleSeconds - still;
 }
 
-BOOL TGChatStillConfirmed(double now, double firstLook) {
+double TGChatStillWait(double now, double firstLook) {
 	double since = now - firstLook;
-	return since >= TGChatStillRecheckSeconds && since <= 2 * TGChatStillRecheckSeconds;
+	if (since < 0 || since > 2 * TGChatStillRecheckSeconds)
+		return TGChatStillRecheckSeconds;
+	return MAX(0, TGChatStillRecheckSeconds - since);
 }
 
 NSUInteger TGCustomEmojiAnimationCap(NSInteger tier) {

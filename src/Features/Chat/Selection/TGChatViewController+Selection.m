@@ -227,7 +227,7 @@ static void TGAnimateSelectionCheckbox(TGChatViewController *chat, int64_t messa
 			return;
 		[me exitEditMode];
 		[[TGMessageStore shared] clearHistoryInChat:me.chatId revoke:(canRevoke && index == 0)];
-		[me reload];
+		[me loadNewestPage];
 	}];
 }
 
