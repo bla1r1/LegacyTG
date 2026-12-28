@@ -80,6 +80,8 @@ UIImage *TGImageFromMinithumbnail(id mini);
 @property (nonatomic, strong) UIButton *attachButton;
 @property (nonatomic, strong) UIButton *aiButton;
 @property (nonatomic, strong) UIImageView *composerWell;
+@property (nonatomic, strong) UIImageView *composerBack;
+@property (nonatomic, strong) UIView *composerHair;
 @property (nonatomic, strong) UIButton *sendButton;
 /// The input bar's current height: the old capsule plus whatever the field
 /// has grown by. Keyboard and panel shifts read it instead of kInputHeight.
@@ -541,6 +543,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)showPinnedBanner:(NSString *)text;
 - (void)showPinnedBanner:(NSString *)text entities:(NSArray *)entities;
 - (void)hidePinnedBanner;
+- (void)paintPinnedBanner;
+- (void)updatePinnedBannerToCurrentIndex;
+- (void)rebuildCallBar;
 - (void)pinnedCloseTapped;
 - (void)pinnedBannerTapped;
 - (void)openPinnedMessagesList;
@@ -563,6 +568,9 @@ UIImage *TGImageFromMinithumbnail(id mini);
 - (void)applyPendingHistoryPage;
 - (void)playOnce:(TGLottieView *)view path:(NSString *)path settled:(BOOL)settled;
 - (void)showChannelBottomBar;
+- (void)showComposerStandIn:(NSString *)title action:(SEL)action tag:(NSInteger)tag;
+- (void)paintInputBar;
+- (void)updateStickerButtonIcon;
 - (UIImage *)composerBarBackgroundImageForHeight:(CGFloat)height;
 - (void)directMessagesFromChat:(UIButton *)sender;
 - (void)showViewersOfActionMessage;

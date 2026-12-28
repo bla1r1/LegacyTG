@@ -389,7 +389,6 @@ skip  -         messageTopicDirectMessages.direct_messages_chat_topic_id  an ide
 skip  -         messageTopicSavedMessages.saved_messages_topic_id  an identifier; nothing on the screen names it
 skip  -         messageUpgradedGift.received_gift_id  an identifier; nothing on the screen names it
 skip  -         networkStatisticsEntryCall.duration  Data Usage counts bytes, not minutes
-skip  -         newsfeedRecommendations.items  the app has no news feed
 skip  -         pageBlockChatLink.accent_color_id  the channel link in an article takes the theme colour
 skip  -         pageBlockMap.zoom  the map is a picture of a fixed scale
 skip  -         pageBlockPreformatted.language  code faces are drawn without highlighting
@@ -861,8 +860,6 @@ skip  -         userTypeBot.is_inline  TDLib and the bot session act on them; of
 skip  -         userTypeBot.need_location  TDLib and the bot session act on them; official draws none
 skip  -         userTypeBot.supports_guest_queries  TDLib and the bot session act on them; official draws none
 skip  -         businessMessage.message  arrives only in a bot session
-skip  -         newsfeedItemMessage.message  the app has no news feed
-skip  -         newsfeedItemMessageAlbum.messages  the app has no news feed
 skip  -         pushMessageContentAnimation.animation  push payloads; notifications are built from messages
 skip  -         pushMessageContentAnimation.caption  push payloads; notifications are built from messages
 skip  -         pushMessageContentAnimation.is_pinned  push payloads; notifications are built from messages
@@ -1119,3 +1116,13 @@ skip  -        callServerTypeWebrtc.password  TURN credentials; the call engine 
 read  TGStarTransaction.m starTransactionTypeBotSubscriptionPurchase.subscription_period
 read  TGStarTransaction.m starTransactionTypeChannelSubscriptionSale.subscription_period
 read  TGClient+Messages.m messageText.link_preview_options
+todo  SimBinding simBindingState.is_restricted  TDLib holds requests until the SIM is verified on the primary device; needs a page that says so
+todo  SimBinding simBindingState.is_required  the SIM binding rows in Settings show only with it
+todo  SimBinding simBindingState.is_bound  state of the binding
+todo  SimBinding simBindingState.is_current_session_primary  which device verifies the SIM
+todo  SimBinding simBindingState.is_weak  state of the binding
+todo  SimBinding simBindingState.expiration_date  when the check runs out
+todo  SimBinding updateSimBindingState.state  no page for it yet
+read  TGChatListStore+Newsfeed.m newsfeedHiddenChats.next_offset
+skip  -         newsfeedHiddenChats.total_count  News Settings lists the channels themselves and pages by next_offset; official iOS has no text for the number
+skip  -         newsfeedHiddenChat.hide_date  the server sends the channels newest first; official shows no date

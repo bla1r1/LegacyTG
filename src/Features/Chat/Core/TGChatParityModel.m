@@ -168,6 +168,10 @@ NSArray<NSDictionary *> *TGStoryRowsForList(NSArray *fresh, NSArray *old,
 	return merged;
 }
 
+double TGChatListReloadDelay(double now, double since) {
+	return MAX(0.0, MIN(0.3, since + 1.0 - now));
+}
+
 BOOL TGChatFolderAnswerStillWanted(NSInteger askedFolder, NSInteger currentFolder) {
 	return askedFolder == currentFolder;
 }

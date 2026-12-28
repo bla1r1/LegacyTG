@@ -93,4 +93,29 @@ static void waitForPage(int64_t chatId, int64_t accountId) {
 	XCTAssertEqualObjects(got.firstObject[@"title"], @"Pavel Durov");
 }
 
+/// The client's rows are mutable and shared: it goes on changing them on the
+/// main thread while the save reads them on its queue. That took the app down
+/// at launch, so a save keeps the rows as they were when it was asked for.
+- (void)testSavedChats_AreTheRowsAtTheTimeOfTheCall {
+	void (^clean)(void) = ^{
+		for (NSNumber *account in @[ @778, @779 ])
+			[[NSFileManager defaultManager] removeItemAtPath:
+					[TGChatPageCache directoryForAccount:account.longLongValue] error:NULL];
+	};
+	clean();    // a run cut short leaves its rows behind, and they would be read here
+	NSMutableArray *many = [NSMutableArray array];
+	for (int64_t i = 1; i <= 2000; i++)
+		[many addObject:@{ @"id" : @(i), @"title" : @"busy" }];
+	[TGChatPageCache saveChats:many account:779];    // keeps the queue busy past the change below
+	NSMutableDictionary *row = [@{ @"id" : @100LL, @"title" : @"before" } mutableCopy];
+	[TGChatPageCache saveChats:@[ row ] account:778];
+	row[@"title"] = @"after";
+	NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10.0];
+	while (![TGChatPageCache chatsForAccount:778] && [deadline timeIntervalSinceNow] > 0)
+		[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+	NSString *title = [[TGChatPageCache chatsForAccount:778] firstObject][@"title"];
+	XCTAssertEqualObjects(title, @"before", @"saved: %@", title);
+	clean();
+}
+
 @end

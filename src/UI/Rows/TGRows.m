@@ -543,6 +543,9 @@ NSMutableDictionary *TGThemeGridRow(NSArray *themes, NSString *currentThemeId,
 NSString *const TGKindMessageResult = @"messageresult";
 NSString *const TGRowMessageText = @"messageText";
 NSString *const TGRowMessageDate = @"messageDate";
+NSString *const TGRowMessageLines = @"messageLines";
+NSString *const TGRowMessagePicture = @"messagePicture";
+NSString *const TGRowMessagePictureRatio = @"messagePictureRatio";
 
 NSMutableDictionary *TGMessageResultRow(NSNumber *chatId, NSString *title,
 		NSString *text, NSString *date, void (^tap)(void)) {

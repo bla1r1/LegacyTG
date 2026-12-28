@@ -18,6 +18,13 @@ static NSString *const kFontKey   = @"messageFontSize";
 static NSString *const kWallpaperTypeKey = @"themeWallpaperType";
 static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 
+@interface TGTheme ()
+/// What every colour getter reads. Bubbles are drawn off the main thread, so
+/// the property is atomic and the dictionary is replaced, never changed.
+@property (atomic, strong) NSDictionary *palette;
+@property (nonatomic, readwrite) NSUInteger paletteVersion;
+@end
+
 @implementation TGTheme {
 	NSDictionary *_imported;
 	UIImage *_wallpaper;
@@ -49,6 +56,7 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 	NSString *imported = [NSUserDefaults.standardUserDefaults stringForKey:kImportKey];
 	if (imported.length)
 		[self loadImportedTheme:[TGTheme pathInDocuments:imported]];
+	[self refreshPalette];
 
 	// Auto-Night has to fire even when Settings is not open, so the theme
 	// observes foregrounding itself and checks once a minute while running.
@@ -237,7 +245,26 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 	return YES;
 }
 
+/// A colour used to read NSUserDefaults for the theme's name and search the
+/// theme list for it, every time: 7% of the main thread in a chat list scroll
+/// on the iPod touch 4. All that decides the palette ends in -themeChanged.
+- (void)refreshPalette {
+	TGChatThemeStore *store = [TGChatThemeStore shared];
+	NSString *emoji = store.currentThemeName;
+	BOOL night = [self isNightModeEnabled];
+	NSDictionary *palette = [TGThemeFile paletteWithFile:_imported
+										emojiThemeChosen:emoji.length > 0
+												 palette:[store paletteForThemeNamed:emoji dark:night]
+											   nightMode:night];
+	// The theme is announced for a finished wallpaper too: same colours, and
+	// what was drawn in them stays good.
+	if (![palette isEqual:self.palette])
+		self.paletteVersion++;
+	self.palette = palette;
+}
+
 - (void)themeChanged {
+	[self refreshPalette];
 	[[NSNotificationCenter defaultCenter] postNotificationName:TGThemeChangedNotification
 													   object:nil];
 }
@@ -330,27 +357,11 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 }
 
 - (UIColor *)importedColour:(NSString *)key {
-	NSString *emoji = [TGChatThemeStore shared].currentThemeName;
-	if (emoji.length){
-		NSDictionary *palette = [[TGChatThemeStore shared]
-				paletteForThemeNamed:emoji dark:[self isNightModeEnabled]];
-		UIColor *colour = palette[key];
-		if ([colour isKindOfClass:UIColor.class])
-			return colour;
-	}
-	return _imported[key];
+	return self.palette[key];
 }
 
 - (BOOL)isDark {
-	NSString *emoji = [TGChatThemeStore shared].currentThemeName;
-	if (emoji.length){
-		NSDictionary *palette = [[TGChatThemeStore shared]
-				paletteForThemeNamed:emoji dark:[self isNightModeEnabled]];
-		if (palette)
-			return [palette[@"isDark"] boolValue];
-		return [self isNightModeEnabled];
-	}
-	return [_imported[@"isDark"] boolValue];
+	return [self.palette[@"isDark"] boolValue];
 }
 
 + (UITableViewCell *)systemCellOfStyle:(UITableViewCellStyle)style {

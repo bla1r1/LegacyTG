@@ -4,6 +4,8 @@
 #import "TGNameWithStatus.h"
 #import "TGChatListViewControllerInternal.h"
 #import "TGPerf.h"
+#import "TGPerformLater.h"
+#import "TGChatParityModel.h"
 #import "TGStatusText.h"
 #import "TGStyle.h"
 #import "TGClientNotifications.h"
@@ -87,8 +89,12 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 		[[TGTheme shared] stylePlainTable:weakSelf.tableView];
 		[[TGTheme shared] styleTabBar:weakSelf.tabBarController.tabBar];
 		[weakSelf styleSearchBar];
-		[weakSelf refreshListTitleView];
-		[weakSelf rebuildTableHeader];
+		// Opening a chat with a theme of its own posts this too, and the title
+		// of the list behind it then waited 0.7 s for the font lock.
+		if (weakSelf.view.window)
+			[weakSelf rebuildTableHeader];
+		else
+			weakSelf.headerStale = YES;
 		[weakSelf.tableView reloadData];
 		[weakSelf reselectActiveChatIfPad];
 	}];
@@ -102,19 +108,28 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
 	id chatsObserver = [center addObserverForName:TGChatListStoreChangedNotification
 			object:nil queue:nil usingBlock:^(NSNotification *note){
+		TGChatListViewController *me = weakSelf;
+		if (!me)
+			return;
 		if ([note.userInfo[TGChatListStoreArchiveKey] boolValue]){
-			[weakSelf reloadTableKeepingSelection];
+			// The note for the chats comes with this one and reloads below.
+			// Only the archive's own row cannot wait: the table must not be
+			// asked about a row it was never told of.
+			if ([me.tableView numberOfRowsInSection:0] !=
+					[me tableView:me.tableView numberOfRowsInSection:0])
+				[me reloadTableKeepingSelection];
 			return;
 		}
 		// Reset signature so folder-merged chats refresh on new messages or new chats
-		weakSelf.mergedSignature = nil;
+		me.mergedSignature = nil;
 		// While the cache fills, updates arrive in floods - one per chat.
 		// A reload for each means the table re-lays out dozens of times and
 		// the old 4S crawls; coalescing the floods to a few ticks keeps the
 		// load quick and visibly the same.
-		[NSObject cancelPreviousPerformRequestsWithTarget:weakSelf
-				selector:@selector(reload) object:nil];
-		[weakSelf performSelector:@selector(reload) withObject:nil afterDelay:0.3];
+		CFTimeInterval now = CACurrentMediaTime();
+		if (!me.changedSince)
+			me.changedSince = now;
+		TGPerformLater(me, @selector(reload), TGChatListReloadDelay(now, me.changedSince), nil);
 	}];
 	// A status or preview custom emoji picture arrived: the visible rows draw it,
 	// at most every 0.3 s while a burst comes in.
@@ -222,6 +237,16 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	// is the open chat's highlight; the phone deselects on the tap itself.
 	self.clearsSelectionOnViewWillAppear = NO;
 	[super viewWillAppear:animated];
+	if (self.headerStale) {
+		self.headerStale = NO;
+		self.visibleRowsStale = NO;    // reloadData covers them
+		[self.tableView reloadData];
+		[self rebuildTableHeader];
+		[self parkHeaderIfNeeded];
+	} else {
+		// The passcode may have been set or removed in Settings.
+		[self refreshListTitleView];
+	}
 	[self reselectActiveChatIfPad];
 	[self buildHeaderButtons];
 	[self refreshProxyMark];

@@ -18,11 +18,16 @@ typedef const char *(*td_exec_fn)(void *client, const char *request);
 /// NO when the dylib or its symbols are missing.
 - (BOOL)start;
 
-/// Runs on the receive thread only: every parsed object batch is handed to
-/// this block on the main queue.
-@property (nonatomic, copy) void (^onUpdateBatch)(NSArray *batch);
-/// Called on the main queue for typed C-ABI events (type_id != 0) when
-/// TGNativeBridge is active.
+/// The four hooks below run on the main queue, in the order TDLib sent things.
+/// An answer to `request:completion:`, with its @extra.
+@property (nonatomic, copy) void (^onAnswer)(NSDictionary *answer);
+/// A run of updates: calling `work` hands each to onUpdate or onNativeEvent.
+/// It may be called later (a list is scrolling) or never (account switch),
+/// except when `urgent`.
+@property (nonatomic, copy) void (^onUpdates)(void (^work)(void), BOOL urgent);
+/// An update already built as a dictionary on the receive thread.
+@property (nonatomic, copy) void (^onUpdate)(NSDictionary *update);
+/// A typed C-ABI update; `data` lives until the block returns.
 @property (nonatomic, copy) void (^onNativeEvent)(int32_t typeId, uint64_t requestId, const void *data);
 /// Called on the main queue after TDLib closed the client.
 @property (nonatomic, copy) void (^onClosed)(void);

@@ -510,6 +510,58 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 	}
 }
 
+/// Every colour of the bar, here and nowhere else: it is painted when built
+/// and again when the theme changes under an open chat. The well and the
+/// placeholder are -updateComposerHeightAnimated:'s.
+- (void)paintInputBar {
+	TGTheme *theme = [TGTheme shared];
+	self.inputBar.backgroundColor = [theme inputBarColour];
+	self.composerBack.image = [self composerBarBackgroundImageForHeight:
+			TGIsPad() ? TGMetricTabBarHeight : kInputHeight];
+	self.composerHair.backgroundColor = [theme composerHairlineColour];
+	// Clear: the rounded well behind the field carries the field's colour.
+	self.input.backgroundColor = [UIColor clearColor];
+	self.input.textColor = [theme primaryTextColour];
+	[self.attachButton setImage:[TGIcons attach] forState:UIControlStateNormal];
+	[TGIcons tintButton:self.attachButton colour:[theme composerAccentColour]];
+	[self.aiButton setImage:[TGIcons glyphNamed:@"edit" colour:[theme composerAccentColour]
+			side:TGMetricMenuGlyph] forState:UIControlStateNormal];
+	[self.sendButton setBackgroundImage:[TGTheme buttonImageForStyle:TGButtonStyleAction
+			highlighted:NO height:kSendSide] forState:UIControlStateNormal];
+	[self.sendButton setBackgroundImage:[TGTheme buttonImageForStyle:TGButtonStyleAction
+			highlighted:YES height:kSendSide] forState:UIControlStateHighlighted];
+	self.sendButton.backgroundColor = [UIColor clearColor];
+	[self.sendButton setImage:[TGIcons sendOnAccent] forState:UIControlStateNormal];
+	self.sendButton.tintColor = [theme onAccentColour];
+	[self updateStickerButtonIcon];
+	[self updateRecordModeIcon];
+}
+
+/// The strips that take their colours only when built are built again on a
+/// theme change, each where it stood: something may be lying over it.
+- (void)rebuildThemedBars {
+	UIView *channelBar = [self.view viewWithTag:kChatChannelBottomBarTag];
+	if (channelBar) {
+		NSUInteger place = [self.view.subviews indexOfObject:channelBar];
+		[self showChannelBottomBar];
+		[self.view insertSubview:[self.view viewWithTag:kChatChannelBottomBarTag] atIndex:place];
+	}
+	const NSInteger standIns[] = { kChatJoinGroupBarTag, kChatUnblockBarTag };
+	for (int i = 0; i < 2; i++) {
+		UIButton *bar = (UIButton *)[self.view viewWithTag:standIns[i]];
+		if (!bar)
+			continue;
+		NSUInteger place = [self.view.subviews indexOfObject:bar];
+		NSString *action = [[bar actionsForTarget:self
+				forControlEvent:UIControlEventTouchUpInside] lastObject];
+		[bar removeFromSuperview];
+		[self showComposerStandIn:[bar titleForState:UIControlStateNormal]
+				action:NSSelectorFromString(action) tag:standIns[i]];
+		[self.view insertSubview:[self.view viewWithTag:standIns[i]] atIndex:place];
+	}
+	[self rebuildCallBar];
+}
+
 - (void)themeChanged:(NSNotification *)note {
 	TGBubbleFlushCache();
 	[TGIcons flush];
@@ -517,24 +569,20 @@ FOUNDATION_EXPORT void TGBubbleFlushCache(void);
 	[self.layoutCache removeAllObjects];
 	self.view.backgroundColor = [theme chatBackgroundColour];
 	self.table.backgroundColor = [UIColor clearColor];
-	self.inputBar.backgroundColor = [theme inputBarColour];
-	// Clear: the rounded well behind the field carries the field's colour.
-	// Painted here, the text view became an opaque square over the well on
-	// every theme pass after the first - a finished wallpaper bake is one.
-	self.input.backgroundColor = [UIColor clearColor];
-	self.input.textColor = [theme primaryTextColour];
+	[self paintInputBar];
 	self.input.layer.borderColor = [theme separatorColour].CGColor;
 	self.input.keyboardAppearance = [theme isDark] ? UIKeyboardAppearanceDark : UIKeyboardAppearanceLight;
 	// Repaint the composer plate and its placeholder in the new theme.
 	[self updateComposerHeightAnimated:NO];
-	self.sendButton.backgroundColor = [theme accentColour];
 	[self applyChatWallpaper];
 	self.titleNameLabel.textColor = [theme barTitleColour];
 	self.titleSubtitleLabel.textColor = [theme barSubtitleColour];
 	if (self.pinnedBannerView) {
-		self.pinnedBannerView.backgroundColor = [theme inputBarColour];
-		self.pinnedBannerHair.backgroundColor = [theme separatorColour];
+		[self paintPinnedBanner];
+		// The words again too: a mention or a link in them has its own colour.
+		[self updatePinnedBannerToCurrentIndex];
 	}
+	[self rebuildThemedBars];
 	if (self.recordPanel) {
 		self.recordPanel.backgroundColor = [theme inputBarColour];
 	}

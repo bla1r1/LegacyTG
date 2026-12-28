@@ -265,17 +265,9 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 	}
 
 	if ([row[TGRowAccessoryTitle] length]){
-		UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-		button.frame = CGRectMake(0, 0, TGMetricStoryBubble,
-				TGMetricSearchScopeHeight);
-		button.titleLabel.font = TGFontCaption();
-		[button setTitle:row[TGRowAccessoryTitle] forState:UIControlStateNormal];
-		[button setTitleColor:[theme accentColour]
-				forState:UIControlStateNormal];
-		[button addTarget:self action:@selector(accessoryTapped:)
-				forControlEvents:UIControlEventTouchUpInside];
 		self.accessoryTapBlock = row[TGRowAccessoryTap];
-		self.accessoryView = button;
+		self.accessoryView = [TGRowCell accessoryButtonForRow:row target:self
+				action:@selector(accessoryTapped:)];
 	}
 
 	if ([row[TGRowBadge] boolValue]){
@@ -328,6 +320,19 @@ void TGRowCellStandOnPage(UITableViewCell *cell) {
 	void (^changed)(BOOL) = self.switchToggleBlock;
 	if (changed)
 		changed(sender.on);
+}
+
++ (UIButton *)accessoryButtonForRow:(NSDictionary *)row target:(id)target action:(SEL)action {
+	UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+	button.frame = CGRectMake(0, 0, TGMetricStoryBubble,
+			TGMetricSearchScopeHeight);
+	button.titleLabel.font = TGFontCaption();
+	[button setTitle:row[TGRowAccessoryTitle] forState:UIControlStateNormal];
+	[button setTitleColor:[[TGTheme shared] accentColour]
+			forState:UIControlStateNormal];
+	[button addTarget:target action:action
+			forControlEvents:UIControlEventTouchUpInside];
+	return button;
 }
 
 - (void)accessoryTapped:(UIButton *)sender {

@@ -102,8 +102,8 @@ skip  -  messageSourceOther  viewMessages goes without a source and TDLib works 
 skip  -  messageSourceSearch  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  messageSourceStory  viewMessages goes without a source and TDLib works it out from the open chat
 skip  -  networkStatisticsEntryFile  every entry that is not a call is a file entry (TGNetworkUsageKind)
+todo  News  newsfeedItemInterestCategories  official asks "What are you interested in?" between the posts of For You; here the topics are chosen in News Settings
 skip  -  newsfeedActionCopyMessageLink  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
-skip  -  newsfeedActionHideChat  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
 skip  -  newsfeedActionOpenInstantView  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
 skip  -  newsfeedActionOpenLink  the newsfeed reports opens and hides through the kinds it names; the rest are not offered
 skip  -  newsfeedActionOpenMedia  the newsfeed reports opens and hides through the kinds it names; the rest are not offered

@@ -73,6 +73,77 @@ static int64_t TGIdlePollNanoseconds(void) {
 @implementation TGNativeOutboxEntry
 @end
 
+typedef struct {
+	TGNativeEvent owned;
+	__unsafe_unretained void (^cb)(int32_t, const void *);   // a typed answer
+	__unsafe_unretained NSDictionary *dict;                  // built off main; `owned` is free by then
+	BOOL answer;
+} TGNativeDispatchItem;
+
+/// One drained batch. It owns TDLib's memory until each event has been read,
+/// also while a scrolling list holds the batch, or when an account switch
+/// drops it unread.
+@interface TGNativeBatch : NSObject {
+@public
+	TGNativeDispatchItem *items;
+	NSUInteger count;
+	NSMutableArray *retained;
+	tg_td_event_free_fn eventFree;
+}
+- (void)freeEvent:(NSUInteger)i;
+@end
+
+@implementation TGNativeBatch
+
+- (void)freeEvent:(NSUInteger)i {
+	TGNativeEvent *owned = &items[i].owned;
+	if (owned->type_id != 0 && eventFree)
+		eventFree(owned);
+	memset(owned, 0, sizeof(*owned));
+}
+
+- (void)dealloc {
+	for (NSUInteger i = 0; i < count; i++)
+		[self freeEvent:i];
+	free(items);
+}
+
+@end
+
+/// The busy updates that have no typed handler and are read as dictionaries.
+/// One missing here is still handled, only its dictionary is built on main.
+static BOOL TGUpdateReadAsDictionary(int32_t typeId) {
+	switch (typeId) {
+	case TG_TYPE_updateNewMessage:
+	case TG_TYPE_updateMessageSendSucceeded:
+	case TG_TYPE_updateNewChat:
+	case TG_TYPE_updateChatLastMessage:
+	case TG_TYPE_updateChatDraftMessage:
+	case TG_TYPE_updateChatActiveStories:
+	case TG_TYPE_updateNotificationGroup:
+	case TG_TYPE_updateUser:
+		return YES;
+	default:
+		return NO;
+	}
+}
+
+/// Not held while a list scrolls: a call rings and connects now, and the
+/// client starts, pauses and signs out on its authorization state.
+static BOOL TGUpdateCannotWait(int32_t typeId) {
+	switch (typeId) {
+	case TG_TYPE_updateAuthorizationState:
+	case TG_TYPE_updateCall:
+	case TG_TYPE_updateNewCallSignalingData:
+	case TG_TYPE_updateGroupCall:
+	case TG_TYPE_updateGroupCallParticipant:
+	case TG_TYPE_updateGroupCallParticipants:
+		return YES;
+	default:
+		return NO;
+	}
+}
+
 /// Receive threads between entering and leaving their loop.
 static volatile int32_t TGReceiveLoops = 0;
 
@@ -181,16 +252,10 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 	return YES;
 }
 
-typedef struct {
-	TGNativeEvent owned;
-	__unsafe_unretained id cb;
-	__unsafe_unretained id extra;
-} TGNativeDispatchItem;
-
 - (void)dispatchNativeEvents:(TGNativeEvent *)events count:(NSUInteger)count {
 	if (count == 0)
 		return;
-	NSMutableArray *retained = [[NSMutableArray alloc] initWithCapacity:count * 2];
+	TGNativeBatch *batch = [[TGNativeBatch alloc] init];
 	TGNativeDispatchItem *items = (TGNativeDispatchItem *)calloc(count, sizeof(TGNativeDispatchItem));
 	if (!items) {
 		for (NSUInteger i = 0; i < count; i++) {
@@ -199,66 +264,90 @@ typedef struct {
 		}
 		return;
 	}
+	batch->items = items;
+	batch->count = count;
+	batch->eventFree = self.tg_event_free;
+	batch->retained = [[NSMutableArray alloc] initWithCapacity:count];
 
-	BOOL locked = NO;
 	for (NSUInteger i = 0; i < count; i++) {
-		TGNativeEvent *ev = &events[i];
-		items[i].owned = *ev;
-		memset(ev, 0, sizeof(*ev));
+		items[i].owned = events[i];
+		memset(&events[i], 0, sizeof(events[i]));
+		int32_t typeId = items[i].owned.type_id;
+		NSString *extra = nil;
 		if (items[i].owned.request_id != 0) {
-			if (!locked) {
-				[self.outboxLock lock];
-				locked = YES;
-			}
 			NSNumber *key = @(items[i].owned.request_id);
+			[self.outboxLock lock];
 			void (^cb)(int32_t, const void *) = self.nativeCallbacksById[key];
-			if (cb) {
+			if (cb)
 				[self.nativeCallbacksById removeObjectForKey:key];
-				[retained addObject:cb];
+			else if ((extra = self.nativeExtraById[key]))
+				[self.nativeExtraById removeObjectForKey:key];
+			[self.outboxLock unlock];
+			if (cb) {
+				[batch->retained addObject:cb];
 				items[i].cb = cb;
-			} else {
-				NSString *extra = self.nativeExtraById[key];
-				if (extra) {
-					[self.nativeExtraById removeObjectForKey:key];
-					[retained addObject:extra];
-					items[i].extra = extra;
-				}
+				items[i].answer = YES;
+				continue;
 			}
 		}
+		if (!extra && !TGUpdateReadAsDictionary(typeId))
+			continue;
+		// Built here, on the receive thread: a sticker set is 7000 objects.
+		NSDictionary *dict = TGNativeObjectToDict((TGNativeTypeId)typeId, items[i].owned.data);
+		if (!dict)
+			continue;
+		if (extra) {
+			NSMutableDictionary *answer = [dict mutableCopy];
+			answer[@"@extra"] = extra;
+			dict = answer;
+			items[i].answer = YES;
+		}
+		[batch->retained addObject:dict];
+		items[i].dict = dict;
+		[batch freeEvent:i];
 	}
-	if (locked)
-		[self.outboxLock unlock];
 
 	dispatch_async(dispatch_get_main_queue(), ^{
-		for (NSUInteger i = 0; i < count; i++) {
-			TGNativeEvent *owned = &items[i].owned;
-			int32_t typeId = owned->type_id;
-			uint64_t reqId = owned->request_id;
-			const void *data = owned->data;
-			void (^cb)(int32_t, const void *) = (void (^)(int32_t, const void *))items[i].cb;
-			NSString *extra = (NSString *)items[i].extra;
-
-			if (cb) {
-				cb(typeId, data);
-			} else if (extra) {
-				NSDictionary *dict = TGNativeObjectToDict((TGNativeTypeId)typeId, data);
-				if (dict) {
-					NSMutableDictionary *mut = [dict mutableCopy];
-					mut[@"@extra"] = extra;
-					if (self.onUpdateBatch)
-						self.onUpdateBatch(@[mut]);
-				} else if (self.onNativeEvent) {
-					self.onNativeEvent(typeId, reqId, data);
-				}
-			} else if (self.onNativeEvent) {
-				self.onNativeEvent(typeId, reqId, data);
-			}
-			if (self.tg_event_free)
-				self.tg_event_free(owned);
-		}
-		[retained removeAllObjects]; // keeps ARC references alive until batch finishes
-		free(items);
+		[self deliverBatch:batch];
 	});
+}
+
+/// Main queue, in TDLib's order. An answer goes to whoever asked; the updates
+/// between two answers are one piece of work, which costs one list rebuild.
+- (void)deliverBatch:(TGNativeBatch *)batch {
+	TGNativeDispatchItem *items = batch->items;
+	NSUInteger i = 0;
+	while (i < batch->count) {
+		if (items[i].answer) {
+			if (items[i].cb)
+				items[i].cb(items[i].owned.type_id, items[i].owned.data);
+			else if (self.onAnswer)
+				self.onAnswer(items[i].dict);
+			[batch freeEvent:i++];
+			continue;
+		}
+		NSUInteger first = i;
+		BOOL urgent = NO;
+		for (; i < batch->count && !items[i].answer; i++)
+			urgent = urgent || TGUpdateCannotWait(items[i].owned.type_id);
+		NSUInteger end = i;
+		void (^work)(void) = ^{
+			for (NSUInteger k = first; k < end; k++) {
+				TGNativeDispatchItem *item = &batch->items[k];
+				if (item->dict) {
+					if (self.onUpdate)
+						self.onUpdate(item->dict);
+				} else if (self.onNativeEvent) {
+					self.onNativeEvent(item->owned.type_id, item->owned.request_id, item->owned.data);
+				}
+				[batch freeEvent:k];
+			}
+		};
+		if (self.onUpdates)
+			self.onUpdates(work, urgent);
+		else
+			work();
+	}
 }
 
 - (void)receiveLoop {

@@ -14,22 +14,24 @@
 
 /// Set by TGClient: the object is a real update, not a request reply.
 @property (nonatomic, copy) void (^onUpdate)(NSDictionary *obj);
-/// One rebuild after a batch that changed the list order.
+/// The list order changed: at most one call per 100 ms.
 @property (nonatomic, copy) void (^onChatsRebuilt)(void);
 /// Message-level churn from the coalescer: (chatId, nil, 0).
 @property (nonatomic, copy) void (^onMessageNudged)(int64_t chatId);
 
 /// Main queue: routes request replies and batches the rest.
 - (void)routeBatch:(NSArray *)batch;
+/// Main queue: runs `work` as one batch of updates. While a list scrolls it
+/// waits (5 s at most), unless `urgent`, which runs what waited first.
+- (void)routeUpdates:(void (^)(void))work urgent:(BOOL)urgent;
 /// YES when the object was an answer to a pending request.
 - (BOOL)deliverResponse:(NSDictionary *)obj;
 
 @property (nonatomic, readonly) TGUpdateCoalescer *coalescer;
 @property (nonatomic, assign) BOOL batchingUpdates;
 @property (nonatomic, assign) BOOL chatsNeedRebuild;
+/// YES while a list scrolls; back to NO runs what waited.
 @property (nonatomic, assign) BOOL updatesHeld;
-
-- (void)setUpdatesHeld:(BOOL)held;
 
 /// Coalesced (100 ms) "messages in these chats changed" batch. userInfo
 /// "chatIds" is an NSArray of NSNumber chat ids. Posted from the client side;

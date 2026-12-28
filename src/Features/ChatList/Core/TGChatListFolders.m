@@ -215,9 +215,9 @@
 		self.storiesExpanded = NO;
 		self.storiesFadePending = YES;
 		[self rebuildTableHeader];
-		return;
 	}
-	[self refreshListTitleView];
+	// The title is not refreshed here: nothing in it follows the offset, and a
+	// refresh per frame was 11% of the main thread on the iPod touch 4.
 }
 
 /// Returning to the top after the archive strip has been scrolled away

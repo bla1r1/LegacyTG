@@ -48,6 +48,11 @@ extern NSString *const TGThemeChangedNotification;
 /// The id of the theme in use.
 - (NSString *)currentThemeId;
 
+/// Grows each time the colours change. A picture kept for later is keyed by
+/// this and not by the theme's id: an emoji theme has one id by day and by
+/// night, and its palette can arrive from TDLib after launch.
+@property (nonatomic, readonly) NSUInteger paletteVersion;
+
 /// Adopt one by id. NO when a theme file cannot be read; the previous theme
 /// stays in that case. Posts TGThemeChangedNotification once.
 - (BOOL)selectThemeId:(NSString *)themeId;

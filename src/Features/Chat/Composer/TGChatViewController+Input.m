@@ -155,19 +155,18 @@
 
 	self.inputBar = [[UIView alloc] initWithFrame:
 			CGRectMake(0, b.size.height - initBarH, b.size.width, initBarH)];
-	self.inputBar.backgroundColor = [[TGTheme shared] inputBarColour];
 	self.inputBar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
 
 	UIImageView *barBg = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, b.size.width, initBarH)];
-	barBg.image = [TGTheme skeuomorphicInputBarImageWithHeight:initBarH];
 	barBg.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 	[self.inputBar addSubview:barBg];
+	self.composerBack = barBg;
 
 	UIView *hair = [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.size.width,
 			TGMetricBorderWidth)];
-	hair.backgroundColor = [[TGTheme shared] composerHairlineColour];
 	hair.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.inputBar addSubview:hair];
+	self.composerHair = hair;
 
 	CGFloat fieldH = TGChatComposerFieldHeightForLines(1);
 	CGRect sendFrame = TGChatComposerSendFrame(b.size.width, initBarH);
@@ -176,17 +175,13 @@
 
 	UIButton *attach = [UIButton buttonWithType:UIButtonTypeCustom];
 	attach.frame = CGRectMake(kComposerInset, sendY, kAttachWidth, kSendSide);
-	[attach setImage:[TGIcons attach] forState:UIControlStateNormal];
-	[TGIcons tintButton:attach colour:[[TGTheme shared] composerAccentColour]];
 	[attach addTarget:self action:@selector(attachTapped)
 			forControlEvents:UIControlEventTouchUpInside];
 	[self.inputBar addSubview:attach];
 	self.attachButton = attach;
 
 	TGComposerInputField *field = [[TGComposerInputField alloc] initWithFrame:fieldFrame];
-	field.backgroundColor = [UIColor clearColor];
 	field.layer.borderWidth = 0.0f;
-	field.textColor = [[TGTheme shared] primaryTextColour];
 	field.font = TGFontBody();
 	// Return is a line break now; Send is the button. Official's composer
 	// uses a text view for the same reason.
@@ -229,11 +224,6 @@
 
 	self.sendButton = [UIButton buttonWithType:UIButtonTypeCustom];
 	self.sendButton.frame = sendFrame;
-	[self.sendButton setBackgroundImage:[TGTheme buttonImageForStyle:TGButtonStyleAction highlighted:NO height:kSendSide] forState:UIControlStateNormal];
-	[self.sendButton setBackgroundImage:[TGTheme buttonImageForStyle:TGButtonStyleAction highlighted:YES height:kSendSide] forState:UIControlStateHighlighted];
-	self.sendButton.backgroundColor = [UIColor clearColor];
-	[self.sendButton setImage:[TGIcons sendOnAccent] forState:UIControlStateNormal];
-	self.sendButton.tintColor = [[TGTheme shared] onAccentColour];
 	self.sendButton.imageEdgeInsets = UIEdgeInsetsZero;
 	self.sendButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 	[self.sendButton addTarget:self action:@selector(sendTapped)
@@ -250,8 +240,6 @@
 	// (ChatTextInputAccessoryItem .input, keyboard/stickers/emoji); ec1284a
 	// retired it as "no extra glyph" and the panel lost its only button.
 	self.stickerButton = [UIButton buttonWithType:UIButtonTypeCustom];
-	[self.stickerButton setImage:[TGIcons sticker] forState:UIControlStateNormal];
-	[TGIcons tintButton:self.stickerButton colour:[[TGTheme shared] secondaryTextColour]];
 	self.stickerButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 	[self.stickerButton addTarget:self action:@selector(toggleStickerPanel)
 			forControlEvents:UIControlEventTouchUpInside];
@@ -264,8 +252,6 @@
 	// modes on one spot instead of a second control beside the paperclip.
 	self.micButton = [UIButton buttonWithType:UIButtonTypeCustom];
 	self.micButton.frame = sendFrame;
-	[self.micButton setImage:[TGIcons microphone] forState:UIControlStateNormal];
-	[TGIcons tintButton:self.micButton colour:[[TGTheme shared] composerGlyphColour]];
 	self.micButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
 	[self.micButton addTarget:self action:@selector(recordTouchDown:withEvent:)
 			 forControlEvents:UIControlEventTouchDown];
@@ -287,9 +273,6 @@
 			kAttachWidth, kSendSide);
 	self.aiButton.hidden = YES;
 	self.aiButton.alpha = TGAlphaTransparent;
-	[self.aiButton setImage:[TGIcons glyphNamed:@"edit"
-			colour:[[TGTheme shared] composerAccentColour] side:TGMetricMenuGlyph]
-			forState:UIControlStateNormal];
 	self.aiButton.autoresizingMask = UIViewAutoresizingFlexibleTopMargin;
 	[self.aiButton addTarget:self action:@selector(aiComposeTapped)
 			forControlEvents:UIControlEventTouchUpInside];
@@ -297,7 +280,7 @@
 
 	self.videoNoteMode = [[NSUserDefaults standardUserDefaults]
 			boolForKey:kRecordVideoModeKey];
-	[self updateRecordModeIcon];
+	[self paintInputBar];
 
 	[[NSNotificationCenter defaultCenter] addObserver:self
 											 selector:@selector(composerCustomEmojiLoaded:)

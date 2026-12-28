@@ -1,8 +1,11 @@
 //
-// TGChatListStore+Newsfeed.m - TDLib 1.8.72 channel newsfeed requests.
+// TGChatListStore+Newsfeed.m - TDLib 1.8.73 channel newsfeed requests.
 //
 #import "TGChatListStore.h"
 #import "TGClient.h"
+#import "TGClientInternal.h"
+#import "TGClientNotifications.h"
+#import "TGNewsfeed.h"
 
 static BOOL TGNewsfeedOK(NSDictionary *result) {
 	return [result isKindOfClass:NSDictionary.class] &&
@@ -16,15 +19,13 @@ static NSString *TGNewsfeedError(NSDictionary *result) {
 
 @implementation TGChatListStore (Newsfeed)
 
-- (void)newsfeedForFolder:(int32_t)folderId
-             fromPosition:(NSDictionary *)position
-         fromReadPosition:(BOOL)fromRead
-                   offset:(int32_t)offset
-                    limit:(int32_t)limit
-               completion:(void (^)(NSArray *, NSString *))completion {
+- (void)newsfeedFromPosition:(NSDictionary *)position
+            fromReadPosition:(BOOL)fromRead
+                      offset:(int32_t)offset
+                       limit:(int32_t)limit
+                  completion:(void (^)(NSArray *, NSString *))completion {
 	NSMutableDictionary *req = [@{
 		@"@type"              : @"getNewsfeed",
-		@"chat_folder_id"     : @(folderId),
 		@"from_read_position" : @(fromRead),
 		@"offset"             : @(offset),
 		@"limit"              : @(MAX((int32_t)1, MIN(limit, (int32_t)100))),
@@ -41,13 +42,9 @@ static NSString *TGNewsfeedError(NSDictionary *result) {
 	}];
 }
 
-- (void)readNewsfeedForFolder:(int32_t)folderId
-                     position:(NSDictionary *)position
-                   completion:(void (^)(BOOL, NSString *))completion {
-	NSMutableDictionary *req = [@{
-		@"@type"          : @"readNewsfeed",
-		@"chat_folder_id" : @(folderId),
-	} mutableCopy];
+- (void)readNewsfeedAtPosition:(NSDictionary *)position
+                    completion:(void (^)(BOOL, NSString *))completion {
+	NSMutableDictionary *req = [@{@"@type" : @"readNewsfeed"} mutableCopy];
 	if ([position isKindOfClass:NSDictionary.class])
 		req[@"position"] = position;
 	[[TGClient shared] request:req completion:^(NSDictionary *result){
@@ -68,8 +65,7 @@ static NSString *TGNewsfeedError(NSDictionary *result) {
 			if (completion) completion(nil, TGNewsfeedError(result));
 			return;
 		}
-		NSArray *msgs = [result[@"messages"] isKindOfClass:NSArray.class] ? result[@"messages"] : @[];
-		if (completion) completion(msgs, nil);
+		if (completion) completion(TGNewsfeedRecommendedMessages(result), nil);
 	}];
 }
 
@@ -85,8 +81,7 @@ static NSString *TGNewsfeedError(NSDictionary *result) {
 			if (completion) completion(nil, TGNewsfeedError(result));
 			return;
 		}
-		NSArray *msgs = [result[@"messages"] isKindOfClass:NSArray.class] ? result[@"messages"] : @[];
-		if (completion) completion(msgs, nil);
+		if (completion) completion(TGNewsfeedRecommendedMessages(result), nil);
 	}];
 }
 
@@ -155,6 +150,149 @@ static NSString *TGNewsfeedError(NSDictionary *result) {
 	} completion:^(NSDictionary *result){
 		BOOL ok = TGNewsfeedOK(result);
 		if (completion) completion(ok, ok ? nil : TGNewsfeedError(result));
+	}];
+}
+
+#pragma mark - settings
+
+- (NSDictionary *)newsfeedSettings {
+	return [TGClient shared].newsfeedSettingsValue;
+}
+
+/// Shows `changes` at once and puts the old values back when the server
+/// refuses. TDLib's own updateNewsfeedSettings follows a success.
+- (void)sendNewsfeedSettings:(NSDictionary *)request
+					 changes:(NSDictionary *)changes
+				  completion:(void (^)(BOOL, NSString *))completion {
+	NSDictionary *before = self.newsfeedSettings ?: @{};
+	[self applyNewsfeedSettings:changes over:before pending:YES];
+	[[TGClient shared] request:request completion:^(NSDictionary *result){
+		BOOL ok = TGNewsfeedOK(result);
+		if (!ok){
+			// Only the keys of this change: another one may have landed since.
+			NSMutableDictionary *old = [NSMutableDictionary dictionary];
+			for (NSString *key in changes)
+				if (before[key])
+					old[key] = before[key];
+			[self applyNewsfeedSettings:old over:self.newsfeedSettings ?: @{} pending:NO];
+		} else {
+			// Said again now that the server has it: a feed asked for before
+			// this still came from the old sources.
+			[self applyNewsfeedSettings:@{} over:self.newsfeedSettings ?: @{} pending:NO];
+		}
+		if (completion) completion(ok, ok ? nil : TGNewsfeedError(result));
+	}];
+}
+
+- (void)applyNewsfeedSettings:(NSDictionary *)changes over:(NSDictionary *)settings
+					  pending:(BOOL)pending {
+	NSMutableDictionary *now = [settings mutableCopy];
+	[now addEntriesFromDictionary:changes];
+	[TGClient shared].newsfeedSettingsValue = now;
+	[[NSNotificationCenter defaultCenter]
+			postNotificationName:TGNewsfeedChangedNotification
+						  object:[TGClient shared]
+						userInfo:@{@"settings" : now, @"pending" : @(pending)}];
+}
+
+- (void)setNewsfeedFolderIds:(NSArray *)folderIds
+			 excludeArchived:(BOOL)excludeArchived
+				  completion:(void (^)(BOOL, NSString *))completion {
+	NSArray *ids = folderIds ?: @[];
+	[self sendNewsfeedSettings:@{
+		@"@type"                  : @"setNewsfeedSources",
+		@"exclude_archived_chats" : @(excludeArchived),
+		@"chat_folder_ids"        : ids,
+	} changes:@{@"folderIds" : ids, @"excludeArchived" : @(excludeArchived)}
+				completion:completion];
+}
+
+- (void)setNewsfeedForYouSelected:(BOOL)selected
+					   completion:(void (^)(BOOL, NSString *))completion {
+	[self sendNewsfeedSettings:@{
+		@"@type"       : @"setNewsfeedRecommendedTabSelected",
+		@"is_selected" : @(selected),
+	} changes:@{@"forYou" : @(selected)} completion:completion];
+}
+
+- (void)setNewsfeedExpanded:(BOOL)expanded
+				 completion:(void (^)(BOOL, NSString *))completion {
+	[self sendNewsfeedSettings:@{
+		@"@type"             : @"setNewsfeedExpandedView",
+		@"use_expanded_view" : @(expanded),
+	} changes:@{@"expanded" : @(expanded)} completion:completion];
+}
+
+- (void)setNewsfeedTranslateTo:(NSString *)languageCode
+				doNotTranslate:(NSArray *)languageCodes
+					completion:(void (^)(BOOL, NSString *))completion {
+	NSString *target = languageCode ?: @"";
+	NSArray *skip = languageCodes ?: @[];
+	[self sendNewsfeedSettings:@{
+		@"@type"                           : @"setRecommendedNewsfeedTranslationSettings",
+		@"language_code"                   : target,
+		@"do_not_translate_language_codes" : skip,
+	} changes:@{@"translateTo" : target, @"doNotTranslate" : skip} completion:completion];
+}
+
+- (void)newsfeedHiddenChatsFromOffset:(NSString *)offset
+						   completion:(void (^)(NSArray *, NSString *, NSString *))completion {
+	[[TGClient shared] request:@{
+		@"@type"  : @"getNewsfeedHiddenChats",
+		@"query"  : @"",
+		@"offset" : (offset ?: @""),
+		@"limit"  : @50,
+	} completion:^(NSDictionary *result){
+		if (!completion)
+			return;
+		if (!TGNewsfeedOK(result)){
+			completion(nil, nil, TGNewsfeedError(result));
+			return;
+		}
+		NSString *next = [result[@"next_offset"] isKindOfClass:NSString.class]
+				? result[@"next_offset"] : @"";
+		completion(TGNewsfeedHiddenChatIds(result), next, nil);
+	}];
+}
+
+- (void)setNewsfeedChat:(int64_t)chatId hidden:(BOOL)hidden
+			 completion:(void (^)(BOOL, NSString *))completion {
+	[[TGClient shared] request:@{
+		@"@type"     : @"setNewsfeedChatIsHidden",
+		@"chat_id"   : @(chatId),
+		@"is_hidden" : @(hidden),
+	} completion:^(NSDictionary *result){
+		BOOL ok = TGNewsfeedOK(result);
+		if (completion) completion(ok, ok ? nil : TGNewsfeedError(result));
+	}];
+}
+
+- (void)translateNewsfeedMessages:(NSArray *)messages
+							   to:(NSString *)languageCode
+					   completion:(void (^)(NSDictionary *))completion {
+	NSMutableArray *ids = [NSMutableArray array];
+	for (NSDictionary *message in messages)
+		[ids addObject:@{@"@type"      : @"messageFullId",
+						 @"chat_id"    : message[@"chat_id"] ?: @0,
+						 @"message_id" : message[@"id"] ?: @0}];
+	[[TGClient shared] request:@{
+		@"@type"            : @"translateNewsfeedMessages",
+		@"message_full_ids" : ids,
+		@"to_language_code" : (languageCode ?: @""),
+	} completion:^(NSDictionary *result){
+		if (!completion)
+			return;
+		// The answer holds one text for each post, in the order asked; an
+		// empty one means there was nothing to translate.
+		NSMutableDictionary *texts = [NSMutableDictionary dictionary];
+		NSArray *answered = [result[@"texts"] isKindOfClass:NSArray.class] ? result[@"texts"] : @[];
+		for (NSUInteger i = 0; i < MIN(answered.count, messages.count); i++){
+			NSDictionary *formatted = answered[i];
+			NSString *text = [formatted isKindOfClass:NSDictionary.class] ? formatted[@"text"] : nil;
+			if ([text isKindOfClass:NSString.class] && text.length)
+				texts[TGNewsfeedMessageKey(messages[i])] = text;
+		}
+		completion(texts);
 	}];
 }
 

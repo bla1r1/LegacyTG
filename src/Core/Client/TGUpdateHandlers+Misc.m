@@ -18,6 +18,7 @@ NSString *const TGFileGenerationUpdateNotification = @"TGFileGenerationUpdateNot
 #import "TGOptions.h"
 #import "TGBase64.h"
 #import "TGCall.h"
+#import "TGNewsfeed.h"
 #include "TGUpdateType.h"
 
 @interface TGClient (TGUpdateHandlerPrivate)
@@ -365,12 +366,17 @@ static BOOL TGProgressWorthTelling(TGProgressMark *marks, NSInteger fileId, floa
 	case TGUpdateTextCompositionStyles:
 		[self.client applyTextCompositionStylesUpdate:obj];
 		return YES;
+	// Other settings, other channels in the feed: the open News page asks again.
+	case TGUpdateNewsfeedSettings:
 	case TGUpdateNewsfeedReadPosition: {
 		NSMutableDictionary *info = [NSMutableDictionary dictionary];
-		if (obj[@"chat_folder_id"])
-			info[@"chatFolderId"] = obj[@"chat_folder_id"];
 		if ([obj[@"read_position"] isKindOfClass:NSDictionary.class])
 			info[@"readPosition"] = obj[@"read_position"];
+		NSDictionary *settings = TGNewsfeedSettingsFromTD(obj[@"settings"]);
+		if (settings){
+			self.client.newsfeedSettingsValue = settings;
+			info[@"settings"] = settings;
+		}
 		[[NSNotificationCenter defaultCenter]
 				postNotificationName:TGNewsfeedChangedNotification
 							  object:self.client

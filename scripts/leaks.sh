@@ -9,7 +9,7 @@
 #                                       iOS killed us at 108 MB on the iPod touch 4
 #
 # Needs a dev build on the phone and ssh as "itgphone". Sends nothing: public
-# channels and fixtures. The story viewer is left out, it would mark stories seen.
+# channels and fixtures; the story is a made-up one, a real one would be marked seen.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROUNDS="${ROUNDS:-30}"
@@ -38,6 +38,8 @@ viewer-album|viewer/album:1.5|reset:1
 viewer-video|viewer/video:2.5|reset:1
 viewer-chat|chat/telegram:2.5 viewer/chat:2|reset:1 tab/1:1.5
 search|search:1.5|reset:0.5 tab/1:1.5
+live-location|showcase:2 row/33:1.5|tab/1:1.5
+story|screen/storymusic/again:2.5|tab/1:1.5
 story-camera|storycam:2.5|touch/30/30:1.5
 story-post|storypost:2.5|touch/30/30:1.5
 video-note|videonote:8 videonote/stop:12|tab/1:1.5

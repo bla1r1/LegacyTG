@@ -3,13 +3,13 @@ Unified status of Telegram feature parity on legacy iOS (iOS 6.0–12.5.7).
 States: `done` (matches official client), `partial` (partially implemented), `missing` (not yet implemented), `dev-only` (gated under `TG_DEV`), `n/a` (cannot be built in a third-party client).
 
 ### Overall Summary
-- **TDLib version:** `1.8.72` (`13dc0eb12`) — `1022 / 1139` `td_api` functions called (90%), `161 / 205` updates acted on (79%)
-- **Done:** 957
+- **TDLib version:** `1.8.73` (`61f2c63ee`) — `1029 / 1147` `td_api` functions called (90%), `162 / 207` updates acted on (78%)
+- **Done:** 958
 - **Partial:** 2
-- **Missing:** 13
+- **Missing:** 14
 - **Dev-only:** 13
-- **n/a:** 131
-- **Total tracked features:** 1116
+- **n/a:** 132
+- **Total tracked features:** 1119
 
 ---
 
@@ -1084,14 +1084,16 @@ States: `done` (matches official client), `partial` (partially implemented), `mi
 
 
 | Spam unmark (`markChatAsNotSpam`, `updateChatIsMarkedAsSpam`) | `done` | ``Core/Stores/TGChatListStore.m``, ``Features/ChatList/TGChatListViewController+Actions.m`` | `updateChatIsMarkedAsSpam` updates chat `markedAsSpam`; chat long-press menu offers Not Spam calling `markChatAsNotSpam`. |
-| Channel Newsfeed (`getNewsfeed`, `readNewsfeed`, `getRecommendedNewsfeed`, `searchRecommendedNewsfeed`, `getNewsfeedInterestCategories`, `setNewsfeedInterestCategories`, `setNewsfeedMessageInterest`, `sendNewsfeedEvent`, `getNewsfeedSponsoredMessages`, `viewNewsfeedSponsoredMessage`, `clickNewsfeedSponsoredMessage`, `reportNewsfeedSponsoredMessage`, `toggleChatIsHiddenFromChatLists`, `updateNewsfeedReadPosition`) | `done` | ``Core/Stores/TGChatListStore+Newsfeed.m``, ``Features/ChatList/TGNewsfeedViewController.m`` | Full TDLib 1.8.72 channel newsfeed, recommendations, interest categories, sponsored posts, and Hide from Chat Lists action. |
+| Channel Newsfeed (`getNewsfeed`, `readNewsfeed`, `getRecommendedNewsfeed`, `searchRecommendedNewsfeed`, `getNewsfeedInterestCategories`, `setNewsfeedInterestCategories`, `setNewsfeedMessageInterest`, `sendNewsfeedEvent`, `getNewsfeedSponsoredMessages`, `viewNewsfeedSponsoredMessage`, `clickNewsfeedSponsoredMessage`, `reportNewsfeedSponsoredMessage`, `toggleChatIsHiddenFromChatLists`, `updateNewsfeedReadPosition`) | `done` | ``Core/Stores/TGChatListStore+Newsfeed.m``, ``Core/Model/TGNewsfeed.m``, ``Features/ChatList/TGNewsfeedViewController.m`` | Added and For You, search, a post's menu with Hide from Chat Lists. A refused request (a free account gets 403 `PREMIUM_ACCOUNT_REQUIRED`) shows official's "Couldn't load posts" with Retry. For You reads `newsfeedRecommendations.items`; until 28 December 2026 it looked for `messages` and stayed empty. |
+| News Settings (`updateNewsfeedSettings`, `setNewsfeedSources`, `setNewsfeedRecommendedTabSelected`, `setNewsfeedExpandedView`, `setRecommendedNewsfeedTranslationSettings`, `translateNewsfeedMessages`, `getNewsfeedHiddenChats`, `setNewsfeedChatIsHidden`) | `done` | ``Core/Stores/TGChatListStore+Newsfeed.m``, ``Core/Model/TGNewsfeed.m``, ``Features/ChatList/TGNewsfeedSettingsViewController.m`` | The More menu of News: Compact or Expanded posts, and the page with interests, what Added reads (folders with channels, archived channels), the translation of For You and the hidden channels. "Less Like This" offers to hide the whole channel. The server answers the free bench account only with refusals (iPod touch 4, 28 December 2026); the filled pages were checked there with posts of a public channel put in their place. |
 | Communities administration & requests (`getCommunityAdministrators`, `getCommunityBannedMembers`, `setCommunityMemberAdministratorRights`, `toggleCommunityMemberIsBanned`, `getCommunityMemberChats`, `getSuitableCommunityChats`, `getCommunityAddChatRequests`, `processCommunityAddChatRequest`, `processCommunityAddChatRequests`, `setCommunityNotificationSettings`, `toggleCommunityAreChatsCollapsed`) | `done` | ``Core/Stores/TGGroupStore+Community.m``, ``Features/Groups/TGCommunityViewController.m`` | Manage section in `TGCommunityViewController` wires admins, banned members, add-chat requests, suitable chats, member chats, collapse chats, and notification settings. |
 | Gift, Star & Boost management (27 actions + `gift.is_new` badge) | `done` | ``Core/Stores/TGStarsStore+GiftActions.m``, ``Features/BotsPayments/TGStarsGiftsViewController.m`` | `toggleGiftIsSaved`, `setPinnedGifts`, `toggleChatGiftNotifications`, `setUpgradedGiftColors`, `sellGift`, `deleteGift`, `upgradeGift`, `buyGiftUpgrade`, `craftGift`, `transferGift`, `dropGiftOriginalDetails`, `sendGiftPurchaseOffer`, `processGiftPurchaseOffer`, `getGiftMintingUrl`, `mintGift`, `getUpgradedGiftDepositInfo`, `displayUpgradedGift`, `reorderGiftCollectionGifts`, `getGiftOnChainListingTransaction`, `getGiftOnChainDelistingTransaction`, `editUserStarSubscription`, `getUserChatBoosts`, `removePendingPaidMessageReactions`, `setPaidMessageReactionType`, `getBusinessAccountStarAmount`, `transferBusinessAccountStars`, `setBusinessAccountGiftSettings`; `gift.is_new` draws `[NEW]` badge. |
 | Chat text composition update (`updateChatTextCompositionParameters`) | `done` | ``Core/Client/TGUpdateHandlers+Chats.m``, ``Core/Client/Chats/TGClient+ChatFolders.mm`` | Stores per-chat `text_composition_parameters` on chat record and notifies open profiles. |
+| `updateSimBindingState` | `missing` | ``Core/Support/TGUpdateType.h`` | Accounts Telegram asks to bind to a SIM card. With `is_restricted` TDLib holds most requests until the SIM is verified on the primary device; the app lets the update through and has no page that says so. |
 
-## Uncalled TDLib 1.8.72 Methods & Dropped Updates
+## Uncalled TDLib 1.8.73 Methods & Dropped Updates
 
-Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **1139** `td_api` functions (**1022** called / 90%, **117** uncalled) and **205** updates (**161** acted on / 79%, **44** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
+Audit against TDLib `1.8.73` (`61f2c63ee`) via `scripts/tdlib_coverage.sh`: **1147** `td_api` functions (**1029** called / 90%, **118** uncalled) and **207** updates (**162** acted on / 78%, **45** dropped, **0** wanted dropped). Every uncalled function is listed below and enforced by `scripts/lint_tdstatus.sh`.
 
 | Feature | State | Component / Source | Notes |
 |---|---|---|---|
@@ -1123,6 +1125,7 @@ Audit against TDLib `1.8.72` (`13dc0eb12`) via `scripts/tdlib_coverage.sh`: **11
 | `reportVideoMessageAdvertisement` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Reports a video message advertisement to Telegram moderators |
 | `toggleHasSponsoredMessagesEnabled` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Toggles whether the current user has sponsored messages enabled. The setting has no effect for users without Telegram Premium for whom sponsored messages are always enabled |
 | `toggleSupergroupCanHaveSponsoredMessages` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Toggles whether sponsored messages are shown in the channel chat; requires owner privileges in the channel. |
+| `reportSimBindingDiagnostics` | `n/a` | `td_api.tl` | For official mobile applications only. |
 | `viewNewsfeedSponsoredMessage` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user viewed a sponsored message from the newsfeed |
 | `viewSponsoredChat` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user fully viewed a sponsored chat |
 | `viewVideoMessageAdvertisement` | `n/a` | `td_api.tl` | No Telegram ads in this app (owner, 18 December 2026). Informs TDLib that the user viewed a video message advertisement |

@@ -209,6 +209,32 @@ static void TGAssertColour(NSString *key, NSDictionary *palette,
 	XCTAssertEqual(TGChatThemeSettingsForMode(entry, YES), darkPalette);
 }
 
+- (void)testPaletteInForce_EmojiThemeOverTheFile {
+	NSDictionary *file = @{@"accent" : TGColourFromHexString(@"#010203"),
+			@"bubbleMine" : TGColourFromHexString(@"#040506"), @"isDark" : @YES};
+	NSDictionary *emoji = @{@"accent" : TGColourFromHexString(@"#112233"),
+			@"patternFileId" : @77, @"isDark" : @NO};
+
+	XCTAssertEqualObjects([TGThemeFile paletteWithFile:file emojiThemeChosen:NO
+			palette:nil nightMode:YES], file);
+	XCTAssertNil([TGThemeFile paletteWithFile:nil emojiThemeChosen:NO
+			palette:nil nightMode:YES]);
+
+	NSDictionary *both = [TGThemeFile paletteWithFile:file emojiThemeChosen:YES
+			palette:emoji nightMode:YES];
+	TGAssertColour(@"accent", both, 0x11, 0x22, 0x33);
+	TGAssertColour(@"bubbleMine", both, 0x04, 0x05, 0x06);
+	// A colour getter must never be handed a number.
+	XCTAssertNil(both[@"patternFileId"]);
+	XCTAssertFalse([both[@"isDark"] boolValue]);
+
+	// The record of the chosen theme has not come yet: Night Mode decides.
+	XCTAssertTrue([[TGThemeFile paletteWithFile:nil emojiThemeChosen:YES
+			palette:nil nightMode:YES][@"isDark"] boolValue]);
+	XCTAssertFalse([[TGThemeFile paletteWithFile:nil emojiThemeChosen:YES
+			palette:nil nightMode:NO][@"isDark"] boolValue]);
+}
+
 - (void)testNightBlueCard_KeepsItsOwnWallpaperAndBubble {
 	NSDictionary *palette = [TGThemeFile cardPaletteForThemeEntry:@{
 		@"id" : @"file:NightBlue.tgios-theme",

@@ -62,6 +62,10 @@ NSArray<NSDictionary *> *TGStoryRowsForList(NSArray *fresh, NSArray *old,
 
 /// A late folder answer must not fill the folder now on screen.
 BOOL TGChatFolderAnswerStillWanted(NSInteger askedFolder, NSInteger currentFolder);
+/// How long the chat list still waits before it reloads: 0.3 s after the last
+/// change, but never past 1 s after the first one (`since`), or a busy account
+/// that never falls quiet would keep an old list.
+double TGChatListReloadDelay(double now, double since);
 
 /// A message search hit opens at the message, not at the chat's latest one.
 BOOL TGChatSearchHitOpensMessage(NSDictionary *hit);

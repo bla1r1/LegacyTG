@@ -9,6 +9,7 @@
 #import "TGClient+Accounts.h"
 #import "TGClientInternal.h"
 #import "TGTransport.h"
+#import "TGUpdateRouter.h"
 #import "TGOptions.h"
 
 extern NSString *const TGAccountDidSwitchNotification;
@@ -209,8 +210,6 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 	[TGClient shared].chatListComplete = NO;
 	[TGClient shared].loadChatsAttempts = 0;
 	[TGClient shared].chatsAtLastLoad = 0;
-	[TGClient shared].chatsNeedRebuild = NO;
-	[TGClient shared].batchingUpdates = NO;
 
 	// Account facts the settings and profile pages read from the client.
 	[TGClient shared].contactCloseBirthdays = @[];
@@ -234,6 +233,7 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 
 	// Tier 2, notifications and the misc caches.
 	[TGClient shared].textCompositionStylesValue = @[];
+	[TGClient shared].newsfeedSettingsValue = nil;
 	[TGClient shared].stakeDiceStateValue = nil;
 	[TGClient shared].activeNotificationGroupRows = @[];
 	[TGClient shared].activeNotificationGroupsValue = @[];
@@ -246,7 +246,7 @@ NSString *TGAccountStoreDefaultsKey(NSString *base) {
 	// Connection, requests and the outbox.
 	[TGClient shared].connectionState = TGConnectionStateUnknown;
 	[[TGTransport shared] reset];
-	[[TGClient shared].updateCoalescer reset];
+	[[TGUpdateRouter shared] reset];   // held updates are the old account's
 	[[TGDownloadStore shared] removeAllFileWaiters];
 
 	// Server options (updateOption) are account-scoped too; the next account

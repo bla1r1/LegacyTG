@@ -64,6 +64,7 @@
 }
 
 - (void)reload {
+	self.changedSince = 0;
 	// Behind the Home screen with Background Connection on, every chat that
 	// spoke re-laid out the whole list for nobody. One reload on return
 	// shows the same result.
@@ -134,11 +135,18 @@
 		});
 	}
 #endif
-	[self rebuildTableHeader];
-	// The search field is a pull-down: Telegram opens on the stories row,
-	// not on a search bar. Park past the header once the table has a real
-	// height; a deliberate pull brings it back (scrollViewWillEndDragging).
-	[self parkHeaderIfNeeded];
+	// Parking lays the table out, so under an open chat every chat update built
+	// a screen of cells nobody saw: 8% of the main thread in a chat scroll on
+	// the iPod touch 4. viewWillAppear does both once.
+	if (self.view.window){
+		[self rebuildTableHeader];
+		// The search field is a pull-down: Telegram opens on the stories row,
+		// not on a search bar. Park past the header once the table has a real
+		// height; a deliberate pull brings it back (scrollViewWillEndDragging).
+		[self parkHeaderIfNeeded];
+	} else {
+		self.headerStale = YES;
+	}
 	[self fetchMissingAvatars];
 	if ([TGChatListStore shared].chats.count)
 		[self saveChatSnapshot:baseChats];

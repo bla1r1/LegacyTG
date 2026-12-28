@@ -3,6 +3,7 @@
 //
 #import "TGPeerRowCell.h"
 #import "TGRows.h"
+#import "TGRowCell.h"
 #import "TGBadge.h"
 #import "TGIcons.h"
 #import "TGPeerStore.h"
@@ -229,6 +230,9 @@ static void TGPeerRowAppendVerified(NSMutableAttributedString *name, UIFont *fon
 	}
 
 	[self configureAccessory:row theme:theme];
+	if ([row[TGRowAccessoryTitle] length])
+		self.accessoryView = [TGRowCell accessoryButtonForRow:row target:self
+				action:@selector(accessoryTapped:)];
 	[self configureBadge:row theme:theme];
 	[self configureAvatar:row];
 	[self setNeedsLayout];
@@ -272,6 +276,13 @@ static void TGPeerRowAppendVerified(NSMutableAttributedString *name, UIFont *fon
 		self.trailingLabel.text = accessory;
 		self.trailingLabel.textColor = [theme secondaryTextColour];
 	}
+}
+
+- (void)accessoryTapped:(UIButton *)sender {
+	(void)sender;
+	void (^tap)(void) = self.row[TGRowAccessoryTap];
+	if (tap)
+		tap();
 }
 
 - (void)infoTapped:(UIButton *)sender {

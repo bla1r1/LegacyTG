@@ -352,6 +352,12 @@ NSMutableDictionary *TGThemeGridRow(NSArray *themes, NSString *currentThemeId,
 extern NSString *const TGKindMessageResult;
 extern NSString *const TGRowMessageText;
 extern NSString *const TGRowMessageDate;
+/// NSNumber: how many lines the text may take; one when absent (search hits).
+extern NSString *const TGRowMessageLines;
+/// NSNumber file id of a picture under the text, and its height over its width.
+/// The cell loads it when it comes on screen and lets go of it after.
+extern NSString *const TGRowMessagePicture;
+extern NSString *const TGRowMessagePictureRatio;
 
 NSMutableDictionary *TGMessageResultRow(NSNumber *chatId, NSString *title,
 		NSString *text, NSString *date, void (^tap)(void));

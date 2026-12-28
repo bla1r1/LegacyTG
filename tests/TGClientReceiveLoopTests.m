@@ -11,8 +11,14 @@
 #import "TGJson.h"
 #import "TGNativeDict.h"
 #import "TGNativeFuncPack.h"
+#import "TGUpdateRouter.h"
+#import "TGAccountStore.h"
 #include <libkern/OSAtomic.h>
 #include <mach/mach_time.h>
+
+@interface TGTransport (FakeTDLib)
+- (void)setTg_event_free:(tg_td_event_free_fn)fn;
+@end
 
 @interface TGClientReceiveLoopTests : XCTestCase @end
 
@@ -692,6 +698,178 @@ static int slowRecv(double timeout, TGNativeEvent *out_event) {
 	XCTAssertEqualObjects(errDict[@"@type"], @"error", "TGNativeObjectToDict handles error");
 	XCTAssertEqualObjects(errDict[@"code"], @(420), "error code");
 	XCTAssertEqualObjects(errDict[@"message"], @"FLOOD_WAIT_5", "error message");
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+#pragma mark - what one drained batch does to the main thread
+
+enum { kFedMax = 64 };
+static TGNativeEvent fedEvents[kFedMax];
+static volatile int32_t fedCount, fedNext, freedCount, freedOnMain;
+
+static int feedRecv(double timeout, TGNativeEvent *out_event) {
+	(void)timeout;
+	if (fedNext >= fedCount)
+		return 0;
+	*out_event = fedEvents[fedNext];
+	OSAtomicIncrement32Barrier(&fedNext);
+	return 1;
+}
+
+static void feedFree(TGNativeEvent *event) {
+	(void)event;
+	OSAtomicIncrement32Barrier(&freedCount);
+	if ([NSThread isMainThread])
+		OSAtomicIncrement32Barrier(&freedOnMain);
+}
+
+static void spinMain(NSTimeInterval seconds) {
+	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+/// TDLib hands these over in one go, through the real receive loop. The main
+/// queue has not run yet when this returns.
+static void feed(const TGNativeEvent *events, int32_t count) {
+	TGTransport *transport = TGTransport.shared;
+	memcpy(fedEvents, events, sizeof(TGNativeEvent) * (size_t)count);
+	fedNext = freedCount = freedOnMain = 0;
+	fedCount = count;
+	[transport testSetNativeReceive:feedRecv running:YES available:NO];
+	[NSThread detachNewThreadSelector:@selector(receiveLoop) toTarget:transport withObject:nil];
+	while (fedNext < count)
+		usleep(1000);
+	[transport stopReceivingWithin:1.0];
+}
+
+/// 20 chats, and one read mark for each, as a busy account gets them.
+static TGClient *clientWithReadMarks(TGNativeEvent *events, TGNative_updateChatReadInbox *marks, int32_t count) {
+	TGClient *client = [TGClient shared];
+	[client start];   // no libtdjson here: it only connects the transport to the client
+	TGTransport.shared.onClosed = nil;
+	[TGTransport.shared setTg_event_free:feedFree];
+	[[TGUpdateRouter shared] reset];
+	client.onArchiveChanged = nil;
+	[client.chatsById removeAllObjects];
+	for (int32_t i = 0; i < count; i++){
+		client.chatsById[@(i + 1)] = [@{@"id" : @(i + 1), @"text" : @"hi", @"order" : @(100 + i),
+				@"unread" : @0} mutableCopy];
+		marks[i].chat_id = i + 1;
+		marks[i].unread_count = 3;
+		events[i].type_id = TG_TYPE_updateChatReadInbox;
+		events[i].data = &marks[i];
+	}
+	return client;
+}
+
+// Each event rebuilt and re-sorted every chat: 64 times for one batch.
+- (void)testNativeBatch_RebuildsTheChatListOnce {
+	TGNativeEvent events[20] = {};
+	static TGNative_updateChatReadInbox marks[20];
+	TGClient *client = clientWithReadMarks(events, marks, 20);
+	__block int rebuilt = 0;
+	client.onChatsChanged = ^{ rebuilt++; };
+	feed(events, 20);
+	spinMain(0.3);
+	client.onChatsChanged = nil;
+	XCTAssertEqual(rebuilt, 1, "20 events, one rebuild");
+	XCTAssertEqual((NSInteger)client.chats.count, (NSInteger)20);
+	XCTAssertEqualObjects(client.chatsById[@7][@"unread"], @3);
+	XCTAssertEqual(freedCount, 20, "TDLib's memory goes back");
+}
+
+// "Pause Updates on Scroll" held nothing: typed events went past the router.
+- (void)testNativeBatch_WaitsWhileAListScrolls {
+	TGNativeEvent events[21] = {};
+	static TGNative_updateChatReadInbox marks[20];
+	TGClient *client = clientWithReadMarks(events, marks, 20);
+	TGNative_ok ok = {};
+	events[20].type_id = TG_TYPE_ok;
+	events[20].request_id = 9001;
+	events[20].data = &ok;
+	__block NSDictionary *answer = nil;
+	[[TGTransport.shared valueForKey:@"nativeExtraById"] setObject:@"asked" forKey:@9001];
+	TGTransport.shared.pendingRequests[@"asked"] = ^(NSDictionary *reply){ answer = reply; };
+
+	__block int rebuilt = 0;
+	client.onChatsChanged = ^{ rebuilt++; };
+	[[TGUpdateRouter shared] setUpdatesHeld:YES];
+	feed(events, 21);
+	spinMain(0.3);
+	XCTAssertEqualObjects(client.chatsById[@7][@"unread"], @0, "held");
+	XCTAssertEqual(rebuilt, 0);
+	XCTAssertEqualObjects(answer[@"@type"], @"ok", "an answer somebody waits for is not held");
+
+	[[TGUpdateRouter shared] setUpdatesHeld:NO];
+	spinMain(0.3);
+	client.onChatsChanged = nil;
+	XCTAssertEqualObjects(client.chatsById[@7][@"unread"], @3, "and nothing is lost");
+	XCTAssertEqual(rebuilt, 1);
+	XCTAssertEqual(freedCount, 21);
+}
+
+// A ringing or connecting call cannot wait for a finger to leave the list,
+// and it finds everything that came before it already in place.
+- (void)testNativeBatch_CallSignallingIsNotHeld {
+	TGNativeEvent events[21] = {};
+	static TGNative_updateChatReadInbox marks[20];
+	TGClient *client = clientWithReadMarks(events, marks, 20);
+	[[TGUpdateRouter shared] setUpdatesHeld:YES];
+	feed(events, 20);
+	spinMain(0.05);
+	XCTAssertEqualObjects(client.chatsById[@7][@"unread"], @0);
+
+	static TGNative_updateNewCallSignalingData signal;
+	TGNativeEvent call = {};
+	call.type_id = TG_TYPE_updateNewCallSignalingData;
+	call.data = &signal;
+	feed(&call, 1);
+	spinMain(0.05);
+	XCTAssertEqualObjects(client.chatsById[@7][@"unread"], @3, "older updates went first");
+	XCTAssertEqual(freedCount, 21, "the held ones and the call");
+	[[TGUpdateRouter shared] setUpdatesHeld:NO];
+}
+
+// The next account must not get the last one's updates, nor keep their memory.
+- (void)testNativeBatch_AccountSwitchDropsWhatWasHeld {
+	TGNativeEvent events[20] = {};
+	static TGNative_updateChatReadInbox marks[20];
+	TGClient *client = clientWithReadMarks(events, marks, 20);
+	[[TGUpdateRouter shared] setUpdatesHeld:YES];
+	feed(events, 20);
+	@autoreleasepool {
+		spinMain(0.05);
+		[[TGAccountStore shared] resetStateForAccountSwitch];
+	}
+	XCTAssertEqual(freedCount, 20, "dropped, and freed");
+	client.chatsById[@7] = [@{@"id" : @7, @"unread" : @0} mutableCopy];
+	[[TGUpdateRouter shared] setUpdatesHeld:NO];
+	XCTAssertEqualObjects(client.chatsById[@7][@"unread"], @0);
+}
+
+// Building a 120-sticker set's dictionaries is 7336 objects; on the main
+// thread that was a dropped frame per answer.
+- (void)testNativeBatch_AnswersAreReadOffTheMainThread {
+	TGNativeEvent events[2] = {};
+	static TGNative_updateChatReadInbox marks[1];
+	clientWithReadMarks(events, marks, 0);
+	TGNative_ok ok = {};
+	events[0].type_id = TG_TYPE_ok;
+	events[0].request_id = 9002;
+	events[0].data = &ok;
+	__block BOOL answered = NO;
+	[[TGTransport.shared valueForKey:@"nativeExtraById"] setObject:@"asked" forKey:@9002];
+	TGTransport.shared.pendingRequests[@"asked"] = ^(NSDictionary *reply){ answered = [NSThread isMainThread]; };
+	static TGNative_updateNewChat fresh;
+	fresh.chat.id = 501;
+	fresh.chat.title = "New";
+	events[1].type_id = TG_TYPE_updateNewChat;
+	events[1].data = &fresh;
+	feed(events, 2);
+	spinMain(0.05);
+	XCTAssertTrue(answered, "the answer itself arrives on main");
+	XCTAssertEqualObjects([TGClient shared].chatsById[@501][@"title"], @"New");
+	XCTAssertEqual(freedCount, 2);
+	XCTAssertEqual(freedOnMain, 0, "both were read before main saw them");
 }
 
 @end

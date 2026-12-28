@@ -6,6 +6,7 @@
 #import "TGVoiceRecorder.h"
 #import "TGVoiceDecoder.h"
 #import "TGMusicPlayer.h"
+#import "TGWeakTimer.h"
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGPlayerView.h"
@@ -235,11 +236,7 @@ static NSString *TGClockText(NSTimeInterval position, NSTimeInterval duration) {
 /// -setWavePlayed:).
 - (void)startPlaybackTimer {
 	[self.playbackTimer invalidate];
-	self.playbackTimer = [NSTimer scheduledTimerWithTimeInterval:0.2
-														 target:self
-													   selector:@selector(playbackTick)
-													   userInfo:nil
-														repeats:YES];
+	self.playbackTimer = TGWeakTimer(0.2, self, @selector(playbackTick));
 }
 
 - (CGFloat)playedFraction {

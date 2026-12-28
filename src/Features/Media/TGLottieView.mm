@@ -925,7 +925,11 @@ static BOOL sBuildsDeferred = NO;
 
 	int slotIdx = (_streamSlotIdx + 1) % 2;
 	_streamSlotIdx = slotIdx;
+	// Held by the drawing too: a chat closed in the middle of a frame freed the
+	// buffer under it.
 	TGStickerSlot *existingSlot = _streamSlots[slotIdx];
+	if (existingSlot)
+		OSAtomicIncrement32Barrier(&existingSlot->refs);
 	TGStickerSlot **slotPtr = &_streamSlots[slotIdx];
 
 	__weak typeof(self) weakSelf = self;
@@ -972,6 +976,7 @@ static BOOL sBuildsDeferred = NO;
 		} else if (model.scene) {
 			img = [model newFrame:nextFrame size:targetSize];
 		}
+		TGStickerSlotRelease(existingSlot);
 
 		dispatch_async(dispatch_get_main_queue(), ^{
 			TGLottieView *me = weakSelf;

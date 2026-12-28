@@ -35,6 +35,7 @@
 	X(TGUpdateChatIsMarkedAsSpam,     "updateChatIsMarkedAsSpam") \
 	X(TGUpdateChatTextCompositionParameters, "updateChatTextCompositionParameters") \
 	X(TGUpdateNewsfeedReadPosition,   "updateNewsfeedReadPosition") \
+	X(TGUpdateNewsfeedSettings,       "updateNewsfeedSettings") \
 	X(TGUpdateChatUnreadMentionCount, "updateChatUnreadMentionCount") \
 	X(TGUpdateChatUnreadReactionCount, "updateChatUnreadReactionCount") \
 	X(TGUpdateMessageMentionRead,     "updateMessageMentionRead") \
@@ -178,7 +179,8 @@
 	X(TGUpdateChatVideoChat,              "updateChatVideoChat") \
 	X(TGUpdateOwnedStarCount,             "updateOwnedStarCount") \
 	X(TGUpdateChatRevenueAmount,          "updateChatRevenueAmount") \
-	X(TGUpdateStarRevenueStatus,          "updateStarRevenueStatus")
+	X(TGUpdateStarRevenueStatus,          "updateStarRevenueStatus") \
+	X(TGUpdateSimBindingState,            "updateSimBindingState")
 
 // The scaffold: updates the filter lets through and the dispatch marks
 // as read, but no branch acts on yet. Each is one screen this client has
@@ -187,6 +189,7 @@
 // screen - not a hunt for the string. scripts/tdlib_coverage.sh reports
 // these apart from the updates that change something (--ignored).
 #define TG_IGNORED_UPDATES(X) \
+	X(TGUpdateSimBindingState,            "updateSimBindingState")
 
 typedef enum {
 	TGUpdateUnknown = 0,

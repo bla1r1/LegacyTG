@@ -6,8 +6,11 @@
 
 @interface TGUpdateRouter ()
 @property (nonatomic, strong) TGUpdateCoalescer *coalescer;
+/// Blocks, oldest first; nil while nothing waits.
 @property (nonatomic, strong) NSMutableArray *heldUpdates;
 @end
+
+static const NSTimeInterval kLongestHoldSeconds = 5.0;
 
 NSString *const TGMessagesChangedNotification = @"TGMessagesChangedNotification";
 
@@ -39,18 +42,21 @@ NSString *const TGMessagesChangedNotification = @"TGMessagesChangedNotification"
 	return router;
 }
 
-- (void)flushUpdates:(NSArray *)updates {
+/// Everything held, then `work`, as one batch: the list is rebuilt once, by
+/// the coalescer, so a stream of small batches costs ten rebuilds a second.
+- (void)runHeldThen:(void (^)(void))work {
+	NSArray *held = self.heldUpdates;
+	self.heldUpdates = nil;
 	self.batchingUpdates = YES;
-	for (NSDictionary *obj in updates){
-		if (self.onUpdate)
-			self.onUpdate(obj);
-	}
+	for (void (^older)(void) in held)
+		older();
+	if (work)
+		work();
 	self.batchingUpdates = NO;
 
 	if (self.chatsNeedRebuild){
 		self.chatsNeedRebuild = NO;
-		if (self.onChatsRebuilt)
-			self.onChatsRebuilt();
+		[self.coalescer markOrderDirty];
 	}
 }
 
@@ -58,11 +64,26 @@ NSString *const TGMessagesChangedNotification = @"TGMessagesChangedNotification"
 	if (_updatesHeld == held)
 		return;
 	_updatesHeld = held;
-	if (!held && self.heldUpdates.count > 0){
-		NSArray *flushing = [self.heldUpdates copy];
-		[self.heldUpdates removeAllObjects];
-		[self flushUpdates:flushing];
+	if (!held && self.heldUpdates)
+		[self runHeldThen:nil];
+}
+
+- (void)routeUpdates:(void (^)(void))work urgent:(BOOL)urgent {
+	if (!self.updatesHeld || urgent){
+		[self runHeldThen:work];
+		return;
 	}
+	if (!self.heldUpdates){
+		self.heldUpdates = [NSMutableArray array];
+		// A list popped while it slid never says it stopped, and the app
+		// must not go silent for it.
+		__weak typeof(self) weakSelf = self;
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kLongestHoldSeconds * NSEC_PER_SEC)),
+				dispatch_get_main_queue(), ^{
+			[weakSelf setUpdatesHeld:NO];
+		});
+	}
+	[self.heldUpdates addObject:[work copy]];
 }
 
 - (void)routeBatch:(NSArray *)batch {
@@ -76,15 +97,12 @@ NSString *const TGMessagesChangedNotification = @"TGMessagesChangedNotification"
 	}
 	if (!updates.count)
 		return;
-
-	if (self.updatesHeld){
-		if (!self.heldUpdates)
-			self.heldUpdates = [NSMutableArray array];
-		[self.heldUpdates addObjectsFromArray:updates];
-		return;
-	}
-
-	[self flushUpdates:updates];
+	[self routeUpdates:^{
+		for (NSDictionary *obj in updates){
+			if (self.onUpdate)
+				self.onUpdate(obj);
+		}
+	} urgent:NO];
 }
 
 - (BOOL)deliverResponse:(NSDictionary *)obj {
@@ -135,7 +153,7 @@ NSString *const TGMessagesChangedNotification = @"TGMessagesChangedNotification"
 	self.batchingUpdates = NO;
 	self.chatsNeedRebuild = NO;
 	_updatesHeld = NO;
-	[self.heldUpdates removeAllObjects];
+	self.heldUpdates = nil;
 	[self.coalescer reset];
 }
 

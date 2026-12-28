@@ -10,6 +10,7 @@
 #import "TGFaceRow.h"
 #import "TGLocalization.h"
 #import "TGLiveLocation.h"
+#import "TGWeakTimer.h"
 #import "TGChecklistPresentation.h"
 #import "TGUIFormat.h"
 #import "TGStoryStore.h"
@@ -992,11 +993,8 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 				headingArrow.hidden = YES;
 			}
 			if (TGLiveLocationIsActive(live, sent, now) && !self.liveLocationRefreshTimer) {
-				self.liveLocationRefreshTimer = [NSTimer scheduledTimerWithTimeInterval:60.0
-																				 target:self
-																			   selector:@selector(refreshVisibleLiveLocations)
-																			   userInfo:nil
-																				repeats:YES];
+				self.liveLocationRefreshTimer = TGWeakTimer(60.0, self,
+						@selector(refreshVisibleLiveLocations));
 			}
 		} else {
 			headingArrow.hidden = YES;

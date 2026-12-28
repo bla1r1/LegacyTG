@@ -199,6 +199,9 @@ FOUNDATION_EXPORT NSDictionary *TGDraftMessageOffer(NSDictionary *draftMessage);
 /// change only through the seven calls in TGClient+TextStyles. The manager
 /// and the composer read this one list.
 @property (nonatomic, strong) NSArray *textCompositionStylesValue;
+/// updateNewsfeedSettings, flattened by TGNewsfeedSettingsFromTD. TDLib sends
+/// it at sign-in and on each change and has no request that reads it again.
+@property (nonatomic, copy) NSDictionary *newsfeedSettingsValue;
 /// DM topics per chat and per topic id. loadDirectMessagesChatTopics answers
 /// only OK; the rows stream in through updateDirectMessagesChatTopic.
 @property (nonatomic, strong) NSMutableDictionary *directMessagesTopicsByChat;

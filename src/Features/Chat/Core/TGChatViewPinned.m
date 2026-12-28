@@ -59,8 +59,11 @@ static const NSInteger kPinnedBodyTag = 0x9010;
 static const NSInteger kPinnedThumbTag = 0x9011;
 static const NSInteger kPinnedTitleTag = 0x9012;
 static const NSInteger kPinnedStripeTag = 0x9013;
-static const NSInteger kCallTitleTag = 0x9020;
-static const NSInteger kCallSubtitleTag = 0x9021;
+static const NSInteger kPinnedMarkTag = 0x9014;
+static const NSInteger kPinnedCloseTag = 0x9016;
+static const NSInteger kPinnedListTag = 0x9017;
+static const NSInteger kCallTitleTag = 0x9030;
+static const NSInteger kCallSubtitleTag = 0x9031;
 
 #pragma mark - controller
 
@@ -189,6 +192,24 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 	[self hidePinnedBanner];
 }
 
+/// Every colour of the strip but the words' own: when it is built and when
+/// the theme changes under an open chat.
+- (void)paintPinnedBanner {
+	TGTheme *theme = [TGTheme shared];
+	UIView *banner = self.pinnedBannerView;
+	banner.backgroundColor = [theme inputBarColour];
+	self.pinnedBannerHair.backgroundColor = [theme separatorColour];
+	[self rebuildPinnedStripeInView:[banner viewWithTag:kPinnedStripeTag]];
+	((UIImageView *)[banner viewWithTag:kPinnedMarkTag]).image =
+			[TGIcons glyphNamed:@"pin" colour:[theme accentColour] side:kPinnedGlyph];
+	((UILabel *)[banner viewWithTag:kPinnedTitleTag]).textColor = [theme accentColour];
+	((UILabel *)[banner viewWithTag:kPinnedBodyTag]).textColor = [theme primaryTextColour];
+	[(UIButton *)[banner viewWithTag:kPinnedCloseTag] setImage:[TGIcons glyphNamed:@"close"
+			colour:[theme secondaryTextColour] side:TGMetricMenuGlyph] forState:UIControlStateNormal];
+	[(UIButton *)[banner viewWithTag:kPinnedListTag] setImage:[TGIcons glyphNamed:@"pin"
+			colour:[theme secondaryTextColour] side:TGMetricMenuGlyph] forState:UIControlStateNormal];
+}
+
 - (void)showPinnedBanner:(NSString *)text {	[self showPinnedBanner:text entities:nil];
 }
 
@@ -246,17 +267,14 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 	}
 
 	CGRect b = self.view.bounds;
-	TGTheme *theme = [TGTheme shared];
 	UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0,
 			self.callBarView ? kPinnedBanner : TGMetricZero, b.size.width, kPinnedBanner)];
-	banner.backgroundColor = [theme inputBarColour];
 	banner.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 
 	UIView *stripe = [[UIView alloc] initWithFrame:CGRectMake(TGMetricPad,
 			TGMetricPadSmall, kQuoteBarWidth, kPinnedBanner - TGMetricPadMedium)];
 	stripe.tag = kPinnedStripeTag;
 	stripe.backgroundColor = [UIColor clearColor];
-	[self rebuildPinnedStripeInView:stripe];
 	[banner addSubview:stripe];
 
 	// The pin says what the strip is before the words are read. When the
@@ -292,8 +310,7 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 		UIImageView *pin = [[UIImageView alloc] initWithFrame:CGRectMake(
 				TGMetricPadLarge, TGCenteredOrigin(kPinnedBanner, kPinnedGlyph),
 				kPinnedGlyph, kPinnedGlyph)];
-		pin.image = [TGIcons glyphNamed:@"pin" colour:[theme accentColour]
-								  side:kPinnedGlyph];
+		pin.tag = kPinnedMarkTag;
 		pin.contentMode = UIViewContentModeCenter;
 		[banner addSubview:pin];
 	}
@@ -303,7 +320,6 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 	label.tag = kPinnedTitleTag;
 	label.text = [self pinnedBannerTitleText];
 	label.font = TGFontBodyStrong();
-	label.textColor = [theme accentColour];
 	label.backgroundColor = [UIColor clearColor];
 	[banner addSubview:label];
 
@@ -312,14 +328,8 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 			b.size.width - textX - TGMetricPad, TGMetricLineBody)];
 	body.tag = kPinnedBodyTag;
 	body.font = TGFontBody();
-	body.textColor = [theme primaryTextColour];
 	body.backgroundColor = [UIColor clearColor];
 	body.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-	if (entities.count && text.length) {
-		body.attributedText = TGAttributedMessageText(text, entities, body.font, body.textColor);
-	} else {
-		body.text = text;
-	}
 	[banner addSubview:body];
 
 	// The X unpins, as the official strip's close control does.
@@ -329,8 +339,7 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 	close.frame = CGRectMake(b.size.width - closeSide, TGCenteredOrigin(kPinnedBanner,
 			closeSide), closeSide, closeSide);
 	close.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-	[close setImage:[TGIcons glyphNamed:@"close" colour:[theme secondaryTextColour]
-								   side:TGMetricMenuGlyph] forState:UIControlStateNormal];
+	close.tag = kPinnedCloseTag;
 	[close addTarget:self action:@selector(pinnedCloseTapped)
 			forControlEvents:UIControlEventTouchUpInside];
 	[banner addSubview:close];
@@ -339,8 +348,7 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 	listBtn.frame = CGRectMake(b.size.width - controlsWidth, TGCenteredOrigin(kPinnedBanner,
 			closeSide), closeSide, closeSide);
 	listBtn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-	[listBtn setImage:[TGIcons glyphNamed:@"pin" colour:[theme secondaryTextColour]
-								     side:TGMetricMenuGlyph] forState:UIControlStateNormal];
+	listBtn.tag = kPinnedListTag;
 	[listBtn addTarget:self action:@selector(openPinnedMessagesList)
 			forControlEvents:UIControlEventTouchUpInside];
 	[banner addSubview:listBtn];
@@ -352,7 +360,6 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 
 	UIView *hair = [[UIView alloc] initWithFrame:CGRectMake(0,
 			kPinnedBanner - TGMetricBorderWidth, b.size.width, TGMetricBorderWidth)];
-	hair.backgroundColor = [theme separatorColour];
 	hair.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[banner addSubview:hair];
 
@@ -371,6 +378,11 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 
 	self.pinnedBannerView = banner;
 	self.pinnedBannerHair = hair;
+	[self paintPinnedBanner];
+	if (entities.count && text.length)
+		body.attributedText = TGAttributedMessageText(text, entities, body.font, body.textColor);
+	else
+		body.text = text;
 
 	// Push the message list down so the banner does not cover the first row.
 	UIEdgeInsets insets = self.table.contentInset;
@@ -420,6 +432,19 @@ static const NSInteger kCallSubtitleTag = 0x9021;
 	((UILabel *)[self.callBarView viewWithTag:kCallTitleTag]).text = texts[@"title"];
 	((UILabel *)[self.callBarView viewWithTag:kCallSubtitleTag]).text = texts[@"subtitle"];
 	[self layoutChrome];
+}
+
+- (void)rebuildCallBar {
+	UIView *old = self.callBarView;
+	if (!old)
+		return;
+	NSUInteger place = [self.view.subviews indexOfObject:old];
+	[old removeFromSuperview];
+	[self buildCallBar];
+	for (NSNumber *tag in @[@(kCallTitleTag), @(kCallSubtitleTag)])
+		((UILabel *)[self.callBarView viewWithTag:tag.integerValue]).text =
+				((UILabel *)[old viewWithTag:tag.integerValue]).text;
+	[self.view insertSubview:self.callBarView atIndex:place];
 }
 
 - (void)buildCallBar {

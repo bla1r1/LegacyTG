@@ -1,5 +1,5 @@
 //
-// TGNewsfeedViewController.h - channel newsfeed and recommendations (TDLib 1.8.72).
+// TGNewsfeedViewController.h - channel newsfeed and recommendations (TDLib 1.8.73).
 //
 #import "TGFeatureListViewController.h"
 

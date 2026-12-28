@@ -1,4 +1,5 @@
 #import "TGObservers.h"
+#import "TGWeakTimer.h"
 #import "TGStoryWidgetsView.h"
 #import "TGStoryViewerViewController.h"
 #import "TGLocalization.h"
@@ -573,7 +574,9 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	__weak typeof(self) weakSelf = self;
 	[[TGStoryStore shared]story:storyId fromChat:self.chatId completion:^(NSDictionary *story){
 		TGStoryViewerViewController *me = weakSelf;
-		if (!me || me.closed)
+		// Tapped on while this one loaded: its answer is not the story shown.
+		if (!me || me.closed || me.index >= (NSInteger)me.stories.count ||
+				![me.stories[me.index] isEqual:@(storyId)])
 			return;
 		if (!story){
 			[me advance:1];
@@ -633,7 +636,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 							   priority:TGDownloadPriorityOnScreen
 							 completion:^(NSString *path){
 			TGStoryViewerViewController *me = weakSelf;
-			if (!me || !path.length)
+			if (!me || !path.length || ![me isShowing:story])
 				return;
 			[me.picture setImage:[UIImage imageWithContentsOfFile:path]];
 			me.loadingEffect.hidden = YES;
@@ -646,7 +649,13 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 
 	NSNumber *videoId = story[@"videoId"];
 	if ([videoId isKindOfClass:NSNumber.class] && videoId.integerValue > 0)
-		[self playVideoId:videoId.integerValue];
+		[self playVideoId:videoId.integerValue ofStory:story];
+}
+
+/// NO once the viewer has closed or moved on from `story`, for the answers
+/// that come back after a tap.
+- (BOOL)isShowing:(NSDictionary *)story {
+	return !self.closed && [self.currentStory[@"storyId"] isEqual:story[@"storyId"]];
 }
 
 /// The views line starts after the faces.
@@ -660,11 +669,11 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	self.infoLabel.frame = line;
 }
 
-- (void)playVideoId:(NSInteger)videoId {
+- (void)playVideoId:(NSInteger)videoId ofStory:(NSDictionary *)story {
 	__weak typeof(self) weakSelf = self;
 	[[TGMediaStore shared]downloadFile:videoId completion:^(NSString *path){
 		TGStoryViewerViewController *me = weakSelf;
-		if (!me || !path.length || me.closed)
+		if (!me || !path.length || ![me isShowing:story])
 			return;
 		me.loadingEffect.hidden = YES;
 		[me.loadingView stopAnimating];
@@ -676,10 +685,12 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 		AVPlayerLayer *layer = [AVPlayerLayer playerLayerWithPlayer:player];
 		layer.videoGravity = AVLayerVideoGravityResizeAspect;
 		layer.frame = me.picture.bounds;
+		[me removePlayerLayer];
 		[me.picture.layer addSublayer:layer];
 		me.player = player;
 		me.playerLayer = layer;
-		[player play];
+		if (!me.paused)
+			[player play];   // else resume plays it
 	}];
 }
 
@@ -706,11 +717,9 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 			? known : kStoryStillSeconds;
 	self.elapsed = 0;
 	self.paused = NO;
-	self.timer = [NSTimer scheduledTimerWithTimeInterval:kStoryTick
-												 target:self
-											   selector:@selector(tick)
-											   userInfo:nil
-												repeats:YES];
+	// A story shown again (an edited caption) still has its first timer.
+	[self stopTimer];
+	self.timer = TGWeakTimer(kStoryTick, self, @selector(tick));
 }
 
 - (void)tick {
@@ -750,11 +759,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 	if (self.timer || [self.currentStory[@"isLive"] boolValue])
 		return;
 	self.paused = NO;
-	self.timer = [NSTimer scheduledTimerWithTimeInterval:kStoryTick
-												 target:self
-											   selector:@selector(tick)
-											   userInfo:nil
-												repeats:YES];
+	self.timer = TGWeakTimer(kStoryTick, self, @selector(tick));
 }
 
 - (void)stopTimer {
@@ -1769,7 +1774,7 @@ static NSString *TGStoryRelativeTime(NSTimeInterval timestamp) {
 					fromChat:self.chatId
 				  completion:^(NSDictionary *fresh){
 		TGStoryViewerViewController *me = weakSelf;
-		if (!me || !fresh)
+		if (!me || !fresh || ![me isShowing:story])
 			return;
 		me.stories[me.index] = fresh;
 		[me showStory:fresh];

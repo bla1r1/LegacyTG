@@ -112,7 +112,7 @@ step() {
 	sleep 0.5
 }
 
-open_url "tab/0";                     sleep 2
+open_url "tab/1";                     sleep 2
 if [ "$ONLY" != chat ]; then
 	step "bench/scroll/8$PROF" 1 11
 	open_url "scroll/0";              sleep 1
@@ -129,7 +129,7 @@ step "bench/scroll/8$PROF" 1 11
 		/private/var/mobile/Library/Caches/bench-scroll-TGChatViewController.txt; do
 	[ -f "$f" ] && mv "$f" "${f%.txt}-cold.txt"; done; true'
 step "bench/scroll/8$PROF" 1 11
-open_url "tab/0";                     sleep 1
+open_url "tab/1";                     sleep 1
 
 kill $LOGPID 2>/dev/null
 echo "=== results"

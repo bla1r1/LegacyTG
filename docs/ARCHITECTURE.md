@@ -93,9 +93,12 @@ settings or call store can land without touching either.
 - `Core/Client/TGTransport.m` is the only file that loads libtdjson and calls
   `td_json_client_*`: one client, one receive thread, outbox and `@extra`
   correlation.
-- `Core/Client/TGUpdateRouter.m` decides what an incoming object is: a request
-  reply goes to its completion, a real update is batched on the main queue and
-  handed to `TGClient.handleUpdate:`, with the 100 ms coalescer owned here.
+- `Core/Client/TGUpdateRouter.m` decides when an update runs. TGTransport turns
+  answers and the busy updates into dictionaries on the receive thread, then
+  hands main one drained batch: an answer goes to its completion at once, the
+  updates between two answers run as one piece of work. The 100 ms coalescer
+  owned here rebuilds the chat list, so ten times a second at most. While a list
+  scrolls the work waits, 5 s at most; calls and the authorization state do not.
 - `Core/Client/TGUpdateHandlers.m` owns the whole `update*` switch (authorization,
   users, chats, messages, files, stories, calls, business, stars). `TGClient`
   keeps only the dispatcher and its caches accessors.

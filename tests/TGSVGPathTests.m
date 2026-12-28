@@ -83,6 +83,9 @@ static BOOL TGNear(CGFloat a, CGFloat b) {
 	// empty.
 	XCTAssertTrue(TGIconPathNamed("flash") != NULL);
 	XCTAssertTrue(TGIconPathNamed("music") != NULL);
+	// The mark of a chosen line in every TGPopupMenu; it was asked for and
+	// never drawn.
+	XCTAssertTrue(TGIconPathNamed("check") != NULL);
 }
 
 @end

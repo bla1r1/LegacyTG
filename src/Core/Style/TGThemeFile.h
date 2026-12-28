@@ -24,6 +24,14 @@
 /// "bubbleTheirsGradient".
 + (NSDictionary *)cardPaletteForThemeEntry:(NSDictionary *)entry;
 
+/// The one palette the app paints with: the theme file's roles and, with an
+/// emoji theme chosen, that theme's colours over them. An emoji theme whose
+/// record has not arrived yet (nil) answers "isDark" with Night Mode.
++ (NSDictionary *)paletteWithFile:(NSDictionary *)file
+				 emojiThemeChosen:(BOOL)chosen
+						  palette:(NSDictionary *)emoji
+						nightMode:(BOOL)night;
+
 @end
 
 /// "#3497ED" or "3497edcc" as a colour, nil for anything else. Data-borne

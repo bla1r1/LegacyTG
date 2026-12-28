@@ -434,6 +434,20 @@ static UIColor *TGColourFromDesktopHex(NSString *raw) {
 
 #pragma mark - card palette
 
++ (NSDictionary *)paletteWithFile:(NSDictionary *)file
+				 emojiThemeChosen:(BOOL)chosen
+						  palette:(NSDictionary *)emoji
+						nightMode:(BOOL)night {
+	if (!chosen)
+		return file;
+	NSMutableDictionary *palette = [NSMutableDictionary dictionaryWithDictionary:file];
+	for (NSString *key in emoji)
+		if ([emoji[key] isKindOfClass:[UIColor class]])
+			palette[key] = emoji[key];
+	palette[@"isDark"] = @(emoji ? [emoji[@"isDark"] boolValue] : night);
+	return palette;
+}
+
 + (NSDictionary *)cardPaletteForThemeEntry:(NSDictionary *)entry {
 	NSMutableDictionary *roles = [TGClassicThemeRoleColours() mutableCopy];
 	NSString *path = [entry isKindOfClass:NSDictionary.class] ? entry[@"path"] : nil;

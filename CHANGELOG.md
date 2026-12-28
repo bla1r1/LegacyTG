@@ -20,6 +20,9 @@
 - A giveaway names the channels to join and the countries; its results name the winners. Tap a name to open it.
 - The attachment menu shows only the bots that work in this kind of chat.
 - Instant View shows tables, pictures in the text and embedded posts.
+- News has settings: topics for For You, the folders Added reads, translation, hidden channels, and compact or expanded posts. For You no longer stays empty.
+- Menus put a tick beside the chosen line, also in the options of Forward.
+- Night Mode switched on over an open chat repaints all of it: the pinned message, the message field, Join and Mute, and the text in the bubbles.
 
 ### Profile, stories and links
 - A reposted story says whose it is and opens the original; an edited one is marked.
@@ -29,6 +32,13 @@
 - More `tg://` and `t.me` links open their screen: settings pages, business chats, gifts, text styles, a moment in a video.
 - Links in a bio, a story, search and Instant View open in the browser chosen in Settings > Data and Storage > Web Browser. That choice now also wins over the one made on your other devices.
 - Privacy exceptions can hold groups. Quick replies show albums as one row.
+
+### Speed and memory
+- The chat list no longer rebuilds for every single update, and Settings > Device > Pause Updates on Scroll works again.
+- The chat list drops about 40% fewer frames while it scrolls on the iPod touch 4, and no longer builds its rows behind an open chat.
+- A closed story, and a chat left with music on or a live location in view, no longer stay in memory. A story video that loads late no longer plays over the next story.
+- Fixed a rare crash right after launch, while the chat list was being saved, and one when a chat with a playing animated sticker was closed.
+- TDLib 1.8.73.
 
 ## 3.1 (10) - 2026-12-20
 

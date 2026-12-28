@@ -22,6 +22,10 @@
 				rowIndex:(NSInteger)rowIndex
 			   totalRows:(NSInteger)totalRows;
 
+/// The words of TGRowAccessoryTitle as a button for the row's right edge. The
+/// person row takes the same one.
++ (UIButton *)accessoryButtonForRow:(NSDictionary *)row target:(id)target action:(SEL)action;
+
 /// Repaints from the row the cell last rendered.
 - (void)applyTheme;
 

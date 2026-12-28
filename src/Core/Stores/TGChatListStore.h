@@ -117,17 +117,15 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
 /// The chat's own wallpaper, else the one of the theme set for the chat.
 - (NSDictionary *)chatBackgroundForChat:(int64_t)chatId dark:(BOOL)dark;
 
-#pragma mark - newsfeed (TDLib 1.8.72)
+#pragma mark - newsfeed (TDLib 1.8.73)
 
-- (void)newsfeedForFolder:(int32_t)folderId
-             fromPosition:(NSDictionary *)position
-         fromReadPosition:(BOOL)fromRead
-                   offset:(int32_t)offset
-                    limit:(int32_t)limit
-               completion:(void (^)(NSArray *messages, NSString *error))completion;
-- (void)readNewsfeedForFolder:(int32_t)folderId
-                     position:(NSDictionary *)position
-                   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)newsfeedFromPosition:(NSDictionary *)position
+            fromReadPosition:(BOOL)fromRead
+                      offset:(int32_t)offset
+                       limit:(int32_t)limit
+                  completion:(void (^)(NSArray *messages, NSString *error))completion;
+- (void)readNewsfeedAtPosition:(NSDictionary *)position
+                    completion:(void (^)(BOOL ok, NSString *error))completion;
 - (void)recommendedNewsfeedWithLimit:(int32_t)limit
                              refresh:(BOOL)refresh
                           completion:(void (^)(NSArray *messages, NSString *error))completion;
@@ -148,5 +146,32 @@ extern NSString *const TGChatListPreviewImageLoadedNotification;
                completion:(void (^)(BOOL ok))completion;
 - (void)setChat:(int64_t)chatId hiddenFromChatLists:(BOOL)hidden
      completion:(void (^)(BOOL ok, NSString *error))completion;
+
+/// The account's News settings, keys as in TGNewsfeedSettingsFromTD; nil until
+/// TDLib has sent them. The setters below change them at once, tell with
+/// TGNewsfeedChangedNotification and go back when the server refuses.
+- (NSDictionary *)newsfeedSettings;
+/// What the Added tab reads. No folder: every channel.
+- (void)setNewsfeedFolderIds:(NSArray *)folderIds
+			 excludeArchived:(BOOL)excludeArchived
+				  completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setNewsfeedForYouSelected:(BOOL)selected
+					   completion:(void (^)(BOOL ok, NSString *error))completion;
+- (void)setNewsfeedExpanded:(BOOL)expanded
+				 completion:(void (^)(BOOL ok, NSString *error))completion;
+/// For You in another language; an empty code turns it off.
+- (void)setNewsfeedTranslateTo:(NSString *)languageCode
+				doNotTranslate:(NSArray *)languageCodes
+					completion:(void (^)(BOOL ok, NSString *error))completion;
+/// Channels hidden from For You, 50 at a time; `next` is empty on the last page.
+- (void)newsfeedHiddenChatsFromOffset:(NSString *)offset
+						   completion:(void (^)(NSArray *chatIds, NSString *next, NSString *error))completion;
+- (void)setNewsfeedChat:(int64_t)chatId hidden:(BOOL)hidden
+			 completion:(void (^)(BOOL ok, NSString *error))completion;
+/// One batch of TGNewsfeedTranslationBatches. The texts come by
+/// TGNewsfeedMessageKey; a post that was not translated is not among them.
+- (void)translateNewsfeedMessages:(NSArray *)messages
+							   to:(NSString *)languageCode
+					   completion:(void (^)(NSDictionary *texts))completion;
 
 @end

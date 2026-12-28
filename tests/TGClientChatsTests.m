@@ -675,6 +675,8 @@ static void joinTestReply(TGClient *c, NSDictionary *request, NSDictionary *answ
 	}
 
 	[[TGUpdateRouter shared] routeBatch:batch];
+	XCTAssertEqual(chatsChangedCount, 0, @"the rebuild is the coalescer's, 100 ms later");
+	[c.updateCoalescer flushNow];
 
 	XCTAssertEqual((NSInteger)c.chats.count, 20);
 	XCTAssertEqual(chatsChangedCount, 1, @"a batch of 20 updates must rebuild chats exactly once");

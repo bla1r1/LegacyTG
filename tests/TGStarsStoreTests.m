@@ -459,9 +459,17 @@ static NSDictionary *TGStarsTestRequest(TGClient *c, NSString *type) {
 	[chats markChatAsNotSpam:-55 completion:nil];
 	XCTAssertEqual([TGStarsTestRequest(c, @"markChatAsNotSpam")[@"chat_id"] longLongValue], -55LL);
 
-	[chats newsfeedForFolder:0 fromPosition:nil fromReadPosition:NO offset:0 limit:20 completion:nil];
+	[chats newsfeedFromPosition:nil fromReadPosition:NO offset:0 limit:20 completion:nil];
 	NSDictionary *nf = TGStarsTestRequest(c, @"getNewsfeed");
 	XCTAssertEqual([nf[@"limit"] intValue], 20);
+	// 1.8.73 has one feed for all folders.
+	XCTAssertNil(nf[@"chat_folder_id"]);
+	__block NSInteger feedAsked = 0;
+	id feed = [[NSNotificationCenter defaultCenter] addObserverForName:TGNewsfeedChangedNotification
+			object:nil queue:nil usingBlock:^(NSNotification *note){ feedAsked++; }];
+	[c handleUpdate:@{@"@type" : @"updateNewsfeedSettings", @"settings" : @{@"@type" : @"newsfeedSettings"}}];
+	XCTAssertEqual(feedAsked, 1);
+	[[NSNotificationCenter defaultCenter] removeObserver:feed];
 
 	[chats setChat:-99 hiddenFromChatLists:YES completion:nil];
 	NSDictionary *hid = TGStarsTestRequest(c, @"toggleChatIsHiddenFromChatLists");

@@ -737,13 +737,22 @@ static UIViewController *TGWalkInstantPage(void) {
 - (UIViewController *)tg_walkScreen:(NSString *)name value:(NSString *)value {
 	if ([name isEqualToString:@"instant"])
 		return TGWalkInstantPage();
-	// screen/storymusic: a made-up story with a caption and a track under it.
-	if ([name isEqualToString:@"storymusic"])
-		return [[TGStoryViewerViewController alloc] initWithChatId:[[TGProfileStore shared].me[@"id"] longLongValue]
-				title:@"Story" stories:@[@{@"storyId" : @0, @"caption" : @"A caption over\nthe music line",
-					@"isVideo" : @YES, @"duration" : @60, @"date" : @((long long)time(NULL)), @"isEdited" : @YES,
-					@"repostedFrom" : value.length ? @{@"chatId" : @(value.longLongValue), @"storyId" : @1} : @{@"name" : @"Hidden Author"},
-					@"music" : @{@"title" : @"Song", @"performer" : @"Band"}}] startIndex:0 canManage:NO];
+	// screen/storymusic: a made-up story with a caption and a track under it;
+	// screen/storymusic/again shows it twice, as an edited caption does.
+	if ([name isEqualToString:@"storymusic"]) {
+		BOOL again = [value isEqualToString:@"again"];
+		NSDictionary *story = @{@"storyId" : @0, @"caption" : @"A caption over\nthe music line",
+			@"isVideo" : @YES, @"duration" : @60, @"date" : @((long long)time(NULL)), @"isEdited" : @YES,
+			@"repostedFrom" : value.length && !again ? @{@"chatId" : @(value.longLongValue), @"storyId" : @1}
+					: @{@"name" : @"Hidden Author"},
+			@"music" : @{@"title" : @"Song", @"performer" : @"Band"}};
+		TGStoryViewerViewController *viewer = [[TGStoryViewerViewController alloc]
+				initWithChatId:[[TGProfileStore shared].me[@"id"] longLongValue]
+				title:@"Story" stories:@[story] startIndex:0 canManage:NO];
+		if (again)
+			[viewer performSelector:NSSelectorFromString(@"showStory:") withObject:story afterDelay:1];
+		return viewer;
+	}
 	if ([name isEqualToString:@"qr"]) {
 		TGAccountQRViewController *qr = [[TGAccountQRViewController alloc] init];
 		qr.userId = [[TGProfileStore shared].me[@"id"] longLongValue];

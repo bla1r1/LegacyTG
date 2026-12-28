@@ -415,6 +415,19 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 	XCTAssertEqualObjects(merged.firstObject[@"chatId"], @1);
 }
 
+// An update every 0.1 s pushed the reload 0.3 s away each time: it never came.
+- (void)testChatListReload_ComesDuringAStreamThatNeverPauses {
+	XCTAssertTrue(fabs(TGChatListReloadDelay(100.0, 100.0) - 0.3) < 0.001, @"one change: 0.3 s");
+	double first = 100.0, reloadAt = 0;
+	for (double now = first; now < 103.0; now += 0.1){
+		if (reloadAt > 0 && now >= reloadAt)
+			break;
+		reloadAt = now + TGChatListReloadDelay(now, first);
+	}
+	XCTAssertTrue(reloadAt <= first + 1.001, @"at most 1 s after the first change");
+	XCTAssertTrue(TGChatListReloadDelay(105.0, 100.0) == 0, @"overdue, not negative");
+}
+
 - (void)testLateFolderAnswerIsDropped {
 	XCTAssertTrue(TGChatFolderAnswerStillWanted(7, 7));
 	XCTAssertFalse(TGChatFolderAnswerStillWanted(7, 0),

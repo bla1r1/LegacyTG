@@ -67,6 +67,10 @@ static const CGFloat TGMetricTabBarHeight        = 49.0f;
 static const CGFloat TGMetricRow        = 44.0f;
 /// A row showing somebody: their picture, their name, and a line under it.
 static const CGFloat TGMetricPersonRow  = 56.0f;
+/// A News post in the Expanded view: how tall its picture and how many lines
+/// its text may get before the rest is left to the channel.
+static const CGFloat TGMetricNewsPictureMax = 240.0f;
+static const NSInteger TGNewsExpandedLines  = 12;
 /// A device under Devices: its app, then two lines of model, place and time
 /// (official ItemListRecentSessionItem has three lines too).
 static const CGFloat TGMetricSessionRow = 72.0f;

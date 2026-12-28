@@ -1277,7 +1277,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	// pointer check always missed and rebaked every chip row. At @durov's
 	// view/reaction update rate that was the main cause of main-thread spikes.
 	if ([shown.firstObject isEqual:groups] &&
-			[shown.lastObject isEqual:[theme currentThemeId] ?: @""] &&
+			[shown.lastObject isEqual:@(theme.paletteVersion)] &&
 			CGRectEqualToRect(holder.frame, layout.reactionChipsFrame))
 		return;
 	objc_setAssociatedObject(holder, &kTGReactionChipsShownKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1420,7 +1420,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	objc_setAssociatedObject(holder, &kTGReactionChipInfoKey, chips, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	if (complete)
 		objc_setAssociatedObject(holder, &kTGReactionChipsShownKey,
-				@[ groups, [theme currentThemeId] ?: @"" ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				@[ groups, @(theme.paletteVersion) ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)reactionChipTapped:(UITapGestureRecognizer *)tap {
@@ -1461,10 +1461,10 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 						  mine:(BOOL)mine revealed:(BOOL)revealed {
 	NSString *text = m[@"text"];
 	CGSize size = layout.bodyFrame.size;
-	return [NSString stringWithFormat:@"%@|%d|%d|%.0fx%.0f|%lu|%lu|%lu|%.1f|%@",
+	return [NSString stringWithFormat:@"%@|%d|%d|%.0fx%.0f|%lu|%lu|%lu|%.1f|%lu",
 			m[@"id"], mine, revealed, size.width, size.height,
 			(unsigned long)text.hash, (unsigned long)text.length, (unsigned long)[m[@"entities"] count],
-			[TGTheme shared].messageFontSize, [[TGTheme shared] currentThemeId] ?: @""];
+			[TGTheme shared].messageFontSize, (unsigned long)[TGTheme shared].paletteVersion];
 }
 
 /// The rows a scroll is about to show get their body pictures drawn on the

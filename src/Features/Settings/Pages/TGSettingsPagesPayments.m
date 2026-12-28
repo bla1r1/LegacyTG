@@ -1052,6 +1052,8 @@ static NSString *TGOrderLines(NSDictionary *order) {
 					[NSUserDefaults.standardUserDefaults
 							removePersistentDomainForName:domain];
 					[NSUserDefaults.standardUserDefaults synchronize];
+					// The theme keeps its palette until it is told of a change.
+					[[TGTheme shared] selectThemeId:@"classic"];
 					[weakSelf repaint];
 					[weakSelf toast:@"Done"];
 				}];

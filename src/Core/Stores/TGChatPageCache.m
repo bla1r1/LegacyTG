@@ -201,7 +201,9 @@ static sqlite3 *TGOpenPageDB(int64_t accountId, BOOL create) {
 + (void)saveChats:(NSArray *)chats account:(int64_t)accountId {
 	if (!accountId || !chats.count)
 		return;
-	NSArray *snapshot = [chats copy];
+	// The client goes on changing its rows while the queue reads them, and that
+	// took the app down at launch: each row is copied, not only the list.
+	NSArray *snapshot = [[NSArray alloc] initWithArray:chats copyItems:YES];
 	dispatch_async(TGChatPageQueue(), ^{
 		id json = TGPageJSONSafe(snapshot);
 		if (![NSJSONSerialization isValidJSONObject:json])

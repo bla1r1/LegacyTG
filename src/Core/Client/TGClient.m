@@ -325,8 +325,14 @@ NSString *const TGAccountMeChangedNotification = @"TGAccountMeChangedNotificatio
 
 	TGTransport *transport = [TGTransport shared];
 	__weak TGClient *weakSelf = self;
-	transport.onUpdateBatch = ^(NSArray *batch){
-		[[TGUpdateRouter shared] routeBatch:batch];
+	transport.onAnswer = ^(NSDictionary *answer){
+		[[TGUpdateRouter shared] routeBatch:@[answer]];
+	};
+	transport.onUpdates = ^(void (^work)(void), BOOL urgent){
+		[[TGUpdateRouter shared] routeUpdates:work urgent:urgent];
+	};
+	transport.onUpdate = ^(NSDictionary *update){
+		[weakSelf handleUpdate:update];
 	};
 	transport.onNativeEvent = ^(int32_t typeId, uint64_t requestId, const void *data){
 		[weakSelf handleNativeEvent:typeId requestId:requestId data:data];

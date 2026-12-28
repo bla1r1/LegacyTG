@@ -23,6 +23,11 @@
 @property (nonatomic, strong) NSArray *chats;
 /// A row update arrived while the list was off screen.
 @property (nonatomic, assign) BOOL visibleRowsStale;
+/// The list changed or the theme did while it was off screen: the header, the
+/// title and the parking wait for viewWillAppear.
+@property (nonatomic, assign) BOOL headerStale;
+/// When the first change the list has not shown yet came in; 0 with none.
+@property (nonatomic, assign) CFTimeInterval changedSince;
 /// A reload asked for while the app was in the background; runs once on return.
 @property (nonatomic, assign) BOOL reloadStale;
 @property (nonatomic, assign) BOOL showsArchive;      // this IS the archive screen
