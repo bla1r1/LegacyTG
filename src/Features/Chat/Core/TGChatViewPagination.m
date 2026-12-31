@@ -75,8 +75,8 @@
 		if (![visibleCell isKindOfClass:TGBubbleCell.class])
 			continue;
 		TGBubbleCell *bubble = (TGBubbleCell *)visibleCell;
-		if (bubble.lottie.isPlaying) {
-			[bubble.lottie stop];
+		if (bubble.lottieIfMade.isPlaying) {
+			[bubble.lottieIfMade stop];
 		}
 	}
 	TGPerformLater(self, @selector(resumeGifAutoplayAfterScrolling), TGAnimationDurationNormal, nil);
@@ -111,7 +111,7 @@
 			best = distance;
 		}
 		TGBubbleCell *c = (TGBubbleCell *)[self.table cellForRowAtIndexPath:path];
-		if ([c isKindOfClass:TGBubbleCell.class] && !c.lottie.hidden && c.lottie.loaded) {
+		if ([c isKindOfClass:TGBubbleCell.class] && !c.lottieIfMade.hidden && c.lottieIfMade.loaded) {
 			NSString *animPath = self.lottiePaths[self.messages[path.row][@"docId"]];
 			if (animPath) {
 				[self playOnce:c.lottie path:animPath settled:YES];

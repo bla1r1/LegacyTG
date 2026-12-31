@@ -351,6 +351,13 @@ static void TGDevBenchVTOutput(void *ref, void *frameRef, OSStatus status,
 }
 
 + (void)runWithArguments:(NSArray *)args window:(UIWindow *)window {
+	if ([args.firstObject isEqualToString:@"hangs"]) {       // while a bench runs too
+		if ([args containsObject:@"start"])
+			TGHangsStart(100);
+		else
+			NSLog(@"[bench] hangs %d written", TGHangsStopAndWrite(cachesPath(@"bench-hangs.txt").fileSystemRepresentation));
+		return;
+	}
 	if (sCurrent) {
 		NSLog(@"[bench] busy with %@", sCurrent.what);
 		return;
@@ -719,9 +726,7 @@ static int cmpDouble(const void *a, const void *b) {
 	return x < y ? -1 : x > y;
 }
 
-- (void)finish {
-	[self.link invalidate];
-	self.link = nil;
+- (void)report {
 	int samples = 0;
 	NSString *dump = nil;
 	if (self.profile) {
@@ -821,7 +826,14 @@ static int cmpDouble(const void *a, const void *b) {
 	char mem[512];
 	TGMemoryBreakdown(mem, sizeof(mem));
 	NSLog(@"[bench] %@ mem %s", self.what, mem);
+}
 
+- (void)finish {
+	[self.link invalidate];
+	self.link = nil;
+	// The reports below take 100-400 ms of an A4, freezes of their own.
+	if (!TGHangsRecording())
+		[self report];
 	void (^next)(void) = self.afterWatch;
 	sCurrent = nil;
 	if (next) {

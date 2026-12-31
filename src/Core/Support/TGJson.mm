@@ -8,6 +8,7 @@
 // allocations for nothing. TGJsonWriter formats straight into one buffer.
 //
 #import "TGJson.h"
+#import "TGBase64.h"
 #import "TGJsonWriter.hpp"
 #include "yyjson/yyjson.h"
 
@@ -46,7 +47,8 @@
 
 @end
 
-static id TGConvertVal(yyjson_val *val) {
+/// `record`: one of the app's own files, where {"$data": base64} is bytes.
+static id TGConvertVal(yyjson_val *val, bool record) {
 	if (!val)
 		return nil;
 
@@ -80,7 +82,7 @@ static id TGConvertVal(yyjson_val *val) {
 			size_t idx, max;
 			yyjson_val *item;
 			yyjson_arr_foreach(val, idx, max, item){
-				id converted = TGConvertVal(item);
+				id converted = TGConvertVal(item, record);
 				[arr addObject:converted ?: [NSNull null]];
 			}
 			return arr;
@@ -88,6 +90,9 @@ static id TGConvertVal(yyjson_val *val) {
 
 		case YYJSON_TYPE_OBJ: {
 			size_t size = yyjson_obj_size(val);
+			yyjson_val *bytes = record && size == 1 ? yyjson_obj_get(val, "$data") : NULL;
+			if (yyjson_is_str(bytes))
+				return TGBase64Decode(TGConvertVal(bytes, record)) ?: [NSData data];
 			NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithCapacity:size];
 			size_t idx, max;
 			yyjson_val *key, *item;
@@ -95,7 +100,7 @@ static id TGConvertVal(yyjson_val *val) {
 				const char *kstr = yyjson_get_str(key);
 				size_t klen = yyjson_get_len(key);
 				NSString *k = [[NSString alloc] initWithBytes:kstr length:klen encoding:NSUTF8StringEncoding];
-				id converted = TGConvertVal(item);
+				id converted = TGConvertVal(item, record);
 				if (k && converted){
 					dict[k] = converted;
 				}
@@ -127,14 +132,22 @@ static yyjson_doc *TGReadDoc(const char *utf8, size_t len, NSError **error) {
 	return doc;
 }
 
-id TGJsonParse(const char *utf8, size_t len, NSError **error) {
+static id TGParse(const char *utf8, size_t len, bool record, NSError **error) {
 	yyjson_doc *doc = TGReadDoc(utf8, len, error);
 	if (!doc)
 		return nil;
 
-	id result = TGConvertVal(yyjson_doc_get_root(doc));
+	id result = TGConvertVal(yyjson_doc_get_root(doc), record);
 	yyjson_doc_free(doc);
 	return result;
+}
+
+id TGJsonParse(const char *utf8, size_t len, NSError **error) {
+	return TGParse(utf8, len, false, error);
+}
+
+id TGJsonParseRecord(NSData *data) {
+	return TGParse((const char *)data.bytes, data.length, true, nil);
 }
 
 /// One syslog line per update type thrown away, so a feature that looks dead
@@ -186,7 +199,7 @@ id TGJsonParseUpdate(const char *utf8, size_t len, NSError **error) {
 		return nil;
 	}
 
-	id result = TGConvertVal(root);
+	id result = TGConvertVal(root, false);
 	yyjson_doc_free(doc);
 	return result;
 }

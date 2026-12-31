@@ -22,6 +22,10 @@ id TGJsonParseUpdate(const char *utf8, size_t len, NSError **error);
 /// Parses an NSData object containing UTF-8 JSON.
 id TGJsonParseData(NSData *data, NSError **error);
 
+/// Parses what TGJSONCacheEncode made: {"$data": base64} comes back as the bytes
+/// it stands for. Every container is mutable. nil for anything malformed.
+id TGJsonParseRecord(NSData *data);
+
 /// Serializes NSDictionary / NSArray into a UTF-8 JSON NSData object.
 NSData *TGJsonSerialize(id obj, NSError **error);
 

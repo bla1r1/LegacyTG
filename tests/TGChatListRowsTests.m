@@ -154,4 +154,19 @@
 	XCTAssertFalse([row[TGRowChatOnline] boolValue]);
 }
 
+/// A row shows two lines; a post of 4096 letters was laid out whole for them.
+/// The cut leaves no half of an emoji, and the custom emoji before it stay.
+- (void)testChatRow_ALongPostIsCutToWhatTwoLinesHold {
+	NSString *text = [@"a" stringByPaddingToLength:4001 withString:@"\U0001F600" startingAtIndex:0];
+	NSArray *emoji = @[ @{@"offset" : @1, @"length" : @2, @"customEmojiId" : @7} ];
+	NSMutableDictionary *row = TGChatRow(@{@"id" : @1, @"title" : @"News", @"text" : text,
+			@"previewCustomEmoji" : emoji}, @"");
+	NSString *shown = row[TGRowChatPreview];
+	XCTAssertTrue(shown.length >= 600 && shown.length < 700);
+	XCTAssertTrue([text hasPrefix:shown]);
+	XCTAssertEqual(shown.length % 2, (NSUInteger)1);
+	XCTAssertEqualObjects(row[TGRowChatCustomEmoji], emoji);
+	XCTAssertEqualObjects(TGChatRow(@{@"id" : @1, @"text" : @"short"}, @"")[TGRowChatPreview], @"short");
+}
+
 @end

@@ -1,4 +1,5 @@
 #import "TGWebAppLauncher.h"
+#import <dlfcn.h>
 #import <objc/runtime.h>
 #import "TGChatViewControllerInternal.h"
 #import "TGArticleComposeViewController.h"
@@ -77,6 +78,20 @@
 	_placeholderColour = [[TGTheme shared] secondaryTextColour];
 	_placeholderLabel.textColor = _placeholderColour;
 	return self;
+}
+
+/// Once typed in, a text view makes UIKit load this library when it goes: 0.1
+/// to 0.3 s of an iPod touch 4 at the first chat closed. Loaded off main, and
+/// after the keyboard, which loads libraries of its own.
+- (BOOL)becomeFirstResponder {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
+				dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+			dlopen("/System/Library/PrivateFrameworks/DataDetectorsUI.framework/DataDetectorsUI", RTLD_LAZY);
+		});
+	});
+	return [super becomeFirstResponder];
 }
 
 - (void)setPlaceholder:(NSString *)placeholder {

@@ -61,10 +61,8 @@ UIColor *TGSenderColour(int64_t userId) {
 					 width:(CGFloat)width
 {
 	NSString *from = m[@"forward"];
-	if (![from length]){
-		cell.forwardLabel.hidden = YES;
+	if (![from length])
 		return 0;
-	}
 
 	TGTheme *theme = [TGTheme shared];
 	cell.forwardLabel.hidden = NO;

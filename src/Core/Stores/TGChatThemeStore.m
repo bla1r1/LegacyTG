@@ -624,17 +624,13 @@ static BOOL TGStoreDataIsTGPattern(NSData *data) {
 	return image;
 }
 
-- (UIImage *)cardWallpaperForThemeNamed:(NSString *)name
-								   dark:(BOOL)dark
-								   size:(CGSize)size {
-	if (size.width <= 0 || size.height <= 0)
-		return nil;
-	NSDictionary *palette = [self paletteForThemeNamed:name dark:dark];
-	if (!palette)
++ (UIImage *)cardWallpaperForPalette:(NSDictionary *)palette
+							  pattern:(UIImage *)pattern
+								 size:(CGSize)size {
+	if (!palette || size.width <= 0 || size.height <= 0)
 		return nil;
 	NSDictionary *fill = palette[@"wallpaperFill"];
 	NSNumber *intensityNumber = palette[@"patternIntensity"];
-	UIImage *pattern = [self patternImageForThemeNamed:name dark:dark];
 	CGImageRef composite = TGPatternCreateWallpaper(size,
 			TGStoreWallpaperColours(palette), fill[@"kind"],
 			[fill[@"angle"] doubleValue], pattern.CGImage,
@@ -980,11 +976,11 @@ id TGWallpaperWithEffects(id image, BOOL blurred, NSInteger dimPercent) {
 	return nil;
 }
 
-- (UIImage *)cardWallpaperForThemeNamed:(NSString *)name
-								   dark:(BOOL)dark
-								   size:(CGSize)size {
-	(void)name;
-	(void)dark;
++ (UIImage *)cardWallpaperForPalette:(NSDictionary *)palette
+							  pattern:(id)pattern
+								 size:(CGSize)size {
+	(void)palette;
+	(void)pattern;
 	(void)size;
 	return nil;
 }

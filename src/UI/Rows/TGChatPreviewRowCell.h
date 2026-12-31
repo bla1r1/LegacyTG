@@ -8,8 +8,6 @@
 
 /// The sample picture at `width`. Exposed so the row height and the cell share
 /// the same cache entry.
-UIImage *TGAppearancePreviewImage(CGFloat width);
-
 @interface TGChatPreviewRowCell : UITableViewCell
 
 + (CGFloat)heightForRow:(NSDictionary *)row inTableView:(UITableView *)tableView;

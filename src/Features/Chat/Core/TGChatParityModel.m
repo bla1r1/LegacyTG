@@ -34,7 +34,7 @@ NSArray<NSNumber *> *TGChangedMessageIds(NSArray *oldMessages, NSArray *newMessa
 		if (![messageId isKindOfClass:NSNumber.class])
 			continue;
 		NSDictionary *old = oldById[messageId];
-		if (!old || ![old isEqualToDictionary:message])
+		if (!old || (old != message && ![old isEqualToDictionary:message]))
 			[changed addObject:messageId];
 	}
 	return changed;

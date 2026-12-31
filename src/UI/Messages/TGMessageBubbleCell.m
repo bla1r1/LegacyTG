@@ -41,11 +41,23 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 
 @end
 
+/// The bubble's parts, back to front; the last three stand beside it. A chat
+/// row shows about ten of them, so the others are made when first asked for.
+typedef NS_ENUM(NSUInteger, TGBubblePart) {
+	TGPartBack, TGPartPicture, TGPartBody, TGPartCaption, TGPartTranscription, TGPartSender,
+	TGPartArtwork, TGPartDisc, TGPartWave, TGPartTicks,
+	TGPartQuoteBar, TGPartQuoteAuthor, TGPartQuote,
+	TGPartLinkBar, TGPartLinkSite, TGPartLinkTitle, TGPartLinkDesc, TGPartLinkAction, TGPartLinkButton,
+	TGPartIcon, TGPartSubtitle, TGPartLottie, TGPartForward, TGPartMediaStamp, TGPartStampPlate,
+	TGPartTime, TGPartViewsEye, TGPartForwardsIcon,
+	TGPartContactLineH, TGPartContactLineV, TGPartContactCall, TGPartContactAdd, TGPartCollage,
+	TGPartSenderAvatar, TGPartUnreadDot, TGPartCheckbox,
+	TGPartCount
+};
+
 @interface TGBubbleCell () {
 	CGSize     _waveSize;           // the box the bars were laid out in
-	// The views init built, in the order it stacked them, and their parents.
-	NSMutableArray *_built;
-	NSMutableArray *_builtParents;
+	UIView    *_parts[TGPartCount]; // nil until made
 }
 @property (nonatomic, strong) CAShapeLayer *waveUnplayedLayer;
 @property (nonatomic, strong) CALayer *wavePlayedClip;
@@ -79,18 +91,17 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	// cornerRadius alone still rounds the background colour, for free.
 	[self.contentView addSubview:self.bubble];
 
-	self.bubbleBack = [[UIImageView alloc] init];
-	self.bubbleBack.hidden = YES;
-	[self.bubble addSubview:self.bubbleBack];
+	self.bubbleBack = [self imageFor:TGPartBack];
 
-	self.picture = [[UIImageView alloc] init];
+	self.picture = [self imageFor:TGPartPicture];
+	self.picture.hidden = NO;
 	self.picture.contentMode = UIViewContentModeScaleAspectFill;
 	// Pictures arrive pre-cropped and pre-rounded (TGIcons roundedImage:);
 	// cornerRadius here only shapes the placeholder fill, which costs nothing.
 	self.picture.layer.borderColor = [theme separatorColour].CGColor;
 	self.picture.layer.borderWidth = TGMetricBorderNone;
 	self.picture.layer.cornerRadius = TGMetricCornerSmall;
-	[self.bubble addSubview:self.picture];
+	self.picture.opaque = NO;
 
 	// On iOS 6 the body's text is a picture TGTextRender drew, usually ahead
 	// of time on another thread; elsewhere UILabel draws it.
@@ -99,238 +110,255 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.body.lineBreakMode = NSLineBreakByWordWrapping;
 	self.body.font = TGFontAtSize(theme.messageFontSize);
 	self.body.backgroundColor = [UIColor clearColor];
-	[self.bubble addSubview:self.body];
+	_parts[TGPartBody] = self.body;
 
-	self.captionLabel = [[UILabel alloc] init];
-	self.captionLabel.numberOfLines = 0;
-	self.captionLabel.lineBreakMode = NSLineBreakByWordWrapping;
-	self.captionLabel.font = TGFontBody();
-	self.captionLabel.backgroundColor = [UIColor clearColor];
-	self.captionLabel.hidden = YES;
-	[self.bubble addSubview:self.captionLabel];
-
-	self.transcriptionLabel = [[UILabel alloc] init];
-	self.transcriptionLabel.numberOfLines = 0;
-	self.transcriptionLabel.lineBreakMode = NSLineBreakByWordWrapping;
-	self.transcriptionLabel.font = TGFontSubhead();
-	self.transcriptionLabel.backgroundColor = [UIColor clearColor];
-	self.transcriptionLabel.hidden = YES;
-	[self.bubble addSubview:self.transcriptionLabel];
-
-	self.sender = [[UILabel alloc] init];
-	self.sender.font = TGFontMetaStrong();
+	self.sender = [self labelFor:TGPartSender font:TGFontMetaStrong()];
 	self.sender.lineBreakMode = NSLineBreakByTruncatingTail;
-	self.sender.backgroundColor = [UIColor clearColor];
-	self.sender.hidden = YES;
-	[self.bubble addSubview:self.sender];
 
-	// Under the disc: the play arrow sits over the album art.
-	self.artwork = [[UIImageView alloc] init];
-	self.artwork.hidden = YES;
-	self.artwork.contentMode = UIViewContentModeScaleAspectFill;
-	self.artwork.clipsToBounds = YES;
-	self.artwork.layer.cornerRadius = TGMetricCornerSmall;
-	[self.bubble addSubview:self.artwork];
-
-	self.disc = [[UIImageView alloc] init];
-	self.disc.hidden = YES;
-	[self.bubble addSubview:self.disc];
-
-	self.wave = [[UIImageView alloc] init];
-	self.wave.hidden = YES;
-	[self.bubble addSubview:self.wave];
-
-	self.tail = [[UIImageView alloc] init];
-	self.tail.hidden = YES;
-	[self.contentView addSubview:self.tail];
-
-	self.senderAvatar = [[UIImageView alloc] init];
+	self.senderAvatar = [self imageFor:TGPartSenderAvatar];
 	self.senderAvatar.layer.cornerRadius = TGCornerCapsule(TGMetricGroupAvatarSide);
-	self.senderAvatar.hidden = YES;
-	[self.contentView addSubview:self.senderAvatar];
 
-	self.ticks = [[UIImageView alloc] init];
+	self.ticks = [self imageFor:TGPartTicks];
 	self.ticks.contentMode = UIViewContentModeScaleAspectFit;
-	self.ticks.hidden = YES;
-	[self.bubble addSubview:self.ticks];
 
-	self.shineBar = [[UIView alloc] init];
-	self.shineBar.userInteractionEnabled = NO;
-	self.shineBar.hidden = YES;
-	self.shineGradientLayer = [CAGradientLayer layer];
-	self.shineGradientLayer.colors = [theme skeuoShineGradientColours];
-	[self.shineBar.layer addSublayer:self.shineGradientLayer];
-	[self.bubble addSubview:self.shineBar];
-
-	self.unreadDot = [[UIView alloc] init];
-	self.unreadDot.hidden = YES;
-	self.unreadDot.backgroundColor = [[TGTheme shared] accentColour];
-	[self.contentView addSubview:self.unreadDot];
-
-	self.checkbox = [[UIImageView alloc] init];
-	self.checkbox.hidden = YES;
-	self.checkbox.contentMode = UIViewContentModeCenter;
-	[self.contentView addSubview:self.checkbox];
-
-	self.quoteBar = [[UIView alloc] init];
-	self.quoteBar.hidden = YES;
-	self.quoteBar.userInteractionEnabled = YES;
-	[self.bubble addSubview:self.quoteBar];
-
-	self.quoteAuthor = [[UILabel alloc] init];
-	self.quoteAuthor.font = TGFontCaptionStrong();
-	self.quoteAuthor.backgroundColor = [UIColor clearColor];
-	self.quoteAuthor.hidden = YES;
-	// The label with interaction off swallows nothing, so both halves of the
-	// quote are a hit target: the head the same as the text under it.
-	self.quoteAuthor.userInteractionEnabled = YES;
-	[self.bubble addSubview:self.quoteAuthor];
-
-	self.quote = [[UILabel alloc] init];
-	self.quote.font = TGFontCaption();
-	self.quote.numberOfLines = 2;
-	self.quote.backgroundColor = [UIColor clearColor];
-	self.quote.hidden = YES;
-	self.quote.userInteractionEnabled = YES;
-	[self.bubble addSubview:self.quote];
-
-	// Following a reply: the quote header is the button, the way their client
-	// treats it. One recognizer per half, both aimed at the same callback.
-	for (UILabel *label in @[self.quoteAuthor, self.quote]){
-		UITapGestureRecognizer *quoteTap = [[UITapGestureRecognizer alloc]
-				initWithTarget:self action:@selector(quoteTapped:)];
-		[label addGestureRecognizer:quoteTap];
-	}
-
-	self.linkPreviewBar = [[UIView alloc] init];
-	self.linkPreviewBar.hidden = YES;
-	[self.bubble addSubview:self.linkPreviewBar];
-
-	self.linkPreviewSite = [[UILabel alloc] init];
-	self.linkPreviewSite.font = TGFontMetaStrong();
-	self.linkPreviewSite.backgroundColor = [UIColor clearColor];
-	self.linkPreviewSite.hidden = YES;
-	[self.bubble addSubview:self.linkPreviewSite];
-
-	self.linkPreviewTitle = [[UILabel alloc] init];
-	self.linkPreviewTitle.font = TGFontCaptionStrong();
-	self.linkPreviewTitle.numberOfLines = 2;
-	self.linkPreviewTitle.lineBreakMode = NSLineBreakByTruncatingTail;
-	self.linkPreviewTitle.backgroundColor = [UIColor clearColor];
-	self.linkPreviewTitle.hidden = YES;
-	[self.bubble addSubview:self.linkPreviewTitle];
-
-	self.linkPreviewDesc = [[UILabel alloc] init];
-	self.linkPreviewDesc.font = TGFontCaption();
-	self.linkPreviewDesc.numberOfLines = 2;
-	self.linkPreviewDesc.lineBreakMode = NSLineBreakByTruncatingTail;
-	self.linkPreviewDesc.backgroundColor = [UIColor clearColor];
-	self.linkPreviewDesc.hidden = YES;
-	[self.bubble addSubview:self.linkPreviewDesc];
-
-	self.linkPreviewAction = [[UILabel alloc] init];
-	self.linkPreviewAction.font = TGFontMetaStrong();
-	self.linkPreviewAction.textAlignment = NSTextAlignmentCenter;
-	self.linkPreviewAction.backgroundColor = [UIColor clearColor];
-	self.linkPreviewAction.hidden = YES;
-	[self.bubble addSubview:self.linkPreviewAction];
-
-	self.linkPreviewButton = [UIButton buttonWithType:UIButtonTypeCustom];
-	self.linkPreviewButton.hidden = YES;
-	[self.linkPreviewButton addTarget:self action:@selector(linkPreviewTapped) forControlEvents:UIControlEventTouchUpInside];
-	[self.bubble addSubview:self.linkPreviewButton];
-
-	self.icon = [[UILabel alloc] init];
+	self.mediaStamp = [self make:[[TGPlateLabel alloc] init] for:TGPartMediaStamp];
 	// Clear, or iOS 6 paints the label's default white box.
-	self.icon.backgroundColor = [UIColor clearColor];
-	self.icon.textAlignment = NSTextAlignmentCenter;
-	self.icon.textColor = [[TGTheme shared] onAccentColour];
-	self.icon.font = TGFontHeader();
-	// Unclipped: the rounded corners are its background colour's, and the
-	// glyph never leaves the tile, so a clip would buy an offscreen pass for
-	// nothing.
-	self.icon.hidden = YES;
-	[self.bubble addSubview:self.icon];
+	self.mediaStamp.backgroundColor = [UIColor clearColor];
+	self.mediaStamp.font = TGFontMicro();
+	self.mediaStamp.textColor = [theme onMediaColour];
+	self.mediaStamp.textAlignment = NSTextAlignmentCenter;
+	self.mediaStamp.layer.cornerRadius = TGMetricCornerControl;
 
-	self.subtitle = [[UILabel alloc] init];
-	self.subtitle.font = TGFontCaption();
-	self.subtitle.textColor = [[TGTheme shared] fileMetaColour];
-	self.subtitle.backgroundColor = [UIColor clearColor];
-	self.subtitle.hidden = YES;
-	[self.bubble addSubview:self.subtitle];
+	self.stampPlate = [self imageFor:TGPartStampPlate];
+	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
 
-	self.lottie = [[TGLottieView alloc] initWithFrame:CGRectZero];
-	self.lottie.hidden = YES;
-	[self.bubble addSubview:self.lottie];
+	self.time = [self labelFor:TGPartTime font:TGFontMicro()];
+	self.time.hidden = NO;
+	self.time.textAlignment = NSTextAlignmentRight;
+
+	self.viewsEye = [self imageFor:TGPartViewsEye];
+	self.forwardsIcon = [self imageFor:TGPartForwardsIcon];
 
 	self.customEmojiViews = [[NSMutableArray alloc] initWithCapacity:kMaxCustomEmojiViews];
 	self.staticCustomEmojiViews = [[NSMutableArray alloc] initWithCapacity:kMaxCustomEmojiViews];
 
-	self.forwardLabel = [[UILabel alloc] init];
-	self.forwardLabel.font = TGFontMeta();
-	self.forwardLabel.backgroundColor = [UIColor clearColor];
-	self.forwardLabel.hidden = YES;
-	[self.bubble addSubview:self.forwardLabel];
+	// Link tap recognizer on body label
+	self.body.userInteractionEnabled = YES;
+	UITapGestureRecognizer *bodyTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bodyTapped:)];
+	bodyTap.delegate = (id<UIGestureRecognizerDelegate>)self;
+	[self.body addGestureRecognizer:bodyTap];
 
-	self.mediaStamp = [[TGPlateLabel alloc] init];
+	[self settleHiddenViews];
+	return self;
+}
+
+#pragma mark - parts
+
+/// A part starts hidden and out of the tree; settleHiddenViews puts it in at
+/// its depth once a row shows it.
+- (id)make:(UIView *)view for:(TGBubblePart)part {
+	view.hidden = YES;
+	_parts[part] = view;
+	return view;
+}
+
+- (UILabel *)labelFor:(TGBubblePart)part font:(UIFont *)font {
+	UILabel *label = [self make:[[UILabel alloc] init] for:part];
+	label.font = font;
 	// Clear, or iOS 6 paints the label's default white box.
-	self.mediaStamp.backgroundColor = [UIColor clearColor];
-	self.mediaStamp.font = TGFontMicro();
-	self.mediaStamp.textColor = [[TGTheme shared] onMediaColour];
-	self.mediaStamp.textAlignment = NSTextAlignmentCenter;
-	self.mediaStamp.layer.cornerRadius = TGMetricCornerControl;
-	self.mediaStamp.hidden = YES;
-	[self.bubble addSubview:self.mediaStamp];
+	label.backgroundColor = [UIColor clearColor];
+	return label;
+}
 
-	self.stampPlate = [[UIImageView alloc] init];
-	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
-	self.stampPlate.hidden = YES;
-	self.stampPlate.image = nil;
-	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
-	self.picture.opaque = NO;
-	[self.bubble addSubview:self.stampPlate];
+- (UIImageView *)imageFor:(TGBubblePart)part {
+	return [self make:[[UIImageView alloc] init] for:part];
+}
 
-	self.time = [[UILabel alloc] init];
-	self.time.font = TGFontMicro();
-	self.time.backgroundColor = [UIColor clearColor];
-	self.time.textAlignment = NSTextAlignmentRight;
-	[self.bubble addSubview:self.time];
+- (UILabel *)captionLabel {
+	if (!_captionLabel) {
+		_captionLabel = [self labelFor:TGPartCaption font:TGFontBody()];
+		_captionLabel.numberOfLines = 0;
+		_captionLabel.lineBreakMode = NSLineBreakByWordWrapping;
+	}
+	return _captionLabel;
+}
 
-	self.viewsEye = [[UIImageView alloc] init];
-	self.viewsEye.hidden = YES;
-	[self.bubble addSubview:self.viewsEye];
+- (UILabel *)transcriptionLabel {
+	if (!_transcriptionLabel) {
+		_transcriptionLabel = [self labelFor:TGPartTranscription font:TGFontSubhead()];
+		_transcriptionLabel.numberOfLines = 0;
+		_transcriptionLabel.lineBreakMode = NSLineBreakByWordWrapping;
+	}
+	return _transcriptionLabel;
+}
 
-	self.forwardsIcon = [[UIImageView alloc] init];
-	self.forwardsIcon.hidden = YES;
-	[self.bubble addSubview:self.forwardsIcon];
+/// Under the disc: the play arrow sits over the album art.
+- (UIImageView *)artwork {
+	if (!_artwork) {
+		_artwork = [self imageFor:TGPartArtwork];
+		_artwork.contentMode = UIViewContentModeScaleAspectFill;
+		_artwork.clipsToBounds = YES;
+		_artwork.layer.cornerRadius = TGMetricCornerSmall;
+	}
+	return _artwork;
+}
 
-	self.contactSeparatorH = [[UIView alloc] init];
-	self.contactSeparatorH.hidden = YES;
-	[self.bubble addSubview:self.contactSeparatorH];
+- (UIImageView *)disc {
+	return _disc ?: (_disc = [self imageFor:TGPartDisc]);
+}
 
-	self.contactSeparatorV = [[UIView alloc] init];
-	self.contactSeparatorV.hidden = YES;
-	[self.bubble addSubview:self.contactSeparatorV];
+- (UIImageView *)wave {
+	return _wave ?: (_wave = [self imageFor:TGPartWave]);
+}
 
-	self.contactCallButton = [UIButton buttonWithType:UIButtonTypeCustom];
-	self.contactCallButton.titleLabel.font = TGFontSubhead();
-	self.contactCallButton.hidden = YES;
-	[self.contactCallButton setTitle:@"Call" forState:UIControlStateNormal];
-	[self.contactCallButton setTitleColor:[theme accentColour] forState:UIControlStateNormal];
-	[self.bubble addSubview:self.contactCallButton];
+- (UIView *)unreadDot {
+	if (!_unreadDot) {
+		_unreadDot = [self make:[[UIView alloc] init] for:TGPartUnreadDot];
+		_unreadDot.backgroundColor = [[TGTheme shared] accentColour];
+	}
+	return _unreadDot;
+}
 
-	self.contactAddButton = [UIButton buttonWithType:UIButtonTypeCustom];
-	self.contactAddButton.titleLabel.font = TGFontSubhead();
-	self.contactAddButton.hidden = YES;
-	[self.contactAddButton setTitle:@"Add" forState:UIControlStateNormal];
-	[self.contactAddButton setTitleColor:[theme accentColour] forState:UIControlStateNormal];
-	[self.bubble addSubview:self.contactAddButton];
+- (UIImageView *)checkbox {
+	if (!_checkbox) {
+		_checkbox = [self imageFor:TGPartCheckbox];
+		_checkbox.contentMode = UIViewContentModeCenter;
+	}
+	return _checkbox;
+}
 
-	// Album collage container
-	self.collageView = [[UIView alloc] init];
-	self.collageView.hidden = YES;
-	self.collageView.clipsToBounds = YES;
-	self.collageViews = [NSMutableArray arrayWithCapacity:4];
+- (UIView *)quoteBar {
+	return _quoteBar ?: (_quoteBar = [self make:[[UIView alloc] init] for:TGPartQuoteBar]);
+}
+
+/// Following a reply: the quote header is the button, the way their client
+/// treats it. One recognizer per half, both aimed at the same callback. A label
+/// with interaction off swallows nothing, so the head is as much a target as
+/// the text under it.
+- (UILabel *)quoteHalf:(TGBubblePart)part font:(UIFont *)font {
+	UILabel *label = [self labelFor:part font:font];
+	label.userInteractionEnabled = YES;
+	[label addGestureRecognizer:[[UITapGestureRecognizer alloc]
+			initWithTarget:self action:@selector(quoteTapped:)]];
+	return label;
+}
+
+- (UILabel *)quoteAuthor {
+	return _quoteAuthor ?: (_quoteAuthor = [self quoteHalf:TGPartQuoteAuthor font:TGFontCaptionStrong()]);
+}
+
+- (UILabel *)quote {
+	if (!_quote) {
+		_quote = [self quoteHalf:TGPartQuote font:TGFontCaption()];
+		_quote.numberOfLines = 2;
+	}
+	return _quote;
+}
+
+- (UIView *)linkPreviewBar {
+	return _linkPreviewBar ?: (_linkPreviewBar = [self make:[[UIView alloc] init] for:TGPartLinkBar]);
+}
+
+- (UILabel *)linkPreviewSite {
+	return _linkPreviewSite ?: (_linkPreviewSite = [self labelFor:TGPartLinkSite font:TGFontMetaStrong()]);
+}
+
+- (UILabel *)linkPreviewTitle {
+	if (!_linkPreviewTitle) {
+		_linkPreviewTitle = [self labelFor:TGPartLinkTitle font:TGFontCaptionStrong()];
+		_linkPreviewTitle.numberOfLines = 2;
+		_linkPreviewTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+	}
+	return _linkPreviewTitle;
+}
+
+- (UILabel *)linkPreviewDesc {
+	if (!_linkPreviewDesc) {
+		_linkPreviewDesc = [self labelFor:TGPartLinkDesc font:TGFontCaption()];
+		_linkPreviewDesc.numberOfLines = 2;
+		_linkPreviewDesc.lineBreakMode = NSLineBreakByTruncatingTail;
+	}
+	return _linkPreviewDesc;
+}
+
+- (UILabel *)linkPreviewAction {
+	if (!_linkPreviewAction) {
+		_linkPreviewAction = [self labelFor:TGPartLinkAction font:TGFontMetaStrong()];
+		_linkPreviewAction.textAlignment = NSTextAlignmentCenter;
+	}
+	return _linkPreviewAction;
+}
+
+- (UIButton *)linkPreviewButton {
+	if (!_linkPreviewButton) {
+		_linkPreviewButton = [self make:[UIButton buttonWithType:UIButtonTypeCustom] for:TGPartLinkButton];
+		[_linkPreviewButton addTarget:self action:@selector(linkPreviewTapped) forControlEvents:UIControlEventTouchUpInside];
+	}
+	return _linkPreviewButton;
+}
+
+/// Unclipped: the rounded corners are its background colour's, and the glyph
+/// never leaves the tile, so a clip would buy an offscreen pass for nothing.
+- (UILabel *)icon {
+	if (!_icon) {
+		_icon = [self labelFor:TGPartIcon font:TGFontHeader()];
+		_icon.textAlignment = NSTextAlignmentCenter;
+		_icon.textColor = [[TGTheme shared] onAccentColour];
+	}
+	return _icon;
+}
+
+- (UILabel *)subtitle {
+	if (!_subtitle) {
+		_subtitle = [self labelFor:TGPartSubtitle font:TGFontCaption()];
+		_subtitle.textColor = [[TGTheme shared] fileMetaColour];
+	}
+	return _subtitle;
+}
+
+- (TGLottieView *)lottie {
+	return _lottie ?: (_lottie = [self make:[[TGLottieView alloc] initWithFrame:CGRectZero] for:TGPartLottie]);
+}
+
+- (TGLottieView *)lottieIfMade {
+	return _lottie;
+}
+
+- (UILabel *)forwardLabel {
+	return _forwardLabel ?: (_forwardLabel = [self labelFor:TGPartForward font:TGFontMeta()]);
+}
+
+- (UIView *)contactSeparatorH {
+	return _contactSeparatorH ?: (_contactSeparatorH = [self make:[[UIView alloc] init] for:TGPartContactLineH]);
+}
+
+- (UIView *)contactSeparatorV {
+	return _contactSeparatorV ?: (_contactSeparatorV = [self make:[[UIView alloc] init] for:TGPartContactLineV]);
+}
+
+- (UIButton *)contactButton:(NSString *)title for:(TGBubblePart)part {
+	UIButton *button = [self make:[UIButton buttonWithType:UIButtonTypeCustom] for:part];
+	button.titleLabel.font = TGFontSubhead();
+	[button setTitle:title forState:UIControlStateNormal];
+	[button setTitleColor:[[TGTheme shared] accentColour] forState:UIControlStateNormal];
+	return button;
+}
+
+- (UIButton *)contactCallButton {
+	return _contactCallButton ?: (_contactCallButton = [self contactButton:@"Call" for:TGPartContactCall]);
+}
+
+- (UIButton *)contactAddButton {
+	return _contactAddButton ?: (_contactAddButton = [self contactButton:@"Add" for:TGPartContactAdd]);
+}
+
+/// Album collage container
+- (UIView *)collageView {
+	if (_collageView)
+		return _collageView;
+	_collageView = [self make:[[UIView alloc] init] for:TGPartCollage];
+	_collageView.clipsToBounds = YES;
+	_collageViews = [NSMutableArray arrayWithCapacity:4];
 	for (NSInteger i = 0; i < 4; i++) {
 		UIImageView *cv = [[UIImageView alloc] init];
 		cv.contentMode = UIViewContentModeScaleAspectFill;
@@ -339,79 +367,71 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 		cv.tag = i;
 		UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(collageItemTapped:)];
 		[cv addGestureRecognizer:tap];
-		[self.collageViews addObject:cv];
-		[self.collageView addSubview:cv];
+		[_collageViews addObject:cv];
+		[_collageView addSubview:cv];
 	}
-	self.collageMoreLabel = [[UILabel alloc] init];
-	self.collageMoreLabel.textAlignment = NSTextAlignmentCenter;
-	self.collageMoreLabel.textColor = [[TGTheme shared] onMediaColour];
-	self.collageMoreLabel.font = TGFontHeader();
-	self.collageMoreLabel.backgroundColor = [[TGTheme shared] mediaOverlayColour];
-	self.collageMoreLabel.hidden = YES;
-	[self.collageView addSubview:self.collageMoreLabel];
-	[self.bubble addSubview:self.collageView];
+	_collageMoreLabel = [[UILabel alloc] init];
+	_collageMoreLabel.textAlignment = NSTextAlignmentCenter;
+	_collageMoreLabel.textColor = [[TGTheme shared] onMediaColour];
+	_collageMoreLabel.font = TGFontHeader();
+	_collageMoreLabel.backgroundColor = [[TGTheme shared] mediaOverlayColour];
+	_collageMoreLabel.hidden = YES;
+	[_collageView addSubview:_collageMoreLabel];
+	return _collageView;
+}
 
-	// Link tap recognizer on body label
-	self.body.userInteractionEnabled = YES;
-	UITapGestureRecognizer *bodyTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bodyTapped:)];
-	bodyTap.delegate = (id<UIGestureRecognizerDelegate>)self;
-	[self.body addGestureRecognizer:bodyTap];
+- (NSMutableArray *)collageViews {
+	[self collageView];
+	return _collageViews;
+}
 
-	_built = [NSMutableArray array];
-	_builtParents = [NSMutableArray array];
-	for (UIView *v in self.bubble.subviews) {
-		[_built addObject:v];
-		[_builtParents addObject:self.bubble];
-	}
-	for (UIView *v in self.contentView.subviews) {
-		if (v == self.bubble)
-			continue;
-		[_built addObject:v];
-		[_builtParents addObject:self.contentView];
-	}
-	[self settleHiddenViews];
-	return self;
+- (UILabel *)collageMoreLabel {
+	[self collageView];
+	return _collageMoreLabel;
+}
+
+- (UIView *)homeOf:(NSUInteger)part {
+	return part < TGPartSenderAvatar ? self.bubble : self.contentView;
 }
 
 - (void)settleHiddenViews {
-	NSUInteger count = _built.count;
-	for (NSUInteger i = 0; i < count; i++) {
-		UIView *v = _built[i];
-		UIView *home = _builtParents[i];
+	for (NSUInteger i = 0; i < TGPartCount; i++) {
+		UIView *v = _parts[i];
+		if (!v)
+			continue;
 		UIView *parent = v.superview;
 		if (v.hidden) {
-			if (parent == home)
+			if (parent && parent == [self homeOf:i])
 				[v removeFromSuperview];
 			continue;
 		}
 		if (parent)
 			continue;   // in its place, or moved by its branch (a round note)
-		[self insertBuiltAt:i];
+		[self insertPart:i];
 	}
 }
 
 - (void)ensureInTree:(UIView *)view {
 	if (view.superview)
 		return;
-	NSUInteger i = [_built indexOfObjectIdenticalTo:view];
-	if (i != NSNotFound)
-		[self insertBuiltAt:i];
+	for (NSUInteger i = 0; i < TGPartCount; i++)
+		if (_parts[i] == view)
+			[self insertPart:i];
 }
 
-/// Back at its depth: under the next built view that is in, else over the
-/// last one before it, so views a branch added later stay on top.
-- (void)insertBuiltAt:(NSUInteger)i {
-	NSUInteger count = _built.count;
-	UIView *v = _built[i];
-	UIView *home = _builtParents[i];
-	for (NSUInteger j = i + 1; j < count; j++)
-		if (_builtParents[j] == home && ((UIView *)_built[j]).superview == home) {
-			[home insertSubview:v belowSubview:_built[j]];
+/// Back at its depth: under the next part that is in, else over the last one
+/// before it, so views a branch added later stay on top.
+- (void)insertPart:(NSUInteger)i {
+	UIView *v = _parts[i];
+	UIView *home = [self homeOf:i];
+	for (NSUInteger j = i + 1; j < TGPartCount; j++)
+		if (_parts[j].superview == home) {
+			[home insertSubview:v belowSubview:_parts[j]];
 			return;
 		}
-	for (NSInteger j = (NSInteger)i - 1; j >= 0; j--)
-		if (_builtParents[(NSUInteger)j] == home && ((UIView *)_built[(NSUInteger)j]).superview == home) {
-			[home insertSubview:v aboveSubview:_built[(NSUInteger)j]];
+	for (NSUInteger j = i; j-- > 0;)
+		if (_parts[j].superview == home) {
+			[home insertSubview:v aboveSubview:_parts[j]];
 			return;
 		}
 	[home insertSubview:v atIndex:0];
@@ -425,7 +445,6 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	UIColor *fill = mine ? [theme bubbleMineColour] : [theme bubbleTheirsColour];
 	self.bubble.backgroundColor = layout.isSticker ? [UIColor clearColor] : fill;
 
-	self.tail.hidden = YES;
 	self.bubble.layer.borderWidth = TGMetricBorderNone;
 	self.bubble.layer.borderColor = [UIColor clearColor].CGColor;
 	self.bubble.layer.cornerRadius = [theme bubbleCornerRadius];
@@ -682,6 +701,7 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 }
 
 - (void)resetForReuse {
+	// The parts by their ivars: asked for by name, a part is made.
 	for (NSInteger i = 0; i < 4; i++)
 		[self.bubble viewWithTag:TGBubbleSlotLayerTag + i].hidden = YES;
 	[[self.contentView viewWithTag:TGBubbleStickerEffectTag] removeFromSuperview];
@@ -691,28 +711,26 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.veilView.hidden = YES;
 	[self stopLoopingVideo];
 	[self hideSendRing];
-	self.icon.hidden = YES;
-	self.subtitle.hidden = YES;
-	self.subtitle.text = nil;
+	_icon.hidden = YES;
+	_subtitle.hidden = YES;
+	_subtitle.text = nil;
 	self.sender.hidden = YES;
 	self.sender.text = nil;
 	self.senderAvatar.hidden = YES;
-	self.tail.hidden = YES;
 	self.bubble.layer.borderWidth = 0;
 	self.bubble.layer.borderColor = [UIColor clearColor].CGColor;
 	self.bubble.backgroundColor = [UIColor clearColor];
 	self.bubbleBack.hidden = YES;
 	self.bubble.clipsToBounds = NO;
-	self.shineBar.hidden = YES;
-	self.checkbox.hidden = YES;
-	self.disc.hidden = YES;
-	self.artwork.hidden = YES;
-	self.artwork.image = nil;
-	self.wave.hidden = YES;
+	_checkbox.hidden = YES;
+	_disc.hidden = YES;
+	_artwork.hidden = YES;
+	_artwork.image = nil;
+	_wave.hidden = YES;
 	self.picture.hidden = YES;
 	// Also forgets a rounded copy still being drawn for the last message.
 	[TGIcons setRoundedImage:nil inView:self.picture size:CGSizeZero radius:0];
-	for (UIImageView *cv in self.collageViews)
+	for (UIImageView *cv in _collageViews)
 		[TGIcons setRoundedImage:nil inView:cv size:CGSizeZero radius:0];
 	self.body.hidden = YES;
 	if ([self.body isKindOfClass:TGRenderedLabel.class]) {
@@ -725,15 +743,15 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.body.textAlignment = NSTextAlignmentLeft;
 	self.body.shadowColor = nil;
 	self.body.shadowOffset = CGSizeZero;
-	self.captionLabel.shadowColor = nil;
-	self.captionLabel.shadowOffset = CGSizeZero;
-	self.captionLabel.hidden = YES;
-	self.captionLabel.text = nil;
-	self.captionLabel.attributedText = nil;
-	self.captionLabel.numberOfLines = 0;
-	self.transcriptionLabel.hidden = YES;
-	self.transcriptionLabel.text = nil;
-	self.transcriptionLabel.numberOfLines = 0;
+	_captionLabel.shadowColor = nil;
+	_captionLabel.shadowOffset = CGSizeZero;
+	_captionLabel.hidden = YES;
+	_captionLabel.text = nil;
+	_captionLabel.attributedText = nil;
+	_captionLabel.numberOfLines = 0;
+	_transcriptionLabel.hidden = YES;
+	_transcriptionLabel.text = nil;
+	_transcriptionLabel.numberOfLines = 0;
 	self.time.text = nil;
 	self.time.shadowColor = nil;
 	self.time.shadowOffset = CGSizeZero;
@@ -743,17 +761,17 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.forwardsIcon.image = nil;
 	self.ticks.hidden = YES;
 	self.ticks.image = nil;
-	self.contactCallButton.hidden = YES;
-	self.contactAddButton.hidden = YES;
-	self.contactSeparatorH.hidden = YES;
-	self.contactSeparatorV.hidden = YES;
+	_contactCallButton.hidden = YES;
+	_contactAddButton.hidden = YES;
+	_contactSeparatorH.hidden = YES;
+	_contactSeparatorV.hidden = YES;
 	self.mediaStamp.hidden = YES;
 	self.mediaStamp.text = nil;
 	self.stampPlate.hidden = YES;
 	self.stampPlate.image = nil;
 	self.stampPlate.layer.cornerRadius = TGMetricCornerControl;
 	self.picture.opaque = NO;
-	self.unreadDot.hidden = YES;
+	_unreadDot.hidden = YES;
 	self.docMessageId = 0;
 
 	// The poll's option rows are five views apiece and were torn down and
@@ -787,33 +805,33 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 		self.mediaStamp.layer.cornerRadius = TGMetricCornerControl;
 		self.mediaStamp.textColor = [[TGTheme shared] onMediaColour];
 	}
-	self.quoteBar.hidden = YES;
-	self.quote.hidden = YES;
-	self.quote.text = nil;
-	self.quoteAuthor.hidden = YES;
-	self.quoteAuthor.text = nil;
-	self.linkPreviewBar.hidden = YES;
-	self.linkPreviewSite.hidden = YES;
-	self.linkPreviewSite.text = nil;
-	self.linkPreviewTitle.hidden = YES;
-	self.linkPreviewTitle.text = nil;
-	self.linkPreviewDesc.hidden = YES;
-	self.linkPreviewDesc.text = nil;
-	self.linkPreviewAction.hidden = YES;
-	self.linkPreviewAction.text = nil;
-	self.linkPreviewButton.hidden = YES;
+	_quoteBar.hidden = YES;
+	_quote.hidden = YES;
+	_quote.text = nil;
+	_quoteAuthor.hidden = YES;
+	_quoteAuthor.text = nil;
+	_linkPreviewBar.hidden = YES;
+	_linkPreviewSite.hidden = YES;
+	_linkPreviewSite.text = nil;
+	_linkPreviewTitle.hidden = YES;
+	_linkPreviewTitle.text = nil;
+	_linkPreviewDesc.hidden = YES;
+	_linkPreviewDesc.text = nil;
+	_linkPreviewAction.hidden = YES;
+	_linkPreviewAction.text = nil;
+	_linkPreviewButton.hidden = YES;
 	self.linkPreviewUrl = nil;
-	self.forwardLabel.hidden = YES;
-	self.forwardLabel.text = nil;
-	self.forwardLabel.attributedText = nil;
-	self.lottie.hidden = YES;
-	[self.lottie stop];
+	_forwardLabel.hidden = YES;
+	_forwardLabel.text = nil;
+	_forwardLabel.attributedText = nil;
+	_lottie.hidden = YES;
+	[_lottie stop];
 	[self stopCustomEmojiAnimations];
 	[self hideStaticCustomEmojiViewsFromIndex:0];
 
-	self.collageView.hidden = YES;
-	self.collageMoreLabel.hidden = YES;
-	for (UIImageView *v in self.collageViews) {
+	_collageView.hidden = YES;
+	_collageMoreLabel.hidden = YES;
+	for (UIImageView *v in _collageViews) {
 		v.hidden = YES;
 		v.image = nil;
 	}
@@ -828,8 +846,8 @@ static const NSUInteger kMaxCustomEmojiViews = 3;
 	self.bubble.layer.borderColor = [UIColor clearColor].CGColor;
 	self.body.font = TGFontAtSize(theme.messageFontSize);
 	self.body.textColor = [theme primaryTextColour];
-	[self.contactCallButton setTitleColor:[theme accentColour] forState:UIControlStateNormal];
-	[self.contactAddButton setTitleColor:[theme accentColour] forState:UIControlStateNormal];
+	[_contactCallButton setTitleColor:[theme accentColour] forState:UIControlStateNormal];
+	[_contactAddButton setTitleColor:[theme accentColour] forState:UIControlStateNormal];
 }
 
 - (TGLottieView *)customEmojiViewAtIndex:(NSUInteger)index {

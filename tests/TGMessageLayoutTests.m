@@ -92,6 +92,70 @@ static BOOL TGTestOldFonts(UTF32Char c) {
 	XCTAssertTrue(TGBoxScalars(plain, TGTestOldFonts) == plain);
 }
 
+static NSString *TGTestFarFace(UTF32Char c) {
+	return c == 0x1D0D || c == 0x1D00 ? @"ArialMT" : c == 0x2770 ? @"ZapfDingbatsITC" : nil;
+}
+
+/// Small capitals are in Arial and in no font of the fallback list. iOS 6 read
+/// every font on disk to find that out, so the text says it itself.
+- (void)testFarLetters_GetTheirFaceAtTheSizeAndWeightAroundThem {
+	NSMutableAttributedString *name = [[NSMutableAttributedString alloc] initWithString:@"A\u1D0D b\u1D00\u2770"
+			attributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:13] }];
+	[name addAttribute:NSFontAttributeName value:[UIFont fontWithName:@"Helvetica-Bold" size:17]
+			range:NSMakeRange(3, 3)];
+	NSAttributedString *text = TGFarLettersInTheirFaces(name, TGTestFarFace);
+	UIFont *(^fontAt)(NSUInteger) = ^UIFont *(NSUInteger i){
+		return [text attribute:NSFontAttributeName atIndex:i effectiveRange:NULL];
+	};
+	XCTAssertEqualObjects(text.string, name.string);
+	XCTAssertEqualObjects(fontAt(1).fontName, @"ArialMT");
+	XCTAssertEqual(fontAt(1).pointSize, (CGFloat)13);
+	XCTAssertEqualObjects(fontAt(4).fontName, @"Arial-BoldMT");
+	XCTAssertEqual(fontAt(4).pointSize, (CGFloat)17);
+	XCTAssertEqualObjects(fontAt(5).fontName, @"ZapfDingbatsITC");
+	XCTAssertEqualObjects(fontAt(0), [name attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL]);
+	NSAttributedString *plain = [[NSAttributedString alloc] initWithString:@"Привет Ann \U0001F431"];
+	XCTAssertTrue(TGFarLettersInTheirFaces(plain, TGTestFarFace) == plain);
+}
+
+/// Boxed by the label alone, such a name still took 3.5 s of an iPod touch 4:
+/// the sender line's width was measured on the string before the label had it.
+- (void)testNameText_IsBoxedBeforeItIsMeasured {
+	TGSetBoxCoverageForTesting(TGTestOldFonts);
+	NSAttributedString *name = TGNameText(@"\U00013102 Ann \U0001F431", TGFontMetaStrong(), [UIColor redColor]);
+	NSString *plain = TGBoxUndrawable(@"\U00013102 Ann");
+	TGSetBoxCoverageForTesting(NULL);
+	XCTAssertEqualObjects(name.string, @"\u25A1 Ann \U0001F431");
+	XCTAssertEqualObjects(plain, @"\u25A1 Ann");
+	XCTAssertEqualObjects([name attribute:NSForegroundColorAttributeName atIndex:name.length - 1
+			effectiveRange:NULL], [UIColor redColor]);
+	XCTAssertTrue([name attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] != nil);
+}
+
+/// Read from disk at the next launch, what the fonts have answers as it did,
+/// past the first 65536 characters too, and not at all for other fonts.
+- (void)testFontCoverage_IsKeptForTheSameFontsOnly {
+	NSMutableCharacterSet *all = [NSMutableCharacterSet characterSetWithCharactersInString:@"a\u25A1\U0001F431"];
+	NSArray *coverage = @[ all, [NSCharacterSet characterSetWithCharactersInString:@"a"],
+			[NSCharacterSet characterSetWithCharactersInString:@"b"] ];
+	NSData *file = [NSPropertyListSerialization dataWithPropertyList:TGFontCoverageRecord(coverage, @"6.1.6 220")
+			format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+	NSDictionary *record = [NSPropertyListSerialization propertyListWithData:file options:0 format:NULL error:NULL];
+	NSArray *kept = TGFontCoverageFromRecord(record, @"6.1.6 220");
+	XCTAssertTrue([kept[0] longCharacterIsMember:0x1F431]);
+	XCTAssertTrue([kept[0] longCharacterIsMember:0x25A1]);
+	XCTAssertFalse([kept[0] longCharacterIsMember:0x13102]);
+	XCTAssertTrue([kept[1] longCharacterIsMember:'a']);
+	XCTAssertFalse([kept[1] longCharacterIsMember:0x1F431]);
+	XCTAssertTrue([kept[2] longCharacterIsMember:'b']);
+	XCTAssertFalse([kept[2] longCharacterIsMember:'a']);
+	XCTAssertNil(TGFontCoverageFromRecord(record, @"6.1.6 221"));
+	NSMutableDictionary *older = [record mutableCopy];
+	[older removeObjectForKey:@"cascade"];
+	XCTAssertNil(TGFontCoverageFromRecord(older, @"6.1.6 220"));
+	XCTAssertNil(TGFontCoverageFromRecord(nil, @"6.1.6 220"));
+}
+
 /// A custom emoji becomes one attachment in place of its fallback emoji,
 /// carrying its id, and the entities after it still land on their own
 /// characters even though the string got shorter.

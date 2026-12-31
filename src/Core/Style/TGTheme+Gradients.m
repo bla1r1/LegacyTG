@@ -72,18 +72,6 @@
 	];
 }
 
-/// Top glossy highlight on iOS 6 buttons. Three stops landing on full
-/// transparency: the gloss plate ends at ~45% of the bubble height, and a
-/// 4%-alpha tail used to leave a visible "two colours meet in the middle"
-/// seam across every bubble.
-- (NSArray *)skeuoShineGradientColours {
-	return @[
-		(id)[UIColor colorWithWhite:1.0f alpha:0.45f].CGColor,
-		(id)[UIColor colorWithWhite:1.0f alpha:0.18f].CGColor,
-		(id)[UIColor colorWithWhite:1.0f alpha:0.0f].CGColor
-	];
-}
-
 #pragma mark - charts
 
 /// The muted classic family, one tone per slice; the ring draws them in row

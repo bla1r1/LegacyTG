@@ -12,6 +12,7 @@
 #import "TGUIFormat.h"
 #import "TGProfilePhotoPager.h"
 #import "TGAvatarFill.h"
+#import "TGMessageLayout.h"
 
 NSString *const TGProfileHeaderName = @"name";
 NSString *const TGProfileHeaderAvatar = @"avatar";
@@ -104,7 +105,7 @@ static CGFloat TGHeaderNameRoom(CGFloat width, NSDictionary *model) {
 static NSArray *TGHeaderNameLines(CGFloat width, NSDictionary *model) {
 	UIFont *font = TGFontProfileName();
 	return TGWrappedLines(model[TGProfileHeaderName] ?: @"", TGHeaderNameRoom(width, model),
-			^CGFloat(NSString *text){ return [text sizeWithFont:font].width; });
+			^CGFloat(NSString *text){ return [TGBoxUndrawable(text) sizeWithFont:font].width; });
 }
 
 static TGHeaderPlaces TGHeaderPlacesFor(CGFloat width, NSDictionary *model) {
@@ -430,7 +431,7 @@ static UIImage *TGHeaderSolidImage(UIColor *colour) {
 	}
 	[self addSubview:_nameLabel];
 
-	CGFloat measuredNameW = [lines.lastObject sizeWithFont:TGFontProfileName()].width;
+	CGFloat measuredNameW = [TGBoxUndrawable(lines.lastObject) sizeWithFont:TGFontProfileName()].width;
 	NSUInteger lastStart = name.length - [lines.lastObject length];
 	if (_nameLabel.attributedText.length > lastStart &&
 			[_nameLabel.attributedText respondsToSelector:

@@ -256,6 +256,7 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 													   queue:[NSOperationQueue mainQueue]
 												  usingBlock:^(NSNotification *note) {
 		[weakSelf updateMiniPlayerLayoutAnimated:YES];
+		[weakSelf takePlayerButtons];
 	}];
 
 	[self updateMiniPlayerLayoutAnimated:NO];
@@ -375,7 +376,26 @@ static NSString *const TGBrowserTabChangedNotification = @"TGBrowserTabChangedNo
 
 - (void)viewDidAppear:(BOOL)animated {
 	[super viewDidAppear:animated];
-	[self becomeFirstResponder];
+	[self takePlayerButtons];
+}
+
+static BOOL TGHasFirstResponder(UIView *view) {
+	if (view.isFirstResponder)
+		return YES;
+	for (UIView *sub in view.subviews)
+		if (TGHasFirstResponder(sub))
+			return YES;
+	return NO;
+}
+
+/// The buttons of the headset and the lock screen come to the first responder,
+/// and mean something only with a track. Taken at every launch, that place cost
+/// an iPod touch 4 0.4 s: UIKit made its text effects window for it and waited
+/// for SpringBoard, busy opening the app. A field being typed in keeps its
+/// keyboard; the buttons climb from it to here.
+- (void)takePlayerButtons {
+	if ([TGMusicPlayer shared].current && !self.isFirstResponder && !TGHasFirstResponder(self.view.window))
+		[self becomeFirstResponder];
 }
 
 - (void)remoteControlReceivedWithEvent:(UIEvent *)event {

@@ -12,6 +12,7 @@
 #import "TGRows.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGPerformLater.h"
 
 /// One page of the saved-music list. The old screen asked for 100 once and
 /// showed the total above it, so anything past the first 100 never appeared.
@@ -182,17 +183,17 @@ UIImage *TGProfileAudioArtwork(UIImage *cover, BOOL playing) {
 	[[TGMediaStore shared] downloadFile:coverId.integerValue
 			priority:TGDownloadPriorityOnScreen
 			completion:^(NSString *path){
-		TGProfileAudioViewController *me = weakSelf;
-		if (!me || !path.length)
+		if (!weakSelf)
 			return;
-		UIImage *image = [TGIcons decodedImageAtPath:path
+		[TGIcons decodeImageAtPath:path
 				fittingSize:CGSizeMake(TGMetricTrackArt, TGMetricTrackArt)
-						 fill:YES
-						scale:[UIScreen mainScreen].scale];
-		if (!image)
-			return;
-		me.covers[coverId] = image;
-		[me rebuildSections];
+					   fill:YES then:^(UIImage *image){
+			TGProfileAudioViewController *me = weakSelf;
+			if (!me)
+				return;
+			me.covers[coverId] = image;
+			TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
+		}];
 	}];
 }
 

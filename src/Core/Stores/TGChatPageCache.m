@@ -2,7 +2,8 @@
 // TGChatPageCache.m - see TGChatPageCache.h.
 //
 #import "TGChatPageCache.h"
-#import "TGBase64.h"
+#import "TGJSONCache.h"
+#import "TGJson.h"
 #import <sqlite3.h>
 
 /// 30 newest messages per chat: covers a full screen plus scrollback when
@@ -61,45 +62,6 @@ static NSString *TGChatPageDBPath(int64_t accountId) {
 			stringByAppendingPathComponent:@"pages.sqlite"];
 }
 
-static id TGPageJSONSafe(id value) {
-	if ([value isKindOfClass:NSData.class])
-		return @{ @"$data" : TGBase64Encode(value) ?: @"" };
-	if ([value isKindOfClass:NSDictionary.class]) {
-		NSMutableDictionary *out = [NSMutableDictionary dictionaryWithCapacity:[value count]];
-		[(NSDictionary *)value enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
-			out[key] = TGPageJSONSafe(obj);
-		}];
-		return out;
-	}
-	if ([value isKindOfClass:NSArray.class]) {
-		NSMutableArray *out = [NSMutableArray arrayWithCapacity:[value count]];
-		for (id obj in (NSArray *)value)
-			[out addObject:TGPageJSONSafe(obj)];
-		return out;
-	}
-	return value;
-}
-
-static id TGPageJSONRestored(id value) {
-	if ([value isKindOfClass:NSDictionary.class]) {
-		NSDictionary *dict = value;
-		if (dict.count == 1 && [dict[@"$data"] isKindOfClass:NSString.class])
-			return TGBase64Decode(dict[@"$data"]) ?: [NSData data];
-		NSMutableDictionary *out = [NSMutableDictionary dictionaryWithCapacity:dict.count];
-		[dict enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
-			out[key] = TGPageJSONRestored(obj);
-		}];
-		return out;
-	}
-	if ([value isKindOfClass:NSArray.class]) {
-		NSMutableArray *out = [NSMutableArray arrayWithCapacity:[value count]];
-		for (id obj in (NSArray *)value)
-			[out addObject:TGPageJSONRestored(obj)];
-		return out;
-	}
-	return value;
-}
-
 static sqlite3 *TGOpenPageDB(int64_t accountId, BOOL create) {
 	NSString *path = TGChatPageDBPath(accountId);
 	if (!create && ![[NSFileManager defaultManager] fileExistsAtPath:path])
@@ -139,10 +101,7 @@ static sqlite3 *TGOpenPageDB(int64_t accountId, BOOL create) {
 	NSUInteger keep = MIN(messages.count, kTGChatPageMessages);
 	NSArray *page = [messages subarrayWithRange:NSMakeRange(messages.count - keep, keep)];
 	dispatch_async(TGChatPageQueue(), ^{
-		id json = TGPageJSONSafe(page);
-		if (![NSJSONSerialization isValidJSONObject:json])
-			return;
-		NSData *blob = [NSJSONSerialization dataWithJSONObject:json options:0 error:NULL];
+		NSData *blob = TGJSONCacheEncode(page);
 		if (!blob.length)
 			return;
 		sqlite3 *db = TGOpenPageDB(accountId, YES);
@@ -191,10 +150,7 @@ static sqlite3 *TGOpenPageDB(int64_t accountId, BOOL create) {
 		sqlite3_finalize(stmt);
 	}
 	sqlite3_close(db);
-	if (!blob.length)
-		return nil;
-	id object = [NSJSONSerialization JSONObjectWithData:blob options:0 error:NULL];
-	id restored = object ? TGPageJSONRestored(object) : nil;
+	id restored = TGJsonParseRecord(blob);
 	return [restored isKindOfClass:NSArray.class] ? restored : nil;
 }
 
@@ -205,10 +161,7 @@ static sqlite3 *TGOpenPageDB(int64_t accountId, BOOL create) {
 	// took the app down at launch: each row is copied, not only the list.
 	NSArray *snapshot = [[NSArray alloc] initWithArray:chats copyItems:YES];
 	dispatch_async(TGChatPageQueue(), ^{
-		id json = TGPageJSONSafe(snapshot);
-		if (![NSJSONSerialization isValidJSONObject:json])
-			return;
-		NSData *blob = [NSJSONSerialization dataWithJSONObject:json options:0 error:NULL];
+		NSData *blob = TGJSONCacheEncode(snapshot);
 		if (!blob.length)
 			return;
 		sqlite3 *db = TGOpenPageDB(accountId, YES);
@@ -246,10 +199,7 @@ static sqlite3 *TGOpenPageDB(int64_t accountId, BOOL create) {
 		sqlite3_finalize(stmt);
 	}
 	sqlite3_close(db);
-	if (!blob.length)
-		return nil;
-	id object = [NSJSONSerialization JSONObjectWithData:blob options:0 error:NULL];
-	id restored = object ? TGPageJSONRestored(object) : nil;
+	id restored = TGJsonParseRecord(blob);
 	return [restored isKindOfClass:NSArray.class] ? restored : nil;
 }
 

@@ -2,6 +2,7 @@
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGUIFormat.h"
+#import "TGMessageLayout.h"
 #import <QuartzCore/QuartzCore.h>
 
 static const CGFloat kRingWidth = 2.0f;
@@ -40,7 +41,7 @@ static const CGFloat kRingMinimum = 0.04f;
 	UIFont *font = TGFontBodyStrong();
 	CGFloat nameH = TGMetricLineBody;
 	BOOL twoLines = hasPreview &&
-			[name sizeWithFont:font].width > width;
+			[TGBoxUndrawable(name) sizeWithFont:font].width > width;
 	if (twoLines)
 		nameH += TGMetricLineBody;
 	// Under a preview the clock has the last line of the bubble.

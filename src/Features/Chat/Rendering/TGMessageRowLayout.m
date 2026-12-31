@@ -98,8 +98,11 @@ CGFloat TGMessageSenderLineWidth(NSString *line, NSAttributedString *styled) {
 		return [known floatValue];
 	CGFloat width = TGTextSize(line, font, 0).width;
 	// Only what the plain measure does not see: emoji in their own face and
-	// the status badge. A name without them was measured twice.
-	BOOL extra = styled.length != line.length || TGEmojiAttributedText(line, font) != nil;
+	// the status badge. A name without them was measured twice. iOS 6 shows no
+	// badge and draws the emoji as TGTextSize measured them; asked here, UIKit
+	// read their face from the disk, 0.3 to 0.7 s of an iPod touch 4.
+	BOOL extra = TGCustomEmojiInlineSupported() &&
+			(styled.length != line.length || TGEmojiAttributedText(line, font) != nil);
 	if (extra && [styled respondsToSelector:@selector(boundingRectWithSize:options:context:)]) {
 		CGRect r = [styled boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, TGMetricSenderLineHeight)
 										options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading

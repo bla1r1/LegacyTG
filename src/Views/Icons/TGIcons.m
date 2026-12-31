@@ -48,27 +48,42 @@ static NSCache *TGEmojiGlyphCache(void) {
 	return cache;
 }
 
+/// Quantised, or a cache keyed by an exact point size never hits: bubble
+/// widths differ by a point between rows.
+CGFloat TGEmojiGlyphSide(CGFloat side) {
+	return ceilf(side / 8.0f) * 8.0f;
+}
+
+static NSString *TGEmojiGlyphKey(NSString *emoji, CGFloat quantised) {
+	return [NSString stringWithFormat:@"emoji_%@_%.0f", emoji, quantised];
+}
+
++ (UIImage *)drawnEmojiGlyph:(NSString *)emoji side:(CGFloat)side {
+	return emoji.length ? [TGEmojiGlyphCache() objectForKey:TGEmojiGlyphKey(emoji, TGEmojiGlyphSide(side))] : nil;
+}
+
 + (UIImage *)emojiGlyph:(NSString *)emoji side:(CGFloat)side {
 	if (!emoji.length || side <= 0.0f)
 		return nil;
-	// Quantised, or a cache keyed by an exact point size never hits: bubble
-	// widths differ by a point between rows.
-	CGFloat quantised = ceilf(side / 8.0f) * 8.0f;
-	NSString *key = [NSString stringWithFormat:@"emoji_%@_%.0f", emoji, quantised];
-	UIImage *cached = [TGEmojiGlyphCache() objectForKey:key];
+	UIImage *cached = [self drawnEmojiGlyph:emoji side:side];
 	if (cached)
 		return cached;
+	CGFloat quantised = TGEmojiGlyphSide(side);
+	NSString *key = TGEmojiGlyphKey(emoji, quantised);
 
 	// Below iOS 8 the picture is read out of the bundled face itself
 	// (TGEmojiPictures): iOS 7's CoreText path crashed in ImageIO under load,
 	// and on iOS 6 it took 7 MB for the face's whole picture table.
-	UIImage *picture = TGEmojiPicturesReplaceFace() ? TGEmojiPicture(emoji, TGHalf(quantised)) : nil;
+	// Straight from the file into its place: a second canvas for the picture
+	// at its own size doubled what an emoji costs.
+	NSData *png = TGEmojiPicturesReplaceFace() ? TGEmojiPicturePNG(emoji) : nil;
+	UIImage *picture = png ? [UIImage imageWithData:png] : nil;
 	if (!picture && TGEmojiPicturesActive())
 		return nil;
 	if (picture){
+		CGFloat inset = TGHalf(TGHalf(quantised));
 		UIGraphicsBeginImageContextWithOptions(CGSizeMake(quantised, quantised), NO, 0);
-		[picture drawAtPoint:CGPointMake(TGCenteredOrigin(quantised, picture.size.width),
-				TGCenteredOrigin(quantised, picture.size.height))];
+		[picture drawInRect:CGRectInset(CGRectMake(0, 0, quantised, quantised), inset, inset)];
 		UIImage *glyph = UIGraphicsGetImageFromCurrentImageContext();
 		UIGraphicsEndImageContext();
 		if (glyph)

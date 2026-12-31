@@ -30,6 +30,7 @@
 #import "TGPresent.h"
 #import "TGSettingsViewController.h"
 #import "TGChatRowCell.h"
+#import "TGRowsDataSource.h"
 #import "TGPeerStore.h"
 #import "TGJoinSheet.h"
 #import "TGStarsCheckout.h"
@@ -189,6 +190,16 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 	NSArray *visible = [self.tableView indexPathsForVisibleRows];
 	if (visible.count) {
 		[self.tableView reloadRowsAtIndexPaths:visible withRowAnimation:UITableViewRowAnimationNone];
+	}
+}
+
+/// A found chat's picture came. Every row on screen was drawn again for each
+/// one, 0.2 to 0.4 s of an iPod touch 4, and still with the initials.
+- (void)showAvatar:(UIImage *)avatar inRow:(NSMutableDictionary *)row {
+	row[TGRowChatAvatarImage] = avatar;
+	for (NSIndexPath *path in [self.tableView indexPathsForVisibleRows]) {
+		if (TGRowsDataSourceRow(self.sections, path.section, path.row) == row)
+			[(TGChatRowCell *)[self.tableView cellForRowAtIndexPath:path] updateWithRow:row];
 	}
 }
 
@@ -1163,7 +1174,7 @@ static NSString *TGSearchDateText(NSNumber *stamp) {
 					if (!saved && chatId){
 						[[TGPeerStore shared] loadAvatarForPeer:chatId side:TGMetricChatAvatar
 													 completion:^(UIImage *loaded){
-							if (loaded) [weakSelf reloadVisibleRows];
+							if (loaded) [weakSelf showAvatar:loaded inRow:row];
 						}];
 					}
 				}

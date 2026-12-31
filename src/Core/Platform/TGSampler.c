@@ -19,7 +19,6 @@ static pthread_t sThread;
 static volatile int sRunning;
 static unsigned sInterval, sMax, sCount;
 static uintptr_t *sFrames;          // sMax * kDepth
-static uint8_t *sDepths;
 static uintptr_t sStackLo, sStackHi;
 // What the other threads ran while main stood still: a lock's holder never
 // shows in main's own stack.
@@ -139,7 +138,7 @@ static void *samplerLoop(void *unused) {
 				uintptr_t here = sFrames[(size_t)sCount * kDepth];
 				still = here == last ? still + 1 : 0;
 				last = here;
-				sDepths[sCount++] = (uint8_t)d;
+				sCount++;
 				if (still >= 10 && still % 10 == 0)
 					sampleOthers();
 			}
@@ -160,13 +159,11 @@ int TGSamplerStart(unsigned intervalUs, unsigned maxSamples) {
 	sMax = maxSamples ? maxSamples : 8000;
 	sCount = 0;
 	free(sFrames);
-	free(sDepths);
 	sFrames = calloc((size_t)sMax * kDepth, sizeof(uintptr_t));
-	sDepths = calloc(sMax, 1);
 	free(sOthers);
 	sOthers = calloc((size_t)kOthersMax * kDepth, sizeof(uintptr_t));
 	sOtherCount = 0;
-	if (!sFrames || !sDepths || !sOthers)
+	if (!sFrames || !sOthers)
 		return 0;
 	sRunning = 1;
 	if (pthread_create(&sThread, NULL, samplerLoop, NULL) != 0) {
@@ -181,6 +178,47 @@ static int cmpAddr(const void *a, const void *b) {
 	return x < y ? -1 : x > y;
 }
 
+/// One line per distinct address: its image, image base and the nearest
+/// exported symbol. System frameworks only symbolicate here, on the device;
+/// the app's own frames get atos on the Mac from the unstripped binary, which
+/// knows the static functions dladdr cannot see. `rows` are kDepth wide and
+/// end at the first zero.
+static void writeAddresses(FILE *f, const uintptr_t *a, size_t aRows, const uintptr_t *b, size_t bRows) {
+	uintptr_t *uniq = malloc((aRows + bRows) * kDepth * sizeof(uintptr_t));
+	if (!uniq)
+		return;
+	size_t u = 0;
+	for (size_t i = 0; i < aRows; i++)
+		for (unsigned j = 0; j < kDepth && a[i * kDepth + j]; j++)
+			uniq[u++] = a[i * kDepth + j];
+	for (size_t i = 0; i < bRows; i++)
+		for (unsigned j = 0; j < kDepth && b[i * kDepth + j]; j++)
+			uniq[u++] = b[i * kDepth + j];
+	qsort(uniq, u, sizeof(uintptr_t), cmpAddr);
+	for (size_t i = 0; i < u; i++) {
+		if (i && uniq[i] == uniq[i - 1])
+			continue;
+		Dl_info info;
+		memset(&info, 0, sizeof(info));
+		dladdr((void *)uniq[i], &info);
+		const char *img = info.dli_fname ? strrchr(info.dli_fname, '/') : NULL;
+		fprintf(f, "A %lx %lx %s %s\n", (unsigned long)uniq[i],
+				(unsigned long)info.dli_fbase,
+				img ? img + 1 : "?", info.dli_sname ? info.dli_sname : "?");
+	}
+	free(uniq);
+}
+
+/// One stack a line, leaf first.
+static void writeStacks(FILE *f, char mark, const uintptr_t *rows, size_t first, size_t count) {
+	for (size_t i = first; i < first + count; i++) {
+		fputc(mark, f);
+		for (unsigned j = 0; j < kDepth && rows[i * kDepth + j]; j++)
+			fprintf(f, " %lx", (unsigned long)rows[i * kDepth + j]);
+		fputc('\n', f);
+	}
+}
+
 int TGSamplerStopAndWrite(const char *path) {
 	if (!sRunning)
 		return 0;
@@ -190,54 +228,13 @@ int TGSamplerStopAndWrite(const char *path) {
 	FILE *f = fopen(path, "w");
 	if (!f)
 		return 0;
-	// Samples first, one line each, leaf first.
-	size_t total = 0;
-	for (unsigned i = 0; i < sCount; i++) {
-		fprintf(f, "S");
-		for (unsigned j = 0; j < sDepths[i]; j++)
-			fprintf(f, " %lx", (unsigned long)sFrames[(size_t)i * kDepth + j]);
-		fprintf(f, "\n");
-		total += sDepths[i];
-	}
-	for (unsigned i = 0; i < sOtherCount; i++) {
-		fprintf(f, "B");
-		for (unsigned j = 0; j < kDepth && sOthers[(size_t)i * kDepth + j]; j++, total++)
-			fprintf(f, " %lx", (unsigned long)sOthers[(size_t)i * kDepth + j]);
-		fprintf(f, "\n");
-	}
-	// Then one line per distinct address: its image, image base and the
-	// nearest exported symbol. System frameworks only symbolicate here, on the
-	// device; the app's own frames get atos on the Mac from the unstripped
-	// binary, which knows the static functions dladdr cannot see.
-	uintptr_t *uniq = malloc(total * sizeof(uintptr_t));
-	size_t u = 0;
-	if (uniq) {
-		for (unsigned i = 0; i < sCount; i++)
-			for (unsigned j = 0; j < sDepths[i]; j++)
-				uniq[u++] = sFrames[(size_t)i * kDepth + j];
-		for (unsigned i = 0; i < sOtherCount; i++)
-			for (unsigned j = 0; j < kDepth && sOthers[(size_t)i * kDepth + j]; j++)
-				uniq[u++] = sOthers[(size_t)i * kDepth + j];
-		qsort(uniq, u, sizeof(uintptr_t), cmpAddr);
-		for (size_t i = 0; i < u; i++) {
-			if (i && uniq[i] == uniq[i - 1])
-				continue;
-			Dl_info info;
-			memset(&info, 0, sizeof(info));
-			dladdr((void *)uniq[i], &info);
-			const char *img = info.dli_fname ? strrchr(info.dli_fname, '/') : NULL;
-			fprintf(f, "A %lx %lx %s %s\n", (unsigned long)uniq[i],
-					(unsigned long)info.dli_fbase,
-					img ? img + 1 : "?", info.dli_sname ? info.dli_sname : "?");
-		}
-		free(uniq);
-	}
+	writeStacks(f, 'S', sFrames, 0, sCount);
+	writeStacks(f, 'B', sOthers, 0, sOtherCount);
+	writeAddresses(f, sFrames, sCount, sOthers, sOtherCount);
 	fclose(f);
 	free(sFrames);
-	free(sDepths);
 	free(sOthers);
 	sFrames = NULL;
-	sDepths = NULL;
 	sOthers = NULL;
 	return (int)sCount;
 }
@@ -485,3 +482,153 @@ void TGMallocBigBlocks(char *out, size_t cap) {
 	for (unsigned i = 0; i < sBigCount && len > 0 && (size_t)len < cap - 16; i++)
 		len += snprintf(out + len, cap - len, " %zuK", sBig[i] / 1024);
 }
+
+// ---------------------------------------------------------------- hangs
+
+#if TG_DEV
+
+#include <CoreFoundation/CoreFoundation.h>
+#include <limits.h>
+#include <mach/mach_time.h>
+
+enum { kHangMax = 600, kHangSamples = 8000 };
+static struct { double at, ms, cpuMs; unsigned first, count; char label[64]; } sHang[kHangMax];
+static unsigned sHangCount, sHangUsed, sPassFirst;
+static uintptr_t *sHangFrames;             // kHangSamples * kDepth
+static volatile int sHangsOn, sPassOpen;
+static double sHangBudget, sHangsAt, sPassAt, sPassCpu;
+static char sHangLabel[64] = "launch";
+static CFRunLoopObserverRef sPassBegins, sPassEnds;
+
+static double nowMs(void) {
+	static mach_timebase_info_data_t tb;
+	if (!tb.denom)
+		mach_timebase_info(&tb);
+	return (double)mach_absolute_time() * tb.numer / tb.denom / 1.0e6;
+}
+
+static void passBegins(CFRunLoopObserverRef o, CFRunLoopActivity a, void *info) {
+	(void)o; (void)a; (void)info;
+	if (sPassOpen)
+		return;                            // a nested loop: still the same freeze
+	sPassFirst = sHangUsed;
+	sPassCpu = threadSeconds(sMain) * 1000;
+	sPassAt = nowMs();
+	sPassOpen = 1;
+}
+
+/// The sampler writes only while main is suspended and the pass is open, so
+/// closing it first is all the locking there is.
+static void passEnds(CFRunLoopObserverRef o, CFRunLoopActivity a, void *info) {
+	(void)o; (void)a; (void)info;
+	if (!sPassOpen)
+		return;
+	sPassOpen = 0;
+	double ms = nowMs() - sPassAt;
+	if (ms < sHangBudget || sHangCount == kHangMax) {
+		sHangUsed = sPassFirst;
+		return;
+	}
+	sHang[sHangCount].at = sPassAt - sHangsAt;
+	sHang[sHangCount].ms = ms;
+	sHang[sHangCount].cpuMs = threadSeconds(sMain) * 1000 - sPassCpu;
+	sHang[sHangCount].first = sPassFirst;
+	sHang[sHangCount].count = sHangUsed - sPassFirst;
+	strlcpy(sHang[sHangCount].label, sHangLabel, sizeof(sHang[0].label));
+	sHangCount++;
+}
+
+static void *hangLoop(void *unused) {
+	(void)unused;
+	struct sched_param param = { .sched_priority = sched_get_priority_max(SCHED_RR) };
+	pthread_setschedparam(pthread_self(), SCHED_RR, &param);
+	unsigned still = 0;
+	uintptr_t last = 0;
+	while (sHangsOn) {
+		usleep(10000);
+		if (!sPassOpen || sHangUsed >= kHangSamples || thread_suspend(sMain) != KERN_SUCCESS)
+			continue;
+		uintptr_t *out = sHangFrames + (size_t)sHangUsed * kDepth;
+		int d = sPassOpen ? takeSample(out) : 0;
+		if (d > 0 && d < kDepth)
+			out[d] = 0;
+		sHangUsed += d > 0;
+		uintptr_t here = d > 0 ? out[0] : 0;
+		thread_resume(sMain);
+		still = here && here == last ? still + 1 : 0;
+		last = here;
+		if (still >= 2)
+			sampleOthers();
+	}
+	return NULL;
+}
+
+void TGHangsStart(double budgetMs) {
+	if (sHangsOn || sRunning)
+		return;
+	free(sHangFrames);
+	free(sOthers);
+	sHangFrames = calloc((size_t)kHangSamples * kDepth, sizeof(uintptr_t));
+	sOthers = calloc((size_t)kOthersMax * kDepth, sizeof(uintptr_t));
+	if (!sHangFrames || !sOthers)
+		return;
+	sMain = mach_thread_self();
+	pthread_t self = pthread_self();
+	sStackHi = (uintptr_t)pthread_get_stackaddr_np(self);
+	sStackLo = sStackHi - pthread_get_stacksize_np(self);
+	sHangCount = sHangUsed = sOtherCount = 0;
+	sHangBudget = budgetMs;
+	sHangsAt = nowMs();
+	sHangsOn = 1;
+	// CoreAnimation commits from its own BeforeWaiting observer (order
+	// 2000000), and the commit is part of the freeze: ours runs after it.
+	sPassBegins = CFRunLoopObserverCreate(NULL, kCFRunLoopEntry | kCFRunLoopAfterWaiting, true, INT_MIN, passBegins, NULL);
+	sPassEnds = CFRunLoopObserverCreate(NULL, kCFRunLoopBeforeWaiting | kCFRunLoopExit, true, INT_MAX, passEnds, NULL);
+	CFRunLoopAddObserver(CFRunLoopGetMain(), sPassBegins, kCFRunLoopCommonModes);
+	CFRunLoopAddObserver(CFRunLoopGetMain(), sPassEnds, kCFRunLoopCommonModes);
+	pthread_create(&sThread, NULL, hangLoop, NULL);
+	passBegins(NULL, 0, NULL);
+}
+
+int TGHangsRecording(void) {
+	return sHangsOn;
+}
+
+void TGHangsLabel(const char *label) {
+	strlcpy(sHangLabel, label ? label : "", sizeof(sHangLabel));
+}
+
+int TGHangsStopAndWrite(const char *path) {
+	if (!sHangsOn)
+		return 0;
+	sHangsOn = 0;
+	pthread_join(sThread, NULL);
+	CFRunLoopRemoveObserver(CFRunLoopGetMain(), sPassBegins, kCFRunLoopCommonModes);
+	CFRunLoopRemoveObserver(CFRunLoopGetMain(), sPassEnds, kCFRunLoopCommonModes);
+	CFRelease(sPassBegins);
+	CFRelease(sPassEnds);
+	sPassOpen = 0;
+	// Under its own name only when whole: hangs.sh takes the file as soon as it
+	// is there, and once took half of one.
+	char part[1024];
+	snprintf(part, sizeof(part), "%s.part", path);
+	FILE *f = fopen(part, "w");
+	if (f) {
+		fprintf(f, "T %.0f\n", nowMs() - sHangsAt);
+		for (unsigned i = 0; i < sHangCount; i++) {
+			fprintf(f, "H %.0f %.0f %.0f %s\n", sHang[i].at, sHang[i].ms, sHang[i].cpuMs, sHang[i].label);
+			writeStacks(f, 'S', sHangFrames, sHang[i].first, sHang[i].count);
+		}
+		writeStacks(f, 'B', sOthers, 0, sOtherCount);
+		writeAddresses(f, sHangFrames, sHangUsed, sOthers, sOtherCount);
+		fclose(f);
+		rename(part, path);
+	}
+	free(sHangFrames);
+	free(sOthers);
+	sHangFrames = NULL;
+	sOthers = NULL;
+	return (int)sHangCount;
+}
+
+#endif

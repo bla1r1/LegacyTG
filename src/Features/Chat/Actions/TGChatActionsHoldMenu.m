@@ -349,12 +349,10 @@ static const CGFloat kHoldBlurRadius = 28.0f;
 		return CGRectZero;
 	// The chat without the bubble, so the blur has no ghost of it; the alpha
 	// goes straight back so a reload never finds an invisible bubble.
-	CGFloat bubbleAlpha = cell.bubble.alpha, tailAlpha = cell.tail.alpha;
+	CGFloat bubbleAlpha = cell.bubble.alpha;
 	cell.bubble.alpha = TGAlphaTransparent;
-	cell.tail.alpha = TGAlphaTransparent;
 	UIImage *chat = TGHoldCaptureHost(host, self.view, self.wallpaperView, 0.5f);
 	cell.bubble.alpha = bubbleAlpha;
-	cell.tail.alpha = tailAlpha;
 	UIImage *blurred = chat ? [TGTheme softenedImage:chat radius:kHoldBlurRadius dim:0] : nil;
 	TGTheme *theme = [TGTheme shared];
 	if (blurred) {

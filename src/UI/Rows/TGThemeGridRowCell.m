@@ -57,6 +57,8 @@ static void TGStyleThemeGridCell(UITableViewCell *cell) {
 		return nil;
 	self.selectionStyle = UITableViewCellSelectionStyleNone;
 	TGStyleThemeGridCell(self);
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(showCards)
+			name:TGThemePicturesChangedNotification object:nil];
 	return self;
 }
 
@@ -83,18 +85,26 @@ static void TGStyleThemeGridCell(UITableViewCell *cell) {
 	for (UIView *view in [self.contentView.subviews copy])
 		[view removeFromSuperview];
 	for (NSUInteger i = 0; i < self.themes.count; i++){
-		NSDictionary *entry = self.themes[i];
 		UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
 		button.tag = (NSInteger)i;
-		[button setImage:TGAppearanceThemeCardImage(entry,
-				[entry[@"id"] isEqualToString:self.currentId],
-				CGSizeMake(TGMetricThemeCardW, TGMetricThemeCardH), YES)
-				forState:UIControlStateNormal];
 		[button addTarget:self action:@selector(cardTapped:)
 		 forControlEvents:UIControlEventTouchUpInside];
 		[self.contentView addSubview:button];
 	}
+	[self showCards];
 	[self setNeedsLayout];
+}
+
+- (void)showCards {
+	for (UIButton *button in self.contentView.subviews){
+		NSDictionary *entry = self.themes[(NSUInteger)button.tag];
+		TGAppearanceShowThemeCard(button, entry, [entry[@"id"] isEqualToString:self.currentId],
+				CGSizeMake(TGMetricThemeCardW, TGMetricThemeCardH), YES);
+	}
+}
+
+- (void)dealloc {
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)cardTapped:(UIButton *)button {

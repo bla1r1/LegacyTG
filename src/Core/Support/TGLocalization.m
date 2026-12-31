@@ -87,26 +87,30 @@ static BOOL TGLocalizationMiss(uint64_t hash, BOOL insert) {
 static NSString *TGLocalizationFoldKey(NSString *text) {
 	if (!text.length)
 		return @"";
-	NSString *folded = [text stringByTrimmingCharactersInSet:
-			[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	folded = [folded lowercaseString];
-	if ([folded rangeOfString:@"\u2019"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u2019" withString:@"'"];
-	if ([folded rangeOfString:@"\u2018"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u2018" withString:@"'"];
-	if ([folded rangeOfString:@"\u201c"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u201c" withString:@"\""];
-	if ([folded rangeOfString:@"\u201d"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u201d" withString:@"\""];
-	if ([folded rangeOfString:@"\u2013"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u2013" withString:@"-"];
-	if ([folded rangeOfString:@"\u2014"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u2014" withString:@"-"];
-	if ([folded rangeOfString:@"\u2026"].location != NSNotFound)
-		folded = [folded stringByReplacingOccurrencesOfString:@"\u2026" withString:@"..."];
-	if ([folded rangeOfString:@"  "].location != NSNotFound ||
-			[folded rangeOfString:@"\t"].location != NSNotFound ||
-			[folded rangeOfString:@"\n"].location != NSNotFound){
+	NSString *folded = [[text stringByTrimmingCharactersInSet:
+			[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+	// One look for all that is replaced below, not ten searches: most labels are
+	// names and messages, with nothing to replace.
+	BOOL marks = NO, spaces = NO;
+	unichar before = 0;
+	CFStringInlineBuffer buffer;
+	CFIndex length = (CFIndex)folded.length;
+	CFStringInitInlineBuffer((__bridge CFStringRef)folded, &buffer, CFRangeMake(0, length));
+	for (CFIndex i = 0; i < length; i++){
+		unichar c = CFStringGetCharacterFromInlineBuffer(&buffer, i);
+		marks = marks || (c >= 0x2013 && c <= 0x2026);
+		spaces = spaces || c == '\t' || c == '\n' || (c == ' ' && before == ' ');
+		before = c;
+	}
+	if (marks){
+		NSString *plain[][2] = {
+			{ @"\u2019", @"'" }, { @"\u2018", @"'" }, { @"\u201c", @"\"" }, { @"\u201d", @"\"" },
+			{ @"\u2013", @"-" }, { @"\u2014", @"-" }, { @"\u2026", @"..." },
+		};
+		for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); i++)
+			folded = [folded stringByReplacingOccurrencesOfString:plain[i][0] withString:plain[i][1]];
+	}
+	if (spaces){
 		NSArray *words = [folded componentsSeparatedByCharactersInSet:
 				[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 		NSMutableArray *kept = [NSMutableArray arrayWithCapacity:words.count];
@@ -258,12 +262,19 @@ static void TGLoadCachedLookup(void) {
 			? pluralCache : nil;
 }
 
+/// Read once: iOS restarts its apps when the language changes, and every string
+/// the pack does not have asks. The read is about 5 ms on the iPod touch 4.
 static NSString *TGSystemLanguage(void) {
-	NSString *code = [[NSLocale preferredLanguages] firstObject] ?: @"en";
-	NSRange dash = [code rangeOfString:@"-"];
-	if (dash.location != NSNotFound)
-		code = [code substringToIndex:dash.location];
-	return code.length ? code : @"en";
+	static NSString *language = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		NSString *code = [[NSLocale preferredLanguages] firstObject] ?: @"en";
+		NSRange dash = [code rangeOfString:@"-"];
+		if (dash.location != NSNotFound)
+			code = [code substringToIndex:dash.location];
+		language = code.length ? code : @"en";
+	});
+	return language;
 }
 
 NSString *TGAppLanguage(void) {

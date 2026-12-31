@@ -13,6 +13,7 @@
 #import "TGProfileLogic.h"
 #import "TGGridRowCell.h"
 #import "TGMediaViewer.h"
+#import "TGPerformLater.h"
 
 static const NSInteger kPhotoGridColumns = 3;
 
@@ -96,22 +97,17 @@ static const NSInteger kPhotoGridColumns = 3;
 	[[TGProfileStore shared] downloadFile:fileId.integerValue
 						   priority:TGDownloadPriorityAvatar
 						 completion:^(NSString *path){
-		if (!path.length)
+		if (!weakSelf)
 			return;
-		UIImage *image = [TGIcons decodedImageAtPath:path
-				fittingSize:CGSizeMake(TGMetricProfilePhotoSide,
-						TGMetricProfilePhotoSide)
-						 fill:YES
-						scale:[UIScreen mainScreen].scale];
-		if (!image)
-			return;
-		dispatch_async(dispatch_get_main_queue(), ^{
+		[TGIcons decodeImageAtPath:path
+				fittingSize:CGSizeMake(TGMetricProfilePhotoSide, TGMetricProfilePhotoSide)
+					   fill:YES then:^(UIImage *image){
 			TGProfilePhotosViewController *me = weakSelf;
 			if (!me)
 				return;
 			me.images[fileId] = image;
-			[me rebuildSections];
-		});
+			TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
+		}];
 	}];
 }
 

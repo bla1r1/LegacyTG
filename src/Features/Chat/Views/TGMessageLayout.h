@@ -38,10 +38,24 @@ NSString *TGStripUndrawableScalars(NSString *text);
 /// each measure and draw: one name cost 1 s of a scroll on an iPod touch 4.
 /// Later iOS, and text asked about before the fonts were read (in the
 /// background, on the first call), come back as they are. Any thread.
+/// The text with attributes also gets the faces TGFarLettersInTheirFaces names.
 NSString *TGBoxUndrawable(NSString *text);
 NSAttributedString *TGBoxUndrawableText(NSAttributedString *text);
+/// NO while the first launch still reads what the fonts have: a text boxed
+/// before that may come out with other letters after it.
+BOOL TGBoxCoverageKnown(void);
+/// The letters `faceFor` has a face for, set in it. iOS 6 can draw them, but
+/// found the face by reading every font on disk, 3.4 s of an iPod touch 4 for
+/// the first; told the face, it has nothing to look for. The same object when
+/// there are none.
+NSAttributedString *TGFarLettersInTheirFaces(NSAttributedString *text, NSString *(*faceFor)(UTF32Char));
 /// The same with the coverage test passed in, for host tests.
 NSAttributedString *TGBoxScalars(NSAttributedString *text, BOOL (*drawable)(UTF32Char));
+/// Boxing by this test on any iOS, for host tests; NULL puts the device's back.
+void TGSetBoxCoverageForTesting(BOOL (*drawable)(UTF32Char));
+/// A name as it is drawn, and so as it must be measured: emoji in their own
+/// face, a box for each character no font has.
+NSMutableAttributedString *TGNameText(NSString *name, UIFont *font, UIColor *colour);
 
 /// The first character of a title this device can draw, for a pack's
 /// letter tile; "?" when none can be.
@@ -56,6 +70,14 @@ BOOL TGDropEmojiSelectors(NSMutableAttributedString *text, BOOL (*lacking)(UTF32
 /// The same walk with the coverage test passed in, so a host test does not
 /// depend on the fonts of the machine it runs on.
 NSString *TGStripScalars(NSString *text, BOOL (*drawable)(UTF32Char));
+/// What the fonts have, as it is kept between launches: the characters of all
+/// of them, of the fallback ones, and of those without the app's emoji face.
+/// `fonts` names the set they were read from,
+/// and a record of another set is no answer (nil).
+NSDictionary *TGFontCoverageRecord(NSArray *coverage, NSString *fonts);
+NSArray *TGFontCoverageFromRecord(NSDictionary *record, NSString *fonts);
+/// `text` in `base` with its emoji in their own face, and on iOS 6 far letters
+/// in theirs; nil when it has neither, and is as well shown as a plain string.
 NSAttributedString *TGEmojiAttributedText(NSString *text, UIFont *base);
 /// The ranges (two regional indicators, four UTF-16 units each) of flags
 /// `has` says the system emoji face cannot draw. NSValue ranges; empty for
@@ -92,6 +114,8 @@ NSArray *TGCustomEmojiRectsCoreText(NSAttributedString *text, CGFloat width);
 /// size, which CoreText needs on iOS 6 (a UIFont there is ignored); the same
 /// object when nothing needed it.
 NSAttributedString *TGCoreTextFonts(NSAttributedString *text);
+/// The CTFont for one of them; nil for a CTFont and for none.
+id TGCoreTextFont(id font);
 NSAttributedString *TGAttributedMessageText(NSString *text, NSArray *entities, UIFont *baseFont, UIColor *textColor);
 /// The same text with spoiler runs either drawn under an opaque plate or, once
 /// the reader has tapped the bubble, left as plain text. The plain call above

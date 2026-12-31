@@ -15,15 +15,8 @@
 #import "TGAlertSheet.h"
 #import "TGLottieView.h"
 #import "TGCustomEmojiStore.h"
-#import <objc/runtime.h>
 #import "TGEmojiPanelInternal.h"
 
-
-static const char kTGItemDataKey = 0;
-
-static inline id TGGetButtonItemData(UIButton *button) {
-	return objc_getAssociatedObject(button, &kTGItemDataKey);
-}
 
 static const NSInteger kItemTagBase = 1000;  // grid buttons carry their index
 

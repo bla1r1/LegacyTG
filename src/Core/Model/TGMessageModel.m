@@ -8,16 +8,37 @@
 	NSArray *_allKeys;
 }
 
-static NSSet *TGMessageHotKeys(void) {
-	static NSSet *keys;
+enum {
+	TGFieldId = 1, TGFieldSenderId, TGFieldDate, TGFieldViewCount, TGFieldReplyCount,
+	TGFieldOutgoing, TGFieldService, TGFieldEdited, TGFieldChannelPost, TGFieldCanComment,
+	TGFieldKind, TGFieldText, TGFieldEntities, TGFieldReactionGroups, TGFieldSending,
+};
+
+/// The keys kept in ivars, in the enum's order.
+static NSArray *TGMessageHotKeys(void) {
+	static NSArray *keys;
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
-		keys = [NSSet setWithObjects:
-				@"id", @"senderId", @"date", @"viewCount", @"replyCount",
+		keys = @[@"id", @"senderId", @"date", @"viewCount", @"replyCount",
 				@"outgoing", @"service", @"edited", @"channelPost", @"canComment",
-				@"sending", @"kind", @"text", @"entities", @"reactionGroups", nil];
+				@"kind", @"text", @"entities", @"reactionGroups", @"sending"];
 	});
 	return keys;
+}
+
+/// Which ivar holds `key`, 0 for none. One lookup: compared with the 15 keys in
+/// turn, a key that is not among them cost 15 string compares, and a page of
+/// history asks thousands of times.
+static NSInteger TGMessageField(NSString *key) {
+	static CFMutableDictionaryRef fields;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		fields = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, NULL);
+		NSInteger field = 0;
+		for (NSString *hot in TGMessageHotKeys())
+			CFDictionarySetValue(fields, (__bridge const void *)hot, (const void *)++field);
+	});
+	return (NSInteger)CFDictionaryGetValue(fields, (__bridge const void *)key);
 }
 
 - (instancetype)initWithDictionary:(NSDictionary *)dict {
@@ -41,10 +62,9 @@ static NSSet *TGMessageHotKeys(void) {
 		_entities    = [dict[@"entities"] isKindOfClass:NSArray.class] ? dict[@"entities"] : @[];
 		_reactionGroups = [dict[@"reactionGroups"] isKindOfClass:NSArray.class] ? dict[@"reactionGroups"] : @[];
 
-		NSSet *hot = TGMessageHotKeys();
 		NSMutableDictionary *rest = [NSMutableDictionary dictionaryWithCapacity:dict.count];
 		[dict enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
-			if (![hot containsObject:key])
+			if (![key isKindOfClass:NSString.class] || !TGMessageField(key))
 				rest[key] = obj;
 		}];
 		_extra = [rest copy];
@@ -59,33 +79,31 @@ static NSSet *TGMessageHotKeys(void) {
 - (id)objectForKey:(id)aKey {
 	if (![aKey isKindOfClass:NSString.class])
 		return nil;
-	NSString *k = (NSString *)aKey;
-	if ([k isEqualToString:@"id"]) return @(_messageId);
-	if ([k isEqualToString:@"senderId"]) return @(_senderId);
-	if ([k isEqualToString:@"date"]) return @(_date);
-	if ([k isEqualToString:@"viewCount"]) return @(_viewCount);
-	if ([k isEqualToString:@"replyCount"]) return @(_replyCount);
-	if ([k isEqualToString:@"outgoing"]) return @(_outgoing);
-	if ([k isEqualToString:@"service"]) return @(_service);
-	if ([k isEqualToString:@"edited"]) return @(_edited);
-	if ([k isEqualToString:@"channelPost"]) return @(_channelPost);
-	if ([k isEqualToString:@"canComment"]) return @(_canComment);
-	if ([k isEqualToString:@"sending"]) return _sending ? @YES : nil;
-	if ([k isEqualToString:@"kind"]) return _kind;
-	if ([k isEqualToString:@"text"]) return _text;
-	if ([k isEqualToString:@"entities"]) return _entities;
-	if ([k isEqualToString:@"reactionGroups"]) return _reactionGroups;
-	return _extra[k];
+	switch (TGMessageField(aKey)) {
+	case TGFieldId: return @(_messageId);
+	case TGFieldSenderId: return @(_senderId);
+	case TGFieldDate: return @(_date);
+	case TGFieldViewCount: return @(_viewCount);
+	case TGFieldReplyCount: return @(_replyCount);
+	case TGFieldOutgoing: return @(_outgoing);
+	case TGFieldService: return @(_service);
+	case TGFieldEdited: return @(_edited);
+	case TGFieldChannelPost: return @(_channelPost);
+	case TGFieldCanComment: return @(_canComment);
+	case TGFieldKind: return _kind;
+	case TGFieldText: return _text;
+	case TGFieldEntities: return _entities;
+	case TGFieldReactionGroups: return _reactionGroups;
+	case TGFieldSending: return _sending ? @YES : nil;
+	default: return _extra[aKey];
+	}
 }
 
 - (NSEnumerator *)keyEnumerator {
 	if (!_allKeys) {
-		NSMutableArray *keys = [NSMutableArray arrayWithObjects:
-				@"id", @"senderId", @"date", @"viewCount", @"replyCount",
-				@"outgoing", @"service", @"edited", @"channelPost", @"canComment",
-				@"kind", @"text", @"entities", @"reactionGroups", nil];
-		if (_sending)
-			[keys addObject:@"sending"];
+		NSMutableArray *keys = [TGMessageHotKeys() mutableCopy];
+		if (!_sending)
+			[keys removeLastObject];
 		[keys addObjectsFromArray:_extra.allKeys];
 		_allKeys = [keys copy];
 	}

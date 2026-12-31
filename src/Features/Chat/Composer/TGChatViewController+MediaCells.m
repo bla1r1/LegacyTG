@@ -409,7 +409,6 @@ static void TGChatCutToCorners(CALayer *layer, TGCornerRadii corners) {
 			[cell.bubble bringSubviewToFront:cell.mediaStamp];
 		}
 	} else if (layout.picSize.height > 0) {
-		cell.collageView.hidden = YES;
 		cell.picture.hidden = NO;
 		UIImage *img = [self imageFor:m];
 		if (!img)
@@ -495,7 +494,6 @@ static void TGChatCutToCorners(CALayer *layer, TGCornerRadii corners) {
 			[cell.bubble bringSubviewToFront:cell.mediaStamp];
 		}
 	} else {
-		cell.collageView.hidden = YES;
 		cell.picture.hidden = YES;
 		cell.picture.image = nil;
 	}

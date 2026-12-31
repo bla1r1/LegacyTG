@@ -39,8 +39,10 @@ CGImageRef TGTextRenderCreateImage(NSAttributedString *text, CGSize size, CGFloa
 void TGTextRenderDrawLabel(CGContextRef ctx, NSAttributedString *text, CGRect bounds, NSInteger maxLines,
 		NSTextAlignment alignment, CGFloat lineHeight, CGFloat faceAscent, CGFloat scale);
 
-/// How many lines `text` takes at `width` in this engine's layout.
-NSUInteger TGTextRenderLineCount(NSAttributedString *text, CGFloat width);
+/// The room `text` takes as TGTextRenderDrawLabel draws it: its widest line at
+/// `width` (0 for no limit), and at most `maxLines` lines (0 for all) of
+/// `lineHeight` each.
+CGSize TGTextRenderLabelSize(NSAttributedString *text, CGFloat width, NSInteger maxLines, CGFloat lineHeight);
 
 /// The character under `point` (top-left origin, points) in the same layout,
 /// or NSNotFound off any glyph.

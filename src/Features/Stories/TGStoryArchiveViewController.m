@@ -9,6 +9,7 @@
 #import "TGRows.h"
 #import "TGStoryStore.h"
 #import "TGUIFormat.h"
+#import "TGPerformLater.h"
 
 /// The archive list's date uses the app language, not the device locale.
 static NSString *TGStoryArchiveDateText(NSNumber *unixTime) {
@@ -112,17 +113,17 @@ static NSString *TGStoryArchiveDateText(NSNumber *unixTime) {
 		[[TGMediaStore shared] downloadFile:photoId.integerValue
 				priority:TGDownloadPriorityOnScreen
 				completion:^(NSString *path){
-			TGStoryArchiveViewController *me = weakSelf;
-			if (!me)
+			if (!weakSelf)
 				return;
-			UIImage *image = path.length ? [TGIcons decodedImageAtPath:path
+			[TGIcons decodeImageAtPath:path
 					fittingSize:CGSizeMake(TGMetricListAvatar, TGMetricListAvatar)
-							 fill:YES
-							scale:[UIScreen mainScreen].scale] : nil;
-			if (!image)
-				return;
-			me.pictures[storyId] = image;
-			[me rebuildSections];
+						   fill:YES then:^(UIImage *image){
+				TGStoryArchiveViewController *me = weakSelf;
+				if (!me)
+					return;
+				me.pictures[storyId] = image;
+				TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
+			}];
 		}];
 	}
 	return nil;

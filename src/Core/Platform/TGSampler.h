@@ -47,3 +47,28 @@ void TGMallocBigBlocks(char *out, size_t cap);
 #ifdef __cplusplus
 }
 #endif
+
+#if TG_DEV
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// Records every pass of the main run loop that takes `budgetMs` or more: no
+/// frame, tap or key gets through during one, so each is a freeze somebody
+/// saw. Main's stack is kept every 10 ms of it, and main's own CPU time apart
+/// from the clock's: the difference is waiting, for a lock, a file or the one
+/// core. Safe from a constructor; the launch then counts as the first pass.
+void TGHangsStart(double budgetMs);
+
+int TGHangsRecording(void);
+
+/// What the passes that follow are filed under: the route being driven.
+void TGHangsLabel(const char *label);
+
+/// Writes the dump for scripts/bench_report.py and stops. Returns the count.
+int TGHangsStopAndWrite(const char *path);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

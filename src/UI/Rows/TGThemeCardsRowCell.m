@@ -8,6 +8,7 @@
 #import "TGThemeList.h"
 #import "TGChatThemeStore.h"
 #import "TGStyle.h"
+#import <objc/runtime.h>
 
 static NSCache *TGThemeCardCache;
 
@@ -46,22 +47,12 @@ static void TGDrawImageFillingRectAlpha(UIImage *image, CGRect rect,
 	[image drawInRect:frame blendMode:blendMode alpha:alpha];
 }
 
-/// The wallpaper behind the theme cards. A theme may carry a picture; without
-/// one, Telegram's own doodle pattern is laid over the chat paper, dark on a
-/// dark theme so white doodles do not turn into a light card.
-static void TGDrawAppearanceWallpaper(UIImage *paper, UIColor *paperColour,
-									  CGRect rect, BOOL dark) {
-	if (paper && paper.size.width > 0){
-		TGDrawImageFillingRect(paper, rect, kCGBlendModeNormal);
-		return;
-	}
+/// The wallpaper behind a base theme's card: Telegram's own doodle pattern over
+/// the chat paper. A dark theme has none, white doodles would light the card.
+static void TGDrawAppearanceWallpaper(UIImage *pattern, UIColor *paperColour,
+									  CGRect rect) {
 	[paperColour setFill];
 	UIRectFill(rect);
-	if (dark)
-		return;
-	UIImage *pattern = TGAppearancePatternImage();
-	if (!pattern)
-		return;
 	TGDrawImageFillingRect(pattern, rect, kCGBlendModeNormal);
 }
 
@@ -94,34 +85,18 @@ static void TGDrawAppearanceFill(NSDictionary *fill, UIColor *fallback,
 	CGColorSpaceRelease(space);
 }
 
-UIImage *TGAppearanceThemeCardImage(NSDictionary *entry, BOOL selected,
-									CGSize size, BOOL showsName) {
-	BOOL emojiTheme = [entry[@"emoji"] boolValue] ||
-			TGChatThemeIdIsEmoji(entry[@"id"]);
-	BOOL dark = emojiTheme ? [[TGTheme shared] isNightModeEnabled]
-			: [entry[@"dark"] boolValue];
-	NSDictionary *palette = emojiTheme
-			? [[TGChatThemeStore shared] paletteForEntry:entry dark:dark]
-			: [TGTheme cardPaletteForThemeEntry:entry];
-	UIImage *pattern = emojiTheme
-			? [[TGChatThemeStore shared] patternImageForThemeNamed:entry[@"name"]
-					dark:dark]
-			: nil;
-	NSString *key = [NSString stringWithFormat:@"%@|%d|%.0f|%.0f|%d|%d|%lu",
-			entry[@"id"], selected, size.width, size.height, showsName, dark,
-			(unsigned long)pattern.hash];
-	UIImage *cached = [TGThemeCardCache objectForKey:key];
-	if (cached)
-		return cached;
-
+/// Any thread: everything it needs from the stores comes in.
+static UIImage *TGDrawThemeCard(NSDictionary *entry, NSDictionary *palette,
+								UIImage *pattern, BOOL emojiTheme, BOOL dark,
+								BOOL selected, CGSize size, NSString *name) {
 	UIGraphicsBeginImageContextWithOptions(size, NO, 0);
 	CGRect rect = CGRectMake(0, 0, size.width, size.height);
 	UIBezierPath *card = [UIBezierPath bezierPathWithRoundedRect:rect
 			cornerRadius:TGMetricCornerCard];
 	[card addClip];
 	if (emojiTheme){
-		UIImage *background = [[TGChatThemeStore shared]
-				cardWallpaperForThemeNamed:entry[@"name"] dark:dark size:size];
+		UIImage *background = [TGChatThemeStore cardWallpaperForPalette:palette
+				pattern:pattern size:size];
 		if (background)
 			[background drawInRect:rect];
 		else {
@@ -133,7 +108,7 @@ UIImage *TGAppearanceThemeCardImage(NSDictionary *entry, BOOL selected,
 			}
 		}
 	} else {
-		TGDrawAppearanceWallpaper(nil, palette[@"wallpaper"], rect, dark);
+		TGDrawAppearanceWallpaper(pattern, palette[@"wallpaper"], rect);
 	}
 
 	CGFloat bubbleX = TGMetricPadMedium;
@@ -179,8 +154,7 @@ UIImage *TGAppearanceThemeCardImage(NSDictionary *entry, BOOL selected,
 
 	// A base theme's name is a label under the card; an emoji theme's name is
 	// the glyph itself, so it is never drawn twice.
-	if (showsName && !emojiTheme){
-		NSString *name = TGSettingsThemeDisplayName(entry);
+	if (name){
 		[palette[@"text"] setFill];
 		[name drawInRect:CGRectMake(bubbleX, CGRectGetHeight(rect) -
 				TGMetricThemeCardNameH - TGMetricPadSmall, CGRectGetWidth(rect) -
@@ -202,19 +176,71 @@ UIImage *TGAppearanceThemeCardImage(NSDictionary *entry, BOOL selected,
 
 	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
-	if (!TGThemeCardCache){
-		TGThemeCardCache = [[NSCache alloc] init];
-		TGThemeCardCache.totalCostLimit = TGAppearanceImageCacheLimit();
-	}
-	if (image)
-		[TGThemeCardCache setObject:image forKey:key];
 	return image;
 }
 
-static UIImage *TGThemeCardImage(NSDictionary *entry, BOOL selected,
-								 BOOL showsName) {
-	return TGAppearanceThemeCardImage(entry, selected,
-			CGSizeMake(TGMetricThemeCardW, TGMetricThemeCardH), showsName);
+dispatch_queue_t TGAppearanceDrawQueue(void) {
+	static dispatch_queue_t queue;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		queue = dispatch_queue_create("org.legacy.itg.appearance", DISPATCH_QUEUE_SERIAL);
+		dispatch_set_target_queue(queue, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0));
+	});
+	return queue;
+}
+
+void TGAppearanceShowThemeCard(UIButton *button, NSDictionary *entry, BOOL selected,
+							   CGSize size, BOOL showsName) {
+	static char kCardKey;
+	BOOL emojiTheme = [entry[@"emoji"] boolValue] ||
+			TGChatThemeIdIsEmoji(entry[@"id"]);
+	BOOL dark = emojiTheme ? [[TGTheme shared] isNightModeEnabled]
+			: [entry[@"dark"] boolValue];
+	TGChatThemeStore *store = [TGChatThemeStore shared];
+	NSDictionary *palette = emojiTheme ? [store paletteForEntry:entry dark:dark]
+			: [TGTheme cardPaletteForThemeEntry:entry];
+	if (!palette)
+		return;
+	UIImage *pattern = emojiTheme ? [store patternImageForThemeNamed:entry[@"name"] dark:dark]
+			: (dark ? nil : TGAppearancePatternImage());
+	// Whether there is a pattern, not which UIImage it came as: a pattern read
+	// back into the cache after an eviction drew every card again.
+	NSString *(^keyFor)(BOOL) = ^(BOOL ringed){
+		return [NSString stringWithFormat:@"%@|%d|%.0f|%.0f|%d|%d|%d", entry[@"id"], ringed,
+				size.width, size.height, showsName, dark, pattern != nil];
+	};
+	NSString *key = keyFor(selected);
+	objc_setAssociatedObject(button, &kCardKey, key, OBJC_ASSOCIATION_COPY_NONATOMIC);
+	UIImage *ready = [TGThemeCardCache objectForKey:key];
+	UIImage *shown = ready ?: [TGThemeCardCache objectForKey:keyFor(!selected)];
+	if (shown)
+		[button setImage:shown forState:UIControlStateNormal];
+	if (ready)
+		return;
+
+	NSString *name = showsName && !emojiTheme ? TGSettingsThemeDisplayName(entry) : nil;
+	__weak UIButton *weakButton = button;
+	dispatch_async(TGAppearanceDrawQueue(), ^{
+		if (!weakButton)
+			return;   // scrolled or rebuilt away before its turn
+		UIImage *card;
+		@autoreleasepool {
+			card = TGDrawThemeCard(entry, palette, pattern, emojiTheme, dark, selected, size, name);
+		}
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (!card)
+				return;
+			if (!TGThemeCardCache){
+				TGThemeCardCache = [[NSCache alloc] init];
+				TGThemeCardCache.totalCostLimit = TGAppearanceImageCacheLimit();
+			}
+			[TGThemeCardCache setObject:card forKey:key
+					cost:(NSUInteger)(size.width * size.height * card.scale * card.scale * 4)];
+			UIButton *asked = weakButton;
+			if ([objc_getAssociatedObject(asked, &kCardKey) isEqualToString:key])
+				[asked setImage:card forState:UIControlStateNormal];
+		});
+	});
 }
 
 /// The carousel and grid rows are ordinary grouped cells: their plate is the
@@ -273,6 +299,8 @@ static void TGStyleThemeCardsCell(UITableViewCell *cell) {
 	_scroll.alwaysBounceHorizontal = YES;
 	[self.contentView addSubview:_scroll];
 	TGStyleThemeCardsCell(self);
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(showCards)
+			name:TGThemePicturesChangedNotification object:nil];
 	return self;
 }
 
@@ -310,8 +338,6 @@ static void TGStyleThemeCardsCell(UITableViewCell *cell) {
 		// The carousel never writes a name inside a card: official
 		// ThemeCarouselItem marks each card with its glyph alone, and Classic
 		// was the one captioned card. Named rows put labels under every card.
-		[button setImage:TGThemeCardImage(entry, selected, NO)
-				forState:UIControlStateNormal];
 		[button addTarget:self action:@selector(cardTapped:)
 		 forControlEvents:UIControlEventTouchUpInside];
 		[self.scroll addSubview:button];
@@ -330,7 +356,20 @@ static void TGStyleThemeCardsCell(UITableViewCell *cell) {
 	}
 	self.buttons = buttons;
 	self.labels = labels;
+	[self showCards];
 	[self setNeedsLayout];
+}
+
+- (void)showCards {
+	[self.buttons enumerateObjectsUsingBlock:^(UIButton *button, NSUInteger i, BOOL *stop){
+		NSDictionary *entry = self.themes[i];
+		TGAppearanceShowThemeCard(button, entry, [entry[@"id"] isEqualToString:self.currentId],
+				CGSizeMake(TGMetricThemeCardW, TGMetricThemeCardH), NO);
+	}];
+}
+
+- (void)dealloc {
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)cardTapped:(UIButton *)button {

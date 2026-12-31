@@ -299,15 +299,10 @@
 	[[TGMessageStore shared] mapThumbnailForLatitude:[point[@"latitude"] doubleValue]
 			longitude:[point[@"longitude"] doubleValue] width:90 height:90
 			inChat:self.chatId completion:^(NSString *path){
-		UIImage *map = path.length ? [TGIcons decodedImageAtPath:path
-				fittingSize:CGSizeMake(side, side) fill:YES
-				scale:[UIScreen mainScreen].scale] : nil;
-		if (!map)
-			return;
-		dispatch_async(dispatch_get_main_queue(), ^{
+		[TGIcons decodeImageAtPath:path fittingSize:CGSizeMake(side, side) fill:YES then:^(UIImage *map){
 			weakSelf.businessMapImage = map;
 			[weakSelf reloadTableDebounced];
-		});
+		}];
 	}];
 }
 

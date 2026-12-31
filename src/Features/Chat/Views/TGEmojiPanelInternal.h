@@ -1,5 +1,6 @@
 #import "TGEmojiPanel.h"
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 
 @interface TGEmojiPanel () <UIScrollViewDelegate>
 @property (nonatomic, assign) TGEmojiPanelTab tab;
@@ -31,6 +32,7 @@
 @property (nonatomic, assign) NSTimeInterval menuOpenUntil;
 @property (nonatomic, assign) NSInteger stripIndex;
 @property (nonatomic, strong) NSMutableSet *requested;   // grid indexes asked for
+@property (nonatomic, assign) BOOL drawingEmoji;         // drawMissingEmoji has a batch out
 
 @property (nonatomic, strong) NSArray *stickerSets;      // installed, as the store gives them
 @property (nonatomic, strong) NSArray *customEmojiSets;
@@ -93,6 +95,15 @@ void TGEmojiPanelSetLastSelectedTab(TGEmojiPanelTab tab);
 - (void)backspaceTapped;
 - (void)customEmojiLoaded:(NSNotification *)note;
 @end
+
+/// The item a grid button shows. The key is a selector, one for every file: a
+/// static key in each file never found what another file had set.
+static inline void TGSetButtonItemData(UIButton *button, id item) {
+	objc_setAssociatedObject(button, @selector(itemTapped:), item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+static inline id TGGetButtonItemData(UIButton *button) {
+	return objc_getAssociatedObject(button, @selector(itemTapped:));
+}
 
 /// Pictures decoded for the grid and the strip, by file id. One cache for
 /// every part of the panel: defined in TGEmojiPanelBase.m, not per file.

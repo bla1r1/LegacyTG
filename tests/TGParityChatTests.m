@@ -8,6 +8,7 @@
 #import "TGChatParityModel.h"
 #import "TGChatActionMenuModel.h"
 #import "TGClientNotifications.h"
+#import "TGMessageModel.h"
 #include <math.h>
 
 static TGChatActionMenuContext TGMenuContext(BOOL mine, BOOL group, BOOL channel) {
@@ -319,6 +320,19 @@ static NSArray *TGMenuActions(NSDictionary *message, TGChatActionMenuContext con
 	NSArray *now = @[same, newEdited, @{@"id" : @3, @"text" : @"new"}];
 	XCTAssertEqualObjects(TGChangedMessageIds(old, now), (@[@2, @3]),
 			@"an unchanged row must keep its cached geometry");
+}
+
+- (void)testMessageRecordAnswersLikeTheDictionaryItWasMadeFrom {
+	NSDictionary *plain = @{@"id" : @7, @"senderId" : @8, @"date" : @9, @"viewCount" : @10,
+			@"replyCount" : @11, @"outgoing" : @YES, @"service" : @NO, @"edited" : @YES,
+			@"channelPost" : @NO, @"canComment" : @YES, @"kind" : @"messageText", @"text" : @"hi",
+			@"entities" : @[@12], @"reactionGroups" : @[@13], @"sending" : @YES, @"width" : @320};
+	TGMessageModel *record = [[TGMessageModel alloc] initWithDictionary:plain];
+	for (NSString *key in plain)
+		XCTAssertEqualObjects([record objectForKey:[key mutableCopy]], plain[key], @"%@", key);
+	XCTAssertNil(record[@"separator"], @"");
+	XCTAssertEqualObjects([NSSet setWithArray:record.allKeys], [NSSet setWithArray:plain.allKeys], @"");
+	XCTAssertTrue([plain isEqualToDictionary:record], @"");
 }
 
 #pragma mark - dates

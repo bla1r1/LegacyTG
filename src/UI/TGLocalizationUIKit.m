@@ -116,37 +116,41 @@ static char kTGFlagSourceKey;
 static char kTGFlagLineBreakKey;
 static char kTGFlagFontKey;
 
-/// A plain UILabel while it shows a flag the system face lacks: iOS 6 UIKit
-/// drew such text with stretched gaps and dropped characters, so this one
-/// draws it with TGTextRender (CoreText), which joins the bundled face's
-/// flags. No ivars: a label goes in and out of this class by object_setClass.
+/// The face the lines are spaced by: the label's own, not the first run's
+/// emoji face UIKit gave it.
+static UIFont *TGPitchFont(UILabel *label) {
+	return objc_getAssociatedObject(label, &kTGFlagFontKey) ?: label.font;
+}
+
+static void TGDrawFlagLabelText(UILabel *label) {
+	UIFont *face = TGPitchFont(label);
+	CGContextRef ctx = UIGraphicsGetCurrentContext();
+	CGContextSaveGState(ctx);
+	if (label.shadowColor)
+		CGContextSetShadowWithColor(ctx, label.shadowOffset, 0, label.shadowColor.CGColor);
+	TGTextRenderDrawLabel(ctx, label.attributedText, label.bounds, label.numberOfLines, label.textAlignment,
+			ceilf(face.lineHeight), face.ascender, [UIScreen mainScreen].scale);
+	CGContextRestoreGState(ctx);
+}
+
+/// A plain UILabel while it shows a flag the system face lacks, or on iOS 6
+/// any emoji: UIKit there drew such text with stretched gaps and dropped
+/// characters, and read all of the bundled face's 7 MB of pictures to do it.
+/// This one draws it with TGTextRender (CoreText), as a message's text is.
+/// No ivars: a label goes in and out of this class by object_setClass.
 @interface TGFlagLabel : UILabel
 @end
 
 @implementation TGFlagLabel
-/// The face the lines are spaced by: the label's own, not the first run's
-/// emoji face UIKit gave it.
-- (UIFont *)tg_pitchFont {
-	return objc_getAssociatedObject(self, &kTGFlagFontKey) ?: self.font;
-}
-
-- (CGFloat)tg_linePitch {
-	return ceilf([self tg_pitchFont].lineHeight);
-}
-
 - (void)drawTextInRect:(CGRect)rect {
-	UIFont *face = [self tg_pitchFont];
-	TGTextRenderDrawLabel(UIGraphicsGetCurrentContext(), self.attributedText, self.bounds, self.numberOfLines,
-			self.textAlignment, [self tg_linePitch], face.ascender, [UIScreen mainScreen].scale);
+	TGDrawFlagLabelText(self);
 }
 
 // UIKit measured this text with the emoji face's metrics and gave a two-line
 // preview a frame its second line did not fit in. Measured as it is drawn.
 - (CGSize)sizeThatFits:(CGSize)size {
-	NSUInteger lines = TGTextRenderLineCount(self.attributedText, size.width);
-	if (self.numberOfLines > 0)
-		lines = MIN(lines, (NSUInteger)self.numberOfLines);
-	return CGSizeMake(size.width, lines * [self tg_linePitch]);
+	return TGTextRenderLabelSize(self.attributedText, size.width, self.numberOfLines,
+			ceilf(TGPitchFont(self).lineHeight));
 }
 @end
 
@@ -175,14 +179,12 @@ static void TGLeaveFlagMode(UILabel *label) {
 	}
 }
 
-static IMP sOrigButtonLabelDrawText;
-
-static void TGDrawFlagLabelText(UILabel *label) {
-	UIFont *face = objc_getAssociatedObject(label, &kTGFlagFontKey) ?: label.font;
-	TGTextRenderDrawLabel(UIGraphicsGetCurrentContext(), label.attributedText, label.bounds,
-			label.numberOfLines, label.textAlignment, ceilf(face.lineHeight),
-			face.ascender, [UIScreen mainScreen].scale);
+static BOOL TGInFlagMode(UILabel *label) {
+	return objc_getAssociatedObject(label, &kTGFlagSourceKey) || objc_getAssociatedObject(label, &kTGFlagFontKey) ||
+			object_getClass(label) == TGFlagLabel.class;
 }
+
+static IMP sOrigButtonLabelDrawText;
 
 static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
 	if (objc_getAssociatedObject(self, &kTGFlagSourceKey)) {
@@ -225,7 +227,7 @@ static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
 	UIFont *base = objc_getAssociatedObject(self, &kTGFlagFontKey) ?: self.font;
 	NSAttributedString *flags = TGFlagFallbackText(shown, base, self.textColor);
 	if (!flags) {
-		if (objc_getAssociatedObject(self, &kTGFlagSourceKey) || objc_getAssociatedObject(self, &kTGFlagFontKey))
+		if (TGInFlagMode(self))
 			TGLeaveFlagMode(self);
 		[self tg_setText:shown];
 		return;
@@ -279,7 +281,7 @@ static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
 
 // Attributed text from anyone else replaces the flag text for good.
 - (void)tg_setAttributedText:(NSAttributedString *)text {
-	if (!sApplyingFlags && objc_getAssociatedObject(self, &kTGFlagSourceKey))
+	if (!sApplyingFlags && TGInFlagMode(self))
 		TGLeaveFlagMode(self);
 	// iOS 7 draws emoji from the bundled face's pictures; a label set with
 	// attributed text (names with a status, previews) gets them here.
@@ -289,7 +291,33 @@ static void TGButtonLabelDrawText(id self, SEL _cmd, CGRect rect) {
 			text = pictures;
 	}
 	text = TGBoxUndrawableText(text);
+	// Names and previews on iOS 6. The text of a taller label was measured for
+	// UIKit's line height, so UIKit draws it.
+	BOOL own = !sApplyingFlags && !TGCustomEmojiInlineSupported() && text.length &&
+			object_getClass(self) == UILabel.class && (self.numberOfLines == 1 || self.numberOfLines == 2);
+	if (own) {
+		NSRange run;
+		NSDictionary *look = [text attributesAtIndex:0 longestEffectiveRange:&run
+				inRange:NSMakeRange(0, text.length)];
+		UIFont *font = look[NSFontAttributeName];
+		UIColor *colour = look[NSForegroundColorAttributeName];
+		// One font and one colour is what a plain label shows, and UIKit draws
+		// that without laying out an attributed string first.
+		if (run.length == text.length && look.count == 2 && font && colour &&
+				!TGFlagFallbackText(text.string, font, colour)) {
+			self.font = font;
+			self.textColor = colour;
+			[self tg_setText:text.string];
+			return;
+		}
+	}
+	UIFont *face = self.font;
 	[self tg_setAttributedText:text];
+	if (own && TGTextRenderCan(text)) {
+		objc_setAssociatedObject(self, &kTGFlagFontKey, face, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		object_setClass(self, TGFlagLabel.class);
+		[self setNeedsDisplay];
+	}
 }
 @end
 

@@ -27,17 +27,24 @@ BOOL TGEmojiPicturesReplaceFace(void);
 /// when the face has no picture for it.
 NSData *TGEmojiPicturePNG(NSString *sequence);
 
+/// Whether it has one, without reading it from the disk.
+BOOL TGEmojiPictureExists(NSString *sequence);
+
 /// The picture at `side` points square, cached; nil like TGEmojiPicturePNG.
 UIImage *TGEmojiPicture(NSString *sequence, CGFloat side);
 
 /// The emoji in `text` the face has a picture for, as NSValue ranges, longest
-/// sequence first at each place. A character that is text by default (the
-/// copyright sign, a plain heart) counts only with U+FE0F after it.
+/// sequence first at each place. A character that is text by default and that
+/// text faces have (the copyright sign, a plain heart) counts only with U+FE0F
+/// after it.
 NSArray *TGEmojiPictureRanges(NSString *text);
 
 /// `text` with each of those emoji turned into an inline picture sized for
 /// `font`, sitting on the baseline like a glyph; nil when there are none.
 NSAttributedString *TGEmojiPictureText(NSAttributedString *text, UIFont *font);
+
+/// Says which characters text faces have; until it is set, those below U+10000.
+void TGEmojiPicturesSetTextFaces(BOOL (*has)(UTF32Char c));
 
 /// The host tests point these at the repository's files; the app reads the
 /// bundle's.

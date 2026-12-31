@@ -512,6 +512,17 @@ static UIImage *TGChatRowStoryRingImage(CGSize side, UIColor *colour) {
 
 #pragma mark - row
 
+- (BOOL)showsRow:(NSDictionary *)row {
+	NSMutableDictionary *shown = [self.row mutableCopy];
+	[shown removeObjectForKey:TGRowChatLayout];
+	return [shown isEqualToDictionary:row];
+}
+
+- (void)updateWithRow:(NSDictionary *)row {
+	[self configureWithRow:row];
+	[self setSelected:self.selected animated:NO];
+}
+
 - (void)configureWithRow:(NSDictionary *)row {
 	self.row = row;
 	TGTheme *theme = [TGTheme shared];
@@ -929,17 +940,8 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 	CGFloat titleRoom = MAX(0, titleRight - titleLeft - muteW - statusW);
 	CGFloat titleW = titleRoom;
 	if (muteW > 0 || statusW > 0) {
-		CGFloat textW = 0;
-		if (self.titleLabel.attributedText.length > 0 && [self.titleLabel.attributedText respondsToSelector:@selector(boundingRectWithSize:options:context:)]) {
-			CGRect r = [self.titleLabel.attributedText boundingRectWithSize:CGSizeMake(titleRoom, TGMetricLineRow)
-															        options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
-															        context:nil];
-			textW = ceilf(r.size.width) + TGMetricPadSmall;
-		} else {
-			NSString *titleStr = self.titleLabel.text.length ? self.titleLabel.text : (self.row[TGRowTitle] ?: @"");
-			textW = ceilf(TGChatRowCellTextSize(titleStr, self.titleLabel.font).width) + TGMetricPadSmall;
-		}
-		titleW = MIN(textW, titleRoom);
+		CGFloat textW = ceilf([self.titleLabel sizeThatFits:CGSizeMake(titleRoom, TGMetricLineRow)].width);
+		titleW = MIN(textW + TGMetricPadSmall, titleRoom);
 	}
 	self.titleLabel.frame = CGRectMake(titleLeft, kFirstLineTop, titleW, TGMetricLineRow);
 	CGFloat afterTitle = titleLeft + titleW + TGMetricBubbleRowInset;
@@ -1037,13 +1039,6 @@ static NSString *TGSafeEmojiFallback(NSString *emoji) {
 	}
 
 	[self.metaView setNeedsDisplay];
-
-	// Keep individual accessories hidden so CALayer skips compositing them
-	self.dateLabel.hidden = YES;
-	self.tick.hidden = YES;
-	self.badge.hidden = YES;
-	self.mentionBadge.hidden = YES;
-	self.pin.hidden = YES;
 
 	CGFloat previewX = kTextLeft;
 	if (_previewThumb && !_previewThumb.hidden) {

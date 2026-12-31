@@ -754,6 +754,16 @@ static NSString *TGChatRowClean(NSString *text) {
 
 /// Only the fields a row draws cross over. The chat dictionary also carries
 /// TDLib records (permissions, action bar, background) that are not row data.
+/// Twice what a row's two lines hold on the widest screen, an iPad on its side.
+/// A post is up to 4096 letters, and all of them went through the search for
+/// emoji and CoreText each time the row was laid out and drawn.
+static const NSUInteger kPreviewLetters = 640;
+
+static NSString *TGChatRowShort(NSString *text) {
+	return text.length <= kPreviewLetters ? text : [text substringWithRange:
+			[text rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, kPreviewLetters)]];
+}
+
 NSMutableDictionary *TGChatRow(NSDictionary *chat, NSString *dateText) {
 	if (![chat isKindOfClass:NSDictionary.class])
 		chat = @{};
@@ -766,6 +776,7 @@ NSMutableDictionary *TGChatRow(NSDictionary *chat, NSString *dateText) {
 	NSString *rawPreview = TGChatRowString(chat[@"previewText"]);
 	if (!rawPreview)
 		rawPreview = TGChatRowString(chat[@"text"]);
+	rawPreview = TGChatRowShort(rawPreview);
 	NSString *preview = TGChatRowClean(rawPreview ?: @"");
 	row[TGRowChatPreview] = preview;
 	NSString *author = TGChatRowString(chat[@"lastAuthor"]);

@@ -83,7 +83,6 @@ TGMessageCard *TGChatCardForRow(NSDictionary *m, NSString *chatTitle) {
 					TGMessageCardLayout(card, width).size.height);
 			cell.sender.hidden = YES;
 			cell.senderAvatar.hidden = YES;
-			cell.tail.hidden = YES;
 			cell.bubbleBack.hidden = YES;
 			cell.time.text = @"";
 			cell.ticks.hidden = YES;

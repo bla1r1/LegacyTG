@@ -15,16 +15,9 @@
 #import "TGAlertSheet.h"
 #import "TGLottieView.h"
 #import "TGCustomEmojiStore.h"
-#import <objc/runtime.h>
 #import "TGEmojiPanelInternal.h"
 #import "TGBitmapFile.h"
 
-
-static const char kTGItemDataKey = 0;
-
-static inline id TGGetButtonItemData(UIButton *button) {
-	return objc_getAssociatedObject(button, &kTGItemDataKey);
-}
 
 static const NSInteger kItemTagBase = 1000;  // grid buttons carry their index
 static const CGFloat   kPreviewHeaderWidth = 240.0f;
@@ -123,9 +116,69 @@ static UIImage *TGPanelDecode(NSString *path) {
 @implementation TGEmojiPanel (TGEmojiPanelGridImages)
 
 #pragma mark - grid images
+
+/// A cell's plain emoji: its own, or the one that stands in for a custom emoji
+/// until that arrives.
+static NSString *TGPanelPlainEmoji(UIButton *button) {
+	id item = TGGetButtonItemData(button);
+	id emoji = [item isKindOfClass:NSDictionary.class] ? item[@"emoji"] : item;
+	return [emoji isKindOfClass:NSString.class] ? emoji : nil;
+}
+
+/// Draws the plain emoji the cells still lack, a line at a time off the main
+/// thread: drawn as they scrolled in, they froze an iPod touch 4 for up to
+/// 986 ms. The cells are looked over again after each line, so the ones a
+/// fling has passed are never drawn.
+- (void)drawMissingEmoji {
+	static NSMutableSet *none;   // no picture for these: asking again would not end
+	if (!none)
+		none = [NSMutableSet set];
+	if (self.drawingEmoji || self.tab != TGEmojiPanelTabEmoji)
+		return;
+	NSMutableArray *batch = [NSMutableArray array], *beside = [NSMutableArray array];
+	for (NSNumber *key in [[self.cells allKeys] sortedArrayUsingSelector:@selector(compare:)]){
+		UIButton *button = self.cells[key];
+		NSString *emoji = TGPanelPlainEmoji(button);
+		if (!emoji.length || [button imageForState:UIControlStateNormal] || [none containsObject:emoji])
+			continue;
+		[CGRectIntersectsRect(button.frame, self.grid.bounds) ? batch : beside addObject:emoji];
+	}
+	[batch addObjectsFromArray:beside];   // what is on screen first
+	if (!batch.count)
+		return;
+	if (batch.count > 8)
+		[batch removeObjectsInRange:NSMakeRange(8, batch.count - 8)];
+	self.drawingEmoji = YES;
+	CGFloat side = TGDoubled(TGFontEmoji().pointSize);
+	__weak typeof(self) weakSelf = self;
+	// Not the decode queue: it runs low, and these are what the panel was opened for.
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		NSMutableDictionary *drawn = [NSMutableDictionary dictionary];
+		for (NSString *emoji in batch){
+			@autoreleasepool {
+				drawn[emoji] = ([TGCapabilities canDrawEmoji:emoji] ? [TGIcons emojiGlyph:emoji side:side] : nil)
+						?: (id)[NSNull null];
+			}
+		}
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGEmojiPanel *me = weakSelf;
+			me.drawingEmoji = NO;
+			for (UIButton *button in me.cells.allValues){
+				NSString *emoji = TGPanelPlainEmoji(button);
+				id picture = emoji ? drawn[emoji] : nil;
+				if ([picture isKindOfClass:UIImage.class] && ![button imageForState:UIControlStateNormal])
+					[button setImage:picture forState:UIControlStateNormal];
+			}
+			[none addObjectsFromArray:[drawn allKeysForObject:[NSNull null]]];
+			[me drawMissingEmoji];
+		});
+	});
+}
+
 - (void)loadVisibleImages {
-	// The emoji feed's packs: plain emoji are strings and draw themselves.
 	if (self.tab == TGEmojiPanelTabEmoji){
+		[self drawMissingEmoji];
+		// The emoji feed's packs; plain emoji are strings.
 		for (NSNumber *key in [self.cells allKeys]){
 			NSUInteger index = key.unsignedIntegerValue;
 			if (index >= self.items.count || [self.requested containsObject:key])

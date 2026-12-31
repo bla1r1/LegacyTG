@@ -9,6 +9,7 @@
 #import "TGIcons.h"
 #import "TGBubbleBackImage.h"
 #import "TGSettingsFormatting.h"
+#import "TGThemeCardsRowCell.h"
 
 /// The theme preview: a strip of wallpaper carrying the same four things
 /// ThemeSettingsChatPreviewItem lays out - a sender, a reply, the incoming
@@ -62,77 +63,74 @@ static void TGDrawImageFillingRect(UIImage *image, CGRect rect,
 /// one, Telegram's own doodle pattern is laid over the chat paper, dark on a
 /// dark theme so white doodles do not turn into a light card.
 static void TGDrawAppearanceWallpaper(UIImage *paper, UIColor *paperColour,
-									  CGRect rect, BOOL dark) {
+									  CGRect rect, UIImage *pattern) {
 	if (paper && paper.size.width > 0){
 		TGDrawImageFillingRect(paper, rect, kCGBlendModeNormal);
 		return;
 	}
 	[paperColour setFill];
 	UIRectFill(rect);
-	if (dark)
-		return;
-	UIImage *pattern = TGAppearancePatternImage();
-	if (!pattern)
-		return;
 	TGDrawImageFillingRect(pattern, rect, kCGBlendModeNormal);
 }
 
-UIImage *TGAppearancePreviewImage(CGFloat width) {
+typedef struct {
+	CGSize reply, incoming, outgoing;
+	CGFloat replyH, textW, incomingW, incomingH, outgoingW, outgoingH, height;
+} TGPreviewPlaces;
+
+/// Where everything stands, from the text alone: the row's height is asked for
+/// before there is a picture, and used to draw one to know it.
+static TGPreviewPlaces TGPreviewPlacesFor(CGFloat width, NSDictionary *texts, CGFloat fontSize) {
+	TGPreviewPlaces p;
+	UIFont *body = TGFontAtSize(fontSize);
+	CGFloat room = width - TGDoubled(kPreviewInset);
+	p.incomingW = MIN(TGMetricBubbleMaxW, room);
+	p.textW = p.incomingW - TGDoubled(kPreviewTextLeft) - kPreviewStampRoom;
+	p.reply = [texts[@"reply"] sizeWithFont:TGFontMeta()
+						  constrainedToSize:CGSizeMake(p.textW - TGDoubled(kPreviewReplyPad),
+								  TGMetricLineCaption * TGMetricPad)];
+	p.replyH = p.reply.height + TGMetricLineMicro + TGDoubled(kPreviewReplyPad);
+	p.incoming = [texts[@"incoming"] sizeWithFont:body
+								constrainedToSize:CGSizeMake(p.textW, kPreviewTextMaxH)];
+	p.incomingH = kPreviewGap + p.replyH + kPreviewGap +
+			p.incoming.height + TGMetricLineCaption + kPreviewGap;
+	p.outgoing = [texts[@"outgoing"] sizeWithFont:body
+								constrainedToSize:CGSizeMake(kPreviewTextMaxW, kPreviewTextMaxH)];
+	p.outgoingW = MIN(room, ceilf(p.outgoing.width + TGDoubled(kPreviewTextLeft) +
+			kPreviewStampRoom + kPreviewTicksRoom));
+	p.outgoingH = MAX(kPreviewBubbleMinH, p.outgoing.height +
+			TGMetricLineCaption + TGDoubled(kPreviewGap));
+	p.height = kPreviewTop + p.incomingH + kPreviewGap + p.outgoingH + kPreviewTop;
+	return p;
+}
+
+/// Any thread: the pictures come in, the colours are the theme's palette.
+static UIImage *TGDrawAppearancePreview(CGFloat width, TGPreviewPlaces p, NSDictionary *texts,
+										CGFloat fontSize, UIImage *paper, UIImage *pattern,
+										UIImage *theirBubble, UIImage *myBubble, UIImage *ticks) {
 	TGTheme *theme = [TGTheme shared];
-	CGFloat fontSize = theme.messageFontSize;
-	UIImage *paper = theme.wallpaper;
-	NSDictionary *texts = TGSettingsAppearancePreviewTexts();
+	UIFont *body = TGFontAtSize(fontSize);
+	UIFont *nameFont = TGFontMetaStrong();
+	UIFont *metaFont = TGFontMeta();
 	NSString *author = texts[@"author"];
 	NSString *reply = texts[@"reply"];
 	NSString *incoming = texts[@"incoming"];
 	NSString *outgoing = texts[@"outgoing"];
-	NSString *key = [NSString stringWithFormat:@"%@|%d|%.1f|%.1f|%lu|%@|%@",
-			[theme currentThemeId], [theme isDark], width, fontSize,
-			(unsigned long)paper.hash, TGAppLanguage(),
-			[texts.allValues componentsJoinedByString:@"|"]];
-	UIImage *cached = [TGPreviewImageCache objectForKey:key];
-	if (cached)
-		return cached;
-	// The bubble pictures are flushed by an open chat on a theme change; with
-	// no chat open they would still be the previous theme's.
-	TGBubbleFlushCache();
-
-	UIFont *body = TGFontAtSize(fontSize);
-	UIFont *nameFont = TGFontMetaStrong();
-	UIFont *metaFont = TGFontMeta();
-
-	CGFloat room = width - TGDoubled(kPreviewInset);
-	CGFloat incomingW = MIN(TGMetricBubbleMaxW, room);
-	CGFloat textW = incomingW - TGDoubled(kPreviewTextLeft) - kPreviewStampRoom;
-	CGSize replySize = [reply sizeWithFont:metaFont
-						 constrainedToSize:CGSizeMake(textW - TGDoubled(kPreviewReplyPad),
-								 TGMetricLineCaption * TGMetricPad)];
-	CGFloat replyH = replySize.height + TGMetricLineMicro + TGDoubled(kPreviewReplyPad);
-	CGSize inTextSize = [incoming sizeWithFont:body
-							 constrainedToSize:CGSizeMake(textW, kPreviewTextMaxH)];
-	CGFloat incomingH = kPreviewGap + replyH + kPreviewGap +
-			inTextSize.height + TGMetricLineCaption + kPreviewGap;
-
-	CGSize outTextSize = [outgoing sizeWithFont:body
-							  constrainedToSize:CGSizeMake(kPreviewTextMaxW, kPreviewTextMaxH)];
-	CGFloat outgoingW = MIN(room, ceilf(outTextSize.width + TGDoubled(kPreviewTextLeft) +
-			kPreviewStampRoom + kPreviewTicksRoom));
-	CGFloat outgoingH = MAX(kPreviewBubbleMinH, outTextSize.height +
-			TGMetricLineCaption + TGDoubled(kPreviewGap));
-	CGFloat totalH = kPreviewTop + incomingH + kPreviewGap + outgoingH + kPreviewTop;
+	CGFloat incomingW = p.incomingW, incomingH = p.incomingH, textW = p.textW, replyH = p.replyH;
+	CGFloat outgoingW = p.outgoingW, outgoingH = p.outgoingH;
+	CGFloat totalH = p.height;
 
 	UIGraphicsBeginImageContextWithOptions(CGSizeMake(width, totalH), YES, 0);
-	CGContextRef ctx = UIGraphicsGetCurrentContext();
 	[theme.chatBackgroundColour setFill];
 	UIRectFill(CGRectMake(0, 0, width, totalH));
 	TGDrawAppearanceWallpaper(paper, theme.chatBackgroundColour,
-			CGRectMake(0, 0, width, totalH), [theme isDark]);
+			CGRectMake(0, 0, width, totalH), pattern);
 
 	// Incoming: the reply quote at the top, then the message and its time.
 	CGRect incomingRect = CGRectMake(kPreviewInset, kPreviewTop, incomingW, incomingH);
 	// The chat's own bubble picture, so corners, tail and rim match a real
 	// conversation; it hangs the tail TGMetricBubbleTailWidth outside.
-	[TGBubbleBackImage(theme, NO, YES, YES) drawInRect:CGRectMake(
+	[theirBubble drawInRect:CGRectMake(
 			CGRectGetMinX(incomingRect) - TGMetricBubbleTailWidth,
 			CGRectGetMinY(incomingRect),
 			CGRectGetWidth(incomingRect) + TGMetricBubbleTailWidth,
@@ -156,7 +154,7 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 			alignment:NSTextAlignmentLeft];
 	[reply drawInRect:CGRectMake(CGRectGetMinX(replyTextRect),
 			CGRectGetMinY(replyTextRect) + kPreviewReplyPad + TGMetricLineMicro,
-			CGRectGetWidth(replyTextRect), replySize.height)
+			CGRectGetWidth(replyTextRect), p.reply.height)
 			withFont:metaFont
 	   lineBreakMode:NSLineBreakByTruncatingTail
 		   alignment:NSTextAlignmentLeft];
@@ -164,7 +162,7 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 	[theme.bubbleTheirsTextColour setFill];
 	[incoming drawInRect:CGRectMake(CGRectGetMinX(incomingRect) + kPreviewTextLeft,
 			CGRectGetMaxY(replyRect) + kPreviewGap,
-			textW, inTextSize.height)
+			textW, p.incoming.height)
 			   withFont:body
 		  lineBreakMode:NSLineBreakByWordWrapping
 			  alignment:NSTextAlignmentLeft];
@@ -181,7 +179,7 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 	CGFloat outgoingX = width - kPreviewInset - outgoingW;
 	CGFloat outgoingY = CGRectGetMaxY(incomingRect) + kPreviewGap;
 	CGRect outgoingRect = CGRectMake(outgoingX, outgoingY, outgoingW, outgoingH);
-	[TGBubbleBackImage(theme, YES, YES, YES) drawInRect:CGRectMake(
+	[myBubble drawInRect:CGRectMake(
 			CGRectGetMinX(outgoingRect), CGRectGetMinY(outgoingRect),
 			CGRectGetWidth(outgoingRect) + TGMetricBubbleTailWidth,
 			CGRectGetHeight(outgoingRect))];
@@ -189,7 +187,7 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 	[outgoing drawInRect:CGRectMake(CGRectGetMinX(outgoingRect) + kPreviewTextLeft,
 			CGRectGetMinY(outgoingRect) + kPreviewGap,
 			outgoingW - TGDoubled(kPreviewTextLeft) - kPreviewStampRoom -
-					kPreviewTicksRoom, outTextSize.height)
+					kPreviewTicksRoom, p.outgoing.height)
 			   withFont:body
 		  lineBreakMode:NSLineBreakByWordWrapping
 			  alignment:NSTextAlignmentLeft];
@@ -201,19 +199,12 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 			 withFont:TGFontMicro()
 		lineBreakMode:NSLineBreakByClipping
 			alignment:NSTextAlignmentRight];
-	UIImage *ticks = [TGIcons ticksColour:[theme timeMineColour] read:YES];
 	[ticks drawInRect:CGRectMake(CGRectGetMaxX(outgoingRect) - kPreviewTicksRoom -
 			TGMetricPad, CGRectGetMaxY(outgoingRect) - TGMetricLineCaption -
 			kPreviewGap + TGMetricPadTiny, TGMetricTicksWidth, TGMetricTicksHeight)];
 
 	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
-	if (!TGPreviewImageCache){
-		TGPreviewImageCache = [[NSCache alloc] init];
-		TGPreviewImageCache.totalCostLimit = TGAppearanceImageCacheLimit();
-	}
-	if (image)
-		[TGPreviewImageCache setObject:image forKey:key];
 	return image;
 }
 
@@ -221,14 +212,15 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 @property (nonatomic, strong) NSDictionary *row;
 @property (nonatomic, strong) UIImageView *previewView;
 @property (nonatomic, assign) CGFloat previewWidth;
+@property (nonatomic, copy) NSString *previewKey;   // what the picture shows, or will
 @end
 
 @implementation TGChatPreviewRowCell
 
 + (CGFloat)heightForRow:(NSDictionary *)row inTableView:(UITableView *)tableView {
 	(void)row;
-	CGFloat width = tableView.bounds.size.width ?: kPreviewFallbackW;
-	return TGAppearancePreviewImage(width).size.height;
+	return TGPreviewPlacesFor(tableView.bounds.size.width ?: kPreviewFallbackW,
+			TGSettingsAppearancePreviewTexts(), [TGTheme shared].messageFontSize).height;
 }
 
 + (instancetype)cellForTableView:(UITableView *)tableView
@@ -254,14 +246,18 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 	_previewView.contentMode = UIViewContentModeTop;
 	_previewView.clipsToBounds = YES;
 	[self.contentView addSubview:_previewView];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(showPreview)
+			name:TGThemePicturesChangedNotification object:nil];
 	return self;
+}
+
+- (void)dealloc {
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)prepareForReuse {
 	[super prepareForReuse];
 	self.row = nil;
-	self.previewView.image = nil;
-	self.previewWidth = 0;
 }
 
 - (void)configureWithRow:(NSDictionary *)row {
@@ -273,21 +269,73 @@ UIImage *TGAppearancePreviewImage(CGFloat width) {
 - (void)applyTheme {
 	if (!self.row)
 		return;
-	self.previewWidth = 0;
-	self.previewView.image = nil;
-	[self setNeedsLayout];
+	self.previewView.backgroundColor = [[TGTheme shared] chatBackgroundColour];
+	[self showPreview];
+}
+
+/// Puts the sample chat in, drawn off the main thread the first time: 400 ms of
+/// an iPod touch 4. What is shown stays until the new picture is ready.
+- (void)showPreview {
+	CGFloat width = self.previewWidth;
+	if (!self.row || width <= 0)
+		return;
+	TGTheme *theme = [TGTheme shared];
+	CGFloat fontSize = theme.messageFontSize;
+	UIImage *paper = theme.wallpaper;
+	NSDictionary *texts = TGSettingsAppearancePreviewTexts();
+	NSString *key = [NSString stringWithFormat:@"%lu|%.1f|%.1f|%.1f|%lu|%@|%@",
+			(unsigned long)theme.paletteVersion, theme.bubbleCornerRadius, width, fontSize,
+			(unsigned long)paper.hash, TGAppLanguage(),
+			[texts.allValues componentsJoinedByString:@"|"]];
+	if ([self.previewKey isEqualToString:key])
+		return;
+	self.previewKey = key;
+	TGPreviewPlaces places = TGPreviewPlacesFor(width, texts, fontSize);
+	// Past the content view's end: the picture covers the line under the row.
+	self.previewView.frame = CGRectMake(0, 0, width, places.height);
+	UIImage *ready = [TGPreviewImageCache objectForKey:key];
+	if (ready){
+		self.previewView.image = ready;
+		return;
+	}
+	// The bubble pictures are flushed by an open chat on a theme change; with
+	// no chat open they would still be the previous theme's.
+	TGBubbleFlushCache();
+	// The chat's own bubble pictures, so corners, tail and rim match a real
+	// conversation.
+	UIImage *theirs = TGBubbleBackImage(theme, NO, YES, YES);
+	UIImage *mine = TGBubbleBackImage(theme, YES, YES, YES);
+	UIImage *ticks = [TGIcons ticksColour:[theme timeMineColour] read:YES];
+	UIImage *pattern = [theme isDark] ? nil : TGAppearancePatternImage();
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(TGAppearanceDrawQueue(), ^{
+		UIImage *drawn;
+		@autoreleasepool {
+			drawn = TGDrawAppearancePreview(width, places, texts, fontSize, paper, pattern,
+					theirs, mine, ticks);
+		}
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (!drawn)
+				return;
+			if (!TGPreviewImageCache){
+				TGPreviewImageCache = [[NSCache alloc] init];
+				TGPreviewImageCache.totalCostLimit = TGAppearanceImageCacheLimit();
+			}
+			[TGPreviewImageCache setObject:drawn forKey:key
+					cost:(NSUInteger)(width * places.height * drawn.scale * drawn.scale * 4)];
+			TGChatPreviewRowCell *me = weakSelf;
+			if ([me.previewKey isEqualToString:key])
+				me.previewView.image = drawn;
+		});
+	});
 }
 
 - (void)layoutSubviews {
 	[super layoutSubviews];
 	CGFloat width = self.contentView.bounds.size.width;
-	if (width <= 0)
-		return;
-	if (width != self.previewWidth || !self.previewView.image){
+	if (width > 0 && width != self.previewWidth){
 		self.previewWidth = width;
-		UIImage *image = TGAppearancePreviewImage(width);
-		self.previewView.frame = CGRectMake(0, 0, width, image.size.height);
-		self.previewView.image = image;
+		[self showPreview];
 	}
 }
 

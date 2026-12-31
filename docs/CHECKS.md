@@ -33,6 +33,7 @@ Zones that were fixed more than once. Column format: check — device test — h
 | Screens stay well under the 108 MB iOS killed us at on the iPod touch 4 | `scripts/leaks.sh --peak` (25 cases, about 14 min, a fresh launch each), 17 December 2026: highest 69 MB, a scrolled group (78 before B52 and B53); a scrolled channel 60 MB (84 before). Channel, scroll and emoji panel in one run: 69 MB against 96 |
 | A big group scrolls without freezing on the iPod touch 4 | `itglegacy://bench/scroll/8` three times in a public group after a fresh launch, five runs of each build in turn, 17 December 2026: 25, 42 and 48 fps (7, 39 and 43 before B54 and B55), longest frame 1.2 s (3.3 s before) |
 | The first scroll after launch does not freeze on the iPod touch 4 | `scripts/bench.sh --swap --only chat --prof` (`CHAT=1`, `CHAT=2` for the big groups), 17 December 2026: the sticker chat 57 fps, longest frame 137 ms (37-46 fps and 1.7-2.6 s before B59); the groups 46-55 fps on the first pass, 55-57 on the second, longest frame 130-690 ms. With `--prof` the report also lists what other threads ran while main stood still |
+| The app does not stand still between taps on the iPod touch 4 | `scripts/hangs.sh` (dev build, about 5 min) walks chats, channels, the composer with the emoji panel, and Settings, and lists every stop of the main thread over 100 ms with the code it stood in. 31 December 2026: 31-33 s of 236 (66-70 s before B134). The longest is the launch, 1.1-1.6 s; a stop over 1 s anywhere else is a regression |
 
 ### Stickers and GIF panel
 

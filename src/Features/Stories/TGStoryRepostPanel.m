@@ -4,6 +4,7 @@
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGIcons.h"
+#import "TGMessageLayout.h"
 
 @implementation TGStoryRepostPanel {
 	NSString *_words;
@@ -55,7 +56,7 @@
 	self.hidden = !name.length;
 	if (self.hidden)
 		return;
-	CGFloat width = [name sizeWithFont:self.titleLabel.font].width;
+	CGFloat width = [TGBoxUndrawable(name) sizeWithFont:self.titleLabel.font].width;
 	if (_words.length)
 		width = MAX(width, [_words sizeWithFont:self.titleLabel.font].width);
 	// Each line keeps to itself: a long name must not push the words out.

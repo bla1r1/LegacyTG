@@ -23,6 +23,10 @@
 @property (nonatomic, strong) NSArray *chats;
 /// A row update arrived while the list was off screen.
 @property (nonatomic, assign) BOOL visibleRowsStale;
+/// Custom emoji pictures loaded since the rows were last drawn.
+@property (nonatomic, assign) BOOL emojiPicturesCame;
+/// -noticeMark as the table last had it.
+@property (nonatomic, copy) NSString *noticeDrawn;
 /// The list changed or the theme did while it was off screen: the header, the
 /// title and the parking wait for viewWillAppear.
 @property (nonatomic, assign) BOOL headerStale;
@@ -169,6 +173,8 @@ UIImage *TGChatListLockIcon(CGFloat side, UIColor *colour);
 - (NSArray *)visibleChats;
 - (void)configureStoriesCell:(TGStoryStripRowCell *)strip;
 - (void)reloadVisibleRows;
+- (void)refreshRows;
+- (void)drawChangedRows;
 - (void)reloadTableKeepingSelection;
 - (void)hideHeaderAboveFrom:(CGFloat)previousHeight;
 

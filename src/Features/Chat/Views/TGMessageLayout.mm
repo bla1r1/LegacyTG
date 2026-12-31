@@ -7,6 +7,7 @@
 #import "TGEmojiPictures.h"
 #import "TGTextRender.h"
 #import <CoreText/CoreText.h>
+#import <sys/stat.h>
 #import "TGLruCache.hpp"
 #import "TGPerf.h"
 #import "TGUIFormat.h"
@@ -242,7 +243,7 @@ NSString *TGStripScalars(NSString *text, BOOL (*drawable)(UTF32Char)) {
 /// The system font and the fallback list UIKit itself walks, created once.
 /// A character none of them has is the one that made CoreText open every
 /// font on disk; asking these few directly costs a glyph lookup each.
-static NSArray *TGFallbackFonts(void) {
+static NSArray *TGCascadeFonts(void) {
 	static NSArray *fonts = nil;
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
@@ -264,17 +265,31 @@ static NSArray *TGFallbackFonts(void) {
 					CFRelease(cascade);
 			}
 		}
-		CTFontRef emoji = CTFontCreateWithName((__bridge CFStringRef)TGEmojiFaceName(), body.pointSize, NULL);
-		if (!emoji)
-			emoji = CTFontCreateWithName(CFSTR("AppleColorEmoji"), body.pointSize, NULL);
-		if (emoji)
-			[list addObject:(__bridge_transfer id)emoji];
 		fonts = list;
 	});
 	return fonts;
 }
 
+/// Those and the app's emoji face, which the system does not look in unasked.
+static NSArray *TGFallbackFonts(void) {
+	static NSArray *fonts = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		CGFloat size = TGFontBody().pointSize;
+		CTFontRef emoji = CTFontCreateWithName((__bridge CFStringRef)TGEmojiFaceName(), size, NULL)
+				?: CTFontCreateWithName(CFSTR("AppleColorEmoji"), size, NULL);
+		fonts = emoji ? [TGCascadeFonts() arrayByAddingObject:(__bridge_transfer id)emoji] : TGCascadeFonts();
+	});
+	return fonts;
+}
+
+static NSArray *TGFontCoverage(void);
+static BOOL TGTextFaceHasScalar(UTF32Char c);
+
 static BOOL TGFontsHaveScalar(UTF32Char c) {
+	NSArray *coverage = TGFontCoverage();
+	if (coverage)
+		return [coverage[1] longCharacterIsMember:c];
 	static NSMutableDictionary *answers = nil;
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{ answers = [NSMutableDictionary dictionary]; });
@@ -308,8 +323,10 @@ NSString *TGStripUndrawableScalars(NSString *text) {
 
 #pragma mark - boxes
 
-static NSCharacterSet *sFontCharacters = nil;   // set once, under the lock
-static pthread_mutex_t sFontCharactersLock = PTHREAD_MUTEX_INITIALIZER;
+// The characters of every font, of the fallback fonts, and of those without the
+// app's emoji face; set once, under the lock.
+static NSArray *sFontCoverage = nil;
+static pthread_mutex_t sFontCoverageLock = PTHREAD_MUTEX_INITIALIZER;
 
 static void TGAddFontCharacters(NSMutableCharacterSet *all, CTFontRef font) {
 	CFCharacterSetRef own = font ? CTFontCopyCharacterSet(font) : NULL;
@@ -319,42 +336,85 @@ static void TGAddFontCharacters(NSMutableCharacterSet *all, CTFontRef font) {
 	}
 }
 
-/// Every character some font on the device has; nil until they are read.
-static NSCharacterSet *TGFontCharacters(void) {
+NSDictionary *TGFontCoverageRecord(NSArray *coverage, NSString *fonts) {
+	return @{ @"fonts" : fonts, @"all" : [coverage[0] bitmapRepresentation],
+			  @"fallback" : [coverage[1] bitmapRepresentation],
+			  @"cascade" : [coverage[2] bitmapRepresentation] };
+}
+
+NSArray *TGFontCoverageFromRecord(NSDictionary *record, NSString *fonts) {
+	NSData *all = record[@"all"], *fallback = record[@"fallback"], *cascade = record[@"cascade"];
+	if (![record[@"fonts"] isEqual:fonts] || !all.length || !fallback.length || !cascade.length)
+		return nil;
+	return @[[NSCharacterSet characterSetWithBitmapRepresentation:all],
+			 [NSCharacterSet characterSetWithBitmapRepresentation:fallback],
+			 [NSCharacterSet characterSetWithBitmapRepresentation:cascade]];
+}
+
+static NSArray *TGReadFontCoverage(void) {
+	double start = TGPerfNow();
+	NSMutableCharacterSet *all = [[NSMutableCharacterSet alloc] init];
+	for (id font in TGCascadeFonts())
+		TGAddFontCharacters(all, (__bridge CTFontRef)font);
+	NSCharacterSet *cascade = [all copy];
+	TGAddFontCharacters(all, (__bridge CTFontRef)TGFallbackFonts().lastObject);
+	NSCharacterSet *fallback = [all copy];
+#if TARGET_OS_IPHONE
+	for (NSString *family in [UIFont familyNames]) {
+		@autoreleasepool {
+			// One face speaks for its family.
+			NSString *name = [[UIFont fontNamesForFamilyName:family] firstObject];
+			CTFontRef font = name ? CTFontCreateWithName((__bridge CFStringRef)name, 12, NULL) : NULL;
+			TGAddFontCharacters(all, font);
+			if (font)
+				CFRelease(font);
+		}
+	}
+#endif
+	TGPerfReport("font characters", "background", start, 50.0);
+	return @[[all copy], fallback, cascade];
+}
+
+/// What the fonts have; nil until it is known. The first launch reads the fonts
+/// in the background, 0.3 to 0.5 s of an iPod touch 4, and until it is done a
+/// name in letters none of them has can stop the screen for 3.5 s. It leaves a
+/// file, so that later launches know from their first row.
+static NSArray *TGFontCoverage(void) {
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
-		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-			double start = TGPerfNow();
-			NSMutableCharacterSet *all = [[NSMutableCharacterSet alloc] init];
-			for (id font in TGFallbackFonts())
-				TGAddFontCharacters(all, (__bridge CTFontRef)font);
+		TGEmojiPicturesSetTextFaces(TGTextFaceHasScalar);
+		NSString *path = nil, *fonts = @"";
 #if TARGET_OS_IPHONE
-			for (NSString *family in [UIFont familyNames]) {
-				@autoreleasepool {
-					// One face speaks for its family.
-					NSString *name = [[UIFont fontNamesForFamilyName:family] firstObject];
-					CTFontRef font = name ? CTFontCreateWithName((__bridge CFStringRef)name, 12, NULL) : NULL;
-					TGAddFontCharacters(all, font);
-					if (font)
-						CFRelease(font);
-				}
-			}
+		// The app brings faces of its own, and a jailbroken device can be given
+		// others by hand.
+		struct stat folder;
+		time_t changed = stat("/System/Library/Fonts/Cache", &folder) == 0 ? folder.st_mtime : 0;
+		fonts = [NSString stringWithFormat:@"%@ %@ %ld", [UIDevice currentDevice].systemVersion,
+				[[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"], (long)changed];
+		path = [[NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES) firstObject]
+				stringByAppendingPathComponent:@"font-coverage.plist"];
+		sFontCoverage = TGFontCoverageFromRecord([NSDictionary dictionaryWithContentsOfFile:path], fonts);
+		if (sFontCoverage)
+			return;
 #endif
-			NSCharacterSet *ready = [all copy];
-			pthread_mutex_lock(&sFontCharactersLock);
-			sFontCharacters = ready;
-			pthread_mutex_unlock(&sFontCharactersLock);
-			TGPerfReport("font characters", "background", start, 50.0);
+		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+			NSArray *ready = TGReadFontCoverage();
+			pthread_mutex_lock(&sFontCoverageLock);
+			sFontCoverage = ready;
+			pthread_mutex_unlock(&sFontCoverageLock);
+			if (path)
+				[[NSPropertyListSerialization dataWithPropertyList:TGFontCoverageRecord(ready, fonts)
+						format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL] writeToFile:path atomically:YES];
 		});
 	});
-	pthread_mutex_lock(&sFontCharactersLock);
-	NSCharacterSet *known = sFontCharacters;
-	pthread_mutex_unlock(&sFontCharactersLock);
+	pthread_mutex_lock(&sFontCoverageLock);
+	NSArray *known = sFontCoverage;
+	pthread_mutex_unlock(&sFontCoverageLock);
 	return known;
 }
 
 static BOOL TGSomeFontHasScalar(UTF32Char c) {
-	return [TGFontCharacters() longCharacterIsMember:c];
+	return [[TGFontCoverage() firstObject] longCharacterIsMember:c];
 }
 
 /// The ranges of the characters `drawable` refuses; empty for most text.
@@ -370,8 +430,9 @@ static std::vector<NSRange> TGRefusedScalars(NSString *text, BOOL (*drawable)(UT
 			c = CFStringGetLongCharacterForSurrogatePair(unit, [text characterAtIndex:i + 1]);
 			width = 2;
 		}
-		// U+FFFC stands for an attachment, which is no glyph.
-		if (c >= 0x0250 && c != 0xFFFC && !TGIsShapingScalar(c) && !drawable(c))
+		// U+FFFC stands for an attachment, which is no glyph. Russian is not
+		// asked about letter by letter: every system font has it.
+		if (c >= 0x0250 && !(c >= 0x0400 && c < 0x0460) && c != 0xFFFC && !TGIsShapingScalar(c) && !drawable(c))
 			refused.push_back(NSMakeRange(i, width));
 		i += width;
 	}
@@ -390,18 +451,109 @@ NSAttributedString *TGBoxScalars(NSAttributedString *text, BOOL (*drawable)(UTF3
 	return out;
 }
 
-static BOOL TGBoxingWanted(void) {
-	return !TGCustomEmojiInlineSupported() && TGFontCharacters() && TGSomeFontHasScalar(0x25A1);
+static BOOL (*sBoxCoverage)(UTF32Char) = NULL;
+
+void TGSetBoxCoverageForTesting(BOOL (*drawable)(UTF32Char)) {
+	sBoxCoverage = drawable;
+}
+
+/// The coverage test boxing goes by; NULL where nothing is boxed.
+static BOOL (*TGBoxCoverage(void))(UTF32Char) {
+	if (sBoxCoverage)
+		return sBoxCoverage;
+	return !TGCustomEmojiInlineSupported() && TGFontCoverage() && TGSomeFontHasScalar(0x25A1)
+			? TGSomeFontHasScalar : NULL;
+}
+
+BOOL TGBoxCoverageKnown(void) {
+	return sBoxCoverage || TGCustomEmojiInlineSupported() || TGFontCoverage();
+}
+
+static NSCharacterSet *TGFaceCharacters(NSString *name) {
+	NSMutableCharacterSet *own = [[NSMutableCharacterSet alloc] init];
+	CTFontRef font = CTFontCreateWithName((__bridge CFStringRef)name, 12, NULL);
+	TGAddFontCharacters(own, font);
+	if (font)
+		CFRelease(font);
+	return own;
+}
+
+/// The face to name for a letter the system's fallback list does not have;
+/// nil when it has it, or when no face here does.
+/// ponytail: these two have 213 of the 249 such letters of iOS 6.1.6; most of
+/// the rest are Apple's own symbols and still cost the search.
+static NSString *TGFarFace(UTF32Char c) {
+	static NSCharacterSet *arial = nil, *dingbats = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		arial = TGFaceCharacters(@"ArialMT");
+		dingbats = TGFaceCharacters(@"ZapfDingbatsITC");
+	});
+	NSArray *coverage = TGFontCoverage();
+	if (!coverage || [coverage[2] longCharacterIsMember:c])
+		return nil;
+	if ([arial longCharacterIsMember:c])
+		return @"ArialMT";
+	return [dingbats longCharacterIsMember:c] ? @"ZapfDingbatsITC" : nil;
+}
+
+static BOOL TGFallbackFinds(UTF32Char c) {
+	return !TGFarFace(c);
+}
+
+/// Whether a face other than the app's emoji one draws the character.
+static BOOL TGTextFaceHasScalar(UTF32Char c) {
+	NSArray *coverage = TGFontCoverage();
+	return coverage ? [coverage[2] longCharacterIsMember:c] || TGFarFace(c) : c <= 0xFFFF;
+}
+
+NSAttributedString *TGFarLettersInTheirFaces(NSAttributedString *text, NSString *(*faceFor)(UTF32Char)) {
+	NSMutableAttributedString *out = nil;
+	NSString *string = text.string;
+	for (NSUInteger i = 0; i < string.length; i++) {
+		unichar unit = [string characterAtIndex:i];
+		// Every far letter is below U+10000; Russian is in every system font.
+		NSString *face = unit < 0x0250 || (unit >= 0x0400 && unit < 0x0460) || CFStringIsSurrogateHighCharacter(unit) ||
+				CFStringIsSurrogateLowCharacter(unit) ? nil : faceFor(unit);
+		if (!face)
+			continue;
+		UIFont *font = [text attribute:NSFontAttributeName atIndex:i effectiveRange:NULL] ?: TGFontBody();
+		if ([face isEqualToString:@"ArialMT"] && [font.fontName rangeOfString:@"Bold"].location != NSNotFound)
+			face = @"Arial-BoldMT";
+		UIFont *own = [UIFont fontWithName:face size:font.pointSize];
+		if (!own)
+			continue;
+		if (!out)
+			out = [text mutableCopy];
+		[out addAttribute:NSFontAttributeName value:own range:NSMakeRange(i, 1)];
+	}
+	return out ?: text;
+}
+
+static BOOL TGHasFarLetters(NSString *text) {
+	return text.length && TGBoxCoverage() && !TGRefusedScalars(text, TGFallbackFinds).empty();
 }
 
 NSAttributedString *TGBoxUndrawableText(NSAttributedString *text) {
-	return text.length && TGBoxingWanted() ? TGBoxScalars(text, TGSomeFontHasScalar) : text;
+	BOOL (*drawable)(UTF32Char) = text.length ? TGBoxCoverage() : NULL;
+	return drawable ? TGFarLettersInTheirFaces(TGBoxScalars(text, drawable), TGFarFace) : text;
 }
 
 NSString *TGBoxUndrawable(NSString *text) {
-	if (!text.length || !TGBoxingWanted() || TGRefusedScalars(text, TGSomeFontHasScalar).empty())
+	BOOL (*drawable)(UTF32Char) = text.length ? TGBoxCoverage() : NULL;
+	if (!drawable || TGRefusedScalars(text, drawable).empty())
 		return text;
-	return TGBoxScalars([[NSAttributedString alloc] initWithString:text], TGSomeFontHasScalar).string;
+	return TGBoxScalars([[NSAttributedString alloc] initWithString:text], drawable).string;
+}
+
+NSMutableAttributedString *TGNameText(NSString *name, UIFont *font, UIColor *colour) {
+	// Boxed here and not only by the label: a name is measured before it is
+	// shown, and one in letters no font has took 3.5 s of an iPod touch 4.
+	name = TGBoxUndrawable(name);
+	NSMutableAttributedString *text = [TGEmojiAttributedText(name, font) mutableCopy]
+			?: [[NSMutableAttributedString alloc] initWithString:name attributes:@{ NSFontAttributeName : font }];
+	[text addAttribute:NSForegroundColorAttributeName value:colour range:NSMakeRange(0, text.length)];
+	return text;
 }
 
 NSString *TGFirstDrawableCharacter(NSString *title) {
@@ -554,7 +706,8 @@ NSAttributedString *TGEmojiAttributedText(NSString *text, UIFont *base) {
 	if (known)
 		return (hit == [NSNull null]) ? nil : (NSAttributedString *)hit;
 
-	if (!TGTextContainsEmoji(text)) {
+	BOOL far = TGHasFarLetters(text);
+	if (!far && !TGTextContainsEmoji(text)) {
 		pthread_mutex_lock(&sTextCachesLock);
 		sEmojiCache.put(key, [NSNull null]);
 		pthread_mutex_unlock(&sTextCachesLock);
@@ -580,6 +733,9 @@ NSAttributedString *TGEmojiAttributedText(NSString *text, UIFont *base) {
 			[styled addAttribute:NSFontAttributeName value:emojiFont range:range];
 		}];
 	}
+	if (far)
+		styled = [TGFarLettersInTheirFaces(styled ?: [[NSAttributedString alloc] initWithString:text
+				attributes:@{NSFontAttributeName : base}], TGFarFace) mutableCopy];
 
 	pthread_mutex_lock(&sTextCachesLock);
 	sEmojiCache.put(key, styled ?: (id)[NSNull null]);
@@ -1005,6 +1161,10 @@ static id TGCachedCTFont(id font) {
 	return ctFont;
 }
 
+id TGCoreTextFont(id font) {
+	return !font || CFGetTypeID((__bridge CFTypeRef)font) == CTFontGetTypeID() ? nil : TGCachedCTFont(font);
+}
+
 NSAttributedString *TGCoreTextFonts(NSAttributedString *text) {
 	if (!text.length)
 		return text;
@@ -1012,10 +1172,8 @@ NSAttributedString *TGCoreTextFonts(NSAttributedString *text) {
 	NSRange all = NSMakeRange(0, text.length);
 	NSRange range;
 	for (NSUInteger i = 0; i < text.length; i = NSMaxRange(range)) {
-		id font = [text attribute:NSFontAttributeName atIndex:i longestEffectiveRange:&range inRange:all];
-		if (!font || CFGetTypeID((__bridge CFTypeRef)font) == CTFontGetTypeID())
-			continue;
-		id ctFont = TGCachedCTFont(font);
+		id ctFont = TGCoreTextFont([text attribute:NSFontAttributeName atIndex:i
+				longestEffectiveRange:&range inRange:all]);
 		if (!ctFont)
 			continue;
 		if (!out)
@@ -1251,7 +1409,7 @@ CGSize TGTextSizeWithEntities(NSString *text, NSArray *entities, UIFont *font, C
 	// Plain text goes on the label as a plain string (TGSetBodyText), so it is
 	// measured as one: the attributed boundingRect took 72-93 ms for 60
 	// bubbles on an iPod touch 4, sizeWithFont: 7 ms, for the same heights.
-	BOOL plain = !entities.count && !TGTextContainsEmoji(text);
+	BOOL plain = !entities.count && !TGTextContainsEmoji(text) && !TGHasFarLetters(text);
 	NSAttributedString *rich = plain ? nil
 			: TGAttributedMessageText(text, entities, font, [UIColor blackColor]);
 	if (plain)

@@ -6,6 +6,9 @@
 //
 #import <Foundation/Foundation.h>
 
+/// `object` as the bytes TGJsonParseRecord reads; nil when something in it has
+/// no JSON form. Any thread.
+FOUNDATION_EXPORT NSData *TGJSONCacheEncode(id object);
 /// Writes `object` (dictionaries, arrays, strings, numbers, NSNull, NSData)
 /// to `path`; NO when something in it has no JSON form. Any thread.
 FOUNDATION_EXPORT BOOL TGJSONCacheWrite(id object, NSString *path);

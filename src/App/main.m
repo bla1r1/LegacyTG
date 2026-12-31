@@ -9,6 +9,8 @@
 #import "TGSampler.h"
 #import <sys/time.h>
 
+#undef NSLog   // the real one: the process is about to end
+
 static void TGLegacyExceptionHandler(NSException *exception) {
 	NSLog(@"UNCAUGHT %@: %@\n%@", exception.name, exception.reason,
 		  [exception.callStackSymbols componentsJoinedByString:@"\n"]);
@@ -38,11 +40,17 @@ int TGLaunchSampling = 0;
 __attribute__((constructor)) static void TGMarkImageInitialised(void) {
 	sConstructorMs = TGMillisecondsSinceProcessStart();
 #if TG_DEV
-	NSString *flag = [NSHomeDirectory()
-			stringByAppendingPathComponent:@"Library/Caches/prof-launch"];
+	NSString *caches = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches"];
+	NSString *flag = [caches stringByAppendingPathComponent:@"prof-launch"];
 	if ([[NSFileManager defaultManager] fileExistsAtPath:flag]){
 		[[NSFileManager defaultManager] removeItemAtPath:flag error:nil];
 		TGLaunchSampling = TGSamplerStart(2000, 8000);
+	}
+	// scripts/hangs.sh leaves it: every freeze from here on is recorded.
+	flag = [caches stringByAppendingPathComponent:@"prof-hangs"];
+	if ([[NSFileManager defaultManager] fileExistsAtPath:flag]){
+		[[NSFileManager defaultManager] removeItemAtPath:flag error:nil];
+		TGHangsStart(100);
 	}
 #endif
 }

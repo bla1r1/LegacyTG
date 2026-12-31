@@ -495,6 +495,12 @@
 	TGPerformLater(self, @selector(loadForPage), 0.3, nil);
 }
 
+/// Every row's value is an answer of its own, and eleven of them came to the
+/// privacy page one after another: drawn together, not eleven times over.
+- (void)rebuildSoon {
+	TGPerformSoon(self, @selector(rebuild), 0.1);
+}
+
 - (void)loadForPage {
 	__weak typeof(self) weakSelf = self;
 
@@ -507,7 +513,7 @@
 			(void)files;
 			weakSelf.rootCacheBytes = bytes;
 			weakSelf.rootCacheLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSessionsStore shared] sessionsWithInactiveTtlCompletion:^(NSArray *sessions,
 															  NSInteger ttlDays){
@@ -522,7 +528,7 @@
 			}
 			weakSelf.rootDeviceName = device;
 			weakSelf.rootSessionCount = others;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSettingsStore shared] languagesWithCompletion:^(NSArray *languages,
 													 NSString *current){
@@ -533,7 +539,7 @@
 					break;
 				}
 			weakSelf.rootLanguageName = name;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSettingsStore shared] proxiesWithCompletion:^(NSArray *proxies){
 			if (!proxies.count){
@@ -552,7 +558,7 @@
 					}
 				weakSelf.rootProxyDetail = detail;
 			}
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -567,7 +573,7 @@
 			weakSelf.accentColorId = accent;
 			weakSelf.profileAccentColorId = profile;
 			weakSelf.accentColorsLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -580,7 +586,7 @@
 		// client already keeps; only the suggestions have to be asked for.
 		[[TGSettingsStore shared] recommendedFoldersWithCompletion:^(NSArray *folders){
 			weakSelf.recommendedFolders = folders;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		if (!weakSelf.folderChatCounts)
 			weakSelf.folderChatCounts = [NSMutableDictionary dictionary];
@@ -592,7 +598,7 @@
 									   completion:^(NSInteger count){
 				weakSelf.folderChatCounts[@(folderId)] = @(count);
 				if (weakSelf.page == TGSettingsPageFolders)
-					[weakSelf rebuild];
+					[weakSelf rebuildSoon];
 			}];
 		}
 		// onChatsChanged is the chat list's; taking it over here left the list
@@ -613,7 +619,7 @@
 									  completion:^(NSArray *downloads, NSInteger active){
 			weakSelf.downloads = downloads;
 			weakSelf.activeDownloads = active;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -621,7 +627,7 @@
 	if (self.page == TGSettingsPageProxy){
 		[[TGSettingsStore shared] proxiesWithCompletion:^(NSArray *proxies){
 			weakSelf.proxies = proxies;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -636,24 +642,24 @@
 			[[TGSettingsStore shared] notificationsMutedForScope:scope
 											   completion:^(BOOL muted){
 				weakSelf.muted[scope] = @(muted);
-				[weakSelf rebuild];
+				[weakSelf rebuildSoon];
 			}];
 			[[TGSettingsStore shared] notificationPreviewForScope:scope
 												completion:^(BOOL show){
 				weakSelf.previews[scope] = @(show);
-				[weakSelf rebuild];
+				[weakSelf rebuildSoon];
 			}];
 		}
 		[[TGSettingsStore shared] contactJoinedNotificationsWithCompletion:^(BOOL on){
 			weakSelf.contactJoined = @(on);
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		// The Notifications page used to read savedSounds before the Sound page
 		// had ever loaded them. Load them here so the summary is not blank.
 		[[TGSettingsStore shared] savedNotificationSoundsWithCompletion:^(NSArray *sounds){
 			weakSelf.savedSounds = sounds;
 			weakSelf.savedSoundsLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -669,7 +675,7 @@
 		[[TGSettingsStore shared] savedNotificationSoundsWithCompletion:^(NSArray *sounds){
 			weakSelf.savedSounds = sounds;
 			weakSelf.savedSoundsLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -691,35 +697,35 @@
 		for (NSString *setting in [TGSettingsViewController privacySettings])
 			[[TGSettingsStore shared] privacyRule:setting completion:^(NSString *value){
 				weakSelf.privacy[setting] = value;
-				[weakSelf rebuild];
+				[weakSelf rebuildSoon];
 				[weakSelf updatePrivacySpinner];
 			}];
 		[[TGSettingsStore shared] accountTtlWithCompletion:^(NSInteger days){
 			weakSelf.accountTtl = days;
 			weakSelf.accountTtlLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 			[weakSelf updatePrivacySpinner];
 		}];
 		[[TGSettingsStore shared] defaultMessageAutoDeleteTimeWithCompletion:^(NSInteger seconds){
 			weakSelf.autoDeleteDefault = seconds;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGAccountStore shared] passwordStateWithCompletion:^(NSDictionary *state){
 			weakSelf.passwordState = state ?: @{};
 			weakSelf.hasPassword = [state[@"hasPassword"] boolValue];
 			weakSelf.passwordKnown = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 			[weakSelf updatePrivacySpinner];
 		}];
 		[[TGSettingsStore shared] newChatPrivacySettingsWithCompletion:^(NSDictionary *settings){
 			weakSelf.incomingChatPrivacy = settings ?: @{};
 			weakSelf.newChatPrivacyLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		weakSelf.closeBirthdayRows = [[TGProfileStore shared] contactCloseBirthdayUsers] ?: @[];
 		[[TGSettingsStore shared] blockedUsersWithCompletion:^(NSArray *users){
 			weakSelf.blocked = users ?: @[];
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		NSNumber *savedPersonal =
 				[NSUserDefaults.standardUserDefaults objectForKey:
@@ -729,7 +735,7 @@
 		// TDLib stores the negative, so the row and the option are opposites.
 		[[TGSettingsStore shared] optionValue:@"disable_top_chats" completion:^(id value){
 			weakSelf.suggestFrequent = ![value boolValue];
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -739,23 +745,23 @@
 			(void)files;
 			weakSelf.rootCacheBytes = bytes;
 			weakSelf.rootCacheLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSettingsStore shared] networkStatsWithCompletion:^(long long sent, long long got){
 			weakSelf.networkSent = sent;
 			weakSelf.networkReceived = got;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSettingsStore shared] autoDownloadSettingsPresetsWithCompletion:^(NSDictionary *presets){
 			weakSelf.autoDownloadPresets = presets;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		// The Autosave row's detail is the exception count; reading the
 		// settings once here also satisfies TDLib's rule that set/clear work
 		// only after getAutosaveSettings has answered.
 		[[TGSettingsStore shared] autosaveSettingsWithCompletion:^(NSDictionary *settings){
 			weakSelf.autosaveSettings = settings;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -763,7 +769,7 @@
 	if (self.page == TGSettingsPageAutosave){
 		[[TGSettingsStore shared] autosaveSettingsWithCompletion:^(NSDictionary *settings){
 			weakSelf.autosaveSettings = settings;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -773,12 +779,12 @@
 													NSString *current){
 			weakSelf.languages = languages;
 			weakSelf.currentLanguage = current;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 			if (current.length)
 				[[TGSettingsStore shared] languagePackInfo:current
 										 completion:^(NSDictionary *info){
 					weakSelf.languageInfo = info;
-					[weakSelf rebuild];
+					[weakSelf rebuildSoon];
 				}];
 		}];
 		NSString *code = [[NSLocale currentLocale] objectForKey:NSLocaleCountryCode]
@@ -786,16 +792,16 @@
 		weakSelf.countryCode = code;
 		[[TGSettingsStore shared] countryInfoForCode:code completion:^(NSDictionary *country){
 			weakSelf.countryInfo = country;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSettingsStore shared] preferredCountryLanguageForCode:code
 												completion:^(NSString *language){
 			weakSelf.preferredCountryLanguage = language;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		[[TGSettingsStore shared] countryFlagEmojiForCode:code completion:^(NSString *emoji){
 			weakSelf.countryFlag = emoji;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -803,7 +809,7 @@
 	if (self.page == TGSettingsPageBlocked){
 		[[TGSettingsStore shared] blockedUsersWithCompletion:^(NSArray *users){
 			weakSelf.blocked = users;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -812,7 +818,7 @@
 		[[TGSettingsStore shared] recentCallsFromOffset:@"" completion:^(NSArray *calls, NSString *nextOffset){
 			weakSelf.calls = calls ?: @[];
 			weakSelf.recentCallsNextOffset = nextOffset ?: @"";
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -823,7 +829,7 @@
 			weakSelf.savedOrder = order;
 			weakSelf.savedOrderError = error;
 			weakSelf.savedOrderLoaded = YES;
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 		return;
 	}
@@ -835,7 +841,7 @@
 		[[TGSettingsStore shared] optionValue:@"version" completion:^(id value){
 			weakSelf.tdlibVersion = [value isKindOfClass:NSString.class]
 					? value : @"unavailable";
-			[weakSelf rebuild];
+			[weakSelf rebuildSoon];
 		}];
 	}
 }

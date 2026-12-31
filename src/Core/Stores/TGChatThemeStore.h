@@ -83,11 +83,11 @@ FOUNDATION_EXPORT id TGWallpaperWithEffects(id image, BOOL blurred, NSInteger di
 							   dark:(BOOL)dark
 							   size:(CGSize)size;
 
-/// The same fill plus pattern for a settings card. It composites from the
-/// already-decoded mask, so the SVG is never parsed on the main thread.
-- (id)cardWallpaperForThemeNamed:(NSString *)name
-								   dark:(BOOL)dark
-								   size:(CGSize)size;
+/// The same fill plus pattern for a settings card, from the palette and the
+/// pattern the caller has asked for already: any thread.
++ (id)cardWallpaperForPalette:(NSDictionary *)palette
+					  pattern:(id)pattern
+						 size:(CGSize)size;
 
 /// Solid fallback colour and rendered wallpaper for a per-chat `chatBackground`
 /// dictionary from TDLib (`chat.background`). Returns nil when absent.

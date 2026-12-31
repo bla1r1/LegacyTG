@@ -271,31 +271,34 @@ dispatch_semaphore_t TGIconsDecodeGate(void) {
 	return gate;
 }
 
++ (void)decodeImageAtPath:(NSString *)path fittingSize:(CGSize)target fill:(BOOL)fill
+					 then:(void (^)(UIImage *image))done {
+	if (!path.length)
+		return;
+	CGFloat scale = TGMainScreenScale();
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+		dispatch_semaphore_wait(TGIconsDecodeGate(), DISPATCH_TIME_FOREVER);
+		UIImage *image;
+		@autoreleasepool {
+			image = [TGIcons decodedImageAtPath:path fittingSize:target fill:fill scale:scale];
+		}
+		dispatch_semaphore_signal(TGIconsDecodeGate());
+		if (image)
+			dispatch_async(dispatch_get_main_queue(), ^{ done(image); });
+	});
+}
+
 + (void)loadImageAtPath:(NSString *)path into:(UIImageView *)view {
 	if (!path.length || !view)
 		return;
-	objc_setAssociatedObject(view, &kTGAvatarPathKey, path, OBJC_ASSOCIATION_COPY_NONATOMIC);
+	NSString *wanted = [path copy];
+	objc_setAssociatedObject(view, &kTGAvatarPathKey, wanted, OBJC_ASSOCIATION_COPY_NONATOMIC);
 	__weak UIImageView *weakView = view;
-	CGSize target = view.bounds.size;
-	CGFloat screenScale = [UIScreen mainScreen].scale;   // UIScreen is main-thread only
-	NSString *targetPath = [path copy];
-	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
-		dispatch_semaphore_wait(TGIconsDecodeGate(), DISPATCH_TIME_FOREVER);
-		@autoreleasepool {
-			UIImage *decoded = [TGIcons decodedImageAtPath:targetPath fittingSize:target fill:YES scale:screenScale];
-			dispatch_semaphore_signal(TGIconsDecodeGate());
-			if (!decoded)
-				return;
-			dispatch_async(dispatch_get_main_queue(), ^{
-				UIImageView *v = weakView;
-				if (!v)
-					return;
-				NSString *current = objc_getAssociatedObject(v, &kTGAvatarPathKey);
-				if ([current isEqualToString:targetPath])
-					v.image = decoded;
-			});
-		}
-	});
+	[self decodeImageAtPath:wanted fittingSize:view.bounds.size fill:YES then:^(UIImage *image){
+		UIImageView *v = weakView;
+		if (v && [objc_getAssociatedObject(v, &kTGAvatarPathKey) isEqualToString:wanted])
+			v.image = image;
+	}];
 }
 
 + (UIImage *)mapPinBadge {

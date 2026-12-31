@@ -1,0 +1,83 @@
+# What a person does in the app, for scripts/hangs.sh: "seconds route", the
+# seconds counted from launch. One [section] is one launch, about a minute.
+# Public channels and Saved Messages stand in for the account's own chats, and
+# nothing here sends. bench/open taps a row of the list and comes back.
+# hangs.sh ends every section with bench/hangs/stop.
+
+[chats]
+9    tab/1
+10   bench/open/1
+16   bench/open/2
+22   bench/open/3
+28   bench/open/4
+34   bench/open/5
+40   bench/open/6
+46   bench/scroll/5
+52   tab/0
+53   bench/scroll/4
+
+[channels]
+9    chat/telegram
+13   bench/scroll/7
+22   chat/durov
+26   bench/scroll/7
+35   chat/tdlibchat
+39   bench/scroll/7
+48   viewer/chat
+51   reset
+52   profile/telegram
+55   profile/telegram:Files
+
+[composer]
+9    saved
+11   focus
+13   type/H
+13.3 type/Hello
+13.6 type/Hello%20world
+13.9 type/Hello%20world,%20this%20is%20a%20longer%20line
+15   type/%20
+17   stickers/stickers
+20   bench/panel/5
+27   stickers/emoji
+30   bench/panel/5
+37   stickers/gifs
+41   stickers
+43   sendsheet
+45   reset
+46   holdrow/1
+48   reset
+49   tab/1
+50   search
+52   type/tele
+55   type/telegram%20news
+58   tab/1
+
+# Text iOS 6 used to look for in every font on disk: small capitals, and an
+# emoji without its U+FE0F. The bot's answer is made up on the phone.
+[letters]
+9    saved
+13   botanswer/%E1%B4%8D%E1%B4%80%CA%80%C9%AA%E1%B4%80
+17   botanswer/a%20%F0%9F%9B%8D%20%E2%8F%B8
+21   botanswer/%E2%9D%B0%D0%98%D0%BC%D1%8F%E2%9D%B1
+25   botanswer
+
+[settings]
+9    tab/2
+11   settings/1
+13   settings/2
+15   settings/3
+17   settings/4
+19   settings/9
+21   settings/11
+23   settings/13
+25   settings/wallpaper
+28   settings/sessions
+31   screen/stickerpacks
+34   screen/storage
+37   profile/me
+40   screen/appearance
+43   chat/telegram
+46   profile
+49   tab/0
+51   vc/TGNewsfeedViewController
+54   tab/1

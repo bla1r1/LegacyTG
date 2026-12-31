@@ -34,6 +34,9 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 /// service, date and unread cells override this with their own one-plate shape.
 - (void)configureWithLayout:(TGMessageLayout *)layout theme:(TGTheme *)theme;
 
+/// The parts below are made when first asked for and start hidden. Every row
+/// begins with all of them hidden, so hide one only to take back what the same
+/// row showed: asking would make it.
 @property (nonatomic, strong) UIView *bubble;
 @property (nonatomic, strong) UILabel *body;
 @property (nonatomic, strong) UILabel *captionLabel;
@@ -46,6 +49,8 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 @property (nonatomic, strong) UIImageView *viewsEye;
 @property (nonatomic, strong) UIImageView *forwardsIcon;
 @property (nonatomic, strong) TGLottieView *lottie;
+/// The same, nil while no row of this cell has shown a sticker.
+@property (nonatomic, strong, readonly) TGLottieView *lottieIfMade;
 /// Overlay animation views for animated custom emoji in message body text.
 @property (nonatomic, strong) NSMutableArray *customEmojiViews;
 - (TGLottieView *)customEmojiViewAtIndex:(NSUInteger)index;
@@ -70,9 +75,6 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 @property (nonatomic, strong) UIButton *linkPreviewButton;
 @property (nonatomic, copy)   NSString *linkPreviewUrl;
 @property (nonatomic, strong) UIImageView *ticks;
-/// Skeuomorphic top specular highlight reflection line for tactile iOS 6 bubbles.
-@property (nonatomic, strong) UIView *shineBar;
-@property (nonatomic, strong) CAGradientLayer *shineGradientLayer;
 /// Gradient, edge and tail of the bubble as one stretchable picture. It
 /// replaced a CAShapeLayer mask, a gradient layer and a stroked shape layer
 /// per bubble: on an A4 backboardd re-rendered the mask offscreen and
@@ -86,7 +88,6 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 @property (nonatomic, strong) UIView *unreadDot;
 @property (nonatomic, strong) UIImageView *checkbox;
 @property (nonatomic, strong) UIImageView *senderAvatar;
-@property (nonatomic, strong) UIImageView *tail;
 @property (nonatomic, strong) UIImageView *disc;
 /// Album art on a track bubble. Its own view rather than the picture one:
 /// a track is not a photo message, and the two are laid out differently.
@@ -150,13 +151,12 @@ static const NSInteger TGBubbleOutcomeTag = 0x9350;
 @property (nonatomic, readonly) NSString *loopingPath;
 
 - (void)resetForReuse;
-/// Takes the views init built out of the tree while they are hidden and puts
-/// a shown one back at its depth; call once the row is configured. Only what
-/// changed moves: a chat row built ~46 views and shows ~10, and backboardd
-/// walks hidden layers on every frame, while taking them all out and back on
-/// every reuse was ~26% of the main thread on a mixed chat.
+/// Takes the parts out of the tree while they are hidden and puts a shown one
+/// back at its depth; call once the row is configured. Only what changed
+/// moves: backboardd walks hidden layers on every frame, while taking them all
+/// out and back on every reuse was ~26% of the main thread on a mixed chat.
 - (void)settleHiddenViews;
-/// Puts a view init built back in the tree now, at its depth, for a branch
+/// Puts a part back in the tree now, at its depth, for a branch
 /// that places another view against it before the row is settled.
 - (void)ensureInTree:(UIView *)view;
 - (void)applyTheme;

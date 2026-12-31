@@ -295,10 +295,6 @@ static char kTGReactionChipsShownKey;
 	}
 
 	// 5. Quote headers & replies
-	cell.quoteBar.hidden = YES;
-	cell.quote.hidden = YES;
-	cell.quoteAuthor.hidden = YES;
-
 	[self layoutForwardIn:cell message:m width:layout.bubbleFrame.size.width];
 
 	if (layout.quoteText) {
@@ -714,8 +710,6 @@ static char kTGReactionChipsShownKey;
 	// 10. Text shadows on the printed plate; service/sticker/round rows sit
 	// shell-flat and cast nothing.
 	if (!layout.isService && !layout.isSticker && !layout.isRound) {
-		cell.shineBar.hidden = YES;
-		cell.shineGradientLayer.hidden = YES;
 		UIColor *bodyColor = mine ? [theme bubbleMineTextColour] : [theme bubbleTheirsTextColour];
 		// iOS 6 paints textColor over the whole attributed string, so links,
 		// mentions and dates lost their colour here; the attributed text
@@ -728,8 +722,6 @@ static char kTGReactionChipsShownKey;
 		cell.time.shadowColor = [theme etchedTextShadowColour];
 		cell.time.shadowOffset = TGMetricShadowOffsetEtched;
 	} else {
-		cell.shineBar.hidden = YES;
-		cell.shineGradientLayer.hidden = YES;
 		cell.body.shadowColor = nil;
 		cell.body.shadowOffset = CGSizeZero;
 		cell.time.shadowColor = nil;
@@ -1179,7 +1171,6 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	if (![tableCell isKindOfClass:TGBubbleCell.class] || indexPath.row >= (NSInteger)self.messages.count)
 		return;
 	TGBubbleCell *cell = (TGBubbleCell *)tableCell;
-	cell.tail.hidden = YES;
 
 	NSDictionary *m = self.messages[indexPath.row];
 	[self noteUnreadMarksOfMessage:m];
@@ -1200,7 +1191,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 			a.origin.y = layout.senderAvatarFrame.origin.y + shift;
 			cell.senderAvatar.frame = a;
 		}
-		if (!cell.checkbox.hidden) {
+		if (self.isEditingMessages && !cell.checkbox.hidden) {
 			CGRect c = cell.checkbox.frame;
 			c.origin.y = CGRectGetMidY(b) - TGHalf(c.size.height);
 			cell.checkbox.frame = c;
@@ -1235,11 +1226,59 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 	cell.bubbleBack.frame = backFrame;
 	cell.bubbleBack.hidden = NO;
 
-	cell.shineBar.hidden = YES;
-	cell.shineGradientLayer.hidden = YES;
-
-	cell.tail.hidden = YES;
 	[cell settleHiddenViews];
+}
+
+/// A part of the chips that comes back from message to message, drawn once for
+/// the palette in force.
+static UIImage *TGChipPart(NSString *name, CGSize (^size)(void), void (^draw)(CGRect box)) {
+	static NSMutableDictionary *parts;   // ponytail: two plates and a glyph per kind of reaction
+	static NSUInteger version;
+	NSUInteger palette = [TGTheme shared].paletteVersion;
+	if (!parts || version != palette)
+		parts = [NSMutableDictionary dictionary];
+	version = palette;
+	UIImage *part = parts[name];
+	if (!part) {
+		CGRect box = { CGPointZero, size() };
+		UIGraphicsBeginImageContextWithOptions(box.size, NO, 0);
+		draw(box);
+		part = UIGraphicsGetImageFromCurrentImageContext();
+		UIGraphicsEndImageContext();
+		if (part)
+			parts[name] = part;
+	}
+	return part;
+}
+
+/// The plate and its rim as a layer drew them: the border inside the bounds,
+/// the corners a half circle. Stretched along the pill.
+static UIImage *TGChipPlate(BOOL chosen) {
+	CGFloat cap = TGCornerCapsule(TGMetricReactionChipHeight);
+	return [TGChipPart(chosen ? @"chosen" : @"plain", ^{
+		return CGSizeMake(TGDoubled(cap) + 1, TGMetricReactionChipHeight);
+	}, ^(CGRect box) {
+		TGTheme *theme = [TGTheme shared];
+		CGFloat rim = TGMetricBorderWidth;
+		UIBezierPath *plate = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(box, TGHalf(rim), TGHalf(rim))
+				cornerRadius:TGCornerCapsule(TGMetricReactionChipHeight - rim)];
+		[(chosen ? [theme reactionChipMineColour] : [theme reactionChipColour]) setFill];
+		[plate fill];
+		plate.lineWidth = rim;
+		[(chosen ? [theme reactionChipMineBorderColour] : [theme reactionChipBorderColour]) setStroke];
+		[plate stroke];
+	}) resizableImageWithCapInsets:UIEdgeInsetsMake(0, cap, 0, cap)];
+}
+
+/// The heart or star before a chip's count. In one string with the count it went
+/// through the fallback fonts anew for every number.
+static UIImage *TGChipMark(NSString *glyph, UIFont *font) {
+	return TGChipPart([NSString stringWithFormat:@"%@ %.1f", glyph, font.pointSize], ^{
+		return CGSizeMake(ceilf([glyph sizeWithFont:font].width), font.lineHeight);
+	}, ^(CGRect box) {
+		[[[TGTheme shared] primaryTextColour] setFill];
+		[glyph drawAtPoint:box.origin withFont:font];
+	});
 }
 
 /// The chips under a bubble. One group per pill; a group with exactly one
@@ -1313,6 +1352,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 			complete = NO;
 
 		NSString *text = nil;
+		UIImage *mark = nil;
 		CGFloat chipW = TGMetricZero;
 
 		// A Saved Messages tag counts nothing; its label, if any, takes the
@@ -1329,10 +1369,10 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 			if (text.length)
 				chipW += TGMetricReactionChipGap + TGTextSize(text, font, 0).width;
 		} else {
-			NSString *glyph = emoji.length ? emoji : @"\u2605";
-			text = (single || (tagLabel && !tagLabel.length)) ? glyph
-					: [NSString stringWithFormat:@"%@ %@", glyph, countText];
-			chipW = TGTextSize(text, font, 0).width + TGDoubled(TGMetricReactionChipInset);
+			mark = TGChipMark(emoji.length ? emoji : @"\u2605", font);
+			text = (single || (tagLabel && !tagLabel.length)) ? @"" : [@" " stringByAppendingString:countText];
+			chipW = mark.size.width + (text.length ? TGTextSize(text, font, 0).width : TGMetricTextPadH) +
+					TGDoubled(TGMetricReactionChipInset);
 			if (single)
 				chipW += TGMetricReactionChipAvatar + TGMetricReactionChipGap;
 		}
@@ -1343,18 +1383,7 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 
 		BOOL chosen = [group[@"chosen"] boolValue];
 		CGRect chip = CGRectMake(x, TGMetricZero, chipW, TGMetricReactionChipHeight);
-		// The plate and its rim as the layer drew them: the border inside the
-		// bounds, the corners a half circle.
-		CGFloat rim = TGMetricBorderWidth;
-		UIBezierPath *plate = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(chip, TGHalf(rim), TGHalf(rim))
-				cornerRadius:TGCornerCapsule(TGMetricReactionChipHeight - rim)];
-		[(chosen ? [theme reactionChipMineColour] : [theme reactionChipColour]) setFill];
-		[plate fill];
-		if (rim > 0) {
-			plate.lineWidth = rim;
-			[(chosen ? [theme reactionChipMineBorderColour] : [theme reactionChipBorderColour]) setStroke];
-			[plate stroke];
-		}
+		[TGChipPlate(chosen) drawInRect:chip];
 
 		CGFloat textX = chip.origin.x + TGMetricReactionChipInset;
 		if (single){
@@ -1377,6 +1406,11 @@ UIImage *TGBubbleBackImage(TGTheme *theme, BOOL mine, BOOL first, BOOL last) {
 			textX += emojiSide;
 			if (text.length)
 				textX += TGMetricReactionChipGap;
+		}
+
+		if (mark) {
+			[mark drawAtPoint:CGPointMake(textX, TGCenteredOrigin(TGMetricReactionChipHeight, font.lineHeight))];
+			textX += mark.size.width;
 		}
 
 		if (text.length) {

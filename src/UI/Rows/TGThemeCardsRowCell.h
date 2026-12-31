@@ -7,8 +7,13 @@
 #import <UIKit/UIKit.h>
 
 /// One theme card, baked per size and selection state.
-UIImage *TGAppearanceThemeCardImage(NSDictionary *entry, BOOL selected,
+/// Fills `button` with a theme's card. Cards are drawn one after another off
+/// the main thread, so the button keeps what it shows until its own is ready.
+void TGAppearanceShowThemeCard(UIButton *button, NSDictionary *entry, BOOL selected,
 		CGSize size, BOOL showsName);
+
+/// The queue the appearance pictures are drawn on.
+dispatch_queue_t TGAppearanceDrawQueue(void);
 
 @interface TGThemeCardsRowCell : UITableViewCell
 

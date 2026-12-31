@@ -37,6 +37,7 @@
 #import "TGStyle.h"
 #import "TGAlertSheet.h"
 #import "TGPerf.h"
+#import "TGDatabaseKey.h"
 #import "TGTextDraw.h"
 #import "TGDevFeedback.h"
 #import "TGiPadSimulator.h"
@@ -344,6 +345,11 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 
 	NSLog(@"[LegacyTG] Starting application...");
 	double launchStart = TGPerfNow();
+	// The first question to the keychain waits 0.12 s for its service, and
+	// TDLib's parameters ask it on main. Asked now, the wait is over by then.
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		[TGDatabaseKey keyStateKnown];
+	});
 #if TG_DEV
 	// ssh: touch <container>/Library/Caches/prof-launch, relaunch, then pull
 	// Caches/bench-launch.txt for scripts/bench_report.py.
@@ -351,6 +357,8 @@ static UIImage *TGCustomEmojiFromStore(int64_t emojiId, CGFloat side) {
 	for (int seconds = 3; seconds <= 9; seconds += 6){
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)),
 				dispatch_get_main_queue(), ^{
+			if (TGHangsRecording())
+				return;    // 0.2 s of its own among the freezes being looked for
 			char line[1024];
 			TGMemoryBreakdown(line, sizeof(line));
 			NSLog(@"[perf] memory at %ds: %s", seconds, line);
@@ -1201,9 +1209,16 @@ static void TGRecursivePurgeVC(UIViewController *vc) {
 /// devwalk.txt in the bundle: one "seconds itglegacy://route" per line, the
 /// seconds counted from launch. scripts/emu walks inject the file.
 - (void)tg_runBundledWalk {
-	NSString *path = [[NSBundle mainBundle] pathForResource:@"devwalk" ofType:@"txt"];
-	NSString *text = path ? [NSString stringWithContentsOfFile:path
-			encoding:NSUTF8StringEncoding error:NULL] : nil;
+	// scripts/hangs.sh puts one in Caches, for a single launch.
+	NSString *pushed = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES)[0]
+			stringByAppendingPathComponent:@"devwalk.txt"];
+	NSString *text = [NSString stringWithContentsOfFile:pushed encoding:NSUTF8StringEncoding error:NULL];
+	[[NSFileManager defaultManager] removeItemAtPath:pushed error:NULL];
+	if (text)      // the phone locks itself after a minute, and the walk with it
+		[UIApplication sharedApplication].idleTimerDisabled = YES;
+	NSString *path = text ? nil : [[NSBundle mainBundle] pathForResource:@"devwalk" ofType:@"txt"];
+	if (path)
+		text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
 	for (NSString *line in [text componentsSeparatedByString:@"\n"]){
 		NSArray *parts = [line componentsSeparatedByString:@" "];
 		if (parts.count < 2 || [line hasPrefix:@"#"])

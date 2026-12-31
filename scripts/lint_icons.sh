@@ -30,6 +30,7 @@ src/Features/Calls/TGCallViewController.m:TGCallCircleImage
 src/Features/Calls/Views/TGCallMiniBar.m:TGCallCircleImage
 src/Features/Chat/Composer/TGChatViewController+Media.m:mapCardForLatitude
 src/Features/Chat/Rendering/TGChatViewController+Cells.m:TGBubbleBackImage
+src/Features/Chat/Rendering/TGChatViewController+Cells.m:TGChipPlate
 src/UI/Controls/TGProfileHeaderView.m:TGHeaderStoryRingImage
 src/UI/Controls/TGProfileHeaderView.m:TGHeaderForumInitials
 src/Features/Chat/Views/TGAttachSheet.m:tickForPosition
@@ -46,10 +47,8 @@ src/Features/Profile/TGProfileViewController+Actions.m:TGSolidImage
 src/Features/Settings/TGBackgroundEditorViewController.m:swatchImageForPreset
 src/Features/Settings/TGBackgroundsViewController.m:TGBackgroundThumbnail
 src/UI/Rows/TGChatPreviewRowCell.m:TGAppearancePatternImage
-src/UI/Rows/TGChatPreviewRowCell.m:TGAppearancePreviewImage
 src/UI/Rows/TGThemeCardsRowCell.m:TGAppearancePatternImage
-src/UI/Rows/TGThemeCardsRowCell.m:TGAppearanceThemeCardImage
-src/UI/Rows/TGThemeCardsRowCell.m:TGThemeCardImage
+src/UI/Rows/TGThemeCardsRowCell.m:TGDrawThemeCard
 src/Features/Settings/TGStorageViewController.m:dotOfColour
 src/Features/Stories/TGStoryCameraViewController.m:TGStoryShutterImage
 "

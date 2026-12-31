@@ -87,7 +87,8 @@ typedef struct {
 @public
 	TGNativeDispatchItem *items;
 	NSUInteger count;
-	NSMutableArray *retained;
+	NSMutableArray *callbacks;
+	NSMutableArray *dicts;
 	tg_td_event_free_fn eventFree;
 }
 - (void)freeEvent:(NSUInteger)i;
@@ -106,6 +107,14 @@ typedef struct {
 	for (NSUInteger i = 0; i < count; i++)
 		[self freeEvent:i];
 	free(items);
+	// A sticker set's answer is 7000 objects: let go here, on the main thread,
+	// they held an iPod touch 4 for 165 ms. The callbacks stay: one may be the
+	// last to hold a screen.
+	if (dicts.count) {
+		__block NSMutableArray *read = dicts;
+		dicts = nil;
+		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{ read = nil; });
+	}
 }
 
 @end
@@ -267,7 +276,8 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 	batch->items = items;
 	batch->count = count;
 	batch->eventFree = self.tg_event_free;
-	batch->retained = [[NSMutableArray alloc] initWithCapacity:count];
+	batch->callbacks = [[NSMutableArray alloc] initWithCapacity:count];
+	batch->dicts = [[NSMutableArray alloc] initWithCapacity:count];
 
 	for (NSUInteger i = 0; i < count; i++) {
 		items[i].owned = events[i];
@@ -284,7 +294,7 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 				[self.nativeExtraById removeObjectForKey:key];
 			[self.outboxLock unlock];
 			if (cb) {
-				[batch->retained addObject:cb];
+				[batch->callbacks addObject:cb];
 				items[i].cb = cb;
 				items[i].answer = YES;
 				continue;
@@ -302,7 +312,7 @@ BOOL TGNativeLayoutMatches(uint32_t dylibHash) {
 			dict = answer;
 			items[i].answer = YES;
 		}
-		[batch->retained addObject:dict];
+		[batch->dicts addObject:dict];
 		items[i].dict = dict;
 		[batch freeEvent:i];
 	}

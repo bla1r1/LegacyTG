@@ -15,6 +15,7 @@
 #import "TGStyle.h"
 #import "TGTheme.h"
 #import "TGRows.h"
+#import "TGPerformLater.h"
 
 /// How long the lists shown are taken as current when the screen comes back.
 static const double kTGStickerPacksRefreshSeconds = 30.0;
@@ -60,19 +61,16 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 	__weak typeof(self) weakSelf = self;
 	[[TGMediaStore shared] downloadFile:fid priority:TGDownloadPriorityOnScreen
 							 completion:^(NSString *path){
-		if (!path.length)
+		if (!weakSelf)
 			return;
-		UIImage *img = [TGIcons decodedImageAtPath:path
+		[TGIcons decodeImageAtPath:path
 				fittingSize:CGSizeMake(TGMetricRowIconSide, TGMetricRowIconSide)
-					   fill:NO scale:[UIScreen mainScreen].scale];
-		if (!img)
-			return;
-		dispatch_async(dispatch_get_main_queue(), ^{
+					   fill:NO then:^(UIImage *img){
 			TGStickerPacksViewController *me = weakSelf;
 			if (!me) return;
 			me->_packThumbs[key] = img;
-			[me rebuildSections];
-		});
+			TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
+		}];
 	}];
 	return nil;
 }
@@ -101,7 +99,7 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		if (!me)
 			return;
 		_ownedSets = sets ?: @[];
-		[me rebuildSections];
+		TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
 	}];
 }
 
@@ -120,7 +118,7 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 			if (set[@"id"])
 				[ids addObject:set[@"id"]];
 		[[TGStickerStore shared] viewTrendingStickerSets:ids];
-		[me rebuildSections];
+		TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
 	}];
 }
 
@@ -133,7 +131,7 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		if (!me)
 			return;
 		_archivedSets = sets ?: @[];
-		[me rebuildSections];
+		TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
 	}];
 }
 
@@ -144,14 +142,14 @@ static const double kTGStickerPacksRefreshSeconds = 30.0;
 		if (!me)
 			return;
 		_recentStickers = stickers ?: @[];
-		[me rebuildSections];
+		TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
 	}];
 	[[TGStickerStore shared] shelf:TGStickerShelfFavorite completion:^(NSArray *stickers){
 		TGStickerPacksViewController *me = weakSelf;
 		if (!me)
 			return;
 		_favoriteStickers = stickers ?: @[];
-		[me rebuildSections];
+		TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
 	}];
 }
 

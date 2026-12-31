@@ -23,6 +23,12 @@ void TGEmojiPicturesUseFiles(NSString *fontPath, NSString *mapPath) {
 	sLines = nil;
 }
 
+static BOOL (*sTextFaceHas)(UTF32Char) = NULL;
+
+void TGEmojiPicturesSetTextFaces(BOOL (*has)(UTF32Char)) {
+	sTextFaceHas = has;
+}
+
 BOOL TGEmojiPicturesActive(void) {
 #if TARGET_OS_IPHONE
 	return NSFoundationVersionNumber > NSFoundationVersionNumber_iOS_6_1 &&
@@ -141,24 +147,25 @@ static int32_t TGEmojiGlyph(NSString *key, BOOL *textDefault) {
 	return -1;
 }
 
-static NSData *TGEmojiPNGForKey(NSString *key) {
+/// The PNG where it lies in the mapped face; NULL when it has none.
+static const uint8_t *TGEmojiPNGForKey(NSString *key, NSUInteger *length) {
 	if (!TGEmojiPicturesLoad())
-		return nil;
+		return NULL;
 	int32_t glyph = TGEmojiGlyph(key, NULL);
 	uint32_t g = (uint32_t)glyph;
 	if (glyph < 0 || g >= sGlyphCount)
-		return nil;
+		return NULL;
 	const uint8_t *end = (const uint8_t *)sFont.bytes + sFont.length;
 	if (sStrike + 8 + 4 * (g + 1) + 4 > end)
-		return nil;
+		return NULL;
 	uint32_t from = TGPicU32(sStrike + 4 + 4 * g), to = TGPicU32(sStrike + 8 + 4 * g);
 	if (to <= from + 8 || sStrike + to > end)
-		return nil;
+		return NULL;
 	const uint8_t *data = sStrike + from;
 	if (memcmp(data + 4, "png ", 4))
-		return nil;
-	// A copy: the picture must not point into the mapped face.
-	return [NSData dataWithBytes:data + 8 length:to - from - 8];
+		return NULL;
+	*length = to - from - 8;
+	return data + 8;
 }
 
 /// The scalars of `text` and where each starts in UTF-16.
@@ -184,13 +191,25 @@ static NSUInteger TGEmojiScalars(NSString *text, UTF32Char *scalars, NSUInteger 
 	return n;
 }
 
-NSData *TGEmojiPicturePNG(NSString *sequence) {
+static const uint8_t *TGEmojiPNGBytes(NSString *sequence, NSUInteger *length) {
 	if (!sequence.length)
-		return nil;
+		return NULL;
 	UTF32Char scalars[32];
 	NSUInteger starts[33];
 	NSUInteger n = TGEmojiScalars(sequence, scalars, starts, 32);
-	return TGEmojiPNGForKey(TGEmojiKey(scalars, n));
+	return TGEmojiPNGForKey(TGEmojiKey(scalars, n), length);
+}
+
+NSData *TGEmojiPicturePNG(NSString *sequence) {
+	NSUInteger length = 0;
+	const uint8_t *png = TGEmojiPNGBytes(sequence, &length);
+	// A copy: the picture must not point into the mapped face.
+	return png ? [NSData dataWithBytes:png length:length] : nil;
+}
+
+BOOL TGEmojiPictureExists(NSString *sequence) {
+	NSUInteger length = 0;
+	return TGEmojiPNGBytes(sequence, &length) != NULL;
 }
 
 #if TARGET_OS_IPHONE
@@ -234,6 +253,27 @@ UIImage *TGEmojiPicture(NSString *sequence, CGFloat side) {
 UIImage *TGEmojiPicture(NSString *sequence, CGFloat side) { return nil; }
 #endif
 
+/// How many scalars a sequence that starts here can have: it goes on only
+/// through a joiner, a selector, a skin tone, a tag, a keycap or the second
+/// letter of a flag. Trying every length up to the table's longest wrote up to
+/// 13 keys for each emoji: 1.5 s of the freezes in 4 minutes on an iPod touch 4.
+static NSUInteger TGEmojiReach(const UTF32Char *s, NSUInteger count) {
+	NSUInteger len = 1, keyed = 1;   // a selector is in no key
+	UTF32Char last = s[0];
+	for (; len < count; len++){
+		UTF32Char c = s[len];
+		if (c == 0xFE0F)
+			continue;
+		BOOL flag = keyed == 1 && last >= 0x1F1E6 && last <= 0x1F1FF && c >= 0x1F1E6 && c <= 0x1F1FF;
+		if (!flag && last != 0x200D && c != 0x200D && c != 0x20E3 && !(c >= 0x1F3FB && c <= 0x1F3FF) &&
+				!(c >= 0xE0020 && c <= 0xE007F))
+			break;
+		last = c;
+		keyed++;
+	}
+	return len;
+}
+
 NSArray *TGEmojiPictureRanges(NSString *text) {
 	if (!text.length || !TGEmojiPicturesLoad())
 		return @[];
@@ -250,7 +290,7 @@ NSArray *TGEmojiPictureRanges(NSString *text) {
 				(i + 1 < n && (scalars[i + 1] == 0x20E3 || scalars[i + 1] == 0xFE0F)));
 		NSUInteger matched = 0;
 		if (couldStart)
-			for (NSUInteger len = MIN(sLongest + 4, n - i); len >= 1 && !matched; len--){
+			for (NSUInteger len = TGEmojiReach(scalars + i, MIN(sLongest + 4, n - i)); len >= 1 && !matched; len--){
 				NSString *key = TGEmojiKey(scalars + i, len);
 				BOOL textDefault = NO;
 				if (!key.length || TGEmojiGlyph(key, &textDefault) < 0)
@@ -259,7 +299,11 @@ NSArray *TGEmojiPictureRanges(NSString *text) {
 				BOOL hasSelector = followedBySelector;
 				for (NSUInteger k = i; k < i + len; k++)
 					if (scalars[k] == 0xFE0F) hasSelector = YES;
-				if (textDefault && !hasSelector)
+				// With no text face for it there is no text form to keep: handed to
+				// the system font instead, one bare U+1F6CD or U+23F8, as sticker sets
+				// name them, sent iOS 6 through every font on disk for 3.4 s of an
+				// iPod touch 4.
+				if (textDefault && !hasSelector && (sTextFaceHas ? sTextFaceHas(scalars[i]) : scalars[i] <= 0xFFFF))
 					continue;
 				matched = len;
 				while (i + matched < n && scalars[i + matched] == 0xFE0F)

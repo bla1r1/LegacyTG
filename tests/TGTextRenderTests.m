@@ -104,6 +104,42 @@ static NSMutableAttributedString *trText(NSString *s) {
 	XCTAssertEqual(TGTextRenderIndexAtPoint(t, box, CGPointMake(2, 28)), (NSUInteger)NSNotFound);
 }
 
+/// A name with an emoji sat at the full width it was offered, so the mark that
+/// follows a name would have stood at the far edge of the row.
+- (void)testLabelSize_IsTheWidestLineAndTheLinesShown {
+	CGSize one = TGTextRenderLabelSize(trText(@"MMMM"), 300, 1, 20);
+	XCTAssertTrue(one.width > 40 && one.width < 100);
+	XCTAssertEqual(one.height, (CGFloat)20);
+	XCTAssertEqual(TGTextRenderLabelSize(trText(@"MMMM"), 0, 1, 20).width, one.width);
+	// Two words, room for one a line; then for one line in all, cut at the edge.
+	CGFloat narrow = one.width + 4;
+	CGSize two = TGTextRenderLabelSize(trText(@"MMMM MMMM"), narrow, 0, 20);
+	XCTAssertEqual(two.width, one.width);
+	XCTAssertEqual(two.height, (CGFloat)40);
+	XCTAssertTrue(CGSizeEqualToSize(TGTextRenderLabelSize(trText(@"MMMM MMMM"), narrow, 1, 20),
+			CGSizeMake(narrow, 20)));
+	XCTAssertTrue(CGSizeEqualToSize(TGTextRenderLabelSize(trText(@""), 300, 1, 20), CGSizeZero));
+}
+
+/// "From: Name…" ended in the grey dots of its first word, not the name's own.
+- (void)testCutLabel_TheDotsAreWrittenLikeTheLetterBeforeThem {
+	NSMutableAttributedString *text = trText(@"MM iiiiiiiiiiiiiiiiiiii");
+	[text addAttribute:NSForegroundColorAttributeName value:[UIColor redColor] range:NSMakeRange(3, 20)];
+	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+	CGContextRef ctx = CGBitmapContextCreate(NULL, 160, 40, 8, 640, space,
+			kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+	CGColorSpaceRelease(space);
+	CGContextTranslateCTM(ctx, 0, 40);   // UIKit's context: 80 x 20 pt, top down
+	CGContextScaleCTM(ctx, 2, -2);
+	TGTextRenderDrawLabel(ctx, text, CGRectMake(0, 0, 80, 20), 1, NSTextAlignmentLeft, 0, 0, 2);
+	CGImageRef image = CGBitmapContextCreateImage(ctx);
+	CGContextRelease(ctx);
+	XCTAssertTrue(trAny(image, 2, CGRectMake(0, 0, 30, 20), trBlack), @"the first word");
+	XCTAssertTrue(trAny(image, 2, CGRectMake(62, 0, 18, 20), trRed), @"the dots");
+	XCTAssertFalse(trAny(image, 2, CGRectMake(40, 0, 40, 20), trBlack), @"no dots of the first word");
+	CGImageRelease(image);
+}
+
 /// A quote whose words repeat is found by its place, not at its first copy.
 - (void)testQuotePlace_TheCopyNearestToTheQuotedPlace {
 	NSString *text = @"yes, no, yes, maybe, yes";

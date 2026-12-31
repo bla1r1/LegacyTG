@@ -26,9 +26,18 @@ static const NSInteger TGAccountSlotMax = 4;
 /// Only the active slot runs TDLib, so the others show what they had.
 static NSString *const TGAccountUnreadKey = @"TGAccountUnread";
 
+/// The defaults are a file, and writing it held main for 50 ms at every launch
+/// of an iPod touch 4: Telegram mostly names the account already stored.
+static void TGStoreIfChanged(id value, NSString *key) {
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	if ([[defaults objectForKey:key] isEqual:value])
+		return;
+	[defaults setObject:value forKey:key];
+	[defaults synchronize];
+}
+
 static void TGStoreAccountSlots(NSArray *slots) {
-	[[NSUserDefaults standardUserDefaults] setObject:slots forKey:TGAccountSlotsKey];
-	[[NSUserDefaults standardUserDefaults] synchronize];
+	TGStoreIfChanged(slots, TGAccountSlotsKey);
 }
 
 NSString *TGAccountDatabaseDirectory(NSString *documents, NSInteger slot) {
@@ -261,9 +270,7 @@ NSInteger TGAccountSlotLimit(void) {
 			@"phone"      : phone,
 			@"is_premium" : @(premium),
 		};
-		[[NSUserDefaults standardUserDefaults] setObject:cached
-												  forKey:TGAccountDefaultsKey(@"TGCachedMe")];
-		[[NSUserDefaults standardUserDefaults] synchronize];
+		TGStoreIfChanged(cached, TGAccountDefaultsKey(@"TGCachedMe"));
 	}
 }
 

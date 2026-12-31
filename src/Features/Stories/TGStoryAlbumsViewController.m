@@ -11,26 +11,12 @@
 #import "TGUIFormat.h"
 #import "TGBarItem.h"
 #import "TGPresent.h"
+#import "TGPerformLater.h"
 
 /// Album story dates use the app language, not the device locale.
 static NSString *TGStoryAlbumDateText(NSNumber *unixTime) {
 	double stamp = [unixTime isKindOfClass:NSNumber.class] ? unixTime.doubleValue : 0;
 	return TGAppDate(stamp, NSDateFormatterMediumStyle, NSDateFormatterShortStyle) ?: @"-";
-}
-
-/// The picture is a peer-row picture: the album's own photo when it has one,
-/// otherwise the "A" tile the old row drew.
-static UIImage *TGStoryAlbumPicture(NSString *path, NSNumber *albumId) {
-	if (path.length){
-		UIImage *image = [TGIcons decodedImageAtPath:path
-				fittingSize:CGSizeMake(TGMetricListAvatar, TGMetricListAvatar)
-						 fill:YES
-						scale:[UIScreen mainScreen].scale];
-		if (image)
-			return image;
-	}
-	return [TGIcons avatarWithInitials:@"A" size:TGMetricListAvatar
-							  colourId:albumId.longLongValue];
 }
 
 /// The album list draws the album record (id and name); its stories are read
@@ -130,14 +116,17 @@ static UIImage *TGStoryAlbumPicture(NSString *path, NSNumber *albumId) {
 			[[TGMediaStore shared] downloadFile:photoId.integerValue
 					priority:TGDownloadPriorityOnScreen
 					completion:^(NSString *path){
-				TGStoryAlbumsViewController *me = weakSelf;
-				if (!me)
+				if (!weakSelf)
 					return;
-				UIImage *image = TGStoryAlbumPicture(path, albumId);
-				if (image){
+				[TGIcons decodeImageAtPath:path
+						fittingSize:CGSizeMake(TGMetricListAvatar, TGMetricListAvatar)
+							   fill:YES then:^(UIImage *image){
+					TGStoryAlbumsViewController *me = weakSelf;
+					if (!me)
+						return;
 					me.pictures[albumId] = image;
-					[me rebuildSections];
-				}
+					TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
+				}];
 			}];
 		}
 		return nil;
@@ -446,17 +435,17 @@ static UIImage *TGStoryAlbumPicture(NSString *path, NSNumber *albumId) {
 		[[TGMediaStore shared] downloadFile:photoId.integerValue
 				priority:TGDownloadPriorityOnScreen
 				completion:^(NSString *path){
-			TGStoryAlbumDetailViewController *me = weakSelf;
-			if (!me)
+			if (!weakSelf)
 				return;
-			UIImage *image = path.length ? [TGIcons decodedImageAtPath:path
+			[TGIcons decodeImageAtPath:path
 					fittingSize:CGSizeMake(TGMetricListAvatar, TGMetricListAvatar)
-							 fill:YES
-							scale:[UIScreen mainScreen].scale] : nil;
-			if (!image)
-				return;
-			me.pictures[storyId] = image;
-			[me rebuildSections];
+						   fill:YES then:^(UIImage *image){
+				TGStoryAlbumDetailViewController *me = weakSelf;
+				if (!me)
+					return;
+				me.pictures[storyId] = image;
+				TGPerformSoon(me, @selector(rebuildSections), kTGPictureBatch);
+			}];
 		}];
 	}
 	return nil;

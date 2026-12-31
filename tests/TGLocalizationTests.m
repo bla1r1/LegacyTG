@@ -5,6 +5,7 @@
 #import "TGTestRunner.h"
 #import "TGTermsAge.h"
 #import "TGLocalization.h"
+#import <objc/runtime.h>
 
 @interface TGLocalizationTests : XCTestCase @end
 
@@ -75,6 +76,14 @@
 	XCTAssertEqualObjects((id)TGLocalized(@"Slow Mode"), (id)@"МЕДЛЕННЫЙ РЕЖИМ");
 }
 
+- (void)testFold_TypographyAndSpacingDoNotMatter {
+	TGSetTelegramLanguageLookup(@{@"Don\u2019t \u201cAllow\u201d \u2013 \u2018Ask\u2019 \u2014 Wait\u2026" : @"да"});
+	for (NSString *text in @[@"don't \"allow\" - 'ask' - wait...", @"Don't  \"Allow\" -\t'Ask' -\nWait...",
+			@"  Don\u2019t \"Allow\" - 'Ask' \u2013 Wait\u2026\n"])
+		XCTAssertEqualObjects(TGLocalized(text), @"да", @"%@", text);
+	XCTAssertEqualObjects(TGLocalized(@"don't allow - 'ask' - wait..."), @"don't allow - 'ask' - wait...", @"");
+}
+
 - (void)testAmbiguousFoldIsNotGuessed {
 	TGSetTelegramLanguageLookup(@{
 		@"Chat" : @"ЧАТ",
@@ -136,6 +145,24 @@
 		[body appendFormat:@"word%d ", i];
 	XCTAssertEqualObjects(TGLocalized(body), body);
 	XCTAssertEqualObjects(TGLocalized(body), body);
+}
+
+static NSUInteger sLanguageReads;
+
+/// Every string without a translation asked iOS for its languages again: 5 ms
+/// each on the iPod touch 4, 0.7 s of a four-minute walk through the app.
+- (void)testSystemLanguage_IsReadOnceForAllStrings {
+	Method m = class_getClassMethod(NSLocale.class, @selector(preferredLanguages));
+	IMP real = method_getImplementation(m);
+	sLanguageReads = 0;
+	method_setImplementation(m, imp_implementationWithBlock(^NSArray *(Class cls){
+		sLanguageReads++;
+		return ((NSArray *(*)(Class, SEL))real)(cls, @selector(preferredLanguages));
+	}));
+	for (NSUInteger i = 0; i < 20; i++)
+		TGLocalized([NSString stringWithFormat:@"A chat nobody translated %lu", (unsigned long)i]);
+	method_setImplementation(m, real);
+	XCTAssertTrue(sLanguageReads <= 1, @"read %lu times", (unsigned long)sLanguageReads);
 }
 
 - (void)testUnknownStaysEnglish {

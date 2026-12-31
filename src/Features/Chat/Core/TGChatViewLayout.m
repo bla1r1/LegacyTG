@@ -408,7 +408,7 @@ static TGMessageLayoutCache *TGSharedChatLayoutCache(int64_t chatId, CGFloat wid
 			   name:TGAppearanceDefaultsChangedNotification object:nil];
 	[nc addObserver:self
 		   selector:@selector(applyChatWallpaper)
-			   name:TGChatThemeStoreChangedNotification object:nil];
+			   name:TGThemePicturesChangedNotification object:nil];
 	[nc addObserver:self
 		   selector:@selector(chatBackgroundInfoChanged:)
 			   name:TGFullInfoChangedNotification object:nil];

@@ -21,6 +21,7 @@
 #import "TGMediaStore.h"
 #import "TGMessageStore.h"
 #import "TGWallpaperPreviewController.h"
+#import "TGPerformLater.h"
 #import <QuartzCore/QuartzCore.h>
 
 /// The current theme's wallpaper is the first cell in the gallery, the way
@@ -60,36 +61,23 @@ static void TGBDrawFilling(UIImage *image, CGRect rect, CGBlendMode mode) {
 	[image drawInRect:frame blendMode:mode alpha:TGAlphaOpaque];
 }
 
-/// One grid picture: the background's fill, its pattern or photo, all clipped
-/// to the cell's rounded rectangle. Called once per background, then cached.
-static UIImage *TGBackgroundThumbnail(NSDictionary *background, UIImage *source) {
+/// What a tile shows until its picture is there, and all a plain colour needs.
+static UIColor *TGBackgroundFill(NSDictionary *background) {
+	NSNumber *fill = background[@"fillColour"];
+	return fill ? TGBackgroundColour(fill.integerValue) : [[TGTheme shared] groupedBackgroundColour];
+}
+
+/// One grid picture, clipped to the cell's rounded rectangle.
+static UIImage *TGBackgroundThumbnail(UIColor *fill, UIImage *source) {
 	CGSize size = TGBBackgroundThumbSize();
 	UIGraphicsBeginImageContextWithOptions(size, YES, 0);
 	CGRect rect = CGRectMake(0, 0, size.width, size.height);
 	UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:rect
 			cornerRadius:TGMetricCornerMedium];
 	[clip addClip];
-
-	NSNumber *fill = background[@"fillColour"];
-	UIColor *fallback = fill ? TGBackgroundColour(fill.integerValue)
-			: [[TGTheme shared] groupedBackgroundColour];
-	[fallback setFill];
+	[fill setFill];
 	UIRectFill(rect);
-
-	if (background[@"localWallpaperType"]){
-		UIImage *texture = [TGTheme textureImageForType:
-				(TGWallpaperType)[background[@"localWallpaperType"] integerValue]];
-		TGBDrawFilling(texture, rect, kCGBlendModeNormal);
-	} else if (background[@"themeWallpaper"]){
-		UIImage *paper = [[TGTheme shared] wallpaper];
-		if (paper)
-			TGBDrawFilling(paper, rect, kCGBlendModeNormal);
-	} else if (source){
-		TGBDrawFilling(source, rect, kCGBlendModeNormal);
-	}
-	// A server pattern is not drawn here: TGBackgroundStore bakes the real
-	// .tgv over this fill, and the cell keeps the fill until it arrives.
-
+	TGBDrawFilling(source, rect, kCGBlendModeNormal);
 	UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
 	UIGraphicsEndImageContext();
 	return image;
@@ -123,20 +111,31 @@ static UIImage *TGBackgroundThumbnail(NSDictionary *background, UIImage *source)
 	[[NSNotificationCenter defaultCenter] addObserver:self
 			selector:@selector(themeChanged:)
 				name:TGThemeChangedNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self
+			selector:@selector(themePictureChanged:)
+				name:TGThemePicturesChangedNotification object:nil];
 	[self applyTheme];
 	[self loadInstalled];
 }
 
 - (void)patternThumbnailReady:(NSNotification *)note {
 	(void)note;
-	[self reloadRows];
+	TGPerformSoon(self, @selector(rebuild), kTGPictureBatch);
 }
 
 - (void)themeChanged:(NSNotification *)note {
 	(void)note;
 	// The theme wallpaper's picture and the light/dark shelf both change.
+	[self themePictureChanged:nil];
 	if (self.hasLoaded)
 		[self loadInstalled];
+}
+
+- (void)themePictureChanged:(NSNotification *)note {
+	(void)note;
+	UIImage *paper = [[TGTheme shared] wallpaper];
+	NSDictionary *item = TGBThemeWallpaperItem();
+	[self drawTile:item[@"id"] fill:TGBackgroundFill(item) from:^{ return paper; }];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -220,8 +219,7 @@ static UIImage *TGBackgroundThumbnail(NSDictionary *background, UIImage *source)
 		NSMutableDictionary *tile = [NSMutableDictionary dictionary];
 		if (image)
 			tile[TGGridItemImage] = image;
-		tile[TGGridItemInitials] = [TGIcons initialsForTitle:
-				background[@"title"] ?: @""] ?: @"";
+		tile[TGGridItemColour] = TGBackgroundFill(background);
 		tile[TGGridItemChecked] = @(TGSettingsBackgroundIsCurrent(background, current, [[TGTheme shared] wallpaperType]));
 		[tiles addObject:tile];
 	}
@@ -246,44 +244,63 @@ static UIImage *TGBackgroundThumbnail(NSDictionary *background, UIImage *source)
 
 #pragma mark - previews
 
+/// Draws one tile off the main thread. The five bundled textures alone are five
+/// full screens of pixels: drawn with the list they held an iPod touch 4 for
+/// 770 ms. A tile that has a picture keeps it until the new one is ready.
+- (void)drawTile:(id)identifier fill:(UIColor *)fill from:(UIImage *(^)(void))source {
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+		UIImage *tile;
+		@autoreleasepool { tile = TGBackgroundThumbnail(fill, source()); }
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGBackgroundsViewController *me = weakSelf;
+			if (!me)
+				return;
+			me.previews[identifier] = tile;
+			TGPerformSoon(me, @selector(rebuild), kTGPictureBatch);
+		});
+	});
+}
+
+/// The picture of a tile, nil while there is none yet.
 - (UIImage *)previewForBackground:(NSDictionary *)background {
 	id identifier = background[@"id"];
-	UIImage *cached = self.previews[identifier];
-	if (cached)
-		return cached;
+	UIImage *ready = self.previews[identifier];
+	if (ready || !identifier)
+		return ready;
 
-	if (background[@"localWallpaperType"] || background[@"themeWallpaper"]){
-		UIImage *image = TGBackgroundThumbnail(background, nil);
-		if (image && identifier)
-			self.previews[identifier] = image;
-		return image;
-	}
-
+	// TGBackgroundStore bakes the real .tgv over the fill and says when.
 	if ([background[@"typeName"] isEqualToString:@"pattern"]){
-		UIImage *image = [[TGBackgroundStore shared]
+		ready = [[TGBackgroundStore shared]
 				patternThumbnailForBackground:background
 										 size:TGBBackgroundThumbSize()
 										 dark:[[TGTheme shared] isDark]];
-		if (image){
-			if (identifier)
-				self.previews[identifier] = image;
-			return image;
-		}
-		return TGBackgroundThumbnail(background, nil);
+		if (ready)
+			self.previews[identifier] = ready;
+		return ready;
 	}
 
-	if (identifier && ![self.requested containsObject:identifier]){
-		[self.requested addObject:identifier];
+	if ([self.requested containsObject:identifier])
+		return nil;
+	[self.requested addObject:identifier];
+	UIColor *fill = TGBackgroundFill(background);
+	NSNumber *texture = background[@"localWallpaperType"];
+	if (texture){
+		[self drawTile:identifier fill:fill from:^{
+			return [TGTheme textureImageForType:(TGWallpaperType)texture.integerValue];
+		}];
+	} else if (background[@"themeWallpaper"]){
+		UIImage *paper = [[TGTheme shared] wallpaper];
+		[self drawTile:identifier fill:fill from:^{ return paper; }];
+	} else {
 		__weak typeof(self) weakSelf = self;
 		[[TGBackgroundStore shared] loadThumbnailForBackground:background
 				completion:^(UIImage *image){
-			if (!image)
-				return;
-			weakSelf.previews[identifier] = TGBackgroundThumbnail(background, image);
-			[weakSelf reloadRows];
+			if (image)
+				[weakSelf drawTile:identifier fill:fill from:^{ return image; }];
 		}];
 	}
-	return TGBackgroundThumbnail(background, nil);
+	return nil;
 }
 
 #pragma mark - actions

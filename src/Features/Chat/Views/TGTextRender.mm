@@ -60,6 +60,9 @@ NSAttributedString *TGTextRenderWithEmojiSpacers(NSAttributedString *text) {
 		NSArray *ranges = TGEmojiPictureRanges(text.string);
 		if (ranges.count) {
 			NSMutableAttributedString *replaced = [text mutableCopy];
+			// A text has a face or two: each is measured once.
+			UIFont *measured = nil, *face = nil;
+			CGFloat side = 0, kern = 0;
 			for (NSValue *value in ranges.reverseObjectEnumerator) {
 				NSRange range = value.rangeValue;
 				NSDictionary *around = [replaced attributesAtIndex:range.location effectiveRange:NULL];
@@ -68,30 +71,32 @@ NSAttributedString *TGTextRenderWithEmojiSpacers(NSAttributedString *text) {
 				UIColor *ink = around[NSForegroundColorAttributeName];
 				if (ink && [ink isEqual:around[NSBackgroundColorAttributeName]])
 					continue;
-				UIFont *font = [around[NSFontAttributeName] isKindOfClass:UIFont.class]
-						? around[NSFontAttributeName] : TGFontBody();
-				CGFloat side = MAX(ceilf(font.ascender - font.descender), ceilf(font.pointSize * 1.2f));
-				CGFloat descender = font.descender;
 				NSString *seq = [replaced.string substringWithRange:range];
 				// Only whether there is one: unpacking it here made the first
 				// measure of a message cost 20 ms an emoji.
-				if (!TGEmojiPicturePNG(seq))
+				if (!TGEmojiPictureExists(seq))
 					continue;
-				if (TGEmojiPicturesReplaceFace())
-					font = TGFaceWithoutPictures(font);
-				CGFloat charW = [@"@" sizeWithFont:font].width;
-				CGFloat kern = MAX(0.0f, side - charW);
-				NSMutableAttributedString *spacer = [[NSMutableAttributedString alloc] initWithString:@"@" attributes:around];
-				NSRange one = NSMakeRange(0, 1);
-				[spacer addAttribute:NSFontAttributeName value:font range:one];
-				[spacer addAttribute:NSForegroundColorAttributeName value:[UIColor clearColor] range:one];
+				UIFont *font = [around[NSFontAttributeName] isKindOfClass:UIFont.class]
+						? around[NSFontAttributeName] : TGFontBody();
+				if (font != measured) {
+					measured = font;
+					side = MAX(ceilf(font.ascender - font.descender), ceilf(font.pointSize * 1.2f));
+					face = TGEmojiPicturesReplaceFace() ? TGFaceWithoutPictures(font) : font;
+					kern = MAX(0.0f, side - [@"@" sizeWithFont:face].width);
+				}
+				// One dictionary: added to the string one by one, the seven were
+				// 0.9 s of the freezes in 4 minutes on an iPod touch 4.
+				NSMutableDictionary *style = [around mutableCopy];
+				style[NSFontAttributeName] = face;
+				style[NSForegroundColorAttributeName] = [UIColor clearColor];
 				if (kern > 0.0f)
-					[spacer addAttribute:NSKernAttributeName value:@(kern) range:one];
-				[spacer addAttribute:kTGEmojiSeq value:seq range:one];
-				[spacer addAttribute:kTGEmojiSide value:@(side) range:one];
-				[spacer addAttribute:kTGEmojiDescender value:@(descender) range:one];
-				[spacer addAttribute:kTGEmojiPlace value:@(range.location) range:one];
-				[replaced replaceCharactersInRange:range withAttributedString:spacer];
+					style[NSKernAttributeName] = @(kern);
+				style[kTGEmojiSeq] = seq;
+				style[kTGEmojiSide] = @(side);
+				style[kTGEmojiDescender] = @(font.descender);
+				style[kTGEmojiPlace] = @(range.location);
+				[replaced replaceCharactersInRange:range withAttributedString:
+						[[NSAttributedString alloc] initWithString:@"@" attributes:style]];
 			}
 			text = replaced;
 		}
@@ -116,45 +121,79 @@ NSAttributedString *TGTextRenderWithEmojiSpacers(NSAttributedString *text) {
 	return text;
 }
 
+static void TGRenameStyle(NSMutableDictionary *style, NSString *from, NSString *to) {
+	id value = style[from];
+	if (!value)
+		return;
+	[style removeObjectForKey:from];
+	if ([value integerValue])
+		style[to] = value;
+}
+
 /// The string CoreText is given: CTFonts (iOS 6 ignores a UIFont), the fill
 /// colour taken from the context so each run's own colour applies, and the
 /// decorations renamed so only this file draws them.
 static NSAttributedString *TGTextPrepared(NSAttributedString *text) {
 	text = TGTextRenderWithEmojiSpacers(text);
-	NSMutableAttributedString *out = [TGCoreTextFonts(text) mutableCopy];
-	NSRange all = NSMakeRange(0, out.length);
-	[out addAttribute:(__bridge NSString *)kCTForegroundColorFromContextAttributeName value:@YES range:all];
-	// UILabel's own paragraph style is a UIKit object, not a CTParagraphStyle.
-	[out removeAttribute:NSParagraphStyleAttributeName range:all];
-	NSDictionary *renames = @{ NSUnderlineStyleAttributeName : kTGUnderline,
-							   NSStrikethroughStyleAttributeName : kTGStrike };
-	for (NSString *from in renames) {
-		NSMutableArray *ranges = [NSMutableArray array];
-		NSMutableArray *values = [NSMutableArray array];
-		[out enumerateAttribute:from inRange:all options:0 usingBlock:^(id value, NSRange range, BOOL *stop) {
-			if ([value integerValue]) {
-				[ranges addObject:[NSValue valueWithRange:range]];
-				[values addObject:value];
-			}
-		}];
-		[out removeAttribute:from range:all];
-		for (NSUInteger i = 0; i < ranges.count; i++)
-			[out addAttribute:renames[from] value:values[i] range:[ranges[i] rangeValue]];
+	NSMutableAttributedString *out = [text mutableCopy];
+	NSRange run;
+	for (NSUInteger i = 0; i < text.length; i = NSMaxRange(run)) {
+		NSMutableDictionary *style = [[text attributesAtIndex:i effectiveRange:&run] mutableCopy];
+		id font = TGCoreTextFont(style[NSFontAttributeName]);
+		if (font)
+			style[(__bridge NSString *)kCTFontAttributeName] = font;
+		style[(__bridge NSString *)kCTForegroundColorFromContextAttributeName] = @YES;
+		// UILabel's own paragraph style is a UIKit object, not a CTParagraphStyle.
+		[style removeObjectForKey:NSParagraphStyleAttributeName];
+		TGRenameStyle(style, NSUnderlineStyleAttributeName, kTGUnderline);
+		TGRenameStyle(style, NSStrikethroughStyleAttributeName, kTGStrike);
+		[out setAttributes:style range:run];
 	}
 	return out;
 }
 
 /// The layout, top of the text at the top of a box `width` wide and
 /// `kTGTextOverflow` taller than `height`. +1.
+static CTFrameRef TGFrameCreate(CTFramesetterRef setter, CGFloat width, CGFloat height) {
+	CGPathRef path = CGPathCreateWithRect(CGRectMake(0, 0, width, height + kTGTextOverflow), NULL);
+	CTFrameRef frame = CTFramesetterCreateFrame(setter, CFRangeMake(0, 0), path, NULL);
+	CGPathRelease(path);
+	return frame;
+}
+
 static CTFrameRef TGTextFrameCreate(NSAttributedString *prepared, CGFloat width, CGFloat height) {
 	CTFramesetterRef setter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)prepared);
 	if (!setter)
 		return NULL;
-	CGPathRef path = CGPathCreateWithRect(CGRectMake(0, 0, width, height + kTGTextOverflow), NULL);
-	CTFrameRef frame = CTFramesetterCreateFrame(setter, CFRangeMake(0, 0), path, NULL);
-	CGPathRelease(path);
+	CTFrameRef frame = TGFrameCreate(setter, width, height);
 	CFRelease(setter);
 	return frame;
+}
+
+/// A label's text as it goes to CoreText, and its framesetter. A label is
+/// measured, then drawn, and a row laid out again measures the same words, so
+/// the last few are kept: for the main thread alone, as CoreText's layout
+/// objects are not for sharing, and only once it is known what is boxed. +1.
+static CTFramesetterRef TGLabelSetterCreate(NSAttributedString *text, NSAttributedString **prepared) {
+	static NSCache *kept;
+	BOOL keeps = [NSThread isMainThread] && TGBoxCoverageKnown();
+	NSArray *pair = keeps ? [kept objectForKey:text] : nil;
+	if (!pair) {
+		NSAttributedString *own = TGTextPrepared(text);
+		id setter = CFBridgingRelease(CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)own));
+		if (!setter)
+			return NULL;
+		pair = @[ own, setter ];
+		if (keeps) {
+			if (!kept) {
+				kept = [[NSCache alloc] init];
+				kept.countLimit = 32;   // the labels of a screen of chat rows
+			}
+			[kept setObject:pair forKey:[text copy]];
+		}
+	}
+	*prepared = pair[0];
+	return (CTFramesetterRef)CFBridgingRetain(pair[1]);
 }
 
 static CGColorRef TGTextColour(id value) {
@@ -282,23 +321,61 @@ CGImageRef TGTextRenderCreateImage(NSAttributedString *text, CGSize size, CGFloa
 	return image;
 }
 
-NSUInteger TGTextRenderLineCount(NSAttributedString *text, CGFloat width) {
-	if (!text.length || width <= 0)
-		return 0;
-	CTFrameRef frame = TGTextFrameCreate(TGTextPrepared(text), width, 0);
+CGSize TGTextRenderLabelSize(NSAttributedString *text, CGFloat width, NSInteger maxLines, CGFloat lineHeight) {
+	if (!text.length)
+		return CGSizeZero;
+	if (width <= 0 || width > kTGTextOverflow)
+		width = kTGTextOverflow;
+	NSAttributedString *prepared = nil;
+	CTFramesetterRef setter = TGLabelSetterCreate(text, &prepared);
+	CTFrameRef frame = setter ? TGFrameCreate(setter, width, 0) : NULL;
+	if (setter)
+		CFRelease(setter);
 	CFArrayRef lines = frame ? CTFrameGetLines(frame) : NULL;
-	NSUInteger count = lines ? (NSUInteger)CFArrayGetCount(lines) : 0;
+	CFIndex count = lines ? CFArrayGetCount(lines) : 0;
+	CFIndex shown = maxLines > 0 ? MIN(count, (CFIndex)maxLines) : count;
+	// Text left over ends in an ellipsis at the label's edge.
+	CGFloat widest = shown < count ? width : 0;
+	for (CFIndex i = 0; i < shown; i++) {
+		CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(lines, i);
+		widest = MAX(widest, ceilf((float)(CTLineGetTypographicBounds(line, NULL, NULL, NULL) -
+				CTLineGetTrailingWhitespaceWidth(line))));
+	}
 	if (frame)
 		CFRelease(frame);
-	return count;
+	return CGSizeMake(MIN(widest, width), shown * lineHeight);
+}
+
+static CTLineRef TGCutLine(CTLineRef line, CGFloat width, NSDictionary *style) {
+	NSAttributedString *dots = [[NSAttributedString alloc] initWithString:@"\u2026" attributes:style];
+	CTLineRef ellipsis = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)dots);
+	CTLineRef cut = ellipsis ? CTLineCreateTruncatedLine(line, width, kCTLineTruncationEnd, ellipsis) : NULL;
+	if (ellipsis)
+		CFRelease(ellipsis);
+	return cut;
+}
+
+/// How the letter before the dots of a cut line is written, nil for none. An
+/// emoji is a clear letter with a picture over it: the letter before it speaks.
+static NSDictionary *TGStyleBeforeDots(NSAttributedString *text, CTLineRef cut) {
+	CFArrayRef runs = CTLineGetGlyphRuns(cut);
+	for (CFIndex i = (runs ? CFArrayGetCount(runs) : 0) - 2; i >= 0; i--) {
+		CFIndex at = CTRunGetStringRange((CTRunRef)CFArrayGetValueAtIndex(runs, i)).location;
+		NSDictionary *style = at >= 0 && at < (CFIndex)text.length
+				? [text attributesAtIndex:(NSUInteger)at effectiveRange:NULL] : nil;
+		if (style && !style[kTGEmojiSeq])
+			return style;
+	}
+	return nil;
 }
 
 void TGTextRenderDrawLabel(CGContextRef ctx, NSAttributedString *text, CGRect bounds, NSInteger maxLines,
 		NSTextAlignment alignment, CGFloat lineHeight, CGFloat faceAscent, CGFloat scale) {
 	if (!ctx || !text.length || bounds.size.width <= 0 || bounds.size.height <= 0)
 		return;
-	NSAttributedString *prepared = TGTextPrepared(text);
-	CTFrameRef frame = TGTextFrameCreate(prepared, bounds.size.width, bounds.size.height);
+	NSAttributedString *prepared = nil;
+	CTFramesetterRef setter = TGLabelSetterCreate(text, &prepared);
+	CTFrameRef frame = setter ? TGFrameCreate(setter, bounds.size.width, bounds.size.height) : NULL;
 	CFArrayRef lines = frame ? CTFrameGetLines(frame) : NULL;
 	CFIndex count = lines ? CFArrayGetCount(lines) : 0;
 	if (count > 0) {
@@ -313,22 +390,26 @@ void TGTextRenderDrawLabel(CGContextRef ctx, NSAttributedString *text, CGRect bo
 		CTLineRef last = drawn[(size_t)shown - 1];
 		CFRange range = CTLineGetStringRange(last);
 		if (range.location + range.length < (CFIndex)prepared.length) {
-			NSAttributedString *rest = [prepared attributedSubstringFromRange:
-					NSMakeRange((NSUInteger)range.location, prepared.length - (NSUInteger)range.location)];
-			NSDictionary *style = [rest attributesAtIndex:0 effectiveRange:NULL];
-			NSAttributedString *dots = [[NSAttributedString alloc] initWithString:@"\u2026" attributes:style];
-			CTLineRef full = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)rest);
-			CTLineRef ellipsis = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)dots);
-			CTLineRef cut = (full && ellipsis)
-					? CTLineCreateTruncatedLine(full, bounds.size.width, kCTLineTruncationEnd, ellipsis) : NULL;
+			NSMutableDictionary *style = [[prepared attributesAtIndex:(NSUInteger)range.location
+					effectiveRange:NULL] mutableCopy];
+			[style removeObjectForKey:kTGEmojiSeq];   // or the dots are drawn as that emoji
+			// The rest of the text on one line, of the glyphs already chosen.
+			CTLineRef full = CTTypesetterCreateLine(CTFramesetterGetTypesetter(setter),
+					CFRangeMake(range.location, (CFIndex)prepared.length - range.location));
+			CTLineRef cut = full ? TGCutLine(full, bounds.size.width, style) : NULL;
+			// Where it is cut says how the dots are written, as in UILabel.
+			NSDictionary *before = cut ? TGStyleBeforeDots(prepared, cut) : nil;
+			CTLineRef again = before && ![before isEqual:style] ? TGCutLine(full, bounds.size.width, before) : NULL;
+			if (again) {
+				CFRelease(cut);
+				cut = again;
+			}
 			if (cut) {
 				CFRelease(last);
 				drawn[(size_t)shown - 1] = cut;
 			}
 			if (full)
 				CFRelease(full);
-			if (ellipsis)
-				CFRelease(ellipsis);
 		}
 		// UILabel centres its text vertically in its bounds.
 		CGFloat a0 = 0, d0 = 0, l0 = 0, aN = 0, dN = 0, lN = 0;
@@ -365,6 +446,8 @@ void TGTextRenderDrawLabel(CGContextRef ctx, NSAttributedString *text, CGRect bo
 	}
 	if (frame)
 		CFRelease(frame);
+	if (setter)
+		CFRelease(setter);
 }
 
 NSUInteger TGTextRenderIndexAtPoint(NSAttributedString *text, CGSize size, CGPoint point) {

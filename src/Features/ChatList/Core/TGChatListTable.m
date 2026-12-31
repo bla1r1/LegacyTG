@@ -22,10 +22,8 @@
 #import "TGRows.h"
 
 
-// Height of the folder pill strip above the chat list (official-style tabs).
-
-
-
+/// Archive, notice, Saved Messages: the most -headerRows gives.
+static const NSInteger kMaxHeaderRows = 3;
 
 @implementation TGChatListViewController (TGChatListTable)
 
@@ -111,6 +109,9 @@ static NSString *TGChatDate(NSTimeInterval unix) {
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+	// Asked for every chat of the account on every reload.
+	if (indexPath.row >= kMaxHeaderRows)
+		return kRowHeight;
 	NSArray *header = self.searchResults ? nil : [self headerRows];
 	if (indexPath.row < (NSInteger)header.count && [header[indexPath.row] isEqualToString:@"notice"])
 		return [TGRowCell heightForRow:[self noticeRow] inTableView:tableView];
@@ -161,47 +162,127 @@ static NSString *TGChatDate(NSTimeInterval unix) {
 		self.visibleRowsStale = YES;
 		return;
 	}
-	NSArray *visible = [self.tableView indexPathsForVisibleRows];
-	if (visible.count)
-		[self.tableView reloadRowsAtIndexPaths:visible
-							  withRowAnimation:UITableViewRowAnimationNone];
+	[self drawChangedRows];
+}
+
+/// The header as the table was last told of it, while it holds the notice: the
+/// one row that is no chat and has a height of its own.
+- (NSString *)noticeMark {
+	NSArray *header = [self headerRows];
+	if (![header containsObject:@"notice"])
+		return @"";
+	NSDictionary *notice = TGChatListNotice([TGChatListStore shared].suggestedActions);
+	return [NSString stringWithFormat:@"%@ %@ %@", [header componentsJoinedByString:@" "],
+			notice[@"title"], notice[@"text"]];
+}
+
+/// The list as it is now, in the rows on screen. Under another screen they
+/// wait for viewWillAppear, and the table is only told how many there are.
+- (void)refreshRows {
+	if (self.view.window) {
+		[self drawChangedRows];
+		return;
+	}
+	self.visibleRowsStale = YES;
+	if ([self.tableView numberOfRowsInSection:0] !=
+			[self tableView:self.tableView numberOfRowsInSection:0])
+		[self.tableView reloadData];
+}
+
+/// Draws again only the rows on screen that changed. reloadData built all of
+/// them for every chat that spoke: 100 to 450 ms of the iPod touch 4 each time.
+- (void)drawChangedRows {
+	UITableView *table = self.tableView;
+	NSInteger had = [table numberOfRowsInSection:0];
+	NSInteger count = [self tableView:table numberOfRowsInSection:0];
+	NSString *mark = [self noticeMark];
+	BOOL whole = self.searchResults || self.editingChats || table.editing ||
+			![mark isEqualToString:self.noticeDrawn ?: @""] ||
+			(had != count && (!self.view.window || table.dragging || table.decelerating));
+	self.noticeDrawn = mark;
+	self.visibleRowsStale = NO;
+	BOOL redrawsEmoji = self.emojiPicturesCame;
+	self.emojiPicturesCame = NO;
+	if (whole) {
+		[table reloadData];
+		return;
+	}
+	// Rows are told apart by their place alone, so a longer list is new rows at
+	// the end of the table and a shorter one is fewer.
+	if (had != count) {
+		NSMutableArray *tail = [NSMutableArray array];
+		for (NSInteger i = MIN(had, count); i < MAX(had, count); i++)
+			[tail addObject:[NSIndexPath indexPathForRow:i inSection:0]];
+		BOOL animated = [UIView areAnimationsEnabled];
+		[UIView setAnimationsEnabled:NO];
+		[table beginUpdates];
+		if (count > had)
+			[table insertRowsAtIndexPaths:tail withRowAnimation:UITableViewRowAnimationNone];
+		else
+			[table deleteRowsAtIndexPaths:tail withRowAnimation:UITableViewRowAnimationNone];
+		[table endUpdates];
+		[UIView setAnimationsEnabled:animated];
+	}
+	NSArray *header = [self headerRows], *chats = [self visibleChats];
+	for (NSIndexPath *path in [table indexPathsForVisibleRows]) {
+		TGChatRowCell *cell = (TGChatRowCell *)[table cellForRowAtIndexPath:path];
+		if (![cell isKindOfClass:TGChatRowCell.class])
+			continue;
+		NSMutableDictionary *row = [self chatRowAtIndex:path.row header:header chats:chats];
+		// The row does not say that a picture it was waiting for is here.
+		BOOL redraws = redrawsEmoji && (row[TGRowChatCustomEmoji] || row[TGRowChatStatusEmojiId]);
+		if (!row || (!redraws && [cell showsRow:row]))
+			continue;
+		if (cell == self.swipeActionsCell)
+			[self closeSwipeActionsAnimated:NO];
+		row[TGRowChatLayout] = [TGChatRowCell accessoriesValueForRow:row width:table.bounds.size.width];
+		[cell updateWithRow:row];
+	}
+	// As reloadData does: a selection belongs to the chat, not to its place.
+	NSInteger active = [self activeChatRowIfPad];
+	for (NSIndexPath *path in [table indexPathsForSelectedRows])
+		if (path.row != active)
+			[table deselectRowAtIndexPath:path animated:NO];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-	NSArray *header = [self headerRows];
-	if (indexPath.row < (NSInteger)header.count && [header[indexPath.row] isEqualToString:@"notice"])
+	double cellStart = TGPerfNow();
+	NSMutableDictionary *row = [self chatRowAtIndex:indexPath.row header:[self headerRows]
+			chats:[self visibleChats]];
+	if (!row)
 		return [TGRowCell cellForTableView:tableView row:[self noticeRow] rowIndex:0 totalRows:1];
-	if (indexPath.row < (NSInteger)header.count){
-		BOOL isArchive = [header[indexPath.row] isEqualToString:@"archive"];
-		// Saved Messages reads like any chat (last message, date) once the
-		// chat is loaded; the stock line only covers the first launch.
-		NSDictionary *savedChat = isArchive ? nil : TGChatListSavedChat(self.chats,
-				[TGChatListStore shared].savedMessagesChatId);
-		if (savedChat)
-			return [self chatCellForChat:savedChat tableView:tableView];
-		NSMutableDictionary *row;
-		if (isArchive){
-			NSArray *archived = [TGChatListStore shared].archivedChats;
-			row = TGArchiveChatRow(TGLocalized(@"Archived Chats"), TGChatListArchiveText(archived));
-			row[TGRowChatUnread] = @(TGChatListArchiveUnread(archived));
-			row[TGRowChatMuted] = @YES;
-			NSInteger ring = TGChatListArchiveStoryRing(archived);
-			if (ring > 0)
-				row[TGRowChatStoryRing] = @(ring);
-		} else {
-			row = TGSavedMessagesChatRow(TGLocalized(@"Saved Messages"),
-					TGLocalized(@"Your own notes and forwards"));
-		}
-		row[TGRowChatLayout] = [TGChatRowCell accessoriesValueForRow:row
-															   width:tableView.bounds.size.width];
-		return [TGChatRowCell cellForTableView:tableView row:row];
-	}
-	return [self chatCellForChat:[self visibleChats][indexPath.row - header.count]
-					   tableView:tableView];
+	row[TGRowChatLayout] = [TGChatRowCell accessoriesValueForRow:row width:tableView.bounds.size.width];
+	UITableViewCell *cell = [TGChatRowCell cellForTableView:tableView row:row];
+	TGPerfReport("list cell", [row[TGRowTitle] UTF8String] ?: "", cellStart, 33.0);
+	return cell;
 }
 
-- (UITableViewCell *)chatCellForChat:(NSDictionary *)c tableView:(UITableView *)tableView {
-	double cellStart = TGPerfNow();
+/// What the row at `index` shows; nil for the notice, which is no chat.
+- (NSMutableDictionary *)chatRowAtIndex:(NSInteger)index header:(NSArray *)header chats:(NSArray *)chats {
+	if (index >= (NSInteger)header.count)
+		return [self rowForChat:chats[index - header.count]];
+	if ([header[index] isEqualToString:@"notice"])
+		return nil;
+	if ([header[index] isEqualToString:@"archive"]){
+		NSArray *archived = [TGChatListStore shared].archivedChats;
+		NSMutableDictionary *row = TGArchiveChatRow(TGLocalized(@"Archived Chats"),
+				TGChatListArchiveText(archived));
+		row[TGRowChatUnread] = @(TGChatListArchiveUnread(archived));
+		row[TGRowChatMuted] = @YES;
+		NSInteger ring = TGChatListArchiveStoryRing(archived);
+		if (ring > 0)
+			row[TGRowChatStoryRing] = @(ring);
+		return row;
+	}
+	// Saved Messages reads like any chat (last message, date) once the
+	// chat is loaded; the stock line only covers the first launch.
+	NSDictionary *saved = TGChatListSavedChat(self.chats,
+			[TGChatListStore shared].savedMessagesChatId);
+	return saved ? [self rowForChat:saved] : TGSavedMessagesChatRow(TGLocalized(@"Saved Messages"),
+			TGLocalized(@"Your own notes and forwards"));
+}
+
+- (NSMutableDictionary *)rowForChat:(NSDictionary *)c {
 	NSMutableDictionary *row = TGChatRow(c, TGChatDate([c[@"date"] doubleValue]));
 
 	int64_t cid = [c[@"id"] longLongValue];
@@ -262,11 +343,14 @@ static NSString *TGChatDate(NSTimeInterval unix) {
 	if (row[TGRowChatPreviewFileId] && !row[TGRowChatPreviewImage])
 		[[TGChatListStore shared] loadPreviewImageForFileId:row[TGRowChatPreviewFileId]];
 
-	row[TGRowChatLayout] = [TGChatRowCell accessoriesValueForRow:row
-														   width:tableView.bounds.size.width];
-	UITableViewCell *cell = [TGChatRowCell cellForTableView:tableView row:row];
-	TGPerfReport("list cell", [c[@"title"] UTF8String] ?: "", cellStart, 33.0);
-	return cell;
+	// The cell asks the peer itself where a row does not say; said here, a
+	// badge that comes with the peer's record makes the row a different one.
+	TGPeer *peer = cid ? [[TGPeerStore shared] peerForId:cid] : nil;
+	if (peer.verified)
+		row[TGRowVerified] = @YES;
+	if (peer.isPremium)
+		row[TGRowPremium] = @YES;
+	return row;
 }
 
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath {

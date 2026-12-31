@@ -137,6 +137,7 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 		TGChatListViewController *me = weakSelf;
 		if (!me)
 			return;
+		me.emojiPicturesCame = YES;
 		[NSObject cancelPreviousPerformRequestsWithTarget:me
 				selector:@selector(reloadVisibleRows) object:nil];
 		[me performSelector:@selector(reloadVisibleRows) withObject:nil afterDelay:0.3];
@@ -160,6 +161,10 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 		[[TGChatListStore shared] countMissingStars];
 		[weakSelf reload];
 		[weakSelf askSuggestedQuestion];
+	}];
+	// The rows word a draft and an author themselves, from the same chat.
+	[TGObservers observe:TGAppLanguageChangedNotification owner:self usingBlock:^(NSNotification *note){
+		dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf.tableView reloadData]; });
 	}];
 	// A send was refused or retried: the last-message mark on that chat's row
 	// changes, and TGChatRow rebuilds it from the store.
@@ -237,10 +242,10 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	// is the open chat's highlight; the phone deselects on the tap itself.
 	self.clearsSelectionOnViewWillAppear = NO;
 	[super viewWillAppear:animated];
+	if (self.headerStale || self.visibleRowsStale)
+		[self drawChangedRows];
 	if (self.headerStale) {
 		self.headerStale = NO;
-		self.visibleRowsStale = NO;    // reloadData covers them
-		[self.tableView reloadData];
 		[self rebuildTableHeader];
 		[self parkHeaderIfNeeded];
 	} else {
@@ -250,12 +255,6 @@ static const CGFloat kListStoryGap     = TGMetricPadSmall;
 	[self reselectActiveChatIfPad];
 	[self buildHeaderButtons];
 	[self refreshProxyMark];
-	if (self.visibleRowsStale) {
-		self.visibleRowsStale = NO;
-		NSArray *visible = [self.tableView indexPathsForVisibleRows];
-		if (visible.count)
-			[self.tableView reloadRowsAtIndexPaths:visible withRowAnimation:UITableViewRowAnimationNone];
-	}
 }
 
 - (void)viewDidAppear:(BOOL)animated {

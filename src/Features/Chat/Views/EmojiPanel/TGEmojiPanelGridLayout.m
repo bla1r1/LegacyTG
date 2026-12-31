@@ -14,15 +14,8 @@
 #import "TGAlertSheet.h"
 #import "TGLottieView.h"
 #import "TGCustomEmojiStore.h"
-#import <objc/runtime.h>
 #import "TGEmojiPanelInternal.h"
 
-
-static const char kTGItemDataKey = 0;
-
-static inline void TGSetButtonItemData(UIButton *button, id item) {
-	objc_setAssociatedObject(button, &kTGItemDataKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
 
 static const CGFloat kEmojiCell   = TGMetricEmojiCell;
 
@@ -227,8 +220,8 @@ static NSUInteger TGEmojiPanelFirstVisibleIndex(NSArray *frames, CGFloat minY) {
 		NSString *str = [item isKindOfClass:NSString.class] ? (NSString *)item : @"";
 		button.imageEdgeInsets = UIEdgeInsetsZero;
 		button.imageView.contentMode = UIViewContentModeCenter;
-		[button setImage:[TGIcons emojiGlyph:str side:TGDoubled(TGFontEmoji().pointSize)]
-				forState:UIControlStateNormal];
+		[button setImage:[TGIcons drawnEmojiGlyph:str side:TGDoubled(TGFontEmoji().pointSize)]
+				forState:UIControlStateNormal];   // drawMissingEmoji brings the rest
 	} else if (self.tab == TGEmojiPanelTabEmoji){
 		button.imageEdgeInsets = UIEdgeInsetsZero;
 		button.imageView.contentMode = UIViewContentModeScaleAspectFit;
@@ -238,15 +231,14 @@ static NSUInteger TGEmojiPanelFirstVisibleIndex(NSArray *frames, CGFloat minY) {
 			if ([rawId respondsToSelector:@selector(longLongValue)])
 				emojiId = [rawId longLongValue];
 		}
-		if (emojiId > 0){
-			UIImage *image = [[TGCustomEmojiStore shared] imageForId:emojiId side:TGMetricListAvatar];
-			if (image) {
-				[button setImage:image forState:UIControlStateNormal];
-			} else if ([item[@"emoji"] isKindOfClass:NSString.class] && [TGCapabilities canDrawEmoji:item[@"emoji"]]) {
-				button.titleLabel.font = TGFontEmoji();
-				[button setTitle:item[@"emoji"] forState:UIControlStateNormal];
-			}
+		UIImage *image = emojiId > 0
+				? [[TGCustomEmojiStore shared] imageForId:emojiId side:TGMetricListAvatar] : nil;
+		if (!image){
+			// The plain emoji it stands for, at a plain emoji's size, until it loads.
+			button.imageView.contentMode = UIViewContentModeCenter;
+			image = [TGIcons drawnEmojiGlyph:item[@"emoji"] side:TGDoubled(TGFontEmoji().pointSize)];
 		}
+		[button setImage:image forState:UIControlStateNormal];
 	} else if (self.tab == TGEmojiPanelTabStickers){
 		button.imageEdgeInsets = UIEdgeInsetsMake(TGMetricAlertTextGap, TGMetricAlertTextGap, TGMetricAlertTextGap, TGMetricAlertTextGap);
 		button.imageView.contentMode = UIViewContentModeScaleAspectFit;

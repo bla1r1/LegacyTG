@@ -253,6 +253,36 @@ static TGClient *SlotsClient(void) {
 	}
 }
 
+static NSUInteger sDefaultsWrites;
+
+/// Telegram names the account at every launch. The same name again is not
+/// written: the write was 50 ms of the main thread on an iPod touch 4.
+- (void)testRecordActiveAccountFromMe_WritesOnlyWhatChanged {
+	TGClient *c = SlotsClient();
+	NSDictionary *me = @{@"id" : @42, @"first_name" : @"Alice", @"username" : @"alice", @"phone" : @"+100"};
+	[c recordActiveAccountFromMe:me];
+
+	Method m = class_getInstanceMethod(NSUserDefaults.class, @selector(synchronize));
+	IMP real = method_getImplementation(m);
+	sDefaultsWrites = 0;
+	method_setImplementation(m, imp_implementationWithBlock(^BOOL(id defaults){
+		sDefaultsWrites++;
+		return ((BOOL (*)(id, SEL))real)(defaults, @selector(synchronize));
+	}));
+	[c recordActiveAccountFromMe:me];
+	NSUInteger again = sDefaultsWrites;
+	[c recordActiveAccountFromMe:@{@"id" : @42, @"first_name" : @"Alicia", @"username" : @"alice", @"phone" : @"+100"}];
+	NSUInteger renamed = sDefaultsWrites;
+	method_setImplementation(m, real);
+
+	XCTAssertEqual(again, (NSUInteger)0);
+	XCTAssertTrue(renamed > 0);
+	NSInteger active = [TGClient activeAccountSlot];
+	for (NSDictionary *entry in [TGAccountStore accountSlots])
+		if ([entry[@"slot"] integerValue] == active)
+			XCTAssertEqualObjects(entry[@"title"], @"Alicia");
+}
+
 // ─── resetStateForAccountSwitch ──────────────────────────────────────────────
 
 - (void)testResetStateForAccountSwitch_EmptiesChatsUsersAndMe {

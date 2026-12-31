@@ -3,6 +3,7 @@
 //
 #import "TGTestRunner.h"
 #import "TGJson.h"
+#import "TGJSONCache.h"
 #include "TGJsonReader.hpp"
 
 @interface TGJsonTests : XCTestCase
@@ -28,6 +29,27 @@
 	XCTAssertEqual([d[@"empty"] longLongValue], 0LL);
 	XCTAssertEqual([d[@"empty"] count], (NSUInteger)0);
 	XCTAssertTrue([d[@"empty"] objectForKey:@"x"] == nil);
+}
+
+/// The app's own records keep bytes as {"$data": base64}. They come back as
+/// bytes, in containers a caller may change, and only in the app's records: an
+/// answer from TDLib with such a key is left alone.
+- (void)testParseRecord_GivesBytesBackInMutableContainers {
+	NSData *wave = [NSData dataWithBytes:"\x01\x02\xff" length:3];
+	NSData *record = TGJSONCacheEncode(@[ @{ @"id" : @5, @"wave" : wave, @"none" : [NSData data],
+			@"reply" : [NSNull null], @"deep" : @[ @{ @"thumb" : wave } ] } ]);
+	NSMutableArray *page = TGJsonParseRecord(record);
+	XCTAssertEqualObjects(page[0][@"wave"], wave);
+	XCTAssertEqualObjects(page[0][@"none"], [NSData data]);
+	XCTAssertEqualObjects(page[0][@"deep"][0][@"thumb"], wave);
+	XCTAssertEqualObjects(page[0][@"reply"], [NSNull null]);
+	page[0][@"id"] = @6;
+	[page[0][@"deep"] addObject:@7];
+	[page addObject:@8];
+	XCTAssertEqual(page.count, (NSUInteger)2);
+	XCTAssertTrue([[TGJsonParseData(record, nil) firstObject][@"wave"] isKindOfClass:NSDictionary.class]);
+	XCTAssertNil(TGJsonParseRecord([record subdataWithRange:NSMakeRange(0, record.length / 2)]));
+	XCTAssertNil(TGJsonParseRecord(nil));
 }
 
 - (void)testParseNestedStructure {

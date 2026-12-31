@@ -10,6 +10,8 @@
 CGFloat TGMainScreenScale(void);
 
 FOUNDATION_EXPORT dispatch_semaphore_t TGIconsDecodeGate(void);
+/// The side +emojiGlyph:side: draws at when asked for `side`.
+FOUNDATION_EXPORT CGFloat TGEmojiGlyphSide(CGFloat side);
 
 typedef NS_ENUM(NSInteger, TGFileDiscState) {
 	TGFileDiscRemote = 0,
@@ -171,7 +173,10 @@ typedef NS_ENUM(NSInteger, TGFileDiscState) {
 /// The emoji a sticker stands for, rasterised once per emoji and size.
 /// Setting it on a UILabel instead costs a colour-font glyph layout on every
 /// cell reuse: 120 ms on an iPod touch 4, four dropped frames for one row.
+/// Any thread; a page of them is drawn off the main one.
 + (UIImage *)emojiGlyph:(NSString *)emoji side:(CGFloat)side;
+/// The same picture if it has been drawn already, otherwise nil.
++ (UIImage *)drawnEmojiGlyph:(NSString *)emoji side:(CGFloat)side;
 
 @end
 
@@ -228,7 +233,12 @@ typedef NS_ENUM(NSInteger, TGFileDiscState) {
 /// time, which is what made a profile stutter as its pictures arrived.
 + (void)loadImageAtPath:(NSString *)path into:(UIImageView *)view;
 
-/// The same decode without a view to hand it to: call it off the main thread.
+/// The same without a view: `done` comes on the main thread, and not at all
+/// for a file that is no picture.
++ (void)decodeImageAtPath:(NSString *)path fittingSize:(CGSize)target fill:(BOOL)fill
+					 then:(void (^)(UIImage *image))done;
+
+/// The decode itself: call it off the main thread.
 /// `fill` covers the box, otherwise the picture is fitted inside it.
 + (UIImage *)decodedImage:(UIImage *)image
 			  fittingSize:(CGSize)target

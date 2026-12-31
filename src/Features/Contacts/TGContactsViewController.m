@@ -48,6 +48,15 @@
 
 static NSString *TGContactName(NSDictionary *u);
 
+static NSString *const kTGBookAccessKey = @"TGAddressBookAccess";
+
+/// What iOS said about the address book the last time it was asked. The
+/// question goes to another process, and the first one held an iPod touch 4
+/// for 0.5 s with Contacts half open.
+static ABAuthorizationStatus TGBookAccess(void) {
+	return (ABAuthorizationStatus)[[NSUserDefaults standardUserDefaults] integerForKey:kTGBookAccessKey];
+}
+
 /// Contacts grouped in the order the list already sorted them. The "#"
 /// bucket always comes last, so it does not push A down the screen.
 static NSArray *TGContactSections(NSArray *users) {
@@ -252,7 +261,7 @@ static NSArray *TGContactSections(NSArray *users) {
 		[topRows addObject:TGAddGlyphRow(TGLocalized(@"Invite Friends"), @"share", ^{
 			[weakSelf inviteFriendsTapped];
 		})];
-		ABAuthorizationStatus auth = ABAddressBookGetAuthorizationStatus();
+		ABAuthorizationStatus auth = TGBookAccess();
 		if (auth != kABAuthorizationStatusAuthorized) {
 			NSString *syncTitle = (auth == kABAuthorizationStatusDenied || auth == kABAuthorizationStatusRestricted)
 					? TGLocalized(@"Contacts Access Denied")
@@ -344,9 +353,20 @@ static NSArray *TGContactSections(NSArray *users) {
 }
 
 - (void)checkAndImportAddressBook {
-	ABAuthorizationStatus auth = ABAddressBookGetAuthorizationStatus();
-	if (auth == kABAuthorizationStatusAuthorized && !self.importedAddressBook)
-		[self importAddressBookContacts];
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		ABAuthorizationStatus access = ABAddressBookGetAuthorizationStatus();
+		dispatch_async(dispatch_get_main_queue(), ^{
+			TGContactsViewController *me = weakSelf;
+			if (access != TGBookAccess()) {
+				[[NSUserDefaults standardUserDefaults] setInteger:access forKey:kTGBookAccessKey];
+				[me rebuildSections];
+				[me.tableView reloadData];
+			}
+			if (access == kABAuthorizationStatusAuthorized && !me.importedAddressBook)
+				[me importAddressBookContacts];
+		});
+	});
 }
 
 - (void)syncContactsTapped {
@@ -378,11 +398,8 @@ static NSArray *TGContactSections(NSArray *users) {
 		dispatch_async(dispatch_get_main_queue(), ^{
 			TGContactsViewController *me = weakSelf;
 			if (!me) return;
-			[me rebuildSections];
-			[me.tableView reloadData];
-			if (granted) {
-				[me importAddressBookContacts];
-			} else if (showFeedback) {
+			[me checkAndImportAddressBook];
+			if (!granted && showFeedback) {
 				[TGAlertSheet showMessage:TGLocalized(@"Allow Telegram to access your contacts in iOS Settings.")
 									title:TGLocalized(@"Contacts")
 								   inView:me.view];

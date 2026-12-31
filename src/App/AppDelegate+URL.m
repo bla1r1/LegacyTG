@@ -136,6 +136,7 @@ static NSUInteger TGChatsIndex(UITabBarController *tabs) {
 	NSString *host = url.host;
 	NSString *arg = [url.path stringByReplacingOccurrencesOfString:@"/" withString:@""];
 	NSLog(@"handleOpenURL: %@", host ?: @"(launch)");
+	TGHangsLabel([url.absoluteString stringByReplacingOccurrencesOfString:@"itglegacy://" withString:@""].UTF8String);
 
 	// itglegacy://callbench[/stop] - a call against tgcalls_cli on the Mac, no account
 	// involved. The config is written by scripts/call_bench_device.sh.

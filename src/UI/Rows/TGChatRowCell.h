@@ -26,6 +26,13 @@ static const CGFloat kAvatar    = TGMetricChatAvatar;
 /// The same configuration for a cell instance the caller already owns.
 - (void)configureWithRow:(NSDictionary *)row;
 
+/// For a cell already on screen. The table colours a cell by its state once it
+/// has built it; nobody else does.
+- (void)updateWithRow:(NSDictionary *)row;
+
+/// YES when `row`, given without TGRowChatLayout, is what the cell shows already.
+- (BOOL)showsRow:(NSDictionary *)row;
+
 /// Repaints from the row the cell last drew.
 - (void)applyTheme;
 

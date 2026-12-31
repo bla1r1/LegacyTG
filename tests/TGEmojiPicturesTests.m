@@ -42,12 +42,28 @@ static NSArray *TGPicRanges(NSString *text) {
 	XCTAssertEqualObjects(TGPicRanges(@"❤️"), @[@"❤️"]);
 }
 
+static BOOL TGPicTextFaceHas(UTF32Char c) {
+	return c == 0x2764 || c == 0x1F170;
+}
+
+/// Telegram names a sticker by its emoji without the selector. No text face has
+/// U+1F6CD or U+23F8, and left as text one made iOS 6 read every font on disk,
+/// 3.4 s.
+- (void)testAnEmojiNoTextFaceHasNeedsNoSelector {
+	TGEmojiPicturesSetTextFaces(NULL);
+	XCTAssertEqualObjects(TGPicRanges(@"a \U0001F6CD \u23F8"), @[@"\U0001F6CD"]);
+	TGEmojiPicturesSetTextFaces(TGPicTextFaceHas);
+	XCTAssertEqualObjects(TGPicRanges(@"\U0001F6CD\u23F8 \u2764 \U0001F170"), (@[@"\U0001F6CD", @"\u23F8"]));
+	XCTAssertEqualObjects(TGPicRanges(@"\u2764\uFE0F"), @[@"\u2764\uFE0F"]);
+	TGEmojiPicturesSetTextFaces(NULL);
+}
+
 /// The table is searched by halves, so a line out of byte order is never found.
 - (void)testEveryLineOfTheTableIsFound {
 	TGPicRanges(@"");
 	NSString *map = [NSString stringWithContentsOfFile:@"resources/fonts/AppleColorEmojiCompat.map"
 			encoding:NSUTF8StringEncoding error:NULL];
-	NSUInteger lines = 0, found = 0;
+	NSUInteger lines = 0, found = 0, whole = 0;
 	for (NSString *line in [map componentsSeparatedByString:@"\n"]) {
 		if (!line.length)
 			continue;
@@ -63,7 +79,13 @@ static NSArray *TGPicRanges(NSString *text) {
 		lines++;
 		if (TGEmojiPicturePNG(emoji))
 			found++;
+		// In a text between two others: the search must reach its end and stop.
+		NSString *text = [NSString stringWithFormat:@"\U0001F600%@\uFE0F\U0001F600", emoji];
+		NSArray *ranges = TGEmojiPictureRanges(text);
+		if (ranges.count == 3 && NSEqualRanges([ranges[1] rangeValue], NSMakeRange(2, emoji.length + 1)))
+			whole++;
 	}
+	XCTAssertEqual(whole, lines);
 	XCTAssertTrue(lines > 3000);
 	// The face holds an empty glyph for 23 (skin-toned water polo and the like).
 	XCTAssertEqual(lines - found, (NSUInteger)23);

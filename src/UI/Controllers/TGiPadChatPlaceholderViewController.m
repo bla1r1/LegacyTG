@@ -44,6 +44,8 @@
 	[self.plate addSubview:self.label];
 	[self.view addSubview:self.plate];
 
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme)
+			name:TGThemePicturesChangedNotification object:nil];
 	[self applyTheme];
 }
 

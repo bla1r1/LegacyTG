@@ -11,6 +11,7 @@
 #define rgb TGThemeRGB
 
 NSString *const TGThemeChangedNotification = @"TGThemeChanged";
+NSString *const TGThemePicturesChangedNotification = @"TGThemePicturesChanged";
 
 static NSString *const kImportKey = @"themeImportPath";
 static NSString *const kFontKey   = @"messageFontSize";
@@ -113,11 +114,19 @@ static const NSTimeInterval kAutoNightCheckInterval = 60.0;
 	return @"classic";
 }
 
+/// Mostly a picture that has been baked. Told as a new theme it repainted every
+/// screen alive with the colours it had: 2.2 s of an iPod touch 4 in one walk
+/// through the app.
 - (void)chatThemeStoreChanged {
-	if (![TGChatThemeStore shared].currentThemeName.length)
-		return;
-	_themeWallpaper = nil;
-	[self themeChanged];
+	NSUInteger before = self.paletteVersion;
+	if ([TGChatThemeStore shared].currentThemeName.length){
+		_themeWallpaper = nil;
+		[self refreshPalette];
+	}
+	NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+	if (self.paletteVersion != before)
+		[center postNotificationName:TGThemeChangedNotification object:nil];
+	[center postNotificationName:TGThemePicturesChangedNotification object:nil];
 }
 
 - (NSString *)nightThemeId {

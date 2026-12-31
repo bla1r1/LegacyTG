@@ -75,8 +75,7 @@
 	if (self.showsArchive){
 		self.chats = [TGChatListStore shared].archivedChats;
 		[self reloadStoriesIfNeeded];
-		[self.tableView reloadData];
-	[self reselectActiveChatIfPad];
+		[self refreshRows];
 #if TG_DEV
 	id openRow = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGOpenSwipeRow"];
 	if (openRow && self.chats.count > [openRow integerValue]) {
@@ -104,7 +103,7 @@
 			// the next switch's fade.
 			[weakSelf applyFolderListFadeIfNeeded];
 			[weakSelf reloadStoriesIfNeeded];
-			[weakSelf.tableView reloadData];
+			[weakSelf refreshRows];
 			[weakSelf reselectActiveChatIfPad];
 			[weakSelf fetchMissingAvatars];
 		}];
@@ -124,7 +123,7 @@
 	self.chats = baseChats;
 	[self reloadStoriesIfNeeded];
 	[self applyFolderListFadeIfNeeded];
-	[self.tableView reloadData];
+	[self refreshRows];
 	[self reselectActiveChatIfPad];
 #if TG_DEV
 	id openRow = [[NSUserDefaults standardUserDefaults] objectForKey:@"TGOpenSwipeRow"];
@@ -400,7 +399,7 @@
 		self.reloadStale = YES;
 		return;
 	}
-	[self.tableView reloadData];
+	[self refreshRows];
 	[self reselectActiveChatIfPad];
 }
 

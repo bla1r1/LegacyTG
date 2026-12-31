@@ -9,6 +9,9 @@
 //
 #pragma once
 #include <stddef.h>
+#ifdef __OBJC__
+#import <Foundation/Foundation.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,6 +29,15 @@ size_t TGPerfResidentBytes(void);
 /// Logs the resident size with a label, every time - called at the handful of
 /// points worth a line (chat opened, history loaded).
 void TGPerfReportMemory(const char *what);
+
+#ifdef __OBJC__
+/// NSLog that does not wait for syslogd: on iOS 6 each line is a round trip
+/// to it, and main stood 639 ms behind one on an iPod touch 4. The line is in
+/// stderr when this returns and in the system log a moment later. build.py
+/// puts this header into every Objective-C source of the app.
+void TGLog(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
+#define NSLog TGLog
+#endif
 
 #ifdef __cplusplus
 }

@@ -27,6 +27,7 @@
 #import "TGGroupStore.h"
 #import "TGRows.h"
 #import "TGPresent.h"
+#import "TGMessageLayout.h"
 
 static const CGFloat kJumpSide = TGMetricJumpSide;
 /// The widest the unread count on the jump button goes before it truncates.
@@ -1493,7 +1494,7 @@ static UIImage *TGChatLockImage(CGFloat side, UIColor *colour) {
 	}
 	if (secret){
 		CGFloat side = TGMetricLineSubhead;
-		CGFloat textWidth = [rawTitle sizeWithFont:self.titleNameLabel.font].width;
+		CGFloat textWidth = [TGBoxUndrawable(rawTitle) sizeWithFont:self.titleNameLabel.font].width;
 		CGFloat x = MAX(TGMetricZero, (titleWidth - textWidth) * 0.5f
 				- side - TGMetricPadTiny);
 		self.titleStatusIcon.image = TGChatLockImage(side,

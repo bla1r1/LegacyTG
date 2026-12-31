@@ -8,6 +8,40 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+#if TARGET_OS_IPHONE
+#include <asl.h>
+#endif
+
+void TGLog(NSString *format, ...) {
+	va_list args;
+	va_start(args, format);
+	NSString *line = [[NSString alloc] initWithFormat:format arguments:args];
+	va_end(args);
+	struct timeval now;
+	gettimeofday(&now, NULL);
+	struct tm day;
+	localtime_r(&now.tv_sec, &day);
+	char stamp[32];
+	strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &day);
+	unsigned long thread = 0;
+#ifdef __APPLE__
+	thread = pthread_mach_thread_np(pthread_self());
+#endif
+	dprintf(STDERR_FILENO, "%s.%03d %s[%d:%lx] %s\n", stamp, (int)(now.tv_usec / 1000),
+			NSProcessInfo.processInfo.processName.UTF8String, (int)getpid(), thread, line.UTF8String);
+#if TARGET_OS_IPHONE
+	static dispatch_queue_t queue;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		queue = dispatch_queue_create("org.legacy.itg.log", DISPATCH_QUEUE_SERIAL);
+		dispatch_set_target_queue(queue, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0));
+	});
+	dispatch_async(queue, ^{ asl_log(NULL, NULL, ASL_LEVEL_WARNING, "%s", line.UTF8String); });
+#endif
+}
 
 double TGPerfNow(void) {
 	// mach_absolute_time is the only clock iOS 6 exports: clock_gettime is

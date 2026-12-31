@@ -18,6 +18,9 @@
 
 /// Posted when the style changes so open screens can restyle themselves.
 extern NSString *const TGThemeChangedNotification;
+/// A theme's wallpaper or pattern has arrived. The colours are as they were,
+/// so only what shows such a picture listens.
+extern NSString *const TGThemePicturesChangedNotification;
 
 #pragma mark - imported themes
 
@@ -382,9 +385,6 @@ typedef NS_ENUM(NSInteger, TGButtonStyle) {
 - (NSArray *)skeuoBubbleMineGradientColours;
 /// Vertical whites in light, vertical charcoals in dark.
 - (NSArray *)skeuoBubbleTheirsGradientColours;
-
-/// Top glossy highlight on iOS 6 buttons.
-- (NSArray *)skeuoShineGradientColours;
 
 /// Six colours for the storage ring, in the order its slices are drawn.
 - (NSArray *)chartPalette;

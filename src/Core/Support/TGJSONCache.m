@@ -3,6 +3,7 @@
 //
 #import "TGJSONCache.h"
 #import "TGBase64.h"
+#import "TGJson.h"
 
 static id TGJSONSafe(id value) {
 	if ([value isKindOfClass:NSData.class])
@@ -23,33 +24,14 @@ static id TGJSONSafe(id value) {
 	return value;
 }
 
-static id TGJSONRestored(id value) {
-	if ([value isKindOfClass:NSDictionary.class]) {
-		NSDictionary *dict = value;
-		if (dict.count == 1 && [dict[@"$data"] isKindOfClass:NSString.class])
-			return TGBase64Decode(dict[@"$data"]) ?: [NSData data];
-		NSMutableDictionary *out = [NSMutableDictionary dictionaryWithCapacity:dict.count];
-		[dict enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
-			out[key] = TGJSONRestored(obj);
-		}];
-		return out;
-	}
-	if ([value isKindOfClass:NSArray.class]) {
-		NSMutableArray *out = [NSMutableArray arrayWithCapacity:[value count]];
-		for (id obj in (NSArray *)value)
-			[out addObject:TGJSONRestored(obj)];
-		return out;
-	}
-	return value;
+NSData *TGJSONCacheEncode(id object) {
+	id json = object ? TGJSONSafe(object) : nil;
+	return json && [NSJSONSerialization isValidJSONObject:json]
+			? [NSJSONSerialization dataWithJSONObject:json options:0 error:NULL] : nil;
 }
 
 BOOL TGJSONCacheWrite(id object, NSString *path) {
-	if (!object || !path.length)
-		return NO;
-	id json = TGJSONSafe(object);
-	if (![NSJSONSerialization isValidJSONObject:json])
-		return NO;
-	NSData *data = [NSJSONSerialization dataWithJSONObject:json options:0 error:NULL];
+	NSData *data = path.length ? TGJSONCacheEncode(object) : nil;
 	if (!data)
 		return NO;
 	[[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent]
@@ -58,9 +40,5 @@ BOOL TGJSONCacheWrite(id object, NSString *path) {
 }
 
 id TGJSONCacheRead(NSString *path) {
-	NSData *data = path.length ? [NSData dataWithContentsOfFile:path] : nil;
-	if (!data.length)
-		return nil;
-	id object = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
-	return object ? TGJSONRestored(object) : nil;
+	return TGJsonParseRecord(path.length ? [NSData dataWithContentsOfFile:path] : nil);
 }
